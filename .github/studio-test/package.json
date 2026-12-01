@@ -1,0 +1,9 @@
+{
+  "name": "studio-test-rapor",
+  "private": true,
+  "type": "module",
+  "description": "Stüdyo Panosu uzaktan test raporu: test çıktısını Claude ile özetler ve panoya gönderir.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.9.0"
+  }
+}
