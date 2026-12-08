@@ -19,6 +19,7 @@ import { cityName } from './places';
 import { carryFamilyStory } from './dynasty';
 import { ensureGrandkids, type Grandkid } from '../content/base/events-elder';
 import { say, sayWith, type Pair } from '../content/base/lines';
+import { noteChallengeLife } from './challenge';
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
 import { kidReadyForBaby } from '../content/base/kid-milestones';
@@ -40,6 +41,8 @@ export interface NewLifeOptions {
   seed?: number;
   /** Built-in test scenario with a preset family history. */
   scenario?: 'sano';
+  /** Dynasty Challenge (engine/challenge.ts): a family that starts with nothing, scored over ten lives. */
+  challenge?: boolean;
 }
 
 /** What a founding heirloom story needs to know about the great-grandparent who started it. */
@@ -224,9 +227,14 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
 
   const mother = h.newPerson({ gender: 'female', age: rng.int(22, 38) });
   const father = h.newPerson({ gender: 'male', age: rng.int(24, 42), lastName: opts.lastName });
-  // one pick per parent from the jobs that exist in this country for them (no çaycı in Boston, no part-time parents)
-  mother.jobTitle = titleFor(rng.pick(BASE_JOBS.filter((j) => hireableIn(j, opts.countryId, 'female'))), 0, s.lang);
-  father.jobTitle = titleFor(rng.pick(BASE_JOBS.filter((j) => hireableIn(j, opts.countryId, 'male'))), 0, s.lang);
+  // one pick per parent from the jobs that exist in this country for them (no çaycı in Boston, no part-time parents);
+  // a Dynasty Challenge family picks from the five lowest-paid (the same rng calls)
+  const parentJobs = (g: Gender) => {
+    const all = BASE_JOBS.filter((j) => hireableIn(j, opts.countryId, g));
+    return opts.challenge ? [...all].sort((a, b) => a.baseSalary - b.baseSalary).slice(0, 5) : all;
+  };
+  mother.jobTitle = titleFor(rng.pick(parentJobs('female')), 0, s.lang);
+  father.jobTitle = titleFor(rng.pick(parentJobs('male')), 0, s.lang);
   h.addRelation(mother, 'mother', rng.int(60, 95));
   h.addRelation(father, 'father', rng.int(55, 95));
   const siblings = rng.weighted([0, 1, 2], (n) => [5, 4, 2][n]) ?? 0;
@@ -277,6 +285,10 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
     h.addHeirloom('ring', c.t("Grandma Ayşe's ring", "Ayşe Nine'nin yüzüğü"), c.t('Ayşe wore it at her wedding in 1964.', 'Ayşe onu 1964 yılındaki düğününde takmıştı.'));
     s.dynasty.heirlooms.forEach((x) => (x.sinceYear = x.defId === 'ring' ? 1964 : 1961));
     h.log(c.t("The family's treasures, Grandpa Mehmet's pocket watch and Grandma Ayşe's ring, are waiting for you.", "Ailenin hazineleri, Mehmet Dede'nin cep saati ve Ayşe Nine'nin yüzüğü, seni bekliyor."));
+  } else if (opts.challenge) {
+    // Dynasty Challenge: nothing to inherit but the name
+    s.challenge = { kind: 'rags', from: 0, lives: [] };
+    h.log(c.t('Your family has no savings, no treasures and no connections. Only a name, and ten generations to make something of it.', 'Ailenin ne birikimi var, ne hazinesi, ne de tanıdığı. Sadece bir soyadı ve ondan bir şey çıkarmak için on kuşak.'), 'big');
   } else {
     // the founder: a great-grandparent with a name nobody in the family has yet (same rng calls as a plain pick)
     const female = rng.chance(0.5);
@@ -1557,6 +1569,7 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
   for (const f of Object.keys(p.flags)) if (f.startsWith('mr_')) (s.dynasty.echoes ??= {})[f] = { generation: s.dynasty.generation, name: p.firstName };
   s.dynasty.lives.push(record);
   s.dynasty.legacyScore += legacy;
+  noteChallengeLife(s, record);
   // keep the finished life in the people table: the family tree shows it, and after a hand-over it lives on as a relative
   const asPerson: Person = {
     id: p.id,

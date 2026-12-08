@@ -233,6 +233,8 @@ export interface Profile {
   entitlements: string[];
   settings: Settings;
   ribbons?: string[]; // collected end-of-life ribbons
+  /** Dynasty Challenge: best total and finished runs (engine/challenge.ts). */
+  challenge?: { best: number; runs: number };
   introSeen?: boolean; // first-launch "how it works" pages
   feedback?: FeedbackEntry[]; // what the player asked for in the feedback sheet (kept on the phone, last 20)
   tips?: string[]; // one-time coaching tips already dismissed
@@ -310,4 +312,6 @@ export interface GameState {
   perks?: string[]; // premium perks from the profile, e.g. 'plus'
   lang?: Lang; // language new story text is written in (copied from settings)
   daily?: DailyMeta; // set only for a Daily Challenge life
+  /** Dynasty Challenge run (engine/challenge.ts): ten scored generations from nothing. */
+  challenge?: import('./challenge').ChallengeMeta;
 }
