@@ -1,4 +1,7 @@
 import type { ActivityDef, ContentPack, Ctx, EventDef } from '../types';
+import { everydayTrEvents } from './events-everyday';
+import { moreTrEvents } from './events-more';
+import { fixedWeight } from '../base/quick-event';
 import { KPSS_JOBS } from '../../engine/careers';
 import { canMarryGrandkid, marryGrandkid } from '../base/events-elder';
 import type { GameState } from '../../engine/types';
@@ -613,7 +616,7 @@ const youth: EventDef[] = [
     minAge: 18,
     maxAge: 23,
     once: true,
-    weight: 20, // round 7: a short window (18–23, no job, no school); at the default weight it often never came
+    weight: 90, // round 7 (20), round 12 (90, a bigger base pool): a short window (18–23, no job, no school); at the default weight it often never came
     when: (c) => inTR(c) && !c.p.jobId && c.p.school === null && c.p.jailYears === 0,
     title: (c) => c.t('A friend says there is summer work in Bodrum.', "Bir arkadaşın Bodrum'da yazlık iş olduğunu söylüyor."),
     text: (c) => c.t('Waiting tables (garsonluk) at a seaside restaurant. Sun, tips and no sleep.', 'Sahilde bir restoranda garsonluk. Güneş, bahşiş, uykusuzluk.'),
@@ -1872,7 +1875,7 @@ export const cultureTrPack: ContentPack = {
   // free since v0.9: lives in Türkiye are the game's home market, so this content is never sold
   entitlement: null,
   // round 7 (balance): running for muhtar (muhtar.ts)
-  events: [...events, ...muhtarEvents],
+  events: [...events, ...muhtarEvents, ...fixedWeight([...everydayTrEvents, ...moreTrEvents], 12)],
   activities: [...activities, ...muhtarActivities],
   ribbons,
   goals,

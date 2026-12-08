@@ -83,3 +83,11 @@ export function quickEvent(q: QuickEvent): EventDef {
     choices,
   };
 }
+
+/**
+ * Fixes the weight of events written for a smaller pool (round 12: the feat/heirloom-catalog content). A plain number
+ * would be raised to the engine's WEIGHT_FLOOR (40), which made two dozen new events outweigh the short-window older
+ * ones they sit beside; a function keeps the weight as given. Weight functions are left alone.
+ */
+export const fixedWeight = (evs: EventDef[], w: number): EventDef[] =>
+  evs.map((e) => (typeof e.weight === 'function' ? e : { ...e, weight: () => w }));

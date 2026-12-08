@@ -35,6 +35,8 @@ import {
 } from './state';
 import { campusMoreAEvents } from './events-more-a';
 import { campusMoreBEvents } from './events-more-b';
+import { campusMoreEvents } from './events-more';
+import { fixedWeight } from '../base/quick-event';
 
 // "Campus" expansion: majors, GPA, clubs, internships, Erasmus, honors and grad school.
 export const CAMPUS_ENTITLEMENT = 'pack.campus';
@@ -1468,7 +1470,7 @@ export const campusPack: ContentPack = {
   description: 'University life: pick a major, chase a 4.0, join clubs, land internships, study abroad and go all the way to a PhD.',
   rating: 'all',
   entitlement: CAMPUS_ENTITLEMENT,
-  events: [...events, ...campusLaterEvents, ...campusMoreAEvents, ...campusMoreBEvents],
+  events: [...events, ...campusLaterEvents, ...campusMoreAEvents, ...campusMoreBEvents, ...fixedWeight(campusMoreEvents, 15)],
   activities: [...activities, ...campusLaterActivities],
   jobs: [
     {
