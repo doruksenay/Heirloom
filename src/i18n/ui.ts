@@ -83,6 +83,7 @@ export const TR: Record<string, string> = {
   'Costs more': 'Daha pahalı',
   'No opening': 'Açık yok',
   'Not enough money': 'Para yetmiyor',
+  'Nothing to sell': 'Satacak bir şey yok',
   'Not enough savings': 'Birikim yetmiyor',
   'Breaks the chain': 'Zinciri kırar',
   'No way back': 'Dönüşü yok',

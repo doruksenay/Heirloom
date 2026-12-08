@@ -271,7 +271,7 @@ const HOBBY: EventDef = {
 
 // ------------------------------------------------------------------ things you own
 
-export type AssetKind = 'watch' | 'gold' | 'print' | 'painting' | 'records' | 'stamps' | 'coins' | 'bag' | 'sailboat' | 'motorboat';
+export type AssetKind = 'watch' | 'gold' | 'print' | 'painting' | 'records' | 'stamps' | 'coins' | 'bag' | 'sailboat' | 'motorboat' | 'find';
 interface AssetDef {
   name: Pair;
   usd: number;
@@ -292,9 +292,13 @@ export const ASSETS: Record<AssetKind, AssetDef> = {
   coins: { name: ['a set of old coins', 'bir takım eski sikke'], usd: 1000, drift: 1.03, spread: 0.4, happy: 2, group: 'collect' },
   sailboat: { name: ['a small sailboat', 'küçük bir yelkenli'], usd: 15000, drift: 0.93, spread: 0.2, happy: 6, group: 'boat' },
   motorboat: { name: ['a motorboat', 'bir sürat teknesi'], usd: 40000, drift: 0.9, spread: 0.15, happy: 7, group: 'boat' },
+  // a market find from the haggling mini-game (base/minigames.ts): its own name on the asset, never in the shop
+  find: { name: ['a market find', 'pazardan bir parça'], usd: 400, drift: 1.01, spread: 0.3, happy: 2, group: 'collect' },
 };
 export const ASSET_KINDS = Object.keys(ASSETS) as AssetKind[];
-const MAX_ASSETS = 8;
+/** What the shop offers (a market find comes only from haggling). */
+const SHOP_KINDS = ASSET_KINDS.filter((k) => k !== 'find');
+export const MAX_ASSETS = 8;
 
 export interface Asset {
   kind: AssetKind;
@@ -305,7 +309,11 @@ export interface Asset {
   seed: number;
   /** Set by events: an appraisal, a famous artist, damage. */
   mult?: number;
+  /** Its own name (a market find), instead of the kind's. */
+  name?: Pair;
 }
+/** The name of one owned thing. */
+export const assetPair = (a: Asset): Pair => a.name ?? ASSETS[a.kind].name;
 export const assets = (p: Player) => (p.ext?.assets ?? []) as Asset[];
 
 /** What it would sell for this year: drift since the purchase, a fixed swing per item and year, and any event. */
@@ -316,7 +324,7 @@ export function assetValue(a: Asset, year: number): number {
   const swing = years === 0 ? 0.85 : 1 + (h - 0.5) * d.spread;
   return Math.max(1, Math.round(a.price * Math.pow(d.drift, years) * swing * (a.mult ?? 1)));
 }
-const assetName = (c: Ctx, a: Asset | undefined, fallback: Pair = ['it', 'onu']) => (a ? c.t(...ASSETS[a.kind].name) : c.t(...fallback));
+const assetName = (c: Ctx, a: Asset | undefined, fallback: Pair = ['it', 'onu']) => (a ? c.t(...assetPair(a)) : c.t(...fallback));
 const stripArticle = (s: string) => s.replace(/^(a|an) /, '');
 
 const SHOP: EventDef = {
@@ -324,7 +332,7 @@ const SHOP: EventDef = {
   category: 'money',
   scheduled: true,
   setup: (c) => {
-    const pool = ASSET_KINDS.slice();
+    const pool = SHOP_KINDS.slice();
     for (let i = 0; i < 4; i++) c.vars[`k${i}`] = pool.splice(c.rng.int(0, pool.length - 1), 1)[0];
   },
   title: (c) => c.t('Something nice for yourself.', 'Kendine güzel bir şey.'),
@@ -397,7 +405,7 @@ const SELL: EventDef = {
           const a = assets(c.p)[i];
           if (!a) return '-';
           const v = assetValue(a, c.s.year);
-          const [en, tr] = ASSETS[a.kind].name;
+          const [en, tr] = assetPair(a);
           const tx = c.t(`Sell ${en}`, `Sat: ${tr}`);
           const tag = c.t(`${c.h.fmt(v)}, you paid ${c.h.fmt(a.price)}`, `${c.h.fmt(v)}, ${c.h.fmt(a.price)} ödemiştin`);
           return `${tx.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en')}${tx.slice(1)} (${tag})`;
@@ -409,7 +417,7 @@ const SELL: EventDef = {
           const v = assetValue(a, c.s.year);
           list.splice(i, 1);
           c.h.money(v);
-          const name = c.t(...ASSETS[a.kind].name);
+          const name = c.t(...assetPair(a));
           return cap(c, sold(c, name, v, a.price));
         },
       }),
@@ -657,7 +665,7 @@ const HOBBY_EVENTS: EventDef[] = [
 
 /** An event about one thing you own. vars.ai holds its index. */
 function assetEvent(e: { id: string; group: AssetDef['group'][]; title: Pair; text: Pair; options: { id: string; label: Pair; run: (c: Ctx, a: Asset | undefined, i: number) => string }[]; once?: boolean; minAge?: number }): EventDef {
-  const owned = (c: Ctx) => assets(c.p).findIndex((a) => e.group.includes(ASSETS[a.kind].group));
+  const owned = (c: Ctx) => assets(c.p).findIndex((a) => a.kind !== 'find' && e.group.includes(ASSETS[a.kind].group));
   const cur = (c: Ctx) => assets(c.p)[Number(c.vars.ai ?? -1)];
   return {
     id: `base.lz_${e.id}`,

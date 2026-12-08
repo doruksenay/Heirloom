@@ -1288,16 +1288,18 @@ export const baseActivities: ActivityDef[] = [
     minAge: 18,
     perYear: 3,
     run: (c) => {
+      // playtest round 2 (#16): a ticket returned about $257 for $5. Now it returns about 85% like a real lottery:
+      // the jackpot 1 in 300,000 ($3.33) and a small prize 1 in 30 ($30, $1)
       c.h.money(-wage(c, 5));
-      if (c.rng.chance(1 / 4000)) {
+      if (c.rng.chance(1 / 300_000)) {
         const prize = wage(c, 1_000_000);
         c.h.money(prize);
         c.h.achieve('jackpot');
         return c.t(`YOU WON THE JACKPOT! ${c.h.fmt(prize)}!`, `BÜYÜK İKRAMİYE ÇIKTI! ${c.h.fmt(prize)}!`);
       }
-      if (c.rng.chance(1 / 40)) {
-        c.h.money(wage(c, 300));
-        return c.t('You won a small prize. Enough for a nice dinner.', 'Küçük bir ikramiye çıktı. Güzel bir akşam yemeğine yeter.');
+      if (c.rng.chance(1 / 30)) {
+        c.h.money(wage(c, 30));
+        return c.t('You won a small prize. Enough for a takeaway.', 'Küçük bir ikramiye çıktı. Bir paket yemeğe yeter.');
       }
       return say(c, 'lottery', LOTTERY_LOSE);
     },

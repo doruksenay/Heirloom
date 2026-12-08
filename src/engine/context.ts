@@ -401,7 +401,8 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
       if (RANK_RULES[j.id] && !rankPass && !structural) return false;
       // a few years at each level first; the year of a hire may still start you one rung up
       const hireStep = ext.hiredYear === s.year && p.jobLevel === 0;
-      if (!j.ranked && !hireStep && yearsAtLevel(s) < minYearsAtLevel(p.jobLevel, j.titles.length)) return false;
+      // ranked ladders (officers) wait too, two years a rank (playtest round 2, #16: promoted the year of the hire)
+      if (!hireStep && yearsAtLevel(s) < (j.ranked ? (structural ? 0 : 2) : minYearsAtLevel(p.jobLevel, j.titles.length))) return false;
       // the top of a real ladder is not an ordinary promotion before 42 (review 5 §3.2: Police Chief at 31)
       if (!j.ranked && p.jobLevel + 1 === j.titles.length - 1 && j.titles.length >= CAREER_TOP_MIN_LEVELS && age < TOP_RUNG_MIN_AGE && !structural) return false;
       ext.promotedYear = s.year;

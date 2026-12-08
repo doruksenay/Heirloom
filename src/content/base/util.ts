@@ -1,6 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
-import { EDUCATION_RANK, EVENT_ONLY, KPSS_JOBS, PART_TIME_IDS, majorAllows, type JobDef } from '../../engine/careers';
+import { EDUCATION_RANK, EVENT_ONLY, KPSS_JOBS, MAJOR_INFO, PART_TIME_IDS, jobMajors, majorAllows, majorOf, type JobDef } from '../../engine/careers';
 import { allJobs } from '../registry';
 import { getCountry } from '../../engine/world';
 import { familyFirstNames as familyNamesOf, inMourning } from '../../engine/context';
@@ -118,7 +118,11 @@ export function jobGaps(c: Ctx, j: JobDef): JobGap[] {
   if (EDUCATION_RANK[j.education] > EDUCATION_RANK[p.education]) gaps.push('education');
   // round 5: doctors need a medicine degree, lawyers a law degree (careers.ts JOB_MAJORS)
   else if (!majorAllows(p, j)) gaps.push('major');
-  if (j.minSmarts > p.stats.smarts + 10 || (r.smarts !== undefined && p.stats.smarts < r.smarts)) gaps.push('smarts');
+  // playtest round 2 (#16): the degree a job asks for is proof enough of the smarts (Law took Smarts 50, the first
+  // lawyer's post asked 65, and graduates sat idle); a degree holder still needs what their major asked for
+  const degree = majorOf(p);
+  const hasDegree = !!degree && jobMajors(j).includes(degree) && p.stats.smarts >= MAJOR_INFO[degree].minSmarts;
+  if (!hasDegree && (j.minSmarts > p.stats.smarts + 10 || (r.smarts !== undefined && p.stats.smarts < r.smarts))) gaps.push('smarts');
   if (r.health !== undefined && p.stats.health < r.health) gaps.push('health');
   if (r.cleanRecord && p.criminalRecord > 0) gaps.push('record');
   if (trRules(c)) {
