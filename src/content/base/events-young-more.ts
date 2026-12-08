@@ -9,6 +9,7 @@ import { youngTeenEvents } from './young-teen';
 import { youngAdultEvents } from './young-adult';
 import { youngActivities } from './young-activities';
 import { inSchool, ysPeek, ys } from './young-kit';
+import { schoolLifeActivities, schoolLifeScheduled, schoolLifeOnYear } from './school-life';
 
 /**
  * Choices that cost real money need the money in the bank first (a young player is often near zero, and the
@@ -41,14 +42,15 @@ function gateCosts(defs: EventDef[]): EventDef[] {
   return defs;
 }
 
-export const youngMoreEvents: EventDef[] = gateCosts(quietInMourning([...youngChildEvents, ...youngSchoolEvents, ...youngTeenEvents, ...youngAdultEvents]));
-export const youngMoreActivities: ActivityDef[] = [...youngSchoolActivities, ...youngActivities];
+export const youngMoreEvents: EventDef[] = gateCosts(quietInMourning([...youngChildEvents, ...youngSchoolEvents, ...youngTeenEvents, ...youngAdultEvents, ...schoolLifeScheduled]));
+export const youngMoreActivities: ActivityDef[] = [...youngSchoolActivities, ...youngActivities, ...schoolLifeActivities];
 
 /**
  * School standing drifts a fifth of the way toward Smarts each school year, so a year without studying
  * slowly undoes a burst of effort (and a bright child who never studies still does fine). No rng.
  */
 export function youngMoreOnYear(c: Ctx): void {
+  schoolLifeOnYear(c);
   if (!inSchool(c)) return;
   const g = ysPeek(c).grades;
   if (g === undefined) return;
