@@ -157,7 +157,7 @@ const MOMENTS: Moment[] = [
     text: ['People are queueing round the block with their attics. A friend says you should bring {acc}.', 'İnsanlar tavan aralarıyla birlikte sokağın sonuna kadar kuyruk olmuş. Bir arkadaşın {acc} götürmen gerektiğini söylüyor.'],
     options: [
       { id: 'go', label: ['Bring it and queue', 'Götür ve kuyruğa gir'], stats: { happiness: 4 }, legacy: 2, story: ['Shown on a television antiques programme in {y}.', '{y} yılında televizyondaki bir antika programında gösterildi.'], result: ['Four hours in the queue, ninety seconds on camera. The expert was kind about its age and very interested in its story. Your aunt recorded it twice.', 'Dört saat kuyruk, doksan saniye kamera. Uzman yaşı konusunda nazikti, hikâyesiyle ise çok ilgilendi. Teyzen bölümü iki kere kaydetti.'] },
-      { id: 'no', label: ['Keep it at home', 'Evde kalsın'], result: ['You watched the episode at home. Somebody had a vase worth a house. You looked at {acc} and felt no envy at all.', 'Bölümü evde izledin. Birinin ev fiyatına bir vazosu varmış. {acc} baktın ve hiç kıskanmadın.'] },
+      { id: 'no', label: ['Keep it at home', 'Evde kalsın'], result: ['You watched the episode at home. Somebody had a vase worth a house. You looked at {acc} and felt no envy at all.', 'Bölümü evde izledin. Birinin ev fiyatına bir vazosu varmış. {dat} baktın ve hiç kıskanmadın.'] },
     ],
   },
   {
@@ -199,7 +199,7 @@ const MOMENTS: Moment[] = [
     title: ['A visitor goes quiet in front of {it}.', 'Bir misafir {gen} önünde susup kalıyor.'],
     text: ['"My grandmother had one exactly like this," they say, and their voice wobbles a little.', '"Babaannemin de tıpkı böyle bir tane vardı," diyor; sesi hafifçe titriyor.'],
     options: [
-      { id: 'listen', label: ['Make tea and listen', 'Çay koy ve dinle'], stats: { happiness: 3 }, result: ['An hour of someone else\'s family stories. They left lighter, and you learned two things about {acc} you did not know.', 'Bir saat boyunca başka bir ailenin hikâyeleri. Hafiflemiş olarak gitti; sen de {acc} dair bilmediğin iki şey öğrendin.'] },
+      { id: 'listen', label: ['Make tea and listen', 'Çay koy ve dinle'], stats: { happiness: 3 }, result: ['An hour of someone else\'s family stories. They left lighter, and you learned two things about {acc} you did not know.', 'Bir saat boyunca başka bir ailenin hikâyeleri. Hafiflemiş olarak gitti; sen de {dat} dair bilmediğin iki şey öğrendin.'] },
       { id: 'nod', label: ['Nod politely', 'Kibarca başını salla'], result: ['You nodded. They nodded. The moment passed, like a train you could have taken.', 'Başını salladın. O da salladı. An, binebileceğin bir tren gibi geçip gitti.'] },
     ],
   },
@@ -244,7 +244,7 @@ const MOMENTS: Moment[] = [
     title: ['Someone online is selling "the same one" as {it}.', 'İnternette biri {gen} "aynısını" satıyor.'],
     text: ['Same look, same age, they claim. The price is either a bargain or a joke.', 'Aynı görünüm, aynı yaş, öyle diyor. Fiyat ya kelepir ya da şaka.'],
     options: [
-      { id: 'compare', label: ['Compare the photos closely', 'Fotoğrafları dikkatle karşılaştır'], stats: { smarts: 2 }, result: ['It is a copy, and not a good one. You now know three details about {acc} that prove it, and you feel like a detective.', 'Bir kopya, hem de iyisi değil. Artık {acc} kanıtlayan üç ayrıntıyı biliyorsun ve kendini dedektif gibi hissediyorsun.'] },
+      { id: 'compare', label: ['Compare the photos closely', 'Fotoğrafları dikkatle karşılaştır'], stats: { smarts: 2 }, result: ['It is a copy, and not a good one. You now know three details about {acc} that prove it, and you feel like a detective.', 'Bir kopya, hem de iyisi değil. Artık bunu kanıtlayan, {gen} üç ayrıntısını biliyorsun ve kendini dedektif gibi hissediyorsun.'] },
       { id: 'ignore', label: ['Close the tab', 'Sekmeyi kapat'], result: ['Yours is the only one that matters. You closed the tab.', 'Önemli olan tek tanesi seninki. Sekmeyi kapattın.'] },
     ],
   },

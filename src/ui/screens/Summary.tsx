@@ -57,7 +57,7 @@ export function Summary({ app }: { app: AppApi }) {
   // [label, value, highlight]
   const rows: [string, string, boolean?][] = [
     [T('Career'), r.career],
-    [T('Love'), r.partnerName ? (r.partnerYears ? T('{name}, {n} years', { name: r.partnerName, n: r.partnerYears }) : r.partnerName) : T('Never settled down')],
+    [T('Love'), r.partnerName ? (r.partnerYears ? Tn(r.partnerYears, '{name}, {n} year', '{name}, {n} years', { name: r.partnerName }) : r.partnerName) : T('Never settled down')],
     [T('Family'), familyLine],
   ];
   if (!handed) rows.push([T('Cause'), tr ? causeTr(r.cause) : r.cause]);
@@ -196,7 +196,7 @@ export function Summary({ app }: { app: AppApi }) {
         </div>
         {kids.length === 0 && (
           <div class="banner">
-            <strong>{T('The {name} family story ends here', { name: s.dynasty.familyName })}</strong>
+            <strong>{T('The {name} family story ends here', { name: s.dynasty.familyName })}.</strong>
             {' '}
             {dynastyEnd.join(' ')}
           </div>

@@ -302,7 +302,7 @@ const REJECT: Record<string, Reject[]> = {
     (t) => [`You were second for ${t}. Second gets "we'll keep your CV on file".`, `${t} için ikinci oldun. İkinciye "Özgeçmişinizi dosyada tutuyoruz" düşüyor.`],
   ],
   health: [
-    (t) => [`The ${t} panel asked about your last night shift. You had not done one yet.`, `${t} mülakatında komisyon son nöbetini sordu. Henüz hiç nöbet tutmamıştın.`],
+    (t) => [`The ${t} panel asked you to talk them through a night shift that went wrong. Your answer ran out before the shift did.`, `${t} mülakatında komisyon kötü giden bir nöbeti anlatmanı istedi. Cevabın nöbetten önce bitti.`],
     (t) => [`They filled the ${t} post from inside the hospital.`, `${t} kadrosunu hastanenin içinden birine verdiler.`],
   ],
   uniform: [

@@ -4,7 +4,7 @@ import { currentTier } from '../../engine/home';
 import { inMourning } from '../../engine/context';
 import { wage } from './util';
 import { say, type Pair } from './lines';
-import { free, petty } from './street-law';
+import { free, juvenile, petty } from './street-law';
 import { cite } from './street-crime';
 import { hasCar, hasLicence } from './street-cars';
 import { hasPet } from './activities-home';
@@ -367,7 +367,7 @@ const EVERYDAY: EventDef[] = [
     text: ['"It could take a year," he says, "or it could take a week." He leaves the drawer open.', '"Bir yıl da sürebilir," diyor, "bir hafta da." Çekmeceyi açık bırakıyor.'],
     options: [
       { id: 'wait', label: ['Wait the year', 'Bir yıl bekle'], stats: { happiness: -2 }, result: ['It took eleven months. You got the permit and kept your conscience. Both feel thin.', 'On bir ay sürdü. İzni aldın ve vicdanını korudun. İkisi de biraz incelmiş gibi.'] },
-      { id: 'pay', label: ['Pay the "fee"', '"Harcı" öde'], usd: -300, roll: { p: 0.85, win: { stats: { happiness: -1 }, result: ['Permit stamped in a week. You did not feel good about it, and you did not stop thinking about it.', 'İzin bir haftada damgalandı. İçin rahat etmedi, aklından da çıkmadı.'] }, lose: { apply: (c) => cite(c, 'theft'), result: ['The clerk was already under investigation. So, now, are you.', 'Memur zaten soruşturma altındaymış. Artık sen de öylesin.'] } } },
+      { id: 'pay', label: ['Pay the "fee"', '"Harcı" öde'], usd: -300, roll: { p: 0.85, win: { stats: { happiness: -1 }, result: ['Permit stamped in a week. You did not feel good about it, and you did not stop thinking about it.', 'İzin bir haftada damgalandı. İçin rahat etmedi, aklından da çıkmadı.'] }, lose: { apply: (c) => cite(c, 'bribery'), result: ['The clerk was already under investigation. So, now, are you.', 'Memur zaten soruşturma altındaymış. Artık sen de öylesin.'] } } },
       { id: 'report', label: ['Report him', 'Onu şikâyet et'], roll: { p: 0.55, win: { stats: { happiness: 5 }, result: ['An inspector took it seriously. The clerk was moved, and your permit came through in a fortnight.', 'Bir müfettiş ciddiye aldı. Memurun yeri değişti; izin de iki haftada çıktı.'] }, lose: { stats: { happiness: -3 }, result: ['Your complaint was "noted". Your permit took a year and a half. Coincidence, apparently.', 'Şikâyetin "not edildi". İzin bir buçuk yıl sürdü. Tesadüf, anlaşılan.'] } } },
     ],
   }),
@@ -673,7 +673,7 @@ export const legalActivities: ActivityDef[] = [
       }
       if (c.age < 18) {
         c.h.stat('happiness', -5);
-        c.p.criminalRecord++;
+        juvenile(c);
         return c.t('The owner called your parents. You washed dishes there every Saturday for a month.', 'Dükkân sahibi aileni aradı. Bir ay boyunca her cumartesi orada bulaşık yıkadın.');
       }
       return c.t('The owner knew someone at the station. ', 'Dükkân sahibinin karakolda tanıdığı varmış. ') + cite(c, 'theft');

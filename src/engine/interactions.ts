@@ -519,7 +519,7 @@ const BASE_INTERACTIONS: InteractionDef[] = [
   {
     id: 'gift',
     label: 'Give a gift',
-    labelTr: 'Hediye al',
+    labelTr: 'Hediye ver',
     kinds: ALL,
     minAge: 12,
     available: (c) => c.p.money >= wage(c, 50),
