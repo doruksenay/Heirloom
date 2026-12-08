@@ -723,7 +723,7 @@ export const healthEvents: EventDef[] = [
       }),
       ch('back', 'Go straight back to normal', 'Hemen eski düzene dön', (c) => {
         c.h.stat('health', -2);
-        return c.t('Back at work in a week, back to old habits in a month. The cardiologist has stopped smiling at you.', 'Bir haftada işe, bir ayda eski alışkanlıklara döndün. Kardiyolog artık sana gülümsemiyor.');
+        return c.t('Back on your feet in a week, back to old habits in a month. The cardiologist has stopped smiling at you.', 'Bir haftada ayağa kalktın, bir ayda eski alışkanlıklarına döndün. Kardiyolog artık sana gülümsemiyor.');
       }),
     ],
   },
