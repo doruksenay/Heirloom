@@ -111,6 +111,7 @@ export const TR: Record<string, string> = {
   Fame: 'Şöhret',
   Money: 'Para',
   Pets: 'Evcil Hayvanlar',
+  Conditions: 'Rahatsızlıklar',
   'After dark': 'Gece hayatı',
 
   // ad overlay

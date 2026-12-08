@@ -1460,6 +1460,7 @@ export const moreFameEvents: EventDef[] = [
     category: 'heirloom',
     minAge: 25,
     cooldown: 15,
+    weight: 60, // needs a fame trophy among the heirlooms: rare by itself, so it gets real weight when it can fire
     when: (c) => {
       const uids = peekFame(c.p)?.trophyUids ?? [];
       return uids.length > 0 && c.s.dynasty.heirlooms.some((h) => uids.includes(h.uid));

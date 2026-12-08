@@ -16,6 +16,7 @@ import { carePack } from './care';
 import { erasPack } from './eras';
 import { homesteadPack } from './homestead';
 import { abroadPack } from './abroad';
+import { healthPack } from './health';
 
 /**
  * Every content pack shipped in the app. Paid packs are bundled but stay
@@ -23,7 +24,7 @@ import { abroadPack } from './abroad';
  * require the player to opt in to adult content (with an 18+ confirmation).
  * New expansions: create a folder next to base/ and crime/, export a ContentPack, add it here.
  */
-export const PACKS: ContentPack[] = [basePack, famePack, bossPack, campusPack, cultureTrPack, cultureEnPack, cultureWorldPack, lineagePack, propertyPack, carePack, homesteadPack, abroadPack, erasPack, crimePack];
+export const PACKS: ContentPack[] = [basePack, famePack, bossPack, campusPack, cultureTrPack, cultureEnPack, cultureWorldPack, lineagePack, propertyPack, carePack, homesteadPack, abroadPack, erasPack, crimePack, healthPack]; // health last: its schedule() only takes a slot nobody else wanted
 
 export function getPack(id: string): ContentPack | undefined {
   return PACKS.find((p) => p.id === id);

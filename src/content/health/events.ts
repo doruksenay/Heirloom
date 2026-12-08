@@ -1,0 +1,519 @@
+import type { ChoiceDef, Ctx, EventDef } from '../types';
+import { fixedWeight, quickEvent, type QuickEvent } from '../base/quick-event';
+import { wage } from '../base/util';
+import { CONDITIONS, condDef, type CondDef } from './conditions';
+import { careUsd, conds, hasAny, hasCond, hasKind, healthOf, peekHealth, publicCare, shiftCond, worst, condName } from './state';
+
+// Body & Mind events: the diagnosis (scheduled the year after a condition starts), treatment (from the activity),
+// the emergency room, one "living with it" moment per condition and a handful of moments around care itself.
+// Every choice makes at most one rng draw, and the same one in both languages.
+
+const can = (c: Ctx, usd: number) => c.p.money >= wage(c, usd);
+const priced = (usd: (c: Ctx) => number) => ({
+  requires: (c: Ctx) => can(c, usd(c)),
+  requiresLabel: 'Not enough money',
+  badge: 'Costs more',
+});
+
+const condOf = (c: Ctx): CondDef | undefined => condDef(String(c.vars.cond ?? ''));
+const levelOf = (c: Ctx) => conds(c.p).find((x) => x.id === c.vars.cond)?.level ?? 0;
+const nameOf = (c: Ctx) => condName(c, String(c.vars.cond ?? ''));
+const isMind = (c: Ctx) => condOf(c)?.kind === 'mind';
+const isBody = (c: Ctx) => !!condOf(c) && !isMind(c);
+
+/** Better by one level; a chronic condition never clears, it is brought under control. */
+function improve(c: Ctx): boolean {
+  const d = condOf(c);
+  const x = conds(c.p).find((k) => k.id === c.vars.cond);
+  if (!d || !x) return false;
+  if (d.kind === 'chronic') {
+    x.managed = true;
+    x.level = Math.max(1, x.level - 1);
+    return false;
+  }
+  if (d.kind === 'mind') x.managed = true;
+  return shiftCond(c.p, x.id, d.kind === 'acute' ? -9 : -1, c.s.year);
+}
+const worsen = (c: Ctx) => shiftCond(c.p, String(c.vars.cond), 1, c.s.year);
+
+const GP = (c: Ctx) => careUsd(c, 150);
+const SPECIALIST = (c: Ctx) => (publicCare(c) ? 400 : 1200); // in a public system you go private to skip the queue
+const THERAPY = (c: Ctx) => (publicCare(c) ? 120 : 300);
+
+function treatmentChoices(): ChoiceDef[] {
+  return [
+    // nothing left to treat (it passed before the appointment)
+    {
+      id: 'ok',
+      hidden: (c) => !!condOf(c),
+      label: (c) => c.t('Good news', 'İyi haber'),
+      resolve: (c) => {
+        c.h.stat('happiness', 2);
+        return c.t('You walked out of the clinic lighter than you walked in.', 'Klinikten girdiğinden daha hafif çıktın.');
+      },
+      tone: 'good',
+    },
+    // ---- the body
+    {
+      id: 'gp',
+      hidden: (c) => !isBody(c),
+      label: (c) => c.t('See your doctor', 'Doktoruna git'),
+      ...priced(GP),
+      resolve: (c) => {
+        c.h.money(-wage(c, GP(c)));
+        const d = condOf(c)!;
+        if (!c.rng.chance(d.cure)) return c.t(`The doctor tried something for ${d.name[0]}. Not yet.`, `Doktor ${d.name[1]} için bir şey denedi. Henüz olmadı.`);
+        const cleared = improve(c);
+        c.h.stat('health', 4);
+        if (cleared) return c.t(`The treatment worked. No more ${d.name[0].replace(/^(a|an) /, '')}.`, `Tedavi işe yaradı. ${cap(d.name[1])} geride kaldı.`);
+        return c.t(`It will not go away, but now there is a plan and it is working.`, `Tamamen geçmeyecek ama artık bir plan var ve işe yarıyor.`);
+      },
+      tone: 'good',
+    },
+    {
+      id: 'specialist',
+      hidden: (c) => !isBody(c),
+      label: (c) => (publicCare(c) ? c.t('Go private, see a specialist', 'Özel hastanede uzmana git') : c.t('See a specialist', 'Uzmana git')),
+      ...priced(SPECIALIST),
+      resolve: (c) => {
+        c.h.money(-wage(c, SPECIALIST(c)));
+        const d = condOf(c)!;
+        if (!c.rng.chance(Math.min(0.97, d.cure + 0.15))) return c.t('An expensive appointment and a careful "let us watch it".', 'Pahalı bir randevu ve dikkatli bir "takip edelim".');
+        const cleared = improve(c);
+        if (!cleared && d.kind === 'chronic') {
+          const x = conds(c.p).find((k) => k.id === d.id);
+          if (x) x.level = 1;
+        }
+        c.h.stat('health', 6);
+        return cleared
+          ? c.t('The specialist knew exactly what to do. You are better.', 'Uzman tam olarak ne yapacağını biliyordu. İyileştin.')
+          : c.t('The specialist found the right treatment. It is well under control now.', 'Uzman doğru tedaviyi buldu. Artık iyice kontrol altında.');
+      },
+      tone: 'good',
+    },
+    {
+      id: 'home',
+      hidden: (c) => !isBody(c),
+      label: (c) => c.t('Home remedies', 'Evde kendi usulünce'),
+      badge: 'Free',
+      resolve: (c) => {
+        const d = condOf(c)!;
+        if (d.kind === 'acute') {
+          if (c.rng.chance(0.3)) {
+            improve(c);
+            return c.t('Rest, tea and a hot-water bottle. It passed.', 'Dinlenme, çay ve sıcak su torbası. Geçti.');
+          }
+          return c.t('Your grandmother\'s methods were comforting and nothing else.', 'Büyükannenin yöntemleri iç ısıttı ama o kadar.');
+        }
+        c.h.stat('happiness', 1);
+        return c.t(`Ginger, honey and hope. ${cap(d.name[0], 'en')} did not notice.`, `Zencefil, bal ve umut. ${cap(d.name[1])} hiç oralı olmadı.`);
+      },
+    },
+    {
+      id: 'ignore',
+      hidden: (c) => !isBody(c),
+      label: (c) => c.t('Ignore it', 'Boşver'),
+      resolve: (c) => {
+        const d = condOf(c)!;
+        if (d.kind === 'chronic') {
+          worsen(c);
+          return c.t('Ignored, it grew. Some things do.', 'Görmezden gelince büyüdü. Bazı şeyler böyledir.');
+        }
+        c.h.stat('happiness', 1);
+        return c.t('Out of sight, out of mind. Mostly out of mind.', 'Gözden ırak, gönülden ırak. Daha çok gönülden.');
+      },
+      tone: 'bad',
+    },
+    // ---- the mind
+    {
+      id: 'therapy',
+      hidden: (c) => !isMind(c),
+      label: (c) => c.t('See a therapist', 'Bir terapiste git'),
+      ...priced(THERAPY),
+      resolve: (c) => {
+        c.h.money(-wage(c, THERAPY(c)));
+        c.h.stat('happiness', 4);
+        const d = condOf(c)!;
+        if (!c.rng.chance(d.cure)) return c.t('The first sessions were hard work. You are going back.', 'İlk seanslar zorlu geçti. Gitmeye devam ediyorsun.');
+        const cleared = improve(c);
+        return cleared
+          ? c.t('Week by week the weight lifted. You feel like yourself again.', 'Hafta hafta yük hafifledi. Yeniden kendin gibi hissediyorsun.')
+          : c.t('You have tools now, and someone in your corner.', 'Artık elinde araçlar ve yanında biri var.');
+      },
+      tone: 'good',
+    },
+    {
+      id: 'meds',
+      hidden: (c) => !isMind(c),
+      label: (c) => c.t('Talk to your doctor about medication', 'Doktorunla ilaç seçeneğini konuş'),
+      ...priced(GP),
+      resolve: (c) => {
+        c.h.money(-wage(c, GP(c)));
+        const d = condOf(c)!;
+        if (!c.rng.chance(Math.max(0.3, d.cure - 0.1))) return c.t('The first prescription did not suit you. The doctor wants to try another.', 'İlk reçete sana uymadı. Doktor başka bir şey denemek istiyor.');
+        improve(c);
+        c.h.stat('happiness', 3);
+        return c.t('It took a few weeks to work, and then the floor was solid again.', 'Etki etmesi birkaç hafta sürdü, sonra ayağının altındaki zemin yeniden sağlamlaştı.');
+      },
+    },
+    {
+      id: 'talk',
+      hidden: (c) => !isMind(c),
+      label: (c) => c.t('Talk to someone close', 'Yakın birine aç'),
+      badge: 'Free',
+      resolve: (c) => {
+        c.h.stat('happiness', 3);
+        if (c.rng.chance(0.25)) {
+          improve(c);
+          return c.t('Saying it out loud made it smaller. Much smaller.', 'Yüksek sesle söylemek onu küçülttü. Hem de çok.');
+        }
+        return c.t('They listened. It did not fix it, but you were less alone with it.', 'Dinledi. Bir şeyi çözmedi ama onunla daha az yalnızdın.');
+      },
+      tone: 'good',
+    },
+    {
+      id: 'push',
+      hidden: (c) => !isMind(c),
+      label: (c) => c.t('Push it down and carry on', 'İçine at, devam et'),
+      resolve: (c) => {
+        worsen(c);
+        c.h.stat('happiness', -2);
+        return c.t('You carried on. It came with you.', 'Devam ettin. O da seninle geldi.');
+      },
+      tone: 'bad',
+    },
+  ];
+}
+
+const treatText = (c: Ctx) => {
+  if (!condOf(c)) return c.t('You feel fine, actually. Nothing to treat.', 'Aslında iyisin. Tedavi edilecek bir şey yok.');
+  const lv = levelOf(c);
+  const sev = lv >= 3 ? c.t(' It has become severe.', ' Ağır bir hâl aldı.') : lv === 2 ? c.t(' It is getting worse.', ' Kötüleşiyor.') : '';
+  return isMind(c)
+    ? c.t(`You are living with ${nameOf(c)}.${sev} What do you want to do about it?`, `${cap(nameOf(c))} ile yaşıyorsun.${sev} Bu konuda ne yapmak istersin?`)
+    : c.t(`You are dealing with ${nameOf(c)}.${sev} How do you want to treat it?`, `${cap(nameOf(c))} ile uğraşıyorsun.${sev} Nasıl tedavi etmek istersin?`);
+};
+
+const core: EventDef[] = [
+  {
+    id: 'hl.diagnosis',
+    category: 'health',
+    // not a scheduled slot (those belong to life stages, court dates and nudges): while a new condition waits for its
+    // name, this all but wins the year's random draw
+    weight: () => 3000,
+    cooldown: 0,
+    maxPerLife: 99,
+    when: (c) => !!peekHealth(c.p)?.pending,
+    inJail: true,
+    setup: (c) => {
+      const h = healthOf(c.p);
+      // the slot can be pushed to next year by a death in the family, and the condition can pass in between
+      const id = h.pending && h.conds.some((x) => x.id === h.pending) ? h.pending : (worst(c.p)?.id ?? '');
+      c.vars.cond = id;
+      h.pending = undefined;
+    },
+    title: (c) => c.t('The doctor has a name for it.', 'Doktor buna bir isim koydu.'),
+    text: (c) =>
+      !condOf(c)
+        ? c.t('The tests came back. Whatever it was, it has already gone.', 'Tahliller geldi. Her neyse, çoktan geçip gitmiş.')
+        : isMind(c)
+        ? c.t(`What you have been feeling has a name: ${nameOf(c)}. It is common, it is real, and it can get better.`, `Hissettiğin şeyin bir adı var: ${nameOf(c)}. Yaygın, gerçek ve iyileşebilir.`)
+        : condOf(c)?.kind === 'chronic'
+          ? c.t(`It is ${nameOf(c)}. It will not go away, but it can be kept in check.`, `Teşhis: ${nameOf(c)}. Geçip gitmeyecek ama kontrol altında tutulabilir.`)
+          : c.t(`It is ${nameOf(c)}. It should pass, faster with the right care.`, `Teşhis: ${nameOf(c)}. Geçecek; doğru bakımla daha çabuk.`),
+    choices: treatmentChoices(),
+  },
+  {
+    id: 'hl.treat',
+    category: 'health',
+    scheduled: true,
+    inJail: true,
+    setup: (c) => {
+      c.vars.cond = worst(c.p)?.id ?? '';
+    },
+    title: (c) => c.t('Taking care of yourself.', 'Kendine bakma vakti.'),
+    text: treatText,
+    choices: treatmentChoices(),
+  },
+  {
+    id: 'hl.er',
+    category: 'health',
+    weight: () => 2000,
+    cooldown: 3,
+    maxPerLife: 99,
+    when: (c) => {
+      const h = peekHealth(c.p);
+      if (!h || c.p.stats.health >= 35 || (h.er !== undefined && c.s.year - h.er < 3)) return false;
+      return h.conds.some((x) => x.level >= 3 && condDef(x.id)?.kind !== 'mind');
+    },
+    inJail: true,
+    setup: (c) => {
+      const x = [...conds(c.p)].filter((k) => condDef(k.id)?.kind !== 'mind').sort((a, b) => b.level - a.level)[0];
+      c.vars.cond = x?.id ?? '';
+      healthOf(c.p).er = c.s.year;
+    },
+    title: (c) => c.t('A bad night.', 'Kötü bir gece.'),
+    text: (c) => c.t(`${cap(nameOf(c), 'en')} took a sharp turn in the night. You can barely stand.`, `${cap(nameOf(c))} gece birden kötüleşti. Ayakta zor duruyorsun.`),
+    choices: [
+      {
+        id: 'er',
+        label: (c) => c.t('Go to the emergency room', 'Acile git'),
+        resolve: (c) => {
+          // never blocked by money: the bill comes later, and it can push you into debt
+          c.h.money(-wage(c, publicCare(c) ? 60 : 3000));
+          c.h.stat('health', 12);
+          if (conds(c.p).some((k) => k.id === c.vars.cond)) shiftCond(c.p, String(c.vars.cond), -1, c.s.year);
+          return publicCare(c)
+            ? c.t('Four hours in a plastic chair, then quick, kind hands. You went home steadier.', 'Plastik bir sandalyede dört saat, sonra hızlı ve şefkatli eller. Eve daha sağlam döndün.')
+            : c.t('Quick, kind hands and, a month later, a bill with a comma in it.', 'Hızlı ve şefkatli eller; bir ay sonra da içinde virgül olan bir fatura.');
+        },
+        tone: 'good',
+      },
+      {
+        id: 'wait',
+        label: (c) => c.t('Wait for the morning', 'Sabahı bekle'),
+        resolve: (c) => {
+          if (c.rng.chance(0.5)) {
+            c.h.stat('health', 2);
+            return c.t('A long night. By morning it had eased, a little.', 'Uzun bir geceydi. Sabaha doğru biraz hafifledi.');
+          }
+          c.h.stat('health', -8);
+          return c.t('By morning it was worse. You should have gone.', 'Sabaha kötüleşmişti. Gitmeliydin.');
+        },
+        tone: 'bad',
+      },
+    ],
+  },
+  {
+    id: 'hl.diet',
+    category: 'health',
+    scheduled: true,
+    title: (c) => c.t('Time to change how you eat?', 'Beslenmeni değiştirme vakti mi?'),
+    text: (c) => {
+      const d = peekHealth(c.p)?.diet;
+      return d
+        ? c.t('You have been on a diet for a while. Keep going, switch, or stop?', 'Bir süredir diyettesin. Devam mı, değişiklik mi, bırakmak mı?')
+        : c.t('Everyone has a theory. Your fridge has a sad lettuce in it.', 'Herkesin bir teorisi var. Buzdolabında da üzgün bir marul.');
+    },
+    choices: [
+      dietChoice('med', ['Mediterranean: olive oil, greens, fish', 'Akdeniz usulü: zeytinyağı, sebze, balık'], ['Olive oil on everything. You feel lighter.', 'Her şeye zeytinyağı. Kendini daha hafif hissediyorsun.']),
+      dietChoice('lowsugar', ['Cut the sugar', 'Şekeri kes'], ['Three grumpy weeks, then you stopped missing it. Mostly.', 'Üç huysuz hafta, sonra özlemeyi bıraktın. Çoğunlukla.']),
+      dietChoice('veg', ['Go vegetarian', 'Vejetaryen ol'], ['Lentils, beans and a new respect for aubergines.', 'Mercimek, fasulye ve patlıcana yeni bir saygı.']),
+      dietChoice('crash', ['A crash diet', 'Şok diyet'], ['You lost weight, patience and two friendships.', 'Kilo verdin; sabrını ve iki arkadaşlığını da.']),
+      {
+        id: 'stop',
+        hidden: (c) => !peekHealth(c.p)?.diet,
+        label: (c) => c.t('Stop dieting', 'Diyeti bırak'),
+        resolve: (c) => {
+          healthOf(c.p).diet = undefined;
+          c.h.stat('happiness', 3);
+          return c.t('You ate a whole pastry standing up in the bakery.', 'Fırında ayakta koca bir poğaçayı yedin.');
+        },
+      },
+    ],
+  },
+];
+
+function dietChoice(id: string, label: [string, string], result: [string, string]): ChoiceDef {
+  return {
+    id,
+    hidden: (c) => peekHealth(c.p)?.diet === id,
+    label: (c) => c.t(...label),
+    resolve: (c) => {
+      const h = healthOf(c.p);
+      h.diet = id;
+      h.dietSince = c.s.year;
+      if (id === 'crash') {
+        c.h.stat('looks', 3);
+        c.h.stat('happiness', -3);
+      } else {
+        c.h.stat('health', 2);
+      }
+      return c.t(...result);
+    },
+  };
+}
+
+/** The diet's yearly effect: a sensible one keeps you well, a crash diet takes as much as it gives. No rng. */
+export function dietYear(c: Ctx): void {
+  const d = peekHealth(c.p)?.diet;
+  if (!d) return;
+  if (d === 'crash') {
+    c.h.stat('health', -2);
+    c.h.stat('happiness', -1);
+    c.h.stat('looks', 1);
+  } else c.h.stat('health', 1);
+}
+
+// ---------------------------------------------------------------- living with it: one moment per condition
+
+const LIVE: EventDef[] = CONDITIONS.map((d) =>
+  quickEvent({
+    id: `hl.live_${d.id}`,
+    category: 'health',
+    ages: [d.ages[0], 100],
+    cooldown: 5,
+    weight: 10,
+    when: (c) => hasCond(c.p, d.id),
+    title: d.live.title,
+    text: d.live.text,
+    options: d.live.options.map((o) => ({
+      id: o.id,
+      label: o.label,
+      stats: o.stats,
+      usd: o.usd,
+      tone: o.level === -1 ? 'good' : o.level === 1 ? 'bad' : undefined,
+      apply: o.level ? (c) => void shiftCond(c.p, d.id, d.kind === 'acute' && o.level === -1 ? -9 : o.level!, c.s.year) : undefined,
+      result: o.result,
+    })),
+  }),
+);
+
+// ---------------------------------------------------------------- around care
+
+const chronicOrMind = (c: Ctx) => hasKind(c.p, 'chronic') || hasKind(c.p, 'mind');
+const employed = (c: Ctx) => !!c.p.jobId && !c.p.retired;
+const manageWorst = (c: Ctx) => {
+  const x = conds(c.p).filter((k) => condDef(k.id)?.kind === 'chronic').sort((a, b) => b.level - a.level)[0];
+  if (x) x.managed = true;
+};
+const easeWorst = (c: Ctx) => {
+  const x = worst(c.p);
+  if (x) shiftCond(c.p, x.id, condDef(x.id)?.kind === 'acute' ? -9 : -1, c.s.year);
+};
+
+const CARE: QuickEvent[] = [
+  {
+    id: 'hl.second_opinion', category: 'health', ages: [18, 95], cooldown: 8, when: (c) => hasKind(c.p, 'chronic'),
+    title: ['A second opinion?', 'İkinci bir görüş?'],
+    text: ['A friend swears by a doctor across town who "actually listens".', 'Bir arkadaşın, şehrin öbür ucunda "gerçekten dinleyen" bir doktora yemin ediyor.'],
+    options: [
+      { id: 'go', label: ['Make the appointment', 'Randevu al'], usd: -200, stats: { happiness: 2 }, apply: manageWorst, result: ['They did actually listen, and changed one small thing that mattered.', 'Gerçekten dinledi ve önemli olan küçük bir şeyi değiştirdi.'] },
+      { id: 'stay', label: ['Stick with your doctor', 'Kendi doktorunla devam et'], result: ['Better the doctor you know.', 'Bildiğin doktor, bilmediğin doktordan iyidir.'] },
+    ],
+  },
+  {
+    id: 'hl.support_group', category: 'health', ages: [16, 95], once: true, when: chronicOrMind,
+    title: ['A support group meets on Thursdays.', 'Perşembe günleri bir destek grubu toplanıyor.'],
+    text: ['Folding chairs, weak coffee and people who get it.', 'Katlanır sandalyeler, açık bir kahve ve seni anlayan insanlar.'],
+    options: [
+      { id: 'join', label: ['Go along', 'Git'], stats: { happiness: 5 }, result: ['You laughed more than you expected, and once, nearly cried. You went back.', 'Beklediğinden çok güldün, bir keresinde de az kalsın ağlıyordun. Yine gittin.'] },
+      { id: 'skip', label: ['Not your thing', 'Sana göre değil'], result: ['You read their newsletter instead. It was oddly comforting.', 'Onun yerine bültenlerini okudun. Garip bir şekilde iyi geldi.'] },
+    ],
+  },
+  {
+    id: 'hl.pharmacy_mixup', category: 'health', ages: [16, 95], once: true, when: (c) => hasAny(c.p),
+    title: ['These pills look different.', 'Bu haplar farklı görünüyor.'],
+    text: ['Your usual tablets were white. These are a cheerful pink.', 'Her zamanki tabletlerin beyazdı. Bunlar neşeli bir pembe.'],
+    options: [
+      { id: 'check', label: ['Go back and ask', 'Geri dönüp sor'], stats: { smarts: 2 }, result: ['They had given you someone else\'s. The pharmacist turned the same pink.', 'Sana başkasının ilacını vermişler. Eczacı da aynı pembeye döndü.'] },
+      { id: 'take', label: ['Take them anyway', 'Yine de iç'], stats: { health: -4 }, result: ['A very strange afternoon. Always ask.', 'Çok tuhaf bir öğleden sonra. Her zaman sor.'] },
+    ],
+  },
+  {
+    id: 'hl.waiting_list', category: 'health', ages: [18, 95], cooldown: 8,
+    when: (c) => publicCare(c) && conds(c.p).some((k) => k.level >= 2 && condDef(k.id)?.kind !== 'mind'),
+    title: ['The waiting list is long.', 'Bekleme listesi çok uzun.'],
+    text: ['The public appointment is in five months. A private clinic can see you on Monday.', 'Devlet hastanesindeki randevu beş ay sonra. Özel bir klinik seni pazartesi görebilir.'],
+    options: [
+      { id: 'wait', label: ['Wait your turn', 'Sıranı bekle'], stats: { happiness: -2 }, result: ['Five months of patience. The care, when it came, was good.', 'Beş ay sabır. Sıra gelince bakım iyiydi.'] },
+      { id: 'private', label: ['Pay for Monday', 'Pazartesi için öde'], usd: -800, stats: { health: 3 }, apply: easeWorst, result: ['Monday it was. Your bank account flinched.', 'Pazartesi oldu. Banka hesabın irkildi.'] },
+    ],
+  },
+  {
+    id: 'hl.step_app', category: 'health', ages: [16, 80], once: true,
+    title: ['The step-count challenge.', 'Adım sayma yarışması.'],
+    text: ['Your group chat has started a step competition. The leaderboard is public.', 'Grup sohbetinde adım yarışması başladı. Sıralama herkese açık.'],
+    options: [
+      { id: 'walk', label: ['Walk everywhere', 'Her yere yürü'], stats: { health: 3, happiness: 2 }, result: ['You came second and found three new bakeries.', 'İkinci oldun ve üç yeni fırın keşfettin.'] },
+      { id: 'shake', label: ['Shake the phone in bed', 'Yatakta telefonu salla'], stats: { happiness: 3 }, result: ['You won with ninety thousand steps on a Tuesday. Nobody believes you.', 'Bir salı günü doksan bin adımla kazandın. Kimse inanmıyor.'] },
+      { id: 'mute', label: ['Mute the chat', 'Sohbeti sessize al'], result: ['Peace and quiet. No steps.', 'Huzur ve sükûn. Adım yok.'] },
+    ],
+  },
+  {
+    id: 'hl.sick_day', category: 'health', ages: [18, 70], cooldown: 6, when: (c) => employed(c) && hasAny(c.p),
+    title: ['Call in sick?', 'Rapor mu alsan?'],
+    text: ['You feel terrible. There is a meeting at ten that you are supposed to lead.', 'Berbat hissediyorsun. Saat onda yönetmen gereken bir toplantı var.'],
+    options: [
+      { id: 'stay', label: ['Stay in bed', 'Yatakta kal'], stats: { health: 3 }, result: ['The meeting happened without you. It was fine. It is always fine.', 'Toplantı sensiz yapıldı. Sorun olmadı. Hiç olmaz zaten.'] },
+      { id: 'go', label: ['Go in anyway', 'Yine de git'], stats: { health: -3, happiness: -1 }, result: ['You led the meeting and gave half the office your cold.', 'Toplantıyı yönettin ve ofisin yarısına soğuk algınlığını bulaştırdın.'] },
+    ],
+  },
+  {
+    id: 'hl.miracle_cure', category: 'health', ages: [12, 95], cooldown: 10, when: (c) => hasAny(c.p),
+    title: ['A relative has a miracle cure.', 'Bir akrabanın mucize bir tarifi var.'],
+    text: ['It involves onions, a sock and the full moon. They are very sure.', 'İçinde soğan, bir çorap ve dolunay var. Çok eminler.'],
+    options: [
+      { id: 'try', label: ['Try it, to be polite', 'Kibarlık olsun diye dene'], stats: { happiness: 2 }, result: ['Your room smelled of onions for a week. They were delighted.', 'Odan bir hafta soğan koktu. Onlar çok mutlu oldu.'] },
+      { id: 'thank', label: ['Thank them and do not', 'Teşekkür et ama yapma'], result: ['They will ask about it at every family dinner, forever.', 'Her aile yemeğinde bunu soracaklar, sonsuza dek.'] },
+    ],
+  },
+  {
+    id: 'hl.clean_bill', category: 'health', ages: [40, 95], cooldown: 10, when: (c) => !hasAny(c.p) && c.p.stats.health >= 60,
+    title: ['All clear.', 'Her şey yolunda.'],
+    text: ['Your blood tests came back without a single bold number.', 'Kan tahlillerin tek bir kalın harfli sayı olmadan geldi.'],
+    options: [
+      { id: 'celebrate', label: ['Celebrate with a walk', 'Bir yürüyüşle kutla'], stats: { happiness: 4, health: 1 }, result: ['A long walk, smug the whole way.', 'Uzun bir yürüyüş, yol boyunca kendinden memnun.'] },
+      { id: 'cake', label: ['Celebrate with cake', 'Pastayla kutla'], stats: { happiness: 5, health: -1 }, result: ['The irony was delicious.', 'İroni çok lezzetliydi.'] },
+    ],
+  },
+  {
+    id: 'hl.insurance_letter', category: 'money', ages: [22, 70], cooldown: 8, when: (c) => c.p.countryId === 'us' && hasAny(c.p),
+    title: ['Your health insurance went up.', 'Sağlık sigortana zam geldi.'],
+    text: ['A letter, three pages, one number that matters.', 'Üç sayfalık bir mektup ve önemli olan tek bir sayı.'],
+    options: [
+      { id: 'pay', label: ['Pay it', 'Öde'], usd: -600, result: ['Paid. You looked at the number for a long time.', 'Ödendi. O sayıya uzun uzun baktın.'] },
+      { id: 'shop', label: ['Shop around', 'Başka teklif ara'], usd: -300, stats: { smarts: 2, happiness: -1 }, result: ['Four hours on hold, and a slightly better plan.', 'Hatta dört saat bekleme ve biraz daha iyi bir plan.'] },
+      { id: 'drop', label: ['Drop to a cheaper plan', 'Daha ucuz plana geç'], stats: { happiness: -2 }, result: ['Cheaper, with a lot of small print you hope you never need.', 'Daha ucuz; asla ihtiyaç duymamayı umduğun bir sürü dipnotla.'] },
+    ],
+  },
+  {
+    id: 'hl.flare_up', category: 'health', ages: [18, 95], cooldown: 8, light: true, when: (c) => hasKind(c.p, 'chronic'),
+    title: ['A flare-up, today of all days.', 'Bir alevlenme; hem de bugün.'],
+    text: ['It is your best friend\'s wedding, and your body has chosen violence.', 'En yakın arkadaşının düğünü ve bedenin savaş ilan etti.'],
+    options: [
+      { id: 'go', label: ['Go, carefully', 'Dikkatlice git'], stats: { happiness: 4, health: -2 }, result: ['You sat out the dancing and gave the best speech of the night.', 'Dansları oturarak geçirdin ve gecenin en iyi konuşmasını yaptın.'] },
+      { id: 'stay', label: ['Stay home and watch the live stream', 'Evde kalıp canlı yayını izle'], stats: { happiness: -3, health: 2 }, result: ['They waved at the camera for you. It helped a little.', 'Kameraya senin için el salladılar. Biraz iyi geldi.'] },
+    ],
+  },
+  {
+    id: 'hl.recovered', category: 'health', ages: [6, 100], cooldown: 6,
+    when: (c) => {
+      const h = peekHealth(c.p);
+      return !!h?.overYear && c.s.year - h.overYear <= 2 && c.s.year - h.overYear >= 0 && (h.over?.length ?? 0) > 0;
+    },
+    title: ['Feeling like yourself again.', 'Yeniden kendin gibisin.'],
+    text: ['It has been a while since you last thought about being ill.', 'Hasta olmayı düşünmeyeli epey oldu.'],
+    options: [
+      { id: 'thank', label: ['Thank the people who helped', 'Yardım edenlere teşekkür et'], stats: { happiness: 4 }, result: ['A box of chocolates for the nurses, a long dinner for the family.', 'Hemşirelere bir kutu çikolata, ailene uzun bir akşam yemeği.'] },
+      { id: 'plan', label: ['Plan something you put off', 'Ertelediğin bir şeyi planla'], stats: { happiness: 5 }, result: ['You booked it before you could talk yourself out of it.', 'Kendini vazgeçirmeye fırsat bulmadan rezervasyonu yaptın.'] },
+    ],
+  },
+  {
+    id: 'hl.diet_temptation', category: 'health', ages: [14, 95], cooldown: 4, when: (c) => !!peekHealth(c.p)?.diet,
+    title: ['There is cake in the kitchen.', 'Mutfakta pasta var.'],
+    text: ['Someone\'s birthday. Someone you barely know. It is a very good cake.', 'Birinin doğum günü. Neredeyse tanımadığın biri. Çok güzel bir pasta.'],
+    options: [
+      { id: 'resist', label: ['Resist', 'Direnç göster'], stats: { health: 1, happiness: -1 }, result: ['You ate an apple at the cake. Iconic.', 'Pastaya bakarak elma yedin. Efsane.'] },
+      { id: 'slice', label: ['One slice', 'Bir dilim'], stats: { happiness: 3 }, result: ['One slice. Fine. Two. Nobody saw.', 'Bir dilim. Tamam, iki. Kimse görmedi.'] },
+      { id: 'quit', label: ['Give up the diet', 'Diyeti bırak'], stats: { happiness: 4 }, apply: (c) => void (healthOf(c.p).diet = undefined), result: ['You took the last slice home. Freedom.', 'Son dilimi eve götürdün. Özgürlük.'] },
+    ],
+  },
+  {
+    id: 'hl.blood_drive', category: 'health', ages: [18, 65], cooldown: 8, when: (c) => !conds(c.p).some((k) => k.level >= 2),
+    title: ['A blood drive on your street.', 'Sokağında kan bağışı kampanyası.'],
+    text: ['A bus with a red cross is parked outside. They have biscuits.', 'Kapının önüne kızılaylı bir otobüs park etmiş. Bisküvileri var.'],
+    options: [
+      { id: 'give', label: ['Donate', 'Bağış yap'], stats: { happiness: 4, health: -1 }, result: ['Half a litre lighter and very proud. The biscuits were excellent.', 'Yarım litre hafifledin ve çok gururlusun. Bisküviler harikaydı.'] },
+      { id: 'skip', label: ['Not today', 'Bugün değil'], result: ['You walked past, feeling slightly watched by the biscuits.', 'Yanından geçtin; bisküviler seni izliyormuş gibi geldi.'] },
+    ],
+  },
+];
+
+// A living-with moment only opens while you have that condition, so it can carry real weight in a pool of thousands.
+// The engine counts every non-base event double (so free events do not drown the paid packs); this pack is free, so
+// its weights are written at half.
+export const healthEvents: EventDef[] = [...core, ...fixedWeight(LIVE, 40), ...fixedWeight(CARE.map(quickEvent), 8)];
+
+/** Capitalises the first letter; Turkish i takes a dot (İ) only in Turkish text. */
+const cap = (s: string, lang: 'en' | 'tr' = 'tr') => (s ? (lang === 'tr' && s[0] === 'i' ? 'İ' : s[0].toUpperCase()) + s.slice(1) : s);
