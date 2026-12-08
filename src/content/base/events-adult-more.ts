@@ -9,6 +9,7 @@ import { moneyEvents } from './adult-money';
 import { lifeActivities, lifeEvents, tripEvents } from './adult-life';
 import { elderMoreEvents } from './adult-elder';
 import { heirloomEffectsOnYear, heirloomFindActivities, heirloomFindEvents } from './heirloom-finds';
+import { sideEvents, sideActivities, sideOnYear } from './side-business';
 
 export const adultMoreEvents: EventDef[] = quietInMourning([
   ...loveEvents,
@@ -19,10 +20,12 @@ export const adultMoreEvents: EventDef[] = quietInMourning([
   ...tripEvents,
   ...elderMoreEvents,
   ...heirloomFindEvents,
+  ...sideEvents,
 ]);
-export const adultMoreActivities: ActivityDef[] = [...healthActivities, ...lifeActivities, ...heirloomFindActivities];
+export const adultMoreActivities: ActivityDef[] = [...healthActivities, ...lifeActivities, ...heirloomFindActivities, ...sideActivities];
 export function adultMoreOnYear(c: Ctx): void {
   heirloomEffectsOnYear(c);
+  sideOnYear(c);
   healthOnYear(c);
   // a pension plan started in midlife pays a little extra once retired
   if (c.h.has('ad_pension') && c.p.retired && !inPrison(c)) c.h.money(wage(c, 900));

@@ -95,7 +95,7 @@ const STOP_NAMES = new Set(['Can', 'Deniz', 'Umut', 'Bahar', 'Su', 'Ay', 'Gül',
 
 const EN_CITIES_LOC = /\b(in|to|from|at) ([A-Z][\p{L}]+(?: [A-Z][\p{L}]+)?)/gu;
 const TRAVEL_WORD = /(landed|flight|airport|hotel|holiday|vacation|trip|abroad|plane|suitcase|luggage|sightseeing|tourist|uçak|havaliman|otel|tatil|gezi|yurt dışı|yurtdışı|bavul|valiz|seyahat|turist)/iu;
-const TRIP_SRC = /trip|travel|vacation|holiday|honeymoon|abroad|emigrat|tatil|cruise|journey|exchange|erasmus|interrail|backpack|gap_year|tour|balay|move_|gurbet|visit_roots|roots/i;
+const TRIP_SRC = /trip|travel|vacation|holiday|honeymoon|abroad|emigrat|tatil|cruise|journey|exchange|erasmus|interrail|backpack|gap_year|tour|balay|move_|gurbet|visit_roots|roots|language_mishap/i;
 const EXTRA_CITIES = ['Lisbon', 'Lizbon', 'Roma', 'Marrakesh', 'Marakeş', 'Prague', 'Prag', 'Buenos Aires', 'Bangkok', 'Bali', 'Venedik', 'Floransa', 'Viyana', 'Vienna', 'Atina', 'Athens', 'Dubai', 'New York', 'Paris', 'Tokyo', 'Kyoto', 'Londra', 'Barselona', 'Torino', 'Münih', 'Köln', 'Napoli', 'Milano', 'Amsterdam', 'Berlin'];
 
 const PRISON_INSIDE = /\b(your cell|cellmate|cell mate|prison yard|the warden|fellow inmates?|behind bars)\b|(?<!\p{L})(koğuş arkadaş\p{L}*|gardiyan\p{L}*|hücre arkadaş\p{L}*|mahkûm arkadaş\p{L}*|parmaklıklar ardında|cezaevinde|hapisteyken)/iu;
@@ -299,7 +299,9 @@ function checkText(text: string, x: CheckCtx): void {
     for (const k of COUNTRIES) if (!home.has(k.id)) out.push(...k.cities);
     for (const c of EXTRA_CITIES) if (!out.includes(c)) out.push(c);
     const homeCities = new Set(COUNTRIES.filter((k) => home.has(k.id)).flatMap((k) => k.cities));
-    return out.filter((c) => !homeCities.has(c));
+    // a city that is also someone's first name (Florence, Adelaide) is that person, not a trip
+    const names = new Set(Object.values(s.people).map((q) => q.firstName));
+    return out.filter((c) => !homeCities.has(c) && !names.has(c));
   })();
   if (TRIP_SRC.test(src) || /\b(you visited|visit(ed)? .* in)\b|ziyaret ettin|ziyarete gittin/iu.test(text)) mem.tripSeen = true;
   else if (!mem.tripSeen && p.countryId === mem.birthCountry && !(s.dynasty.roots && s.dynasty.roots.countryId !== p.countryId)) {
