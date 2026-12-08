@@ -4,6 +4,7 @@ import { acc, cap, dat, eligibleJobs, gen, kinWord, nm, olderThanPlayer, single,
 import { atParents, he, him, his, inTr, settled } from './events-flavour';
 import { homeTitle } from './activities-home';
 import { houseState } from '../../engine/home';
+import { schoolLifeRandom } from './school-life';
 
 // Teen and young-adult years (13–24): braces, curfews, first jobs, first flats, first heartbreaks.
 // University life lives in the Campus pack and YKS / askerlik in the Türkiye pack, so they are not here.
@@ -2237,3 +2238,6 @@ function interview(c: Ctx, base: number): string {
 }
 
 quietInMourning(teenEvents);
+
+// school life (popularity, crowds, teams): random events that can come back
+teenEvents.push(...schoolLifeRandom);

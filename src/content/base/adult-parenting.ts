@@ -182,7 +182,7 @@ export const parentingEvents: EventDef[] = [
     choices: [
       ch('listen', 'Listen to the whole story first', 'Önce bütün hikâyeyi dinle', (c) => {
         c.h.closeness(kidId(c), 6);
-        return c.t(`It turned out ${kid(c)} stepped in to protect a smaller kid. You backed ${herHim(c)} with the head teacher and bought ice cream on the way home.`, `Meğer ${kid(c)} daha küçük bir çocuğu korumak için araya girmiş. Müdürün yanında arkasında durdun ve dönüşte dondurma aldın.`);
+        return c.t(`It turned out ${kid(c)} stepped in to protect a smaller kid. You backed ${herHim(c)} with the head teacher and bought ice cream on the way home.`, `Meğer ${kid(c)} daha küçük bir çocuğu korumak için araya girmiş. Okul müdürünün karşısında arkasında durdun ve dönüşte dondurma aldın.`);
       }, { tone: 'good' }),
       ch('punish', 'Ground them for a month', 'Bir ay ceza ver', (c) => {
         c.h.closeness(kidId(c), -6);
