@@ -856,7 +856,7 @@ export const moreEvents: EventDef[] = [
     id: 'boss.cofounder_clash',
     category: 'business',
     minAge: 18,
-    weight: 90, // 24, then 60; round 12 (Body & Mind joined the pool): 90
+    weight: 140, // 24, then 60; round 12 (Body & Mind joined the pool): 90; content batches 3–11: 140
     cooldown: 5,
     when: (c) => !!co(c) && alive(c, co(c)!.cofounderId),
     setup: (c) => {
