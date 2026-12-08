@@ -39,6 +39,7 @@ import { growingEvents } from './events-growing';
 import { jobEvents } from './events-jobs';
 import { lifeEvents } from './events-life';
 import { lifestageEvents } from './events-lifestage';
+import { loveNightActivities, loveNightEvents } from './love-nightlife';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -125,8 +126,9 @@ export const basePack: ContentPack = {
     ...jobEvents,
     ...fixedWeight(lifeEvents, 20),
     ...fixedWeight(lifestageEvents, 20),
+    ...loveNightEvents,
   ],
-  activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities],
+  activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
   onYear: (c) => {
     careerOnYear(c);
     homeOnYear(c);
