@@ -16,6 +16,7 @@ import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
+import { carryFamilyStory } from './dynasty';
 import { ensureGrandkids, type Grandkid } from '../content/base/events-elder';
 import { say, sayWith, type Pair } from '../content/base/lines';
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
@@ -1784,6 +1785,9 @@ export function continueAsChild(s: GameState, heirId: string): void {
     rel.sinceYear = Math.max(child.birthYear + 18, wedding);
     for (const r of np.relations) if (r.kind === 'child' && s.people[r.personId] && !s.people[r.personId].coParentId) s.people[r.personId].coParentId = spouse.id;
   }
+  // the family's story goes with the family: events an ancestor lived through do not start over, and what the family
+  // owns and has settled (the seat, the feud, the flat, the plot) stays flagged. The pack hooks below add their own.
+  carryFamilyStory(prev, np, eventsFor(s.enabledPacks), age, s.year);
   for (const pack of enabledPacks(s.enabledPacks)) {
     const line = pack.onInherit?.(prev, np, s);
     if (line) c2.h.log(line, 'big');

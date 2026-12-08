@@ -131,6 +131,18 @@ export const RIBBON_ART: Record<string, Entry> = {
   crime_ghost: r('shade', <><path d="M-7 9.4V-1a7 7 0 0 1 14 0v10.4L3.5 7 0 9.4 -3.5 7z" /><circle cx="-2.6" cy="-2" r="1.2" {...solid} /><circle cx="2.6" cy="-2" r="1.2" {...solid} /></>),
   crime_second_chance: r('shade', <><path d="M8.4 2.2A8.4 8.4 0 1 1 6-5.2" /><path d="M7.4-9.4v4.8h-4.8" /></>),
   crime_lifer: r('shade', <><rect x="-8.6" y="-8.6" width="17.2" height="17.2" rx="3.4" /><path d="M-4.2-8.6v17.2M0-8.6v17.2M4.2-8.6v17.2" /></>),
+  // ---------------------------------------------------------------- expansion packs (Lineage, Property, Care, Homestead, Abroad, Eras)
+  house_founder: r('family', <><path d="M-8 1L0-7 8 1" /><path d="M-6-1v8h12v-8" /><path d="M-1.6 7v-4h3.2v4" /><path d="M5-4.6v-3.4" /></>),
+  letter_writer: r('family', <><rect x="-8" y="-5.4" width="16" height="11" rx="1.4" /><path d="M-8-4.4l8 5.6 8-5.6" /></>),
+  came_home: r('family', <><path d="M-2 1l5-5 5 5" /><path d="M-0.4-0.6v6h6.8v-6" /><path d="M-9.4 2.4h5.6" /><path d="M-6.6-0.4l2.8 2.8-2.8 2.8" /></>),
+  landlord: r('wealth', <><circle cx="-4.2" cy="-1" r="4" /><path d="M-0.4-1h9.4" /><path d="M5.6-1v3.6M8.4-1v2.6" /></>),
+  patient_investor: r('wealth', <><path d="M-8 7.4h16" /><path d="M-6 7.4v-3" /><path d="M-2 7.4v-6" /><path d="M2 7.4v-9" /><path d="M6 7.4v-12.6" /></>),
+  carer: r('life', <><path d={heartPath(0, -2.4, 5.4)} {...solid} /><path d="M-9 3.4c3 0 4.4 3.4 9 3.4s6-3.4 9-3.4" /></>),
+  long_haul: r('life', <><path d="M-4 8.6L-1.4-8.6M4 8.6L1.4-8.6" /><path d="M0 6v-2M0 1v-2M0-4v-1.6" /></>),
+  green_thumb: r('life', <><path d="M0 8.6V-1" /><path d="M0 2C-5 2-7-2-7-6c4 0 7 2 7 6" /><path d="M0-1c0-4 3-7 7-7 0 4-3 7-7 7" /></>),
+  orchard_keeper: r('life', <><circle cx="0" cy="2" r="6.4" /><path d="M0-4.4v-3.6" /><path d="M0-6.4c2-2.4 4.6-2.4 6-1.4-1.6 2-4 2.6-6 1.4" /></>),
+  two_flags: r('life', <><path d="M-6 8.6V-8M4 8.6V-8" /><path d="M-6-8h7l-2 3 2 3h-7" /><path d="M4-8h5l-1.6 2.6 1.6 2.6h-5" /></>),
+  era_witness: r('life', <><path d="M-6-8.4h12M-6 8.4h12" /><path d="M-4.6-8.4c0 6 9.2 6 9.2 0M-4.6 8.4c0-6 9.2-6 9.2 0" /><path d="M-2.4 6.4h4.8" {...solid} /></>),
 };
 
 const NEUTRAL: [string, string] = ['#5A5198', '#3A3270'];
