@@ -4,6 +4,8 @@ import { aOrAn, cap, gen, wage } from '../base/util';
 import { fameLevel, fameState, fameTitle, gainFans, isPath, loseFans, pathOrLast, payingFans, peekFame, songTitle, type FamePath } from './state';
 import { compact, fameOf, free, hasPath } from './util';
 import { moreFameEvents } from './events-more';
+import { lateFameEvents } from './events-late';
+import { fixedWeight } from '../base/quick-event';
 import { moreFameActivities } from './activities-more';
 import { say, sayWith, type Pair } from '../base/lines';
 import { bandNameEvent } from '../base/street-fame';
@@ -892,7 +894,7 @@ export const famePack: ContentPack = {
   description: 'Record deals, albums, tours, acting, awards and scandals. Picks up your free following and takes it all the way.',
   rating: 'all',
   entitlement: FAME_ENTITLEMENT,
-  events: [...events, ...moreFameEvents, ...fameLaterEvents, ...fameExtraEvents],
+  events: [...events, ...moreFameEvents, ...fameLaterEvents, ...fameExtraEvents, ...fixedWeight(lateFameEvents, 15)],
   activities: [...activities, ...moreFameActivities, ...fameLaterActivities],
   onYear,
   schedule: fameSchedule,

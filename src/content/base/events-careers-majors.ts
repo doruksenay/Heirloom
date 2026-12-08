@@ -60,7 +60,7 @@ export const majorEvents: EventDef[] = [
     minAge: 16,
     once: true,
     // nearly certain in the first year at university: the major decides which jobs open later
-    weight: 100000,
+    weight: 1_000_000,
     when: needsMajor,
     title: (c) => c.t('Time to pick your field of study.', 'Bölümünü seçme vakti.'),
     text: (c) =>

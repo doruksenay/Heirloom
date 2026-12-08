@@ -101,7 +101,7 @@ const EXTRA_CITIES = ['Lisbon', 'Lizbon', 'Roma', 'Marrakesh', 'Marakeş', 'Prag
 const PRISON_INSIDE = /\b(your cell|cellmate|cell mate|prison yard|the warden|fellow inmates?|behind bars)\b|(?<!\p{L})(koğuş arkadaş\p{L}*|gardiyan\p{L}*|hücre arkadaş\p{L}*|mahkûm arkadaş\p{L}*|parmaklıklar ardında|cezaevinde|hapisteyken)/iu;
 const PRISON_SRC = /crime|jail|prison|court|law|police|trial|arrest|street|release|probation|parole|sentence|bail/i;
 
-const TR_FLAVOR = /(?<!\p{L})(bayram\p{L}*|halay\p{L}*|kahvehane\p{L}*|okey(?!\p{L})|okey\p{L}{0,4}|çeyrek altın\p{L}*|termos çay\p{L}*|kına gece\p{L}*|sünnet\p{L}*)/iu;
+const TR_FLAVOR = /(?<!\p{L})(?<!Cadılar )(bayram\p{L}*|halay\p{L}*|kahvehane\p{L}*|okey(?!\p{L})|okey\p{L}{0,4}|çeyrek altın\p{L}*|termos çay\p{L}*|kına gece\p{L}*|sünnet\p{L}*)/iu;
 const CAY = /(?<!\p{L})çay(?:\p{L}{0,4})(?!\p{L})/iu;
 const US_SCHOOL_EN = /\b(yearbook|prom|homecoming|sophomore|freshman year|junior year|senior year|valedictorian)\b|\bSATs?\b/;
 const US_SCHOOL_TR = /(?<!\p{L})(dolabın\p{L}*|dolabına|dolabında|dolabını|okul dolab\p{L}*|yıllığ\p{L}*|okul yıllığ\p{L}*|amigo\p{L}*)/iu;

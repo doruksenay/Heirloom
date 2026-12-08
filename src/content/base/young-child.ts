@@ -751,7 +751,7 @@ export const youngChildEvents: EventDef[] = [
     when: hasParent,
     setup: (c) => pickParent(c),
     title: (c) => c.t(`${Kw(c, 'par')} takes you fishing at dawn.`, `${Kw(c, 'par')} seni şafakta balığa götürüyor.`),
-    text: tt('Two rods, a flask of tea, and a lot of silence.', 'İki olta, bir termos çay ve bolca sessizlik.'),
+    text: tt('Two rods, a flask of tea, and a lot of silence.', 'İki olta, bir termos ve bolca sessizlik.'),
     choices: [
       opt('wait', ['Wait patiently', 'Sabırla bekle'], (c) => {
         near(c, 'par', 5);
