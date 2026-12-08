@@ -1,4 +1,5 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
+import type { GameState, Player } from '../../engine/types';
 import { MAJOR_IDS, MAJOR_INFO, setMajor, type MajorId } from '../../engine/careers';
 import { houseState } from '../../engine/home';
 import { PART_TIME_JOBS, atAcademy, wage } from '../base/util';
@@ -85,6 +86,15 @@ const tapuDue = (c: Ctx) => {
   const moved = c.p.ext?.house ? houseState(c.p).movedYear : undefined;
   return !fired(c, 'tr.tapu') && c.p.home.owned && c.p.achievements.includes('homeowner') && moved !== undefined && c.s.year - moved >= 1 && c.s.year - moved <= 2;
 };
+
+/**
+ * ContentPack.onInherit: a son whose call-up the old player saw off, or any man who takes over at 30 or older, has done
+ * his askerlik; before, the heir got a second call-up at 35 (playtest round 2, #19). No RNG.
+ */
+export function trOnInherit(prev: Player, next: Player, s: GameState): void {
+  if (next.gender !== 'male' || peekTr(next)?.asker) return;
+  if (prev.flags[`tr_son_asker:${next.id}`] !== undefined || s.year - next.birthYear >= 30) trState(next).asker = 'er';
+}
 
 /** ContentPack.schedule for the Türkiye pack: one milestone a year, in this order. */
 export function trSchedule(c: Ctx, current: string | null): string | null {

@@ -102,6 +102,9 @@ export function NewLife({ app }: { app: AppApi }) {
         <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>
           {T('Ten generations, starting with nothing. Every life scores points.')}
         </p>
+        <p class="muted" style={{ margin: 0, lineHeight: 1.5, fontSize: 'calc(13px * var(--fs, 1))' }}>
+          {T('Points: 10 a year lived, 1 for each $1,000 left (up to 2,000), 80 a child, 40 a grandchild, 150 a life goal, 50 an heirloom, and 300 for ending worth over $250K. The founder gets no help from home after 18. Only a full run of ten lives sets a best.')}
+        </p>
         {!!app.profile.challenge?.best && <div class="muted num">{T('Best: {n} points', { n: fmtInt(app.profile.challenge.best) })}</div>}
         <button type="button" class="btn" onClick={() => quickStart(true)}>
           {T('Start the challenge')}

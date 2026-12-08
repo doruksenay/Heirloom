@@ -18,6 +18,7 @@ import { Tip, tipSeen } from '../Tip';
 import { DailyStrip, dateLabel } from './Daily';
 import { resultFor, todayKey } from '../../engine/daily';
 import { CHALLENGE_GENERATIONS, challengeGen, challengeTotal } from '../../engine/challenge';
+import { challengeLiveScore } from '../../engine/game';
 import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { SceneArt } from '../scenes/SceneArt';
@@ -98,7 +99,7 @@ export function Life({ app }: { app: AppApi }) {
           <div class="row eyebrow" style={{ gap: '8px' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
             {s.challenge && !s.challenge.done
-              ? T('{name} family · Gen {n}/{max} · {score} pts', { name: capsName(s.dynasty.familyName, app.lang), n: challengeGen(s), max: CHALLENGE_GENERATIONS, score: fmtInt(challengeTotal(s.challenge)) })
+              ? T('{name} family · Gen {n}/{max} · ~{score} pts', { name: capsName(s.dynasty.familyName, app.lang), n: challengeGen(s), max: CHALLENGE_GENERATIONS, score: fmtInt(challengeTotal(s.challenge) + challengeLiveScore(s)) })
               : T('{name} family · Gen {n}', { name: capsName(s.dynasty.familyName, app.lang), n: s.dynasty.generation })}
           </div>
         )}
@@ -251,10 +252,12 @@ function LifeTip({ app, age }: { app: AppApi; age: number }) {
   if (s.pending || s.dead) return null;
   const seen = (id: string) => tipSeen(app, id);
   const last = s.dynasty.lives[s.dynasty.lives.length - 1];
-  if (s.dynasty.generation >= 2 && !seen('gen2') && last?.handedOver) {
+  // only while they are alive: the tip used to wait unseen and then tell a 60-year-old that a mother buried five
+  // years ago was "still around" (playtest round 2, #19)
+  if (s.dynasty.generation >= 2 && !seen('gen2') && last?.handedOver && !last.diedYear && s.people[last.personId]?.deathYear === undefined) {
     return (
       <Tip app={app} id="gen2" icon="family" action={{ label: T('See the family album'), run: () => app.go('family') }}>
-        {T('Generation {n}. {name} handed the family over to you and is still around: find them on the Family tab.', { n: s.dynasty.generation, name: last.name.split(' ')[0] })}
+        {T('Generation {n}. {name} handed the family over to you and is still around: find them in the Album.', { n: s.dynasty.generation, name: last.name.split(' ')[0] })}
       </Tip>
     );
   }

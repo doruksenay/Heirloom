@@ -113,6 +113,8 @@ export const TR: Record<string, string> = {
   Money: 'Para',
   Pets: 'Evcil Hayvanlar',
   Conditions: 'Rahatsızlıklar',
+  'Own business': 'Kendi işin',
+  Things: 'Eşyalar',
   'After dark': 'Gece hayatı',
 
   // ad overlay
@@ -234,10 +236,15 @@ export const TR: Record<string, string> = {
   'Handed over at {n}': '{n} yaşında bayrağı devretti',
   'Passing the torch': 'Bayrak devri',
   'Born {year}': 'Doğum: {year}',
+  Grandchildren: 'Torunlar',
+  "{parent}'s child · {n}": 'Ebeveyni: {parent} · {n}',
+  'No children': 'Çocuğu yok',
+  'The family may end with them': 'Aile onunla bitebilir',
+  'Born {year} · lives in {city}': 'Doğum: {year} · yaşadığı yer: {city}',
   'Handed on': 'Devrettiği',
   'Handed on {item}': 'Devrettiği: {item}',
-  'Generation {n}. {name} handed the family over to you and is still around: find them on the Family tab.':
-    '{n}. kuşak. {name} bayrağı sana devretti ve hâlâ hayatta: onu Aile sekmesinde bulabilirsin.',
+  'Generation {n}. {name} handed the family over to you and is still around: find them in the Album.':
+    '{n}. kuşak. {name} bayrağı sana devretti ve hâlâ hayatta: onu Albüm sekmesinde bulabilirsin.',
   'Parting words': 'Veda sözleri',
   '{name} (born {from}) passed the torch at {age} in {city}.': '{name} ({from} doğumlu), {city} şehrinde {age} yaşında bayrağı devretti.',
   'Continue as your grandchild {name}, {n}': 'Torunun {name} olarak devam et ({n})',

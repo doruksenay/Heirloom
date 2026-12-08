@@ -66,19 +66,33 @@ export function Summary({ app }: { app: AppApi }) {
   const runLife = run?.lives.find((l) => l.name === r.name && l.gen === run.lives.length);
   const runOver = !!run && (run.done || kids.length === 0);
   const runTotal = challengeTotal(run);
-  const [newBest] = useState(() => runOver && runTotal > (app.profile.challenge?.best ?? 0));
+  // only a run of all ten lives can set a best (playtest round 2, #12: a childless first life was a "New best!")
+  const [newBest] = useState(() => !!run?.done && runTotal > (app.profile.challenge?.best ?? 0));
   if (run && runLife)
     rows.push([
       T('Challenge'),
       runOver
-        ? `${run.done ? T('Challenge complete: {total} points', { total: fmtInt(runTotal) }) : T('The line ended early: {total} points', { total: fmtInt(runTotal) })}${newBest ? ` · ${T('New best!')}` : ''}`
+        ? `${run.done ? T('Challenge complete: {total} points', { total: fmtInt(runTotal) }) : T('The line ended early: {total} points (only a full run sets a best)', { total: fmtInt(runTotal) })}${newBest ? ` · ${T('New best!')}` : ''}`
         : T('+{score} points · total {total} · generation {g}/{max}', { score: fmtInt(runLife.score), total: fmtInt(runTotal), g: run.lives.length, max: CHALLENGE_GENERATIONS }),
       runOver,
     ]);
+  if (run && runLife?.parts) {
+    const x = runLife.parts;
+    const bits = [
+      T('years {n}', { n: fmtInt(x.years) }),
+      x.money ? T('money {n}', { n: fmtInt(x.money) }) : '',
+      x.children ? T('children {n}', { n: fmtInt(x.children) }) : '',
+      x.grandchildren ? T('grandchildren {n}', { n: fmtInt(x.grandchildren) }) : '',
+      x.goals ? T('goals {n}', { n: fmtInt(x.goals) }) : '',
+      x.heirlooms ? T('heirlooms {n}', { n: fmtInt(x.heirlooms) }) : '',
+      x.climb ? T('climbed out {n}', { n: fmtInt(x.climb) }) : '',
+    ].filter(Boolean);
+    rows.push([T('Points'), bits.join(' · ')]);
+  }
   useEffect(() => {
     if (runOver && runLife && run && !run.recorded) {
       run.recorded = true;
-      app.updateProfile((p) => recordChallenge(p, runTotal));
+      app.updateProfile((p) => recordChallenge(p, runTotal, !!run.done));
     }
   }, [r.personId]);
   if (r.heirloomNote) rows.push([T(handed ? 'Handed on' : 'Left behind'), r.heirloomNote, true]);
@@ -122,7 +136,7 @@ export function Summary({ app }: { app: AppApi }) {
         <div>
           <h1 class="title-xl">{r.name}</h1>
           <div class="muted num" style={{ marginTop: '4px' }}>
-            {handed ? T('Born {year}', { year: r.birthYear }) : `${r.birthYear} – ${r.deathYear}`} · {cityName(r.city, app.lang)}
+            {handed ? T('Born {year} · lives in {city}', { year: r.birthYear, city: cityName(r.city, app.lang) }) : `${r.birthYear} – ${r.deathYear} · ${cityName(r.city, app.lang)}`}
           </div>
         </div>
         <div style={{ fontFamily: 'var(--font-display)', fontSize: 'calc(56px * var(--fs, 1))', fontWeight: 800, lineHeight: 1, color: 'var(--accent)' }}>{r.age}</div>

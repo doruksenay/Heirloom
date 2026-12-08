@@ -1,3 +1,4 @@
+import { estateNetWorth, estateOnInherit, estateTiles } from './estate';
 import type { ContentPack, EventDef } from '../types';
 import { youngEvents } from './events-young';
 import { adultEvents } from './events-adult';
@@ -138,9 +139,12 @@ export const basePack: ContentPack = {
     abroadOnYear(c);
     kidMilestonesOnYear(c);
   },
-  onInherit: (prev, next, s) => homeOnInherit(prev, next, s),
-  lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s)],
-  netWorth: (s) => streetNetWorth(s),
+  onInherit: (prev, next, s) => {
+    const lines = [homeOnInherit(prev, next, s), estateOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
+    return lines.length ? lines.join(' ') : undefined;
+  },
+  lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
+  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s),
 };
 
 markCostly(basePack.events, COSTLY);

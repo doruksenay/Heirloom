@@ -440,6 +440,8 @@ const trSon: EventDef = {
   when: (c) => trAsker(c) && sonCandidates(c).length > 0 && calm(c),
   setup: (c) => {
     c.vars.kid = c.rng.pick(sonCandidates(c)).person.id;
+    // remembered for the hand-over: a son who was seen off does not get a second call-up as the heir (playtest round 2, #19)
+    c.p.flags[`tr_son_asker:${c.vars.kid}`] = c.s.year;
   },
   title: (c) => c.t('Your son\'s call-up', 'Oğlunun askerlik celbi'),
   text: (c) =>
