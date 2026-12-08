@@ -1183,7 +1183,8 @@ export const europeEvents: EventDef[] = [
     cooldown: 8,
     maxPerLife: 3,
     weight: 110,
-    when: inNL,
+    // an office drink: only with a job to go to
+    when: (c) => inNL(c) && !!c.p.jobId && !c.p.retired,
     title: (c) => c.t('Friday borrel', 'Cuma borrel\'i'),
     text: (c) =>
       c.t(
