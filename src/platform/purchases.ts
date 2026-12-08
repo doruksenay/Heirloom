@@ -29,7 +29,18 @@ export interface Product {
   grants?: string[];
 }
 
-export const PACK_IDS = ['pack.crime_world', 'pack.fame', 'pack.boss', 'pack.campus'] as const;
+export const PACK_IDS = [
+  'pack.crime_world',
+  'pack.fame',
+  'pack.boss',
+  'pack.campus',
+  'pack.lineage',
+  'pack.property',
+  'pack.care',
+  'pack.homestead',
+  'pack.abroad',
+  'pack.eras',
+] as const;
 export const BUNDLE_ID = 'bundle.all';
 export const PLUS_ID = 'premium.no_ads';
 
@@ -39,12 +50,12 @@ export const PRODUCTS: Product[] = [
     kind: 'bundle',
     title: 'All packs',
     titleTr: 'Tüm paketler',
-    description: 'Crime World, Fame, Boss and Campus in one purchase, for a little more than the price of two.',
-    descriptionTr: 'Suç Dünyası, Şöhret, Patron ve Kampüs tek seferde; ikisinin fiyatına çok yakın.',
+    description: 'Every expansion in one purchase: Crime World, Fame, Boss, Campus, Lineage, Property, Care, Homestead, Abroad and Eras.',
+    descriptionTr: 'Bütün genişlemeler tek seferde: Suç Dünyası, Şöhret, Patron, Kampüs, Soy, Mülk ve Yatırım, Bakım ve Yaşlanma, Köy ve Toprak, Gurbet ve Çağlar.',
     price: '$9.99',
     grants: [...PACK_IDS],
-    includes: ['All four expansions, now and forever', 'Packs you already own still count', 'One purchase, no subscription'],
-    includesTr: ['Dört genişlemenin hepsi, kalıcı olarak', 'Önceden aldığın paketler de geçerli', 'Tek ödeme, abonelik yok'],
+    includes: ['All ten expansions, now and forever', 'Packs you already own still count', 'One purchase, no subscription'],
+    includesTr: ['On genişlemenin hepsi, kalıcı olarak', 'Önceden aldığın paketler de geçerli', 'Tek ödeme, abonelik yok'],
   },
   {
     id: 'free.culture_tr', // not a store product: the pack has no entitlement (src/content/culture-tr)
@@ -103,6 +114,12 @@ export const PRODUCTS: Product[] = [
     includes: ['Majors, grades and a GPA to chase', 'Clubs, internships and a year abroad', 'Master\'s and PhD paths'],
     includesTr: ['Bölümler, notlar ve peşine düşülecek bir ortalama', 'Kulüpler, stajlar ve yurt dışında bir yıl', 'Yüksek lisans ve doktora yolları'],
   },
+  { id: 'pack.lineage', kind: 'expansion', title: 'Lineage', description: 'The family name as something you keep: a crest, a family seat, a rule for who comes next, an old feud and a letter to those who follow.', titleTr: 'Soy', descriptionTr: 'Aile adını yaşatmak: bir arma, bir aile köşkü, sıradakinin nasıl seçileceğine dair bir kural, eski bir husumet ve ardından gelenlere bir mektup.', price: '$3.99' },
+  { id: 'pack.property', kind: 'expansion', title: 'Property', description: 'A flat to let, a few shares, a plot of land and the decisions around money that sits still. Rent arrives every year.', titleTr: 'Mülk ve Yatırım', descriptionTr: 'Kiraya verilecek bir daire, birkaç hisse, bir parça arsa ve duran paranın etrafındaki kararlar. Kira her yıl gelir.', price: '$3.99' },
+  { id: 'pack.care', kind: 'expansion', title: 'Care', description: 'Looking after the people who looked after you, and the slower years of your own body: doctors, routines, good days and quiet ones.', titleTr: 'Bakım ve Yaşlanma', descriptionTr: 'Sana bakanlara bakmak ve kendi bedeninin yavaşlayan yılları: doktorlar, rutinler, iyi günler ve sessiz günler.', price: '$2.99' },
+  { id: 'pack.homestead', kind: 'expansion', title: 'Homestead', description: 'A plot of earth, the seasons, hens, bees and an orchard, and a village that notices everything. The garden pays a harvest every year.', titleTr: 'Köy ve Toprak', descriptionTr: 'Bir parça toprak, mevsimler, tavuklar, arılar, bir meyve bahçesi ve her şeyi fark eden bir köy. Bahçe her yıl hasat verir.', price: '$2.99' },
+  { id: 'pack.abroad', kind: 'expansion', title: 'Abroad', description: 'Family far away, a contract in another country, a language that splits in two and the long way home.', titleTr: 'Gurbet', descriptionTr: 'Uzaktaki aile, başka bir ülkede bir sözleşme, ikiye bölünen bir dil ve eve dönen uzun yol.', price: '$3.99' },
+  { id: 'pack.eras', kind: 'expansion', title: 'Eras', description: 'The calendar moves on: the quiet screens, the warm decades, the long mend and the far shore. Each generation meets a different world.', titleTr: 'Çağlar', descriptionTr: 'Takvim ilerler: sessiz ekranlar, sıcak on yıllar, uzun onarım ve uzak kıyı. Her kuşak farklı bir dünyayla karşılaşır.', price: '$2.99' },
   { id: 'theme.coal', kind: 'theme', title: 'Coal & Gold', description: 'Mine-shaft black with gold seams and ring gauges.', titleTr: 'Kömür & Altın', descriptionTr: 'Maden karası üstüne altın damarlar ve halka göstergeler.', price: '$1.99' },
   { id: 'theme.bloom', kind: 'theme', title: 'Bloom', description: 'Soft pastels and bubbly shapes.', titleTr: 'Çiçek', descriptionTr: 'Yumuşak pastel renkler ve tombul şekiller.', price: '$1.99' },
   {

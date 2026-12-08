@@ -114,10 +114,10 @@ describe('4. store prices', () => {
   });
   it('sums the separate packs in the same currency as the bundle, or not at all', () => {
     const tr = compareBundle(packs.map((p) => fallbackPrice(p, 'tr')), fallbackPrice(bundle, 'tr'), 'tr')!;
-    expect(tr.sum).toMatch(/^₺719,96$/);
-    expect(tr.save).toBe(44);
+    expect(tr.sum).toMatch(/^₺1.559,90$/);
+    expect(tr.save).toBe(74);
     const en = compareBundle(packs.map((p) => fallbackPrice(p, 'en')), fallbackPrice(bundle, 'en'), 'en')!;
-    expect(en.sum).toBe('$17.96');
+    expect(en.sum).toBe('$38.90');
     const mixed = compareBundle(packs.map((p) => fallbackPrice(p, 'en')), fallbackPrice(bundle, 'tr'), 'tr');
     expect(mixed).toBeNull();
   });

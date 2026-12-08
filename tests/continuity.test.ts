@@ -51,7 +51,7 @@ describe('continuity budget', () => {
 });
 
 const profile = (lang: 'en' | 'tr' = 'en', all = false): Profile => ({
-  entitlements: all ? ['pack.fame', 'pack.boss', 'pack.campus', 'pack.culture_tr', 'pack.crime_world'] : [],
+  entitlements: all ? ['pack.fame', 'pack.boss', 'pack.campus', 'pack.culture_tr', 'pack.crime_world', 'pack.lineage', 'pack.property', 'pack.care', 'pack.homestead', 'pack.abroad', 'pack.eras'] : [],
   settings: { themeId: 'evening', adultContent: true, sound: true, language: lang },
 });
 

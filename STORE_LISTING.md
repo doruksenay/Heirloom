@@ -41,6 +41,12 @@ Karakter sınırları parantez içinde. Fiyatları ve ekran görüntülerini ma�
 > • Türkiye: the university exam, military service, henna nights, bayram visits and the neighbor auntie.
 > • Campus: pick a major, chase a 4.0, join clubs, land internships, study abroad, go all the way to a PhD.
 > • Crime World (18+): street hustles, heists, trials, prison, and the long road back.
+> • Lineage: a crest, a family seat, a rule for who comes next and an old feud to settle.
+> • Property: a flat to let, a few shares, a plot of land. Rent arrives every year.
+> • Care: look after the people who looked after you, and the slower years of your own.
+> • Homestead: a garden, hens, bees and an orchard. The harvest comes every year.
+> • Abroad: family far away, a contract in another country and the long way home.
+> • Eras: the calendar moves on, and every generation meets a different world.
 >
 > Play in English or Turkish.
 >
@@ -82,6 +88,12 @@ Karakter sınırları parantez içinde. Fiyatları ve ekran görüntülerini ma�
 > • Türkiye: YKS, askerlik, kına gecesi, bayram ziyaretleri ve komşu teyze.
 > • Kampüs: bölümünü seç, 4,00 ortalamanın peşine düş, kulüplere katıl, staj bul, Erasmus'a git, doktoraya kadar uzan.
 > • Suç Dünyası (18+): sokak işleri, soygunlar, mahkemeler, cezaevi ve düze çıkmanın uzun yolu.
+> • Soy: bir arma, bir aile köşkü, sıradakinin kim olacağına dair bir kural ve kapanmayı bekleyen eski bir husumet.
+> • Mülk ve Yatırım: kiraya verilecek bir daire, birkaç hisse, bir parça arsa. Kira her yıl gelir.
+> • Bakım ve Yaşlanma: sana bakanlara bak, kendi yavaşlayan yıllarını yaşa.
+> • Köy ve Toprak: bahçe, tavuklar, arılar ve meyve ağaçları. Hasat her yıl gelir.
+> • Gurbet: uzaktaki aile, başka bir ülkede bir sözleşme ve eve dönen uzun yol.
+> • Çağlar: takvim ilerler, her kuşak farklı bir dünyayla karşılaşır.
 >
 > Oyun baştan sona Türkçe: isim ekleri bile doğru.
 >

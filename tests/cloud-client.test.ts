@@ -203,7 +203,7 @@ describe('cloud client: grants and gift codes', () => {
   it('merges grants and takes back only what the cloud added', () => {
     let p: Profile = { ...baseProfile(), entitlements: ['pack.fame'] };
     p = cloud.applyGrants(p, ['bundle.all', 'premium.no_ads', 'not.a.product']);
-    expect(p.entitlements.sort()).toEqual(['bundle.all', 'pack.boss', 'pack.campus', 'pack.crime_world', 'pack.fame', 'premium.no_ads'].sort());
+    expect(p.entitlements.sort()).toEqual(['bundle.all', 'pack.abroad', 'pack.boss', 'pack.campus', 'pack.care', 'pack.crime_world', 'pack.eras', 'pack.fame', 'pack.homestead', 'pack.lineage', 'pack.property', 'premium.no_ads'].sort());
     expect(p.cloud?.added).not.toContain('pack.fame'); // bought, not granted
     p = cloud.applyGrants(p, ['premium.no_ads']);
     expect(p.entitlements.sort()).toEqual(['pack.fame', 'premium.no_ads']);
