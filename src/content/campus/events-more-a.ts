@@ -603,7 +603,7 @@ export const campusMoreAEvents: EventDef[] = [
     id: 'campus.a_noise',
     weight: 22,
     when: dorm,
-    title: (c) => c.t('The dorm warden is knocking at midnight.', 'Yurt müdürü gece yarısı kapını çalıyor.'),
+    title: (c) => c.t('The dorm supervisor is knocking at midnight.', 'Yurt müdürü gece yarısı kapını çalıyor.'),
     text: (c) => c.t('A noise complaint has your name on it. In your defence, you were only singing in the shower. The shower has excellent acoustics.', 'Hakkında gürültü şikâyeti var. Savunman: sadece duşta şarkı söylüyordun. Duşun akustiği mükemmel.'),
     setup: (c) => {
       c.vars.pid = classmate(c).id;
@@ -614,7 +614,7 @@ export const campusMoreAEvents: EventDef[] = [
         label: (c) => c.t('Apologise and promise to hum', 'Özür dile, mırıldanacağına söz ver'),
         resolve: (c) => {
           c.h.stat('happiness', -1);
-          return c.t('You promised to hum quietly. The warden nodded gravely. You have not hummed since.', 'Sessizce mırıldanacağına söz verdin. Müdür ciddiyetle başını salladı. O günden beri mırıldanmadın.');
+          return c.t('You promised to hum quietly. The supervisor nodded gravely. You have not hummed since.', 'Sessizce mırıldanacağına söz verdin. Müdür ciddiyetle başını salladı. O günden beri mırıldanmadın.');
         },
       },
       {
@@ -624,7 +624,7 @@ export const campusMoreAEvents: EventDef[] = [
         resolve: (c) => {
           if (c.rng.chance(0.3)) {
             c.h.stat('happiness', 4);
-            return c.t('The warden stepped into the shower, listened, and said "hm". You were let off. He asked you to sing once more.', 'Müdür duşa girdi, dinledi ve "hmm" dedi. Seni affetti. Bir kez daha söylemeni rica etti.');
+            return c.t('The supervisor stepped into the shower, listened, and said "hm". You were let off. He asked you to sing once more.', 'Müdür duşa girdi, dinledi ve "hmm" dedi. Seni affetti. Bir kez daha söylemeni rica etti.');
           }
           pay(c, 60);
           c.h.stat('happiness', -2);
@@ -640,7 +640,7 @@ export const campusMoreAEvents: EventDef[] = [
           c.h.addRelation(f, 'friend', c.rng.int(55, 75));
           c.h.stat('happiness', 5);
           c.h.stat('health', -1);
-          return c.t(`Forty people clapped along. ${f.firstName} brought a pan as a drum. The warden stayed to the end and denied it.`, `Kırk kişi alkışla eşlik etti. ${f.firstName} davul yerine tava getirdi. Müdür sonuna kadar kaldı ve sonra inkâr etti.`);
+          return c.t(`Forty people clapped along. ${f.firstName} brought a pan as a drum. The supervisor stayed to the end and denied it.`, `Kırk kişi alkışla eşlik etti. ${f.firstName} davul yerine tava getirdi. Müdür sonuna kadar kaldı ve sonra inkâr etti.`);
         },
         tone: 'good',
       },
