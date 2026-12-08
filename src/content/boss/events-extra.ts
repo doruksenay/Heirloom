@@ -1010,7 +1010,7 @@ export const bossExtraEvents: EventDef[] = [
         resolve: (c) => {
           const b = bossState(c.p);
           const comp = b.company!;
-          const payout = saleShare(Math.round(comp.valuation * 0.85), comp.ownership);
+          const payout = saleShare(Math.round(comp.valuation * 0.85), comp.ownership, comp.cash);
           c.h.money(payout);
           endCompany(c.p, c.s.year);
           b.exits++;
@@ -1130,7 +1130,7 @@ export const bossExtraEvents: EventDef[] = [
         resolve: (c) => {
           const b = bossState(c.p);
           const comp = b.company!;
-          const payout = saleShare(Math.round(comp.valuation * 0.55), comp.ownership) + Math.max(0, Math.round(comp.cash * 0.5 * (1 - DIVIDEND_TAX)));
+          const payout = saleShare(Math.round(comp.valuation * 0.55), comp.ownership, comp.cash) + Math.max(0, Math.round(comp.cash * 0.5 * (1 - DIVIDEND_TAX)));
           c.h.money(payout);
           endCompany(c.p, c.s.year);
           b.exits++;

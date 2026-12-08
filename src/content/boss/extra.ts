@@ -62,7 +62,7 @@ const feudSibs = (c: Ctx) => c.h.relatives('sibling').filter((k) => c.h.ageOf(k.
 function sellOut(c: Ctx, price: number): number {
   const b = bossState(c.p);
   const comp = b.company!;
-  const payout = saleShare(price, comp.ownership);
+  const payout = saleShare(price, comp.ownership, comp.cash);
   c.h.money(payout);
   endCompany(c.p, c.s.year);
   b.exits++;
@@ -1539,7 +1539,7 @@ export const moreEvents: EventDef[] = [
     title: (c) => c.t(`A buyer offers ${c.h.fmt(Number(c.vars.price))} for the family company.`, `Bir alıcı aile şirketi için ${c.h.fmt(Number(c.vars.price))} teklif ediyor.`),
     text: (c) => {
       const comp = co(c)!;
-      const share = c.h.fmt(saleShare(Number(c.vars.price), comp.ownership));
+      const share = c.h.fmt(saleShare(Number(c.vars.price), comp.ownership, comp.cash));
       return c.t(
         `${comp.founderName} founded ${comp.name} in ${comp.founded}. After taxes, your share would be ${share}.`,
         `${comp.name}, ${comp.founded} yılında ${comp.founderName} tarafından kuruldu. Vergiden sonra payına ${share} kalır.`,
@@ -1683,7 +1683,7 @@ export const moreActivities: ActivityDef[] = [
     description: (c) => c.t('Costs company cash. Could be a hit.', 'Şirket kasasından harcar. Tutarsa çok tutar.'),
     group: 'Business',
     minAge: 18,
-    available: (c) => !!co(c) && c.p.jailYears === 0,
+    available: (c) => !!co(c) && co(c)!.cash >= 0 && c.p.jailYears === 0,
     run: (c) => {
       const comp = co(c)!;
       // each launch is the next product in the industry's list, so a company never launches the same thing twice in a row
