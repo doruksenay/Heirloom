@@ -5,7 +5,7 @@ import { COUNTRIES, getCountry, firstNames } from '../../engine/world';
 import { newGame } from '../../engine/game';
 import { cityName } from '../../engine/places';
 import { Logo, Scene, Wordmark } from '../brand/Brand';
-import { T } from '../../i18n/ui';
+import { T, fmtInt } from '../../i18n/ui';
 import { DailyCard } from './Daily';
 import { deviceLang } from '../app-state';
 import { LangSwitch } from './Intro';
@@ -46,8 +46,8 @@ export function NewLife({ app }: { app: AppApi }) {
     app.start(newGame({ firstName, lastName, gender, countryId, city }, app.profile));
   };
 
-  /** One tap to a fresh random family: the quickest way into the game. */
-  const quickStart = () => {
+  /** One tap to a fresh random family: the quickest way into the game. A Dynasty Challenge run starts the same way. */
+  const quickStart = (challenge = false) => {
     const g: Gender = Math.random() < 0.5 ? 'female' : 'male';
     // round 7: the first random life on a Turkish phone is in Türkiye, later ones about 80% of the time
     const c = getCountry(randomLifeCountry(trDevice, randomLivesStarted() === 0 && !app.family, Math.random(), Math.random()));
@@ -61,6 +61,7 @@ export function NewLife({ app }: { app: AppApi }) {
           gender: g,
           countryId: c.id,
           city: c.cities[Math.floor(Math.random() * c.cities.length)],
+          challenge,
         },
         app.profile,
       ),
@@ -88,13 +89,24 @@ export function NewLife({ app }: { app: AppApi }) {
         </p>
       </div>
 
-      <button type="button" class="btn primary" onClick={quickStart} style={{ minHeight: '56px' }}>
+      <button type="button" class="btn primary" onClick={() => quickStart()} style={{ minHeight: '56px' }}>
         {T('Start a random life')}
       </button>
 
       <FeedbackCard app={app} />
 
       <DailyCard app={app} />
+
+      <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <h2 class="title-l">{T('Dynasty Challenge')}</h2>
+        <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>
+          {T('Ten generations, starting with nothing. Every life scores points.')}
+        </p>
+        {!!app.profile.challenge?.best && <div class="muted num">{T('Best: {n} points', { n: fmtInt(app.profile.challenge.best) })}</div>}
+        <button type="button" class="btn" onClick={() => quickStart(true)}>
+          {T('Start the challenge')}
+        </button>
+      </div>
 
       <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div class="section-head">

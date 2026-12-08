@@ -14,6 +14,7 @@ import { Icon } from '../icons';
 import { track } from '../../platform/analytics';
 import { Tip } from '../Tip';
 import { lifeCardData, shareCardImage } from '../chronicle';
+import { CHALLENGE_GENERATIONS, challengeTotal, recordChallenge } from '../../engine/challenge';
 
 export function Summary({ app }: { app: AppApi }) {
   const s = app.game!;
@@ -60,6 +61,26 @@ export function Summary({ app }: { app: AppApi }) {
     [T('Family'), familyLine],
   ];
   if (!handed) rows.push([T('Cause'), tr ? causeTr(r.cause) : r.cause]);
+  // Dynasty Challenge: this life's points, and the total when the run is over (ten lives, or no heir left)
+  const run = s.challenge;
+  const runLife = run?.lives.find((l) => l.name === r.name && l.gen === run.lives.length);
+  const runOver = !!run && (run.done || kids.length === 0);
+  const runTotal = challengeTotal(run);
+  const [newBest] = useState(() => runOver && runTotal > (app.profile.challenge?.best ?? 0));
+  if (run && runLife)
+    rows.push([
+      T('Challenge'),
+      runOver
+        ? `${run.done ? T('Challenge complete: {total} points', { total: fmtInt(runTotal) }) : T('The line ended early: {total} points', { total: fmtInt(runTotal) })}${newBest ? ` · ${T('New best!')}` : ''}`
+        : T('+{score} points · total {total} · generation {g}/{max}', { score: fmtInt(runLife.score), total: fmtInt(runTotal), g: run.lives.length, max: CHALLENGE_GENERATIONS }),
+      runOver,
+    ]);
+  useEffect(() => {
+    if (runOver && runLife && run && !run.recorded) {
+      run.recorded = true;
+      app.updateProfile((p) => recordChallenge(p, runTotal));
+    }
+  }, [r.personId]);
   if (r.heirloomNote) rows.push([T(handed ? 'Handed on' : 'Left behind'), r.heirloomNote, true]);
   rows.push([T(handed ? 'Parting words' : 'Final words'), `"${r.finalWords}"`]);
 

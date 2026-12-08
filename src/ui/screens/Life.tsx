@@ -12,11 +12,12 @@ import { packTiles } from '../../content/registry';
 import { Avatar } from '../Avatar';
 import { skinParts } from '../skins';
 import { Icon } from '../icons';
-import { T, badgeText } from '../../i18n/ui';
+import { T, badgeText, fmtInt } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
 import { Tip, tipSeen } from '../Tip';
 import { DailyStrip, dateLabel } from './Daily';
 import { resultFor, todayKey } from '../../engine/daily';
+import { CHALLENGE_GENERATIONS, challengeGen, challengeTotal } from '../../engine/challenge';
 import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { SceneArt } from '../scenes/SceneArt';
@@ -96,7 +97,9 @@ export function Life({ app }: { app: AppApi }) {
         ) : (
           <div class="row eyebrow" style={{ gap: '8px' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
-            {T('{name} family · Gen {n}', { name: capsName(s.dynasty.familyName, app.lang), n: s.dynasty.generation })}
+            {s.challenge && !s.challenge.done
+              ? T('{name} family · Gen {n}/{max} · {score} pts', { name: capsName(s.dynasty.familyName, app.lang), n: challengeGen(s), max: CHALLENGE_GENERATIONS, score: fmtInt(challengeTotal(s.challenge)) })
+              : T('{name} family · Gen {n}', { name: capsName(s.dynasty.familyName, app.lang), n: s.dynasty.generation })}
           </div>
         )}
         <div class="row" style={{ gap: '2px' }}>
