@@ -7,9 +7,10 @@ import { streetFameActivities, streetFameEvents, streetFameOnYear, streetFameTil
 import { carActivities, carEvents, carOf, carsOnYear, carValue, CAR_TIERS } from './street-cars';
 import { datingEvents } from './dating';
 import { peekCrime } from './street-law';
+import { legalActivities, legalEvents } from './street-legal';
 
-export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents];
-export const streetActivities: ActivityDef[] = [...streetCrimeActivities, ...streetFameActivities, ...carActivities];
+export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents];
+export const streetActivities: ActivityDef[] = [...streetCrimeActivities, ...streetFameActivities, ...carActivities, ...legalActivities];
 
 export function streetOnYear(c: Ctx): void {
   // the police cool off, and a sentence that just ended is noticed (base.jail_out); Crime World reads the same state

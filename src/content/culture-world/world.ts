@@ -646,7 +646,7 @@ export const worldEvents: EventDef[] = [
     minAge: 20,
     maxAge: 60,
     weight: 7,
-    when: mx,
+    when: (c) => mx(c) && !!c.p.jobId && !c.p.retired, // "a colleague is organising one"
     title: (c) => c.t('The tanda', 'Tanda'),
     text: (c) =>
       c.t(

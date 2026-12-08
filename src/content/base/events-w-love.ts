@@ -914,7 +914,7 @@ const exGroup: EventDef[] = [
     title: (c) => c.t(`${nn(c)} is jealous`, `${nn(c)} kıskanıyor`),
     text: (c) => c.t(`Somebody commented a laughing face on your picture, and now ${nn(c)} is going through every like you gave in the last two years. The word "interesting" is used eleven times.`, `Biri fotoğrafına gülen yüz yorumu yaptı ve şimdi ${nn(c)} son iki yıldır verdiğin her beğeniyi inceliyor. "İlginç" kelimesi on bir kez kullanıldı.`),
     choices: [
-      ch('calm', 'Talk it through, phone down', 'Telefonlar kapalı, konuşarak çöz', (c) => { c.h.closeness(pid(c), 6); return out(c, { hap: 2 }, `The real problem was a bad month at work. It always is. You fixed it with a long dinner and a very short list of rules.`, 'Asıl sorun işteki kötü bir aydı. Hep öyledir. Uzun bir akşam yemeği ve çok kısa bir kural listesiyle çözdün.'); }, { tone: 'good' }),
+      ch('calm', 'Talk it through, phone down', 'Telefonlar kapalı, konuşarak çöz', (c) => { c.h.closeness(pid(c), 6); return out(c, { hap: 2 }, `The real problem was a bad month. It always is. You fixed it with a long dinner and a very short list of rules.`, 'Asıl sorun kötü geçen bir aydı. Hep öyledir. Uzun bir akşam yemeği ve çok kısa bir kural listesiyle çözdün.'); }, { tone: 'good' }),
       ch('defend', 'Get defensive', 'Savunmaya geç', (c) => { c.h.closeness(pid(c), -7); return out(c, { hap: -4 }, 'You won the argument and lost the evening. The sofa now has a border running through it.', 'Tartışmayı kazandın, akşamı kaybettin. Koltuğun üstünden artık bir sınır geçiyor.'); }, { tone: 'bad' }),
       ch('password', 'Hand over the phone, passcode and all', 'Telefonu şifresiyle ver', (c) => {
         if (c.rng.chance(0.5)) {
