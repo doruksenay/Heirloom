@@ -134,13 +134,13 @@ function quizResult(c: Ctx, right: number): string {
 
 // ------------------------------------------------------------------ haggle
 
-const ITEMS: { name: Pair; usd: number }[] = [
-  { name: ['a hand-woven rug', 'el dokuması bir halı'], usd: 600 },
-  { name: ['an old brass lamp', 'eski bir pirinç lamba'], usd: 250 },
-  { name: ['a valve radio that still works', 'hâlâ çalışan lambalı bir radyo'], usd: 300 },
-  { name: ['a carved wooden chest', 'oymalı ahşap bir sandık'], usd: 450 },
-  { name: ['a racing bicycle', 'bir yarış bisikleti'], usd: 500 },
-  { name: ['a framed landscape painting', 'çerçeveli bir manzara tablosu'], usd: 350 },
+const ITEMS: { name: Pair; usd: number; trAcc: string }[] = [
+  { name: ['a hand-woven rug', 'el dokuması bir halı'], usd: 600, trAcc: 'el dokuması halıyı' },
+  { name: ['an old brass lamp', 'eski bir pirinç lamba'], usd: 250, trAcc: 'eski pirinç lambayı' },
+  { name: ['a valve radio that still works', 'hâlâ çalışan lambalı bir radyo'], usd: 300, trAcc: 'hâlâ çalışan lambalı radyoyu' },
+  { name: ['a carved wooden chest', 'oymalı ahşap bir sandık'], usd: 450, trAcc: 'oymalı ahşap sandığı' },
+  { name: ['a racing bicycle', 'bir yarış bisikleti'], usd: 500, trAcc: 'yarış bisikletini' },
+  { name: ['a framed landscape painting', 'çerçeveli bir manzara tablosu'], usd: 350, trAcc: 'çerçeveli manzara tablosunu' },
 ];
 
 /** The seller's reaction to an offer: far below, below, close, or a deal. */
@@ -163,6 +163,8 @@ function offers(m: HaggleState): number[] {
 function endHaggle(c: Ctx, m: HaggleState, price: number | undefined, how: Pair | undefined): string {
   setMini(c, undefined);
   const item = c.t(...ITEMS[m.item].name);
+  // the object of "aldın" takes the accusative (playtest round 2, #24: "Eski bir pirinç lamba … aldın")
+  const itemAcc = c.t(ITEMS[m.item].name[0], ITEMS[m.item].trAcc);
   if (price === undefined) {
     c.h.stat('happiness', -1);
     return `${how ? c.t(...how) + ' ' : ''}${c.t(`You went home without ${item}.`, `${cap(c, item)} olmadan eve döndün.`)}`;
@@ -176,20 +178,20 @@ function endHaggle(c: Ctx, m: HaggleState, price: number | undefined, how: Pair 
     const list = assets(c.p);
     if (list.length >= MAX_ASSETS) return;
     c.p.ext ??= {};
-    c.p.ext.assets = [...list, { kind: 'find', price: m.worth, year: c.s.year, seed: m.item * 97 + m.floor, name: ITEMS[m.item].name } satisfies Asset];
+    c.p.ext.assets = [...list, { kind: 'find', price: m.worth, year: c.s.year, seed: m.item * 97 + m.floor, name: ITEMS[m.item].name, acc: ITEMS[m.item].trAcc } satisfies Asset];
   };
   if (!good) {
     keep();
-    return c.t(`You bought ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Later you saw one like it for less, and decided not to think about it.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Sonra daha ucuzunu gördün ve düşünmemeye karar verdin.`);
+    return c.t(`You bought ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Later you saw one like it for less, and decided not to think about it.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Sonra daha ucuzunu gördün ve düşünmemeye karar verdin.`);
   }
   if (price <= m.worth * 0.75) {
     // a real bargain: a dealer down the row offers you what it is worth
     c.h.money(m.worth);
     c.h.stat('happiness', 3);
-    return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Ten stalls down, a dealer offered you ${c.h.fmt(m.worth)} for it on the spot. You took it, and walked home very slowly, grinning.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. On tezgâh ötede bir antikacı hemen ${c.h.fmt(m.worth)} teklif etti. Kabul ettin ve eve sırıtarak, ağır ağır yürüdün.`);
+    return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Ten stalls down, a dealer offered you ${c.h.fmt(m.worth)} for it on the spot. You took it, and walked home very slowly, grinning.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. On tezgâh ötede bir antikacı hemen ${c.h.fmt(m.worth)} teklif etti. Kabul ettin ve eve sırıtarak, ağır ağır yürüdün.`);
   }
   keep();
-  return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. She shook your hand like you had both won.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Satıcı ikiniz de kazanmışsınız gibi elini sıktı.`);
+  return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. She shook your hand like you had both won.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Satıcı ikiniz de kazanmışsınız gibi elini sıktı.`);
 }
 const cap = (c: Ctx, s: string) => s.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + s.slice(1);
 

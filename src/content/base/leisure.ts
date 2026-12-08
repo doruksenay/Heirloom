@@ -280,20 +280,22 @@ interface AssetDef {
   spread: number;
   happy: number;
   group: 'wear' | 'art' | 'collect' | 'boat';
+  /** Turkish object form, "yelkenlini sattın" (playtest round 2, #24: "Küçük bir yelkenli … sattın"). */
+  trAcc: string;
 }
 export const ASSETS: Record<AssetKind, AssetDef> = {
-  watch: { name: ['a good watch', 'iyi bir saat'], usd: 1500, drift: 1.01, spread: 0.25, happy: 3, group: 'wear' },
-  gold: { name: ['a gold necklace', 'altın bir kolye'], usd: 2500, drift: 1.04, spread: 0.15, happy: 3, group: 'wear' },
-  bag: { name: ['a designer bag', 'markalı bir çanta'], usd: 2000, drift: 0.96, spread: 0.3, happy: 3, group: 'wear' },
-  print: { name: ['a signed print', 'imzalı bir baskı'], usd: 400, drift: 1.02, spread: 0.4, happy: 2, group: 'art' },
-  painting: { name: ['a painting by a young local artist', 'genç bir yerel sanatçının tablosu'], usd: 1200, drift: 1.03, spread: 1, happy: 3, group: 'art' },
-  records: { name: ['a box of rare records', 'bir kutu nadir plak'], usd: 600, drift: 1.05, spread: 0.5, happy: 3, group: 'collect' },
-  stamps: { name: ['a stamp collection', 'bir pul koleksiyonu'], usd: 800, drift: 1.02, spread: 0.5, happy: 2, group: 'collect' },
-  coins: { name: ['a set of old coins', 'bir takım eski sikke'], usd: 1000, drift: 1.03, spread: 0.4, happy: 2, group: 'collect' },
-  sailboat: { name: ['a small sailboat', 'küçük bir yelkenli'], usd: 15000, drift: 0.93, spread: 0.2, happy: 6, group: 'boat' },
-  motorboat: { name: ['a motorboat', 'bir sürat teknesi'], usd: 40000, drift: 0.9, spread: 0.15, happy: 7, group: 'boat' },
+  watch: { name: ['a good watch', 'iyi bir saat'], usd: 1500, drift: 1.01, spread: 0.25, happy: 3, group: 'wear', trAcc: 'saatini' },
+  gold: { name: ['a gold necklace', 'altın bir kolye'], usd: 2500, drift: 1.04, spread: 0.15, happy: 3, group: 'wear', trAcc: 'altın kolyeni' },
+  bag: { name: ['a designer bag', 'markalı bir çanta'], usd: 2000, drift: 0.96, spread: 0.3, happy: 3, group: 'wear', trAcc: 'markalı çantanı' },
+  print: { name: ['a signed print', 'imzalı bir baskı'], usd: 400, drift: 1.02, spread: 0.4, happy: 2, group: 'art', trAcc: 'imzalı baskını' },
+  painting: { name: ['a painting by a young local artist', 'genç bir yerel sanatçının tablosu'], usd: 1200, drift: 1.03, spread: 1, happy: 3, group: 'art', trAcc: 'genç yerel sanatçının tablosunu' },
+  records: { name: ['a box of rare records', 'bir kutu nadir plak'], usd: 600, drift: 1.05, spread: 0.5, happy: 3, group: 'collect', trAcc: 'nadir plaklarını' },
+  stamps: { name: ['a stamp collection', 'bir pul koleksiyonu'], usd: 800, drift: 1.02, spread: 0.5, happy: 2, group: 'collect', trAcc: 'pul koleksiyonunu' },
+  coins: { name: ['a set of old coins', 'eski sikkelerden bir set'], usd: 1000, drift: 1.03, spread: 0.4, happy: 2, group: 'collect', trAcc: 'eski sikkelerini' },
+  sailboat: { name: ['a small sailboat', 'küçük bir yelkenli'], usd: 15000, drift: 0.93, spread: 0.2, happy: 6, group: 'boat', trAcc: 'küçük yelkenlini' },
+  motorboat: { name: ['a motorboat', 'bir sürat teknesi'], usd: 40000, drift: 0.9, spread: 0.15, happy: 7, group: 'boat', trAcc: 'sürat tekneni' },
   // a market find from the haggling mini-game (base/minigames.ts): its own name on the asset, never in the shop
-  find: { name: ['a market find', 'pazardan bir parça'], usd: 400, drift: 1.01, spread: 0.3, happy: 2, group: 'collect' },
+  find: { name: ['a market find', 'pazardan bir parça'], usd: 400, drift: 1.01, spread: 0.3, happy: 2, group: 'collect', trAcc: 'pazardan aldığın parçayı' },
 };
 export const ASSET_KINDS = Object.keys(ASSETS) as AssetKind[];
 /** What the shop offers (a market find comes only from haggling). */
@@ -309,8 +311,9 @@ export interface Asset {
   seed: number;
   /** Set by events: an appraisal, a famous artist, damage. */
   mult?: number;
-  /** Its own name (a market find), instead of the kind's. */
+  /** Its own name (a market find), instead of the kind's, and its Turkish object form. */
   name?: Pair;
+  acc?: string;
 }
 /** The name of one owned thing. */
 export const assetPair = (a: Asset): Pair => a.name ?? ASSETS[a.kind].name;
@@ -417,7 +420,7 @@ const SELL: EventDef = {
           const v = assetValue(a, c.s.year);
           list.splice(i, 1);
           c.h.money(v);
-          const name = c.t(...assetPair(a));
+          const name = c.t(assetPair(a)[0], a.acc ?? ASSETS[a.kind].trAcc);
           return cap(c, sold(c, name, v, a.price));
         },
       }),
