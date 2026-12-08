@@ -132,7 +132,7 @@ interface Ev {
   options: Opt[];
 }
 
-const W = 12;
+const W = 16;
 
 function apply(c: Ctx, o: Outcome): string {
   for (const [k, d] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
