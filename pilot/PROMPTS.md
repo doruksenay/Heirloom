@@ -5,6 +5,8 @@ Kaynak: "Heirloom Dusk 2.0 — Matte Editorial" art direction belgesi (§5 palet
 
 ## Nasıl kullanılır
 
+Recraft kullanıyorsan yapıştırmaya hazır promptlar `RECRAFT.md` içinde.
+
 1. Aşağıdaki **ortak blok**u kopyala, altına tek bir referansın **ASSET** bloğunu ekle, dış araçta üret.
 2. Çıktıyı `pilot/assets/<kimlik>.svg` olarak kaydet (birden çok aday: `<kimlik>.a.svg`, `<kimlik>.b.png`).
 3. `npm run dev` → `http://localhost:5173/pilot/`. Aday, bugünkü Dusk çiziminin yanında beş temada, gerçek boyut ve yerinde görünür.
