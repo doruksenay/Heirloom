@@ -266,7 +266,7 @@ export const abroadActivities: ActivityDef[] = [
 /** What a move costs beyond the ticket, said before the choice (playtest round 2, #20). */
 function moveWarning(c: Ctx): string {
   const job = c.h.job();
-  const work = job && !c.p.retired ? c.t(' Your employer keeps about one job in three when someone moves abroad.', ' Yurt dışına taşınanların ancak üçte biri işini koruyabiliyor.') : '';
+  const work = job && !c.p.retired ? c.t(' Employers keep about one job in three when someone moves to another country.', ' Başka bir ülkeye taşınanların ancak üçte biri işini koruyabiliyor.') : '';
   return `${work}${c.t(` After a move you stay at least ${MOVE_COOLDOWN} years.`, ` Taşındıktan sonra en az ${MOVE_COOLDOWN} yıl kalırsın.`)}`;
 }
 

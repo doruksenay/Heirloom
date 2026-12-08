@@ -636,6 +636,14 @@ const CASH_OK: Pair[] = [
   ['Two days at a wedding as a waiter, cash in hand. You also ate very well.', 'Bir düğünde iki gün garsonluk, elden nakit. Bir de çok iyi yemek yedin.'],
 ];
 
+const WILL_UPDATE: Pair[] = [
+  ['You updated your will. One cousin is out, one charity is in. You told nobody.', 'Vasiyetini güncelledin. Bir kuzen çıktı, bir dernek girdi. Kimseye söylemedin.'],
+  ['You updated your will to mention the grandchildren by name. The notary said it was the nicest will he had read all week.', 'Vasiyetine torunları tek tek adlarıyla yazdırdın. Noter, bu hafta okuduğu en güzel vasiyet olduğunu söyledi.'],
+  ['A new will: the good china goes to whoever actually uses it. You expect an argument, and you will not be there for it.', 'Yeni bir vasiyet: güzel porselenler, gerçekten kullanacak olana. Bir tartışma bekliyorsun ve o tartışmada olmayacaksın.'],
+  ['You read your old will and laughed at who you were five years ago. Then you rewrote most of it.', 'Eski vasiyetini okudun ve beş yıl önceki hâline güldün. Sonra çoğunu yeniden yazdın.'],
+  ['You added one line to your will: "Be kind to each other." The notary charged for the whole page anyway.', 'Vasiyetine tek bir satır ekledin: "Birbirinize iyi davranın." Noter yine de bütün sayfanın parasını aldı.'],
+];
+
 export const legalActivities: ActivityDef[] = [
   {
     id: 'lg_will',
@@ -654,7 +662,8 @@ export const legalActivities: ActivityDef[] = [
         c.s.dynasty.legacyScore += 3;
         return c.t('A notary, a pen that cost more than your shoes, and a will. It felt strangely good to be prepared.', 'Bir noter, ayakkabılarından pahalı bir kalem ve bir vasiyet. Hazırlıklı olmak tuhaf bir şekilde iyi hissettirdi.');
       }
-      return c.t('You updated your will. One cousin is out, one charity is in. You told nobody.', 'Vasiyetini güncelledin. Bir kuzen çıktı, bir dernek girdi. Kimseye söylemedin.');
+      // playtest round 2 (#18): one line every five years, three or four times a life
+      return say(c, 'lg_will', WILL_UPDATE);
     },
   },
   {
