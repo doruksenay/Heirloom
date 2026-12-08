@@ -2,6 +2,7 @@ import type { ActivityDef, Ctx, EventDef } from '../types';
 import { abl, acc, dat, loc, wage } from './util';
 import { cityOf, inTr } from './events-flavour';
 import { say, type Pair } from './lines';
+import { leisureActivities, leisureEvents } from './leisure';
 import { T, ch, num, nmv, noMourn, all, afford, working, partnered, setPartner, hasKidAged, pickKid } from './adult-kit';
 
 // Round 4, ages 30+: travel, the middle of life and the small absurd moments of grown-up days.
@@ -687,6 +688,7 @@ export const lifeActivities: ActivityDef[] = [
     jailOk: false,
     run: () => ({ event: 'base.ad_trip' }),
   },
+  ...leisureActivities,
 ];
 
 export const tripEvents: EventDef[] = [
@@ -735,6 +737,7 @@ export const tripEvents: EventDef[] = [
       }),
     ],
   },
+  ...leisureEvents,
 ];
 
 const pickTrip = (c: Ctx) => c.rng.int(0, TRIP_FAR.length - 1);
