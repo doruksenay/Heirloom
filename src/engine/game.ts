@@ -1208,10 +1208,12 @@ export function choose(s: GameState, choiceId: string): void {
   const before = { money: s.player.money, ...s.player.stats };
   const prevSrc = logTap.src;
   logTap.src = pend.eventId;
+  let next: string | undefined;
   try {
     const line = ch.resolve(c);
     const tone = typeof ch.tone === 'function' ? ch.tone(c) : ch.tone;
     if (line) c.h.log(line, tone);
+    next = ch.next?.(c);
   } finally {
     logTap.src = prevSrc;
   }
@@ -1231,6 +1233,9 @@ export function choose(s: GameState, choiceId: string): void {
   checkGoals(s);
   watchDebt(c);
   if (s.player.deathCause) return finishLife(s);
+  // a mini-game's next round opens at once, and the year's follow-on waits until the game is over
+  const nextDef = next ? findEvent(next)?.def : undefined;
+  if (nextDef && openEvent(s, nextDef)) return;
   followOn(s);
 }
 

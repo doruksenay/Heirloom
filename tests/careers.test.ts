@@ -207,7 +207,7 @@ describe('career lives', () => {
   it('every new job shows up, athletes retire, money stays sane', { timeout: 120_000 }, () => {
     const seen = new Set<string>();
     let athleteYears = 0;
-    for (let seed = 1; seed <= 250; seed++) {
+    for (let seed = 1; seed <= 300; seed++) {
       play('en', seed, (s) => {
         const p = s.player;
         const age = s.year - p.birthYear;

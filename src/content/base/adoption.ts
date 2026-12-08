@@ -1,5 +1,6 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { wage } from './util';
+import { minigameActivities, minigameEvents } from './minigames';
 
 // Adoption as a real way to start a family (playtest 3 §2.11: the only option was to read about it, and one life in
 // seven ended the dynasty). An adopted child is a child in every way: an heir, a "parent" goal, a family-tree entry.
@@ -115,3 +116,7 @@ export const adoptionActivities: ActivityDef[] = [
     run: () => ({ event: 'base.adopt' }),
   },
 ];
+
+// mini-games (quick quiz, haggling) ride along here so no shared hub has to change
+adoptionEvents.push(...minigameEvents);
+adoptionActivities.push(...minigameActivities);
