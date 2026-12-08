@@ -506,7 +506,7 @@ export const moreFameEvents: EventDef[] = [
   {
     id: 'fame.brand_disaster',
     category: 'fame',
-    weight: 80,
+    weight: 220,
     once: true,
     when: (c) => {
       const last = c.p.eventLastAge['fame.brand_deal'];

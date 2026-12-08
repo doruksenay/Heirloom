@@ -146,7 +146,7 @@ export const lifeEvents: EventDef[] = [
     setup: (c) => {
       c.vars.tc = c.rng.int(0, TRIPS.length - 1);
     },
-    title: (c) => c.t(`In a restaurant in ${trip(c)[0]}, you order confidently in the local language.`, `${tripLoc(c)} bir restoranda yerel dilde kendinden emin bir şekilde sipariş verdin.`),
+    title: (c) => c.t(`On holiday in ${trip(c)[0]}, you order in a restaurant, confidently, in the local language.`, `${tripLoc(c)} tatildeyken bir restoranda yerel dilde kendinden emin bir şekilde sipariş verdin.`),
     text: T('The waiter pauses, then brings you a bowl of soup, a single lemon and a chair.', 'Garson bir an duraksadı, sonra sana bir kâse çorba, tek bir limon ve bir sandalye getirdi.'),
     choices: [
       ch('eat', 'Eat it with dignity', 'Onurlu bir şekilde ye', (c) => {
