@@ -464,7 +464,7 @@ export const lifeEvents: EventDef[] = [
         c.h.stat('happiness', 2);
         return c.t('You filled your car with blankets, nappies and tinned food and drove it to the collection point. The queue went round the block.', 'Arabanı battaniye, bebek bezi ve konserveyle doldurup toplama noktasına götürdün. Kuyruk bütün sokağı dolanıyordu.');
       }, { tone: 'good' }),
-      ch('organise', 'Organise a collection at work', 'İşyerinde yardım kampanyası düzenle', (c) => {
+      ch('organise', 'Organise a collection', 'Bir yardım kampanyası düzenle', (c) => {
         c.h.stat('happiness', 3);
         return c.t('You put a box by the door and a list on the wall. In a week it filled a van. Some colleagues surprised you.', 'Kapının yanına bir koli, duvara bir liste astın. Bir haftada bir minibüs doldu. Bazı iş arkadaşların seni şaşırttı.');
       }, { requires: working, requiresLabel: 'No opening' }),

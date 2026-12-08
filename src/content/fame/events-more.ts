@@ -1399,7 +1399,7 @@ export const moreFameEvents: EventDef[] = [
   {
     id: 'fame.nepo_baby',
     category: 'fame',
-    weight: 30,
+    weight: 60, // 30; round 12 (bigger free pool, nightlife): 60, it needs a famous parent and a path of its own
     minAge: 14,
     // "nepo baby" is something columnists call the young: an heir who takes over at 50 has earned the grey hair
     maxAge: 40,
