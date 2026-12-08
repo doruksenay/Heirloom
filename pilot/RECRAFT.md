@@ -9,11 +9,28 @@ Doruk'un seçimi (8 Aralık 2026): Sims'in sıcak, samimi hissi ama **vektör** 
 - İsteğe bağlı referans: `/mnt/project-files/pilot/recraft-referans/` içindeki mevcut avatar PNG'leri, model **Recraft V4.1** (birleşik), mod **Flexible**. Onaylanan ilk asset'leri (avatar, cep saati, sofra) sonraki üretimlerde referans olarak ekle.
 - Ortak dil: yuvarlak oranlar, yumuşak cel shading (malzeme başına 2 ton), önden-üstten sıcak ışık, yüzde sert gölge yok, az ve sade path.
 
-## 1 · Yetişkin avatarı → `adult-avatar.svg` (3. tur)
-Model **Recraft V4.1 Utility Vector** (düz ışık, önden kompozisyon; yüzdeki rastgele gölge bloklarını azaltır), olmazsa V4.1 Vector · Oran **1:1** · Palet yalnızca `#E2B08C` `#3B2418` `#C77F75` (krem vurgu rengi paletten çıkarıldı: göz çevresinde krem lekeye ve beyaz kenar artefaktına yol açıyordu) · Referans: `mevcut-avatar-a1.png`, Flexible.
-2. turda: allık daireleri fazla belirgin, yüzü kesen gölge blokları, kalabalık kıvırcık saç, stok vektör hissi.
+## 1 · Yetişkin avatarı → `adult-avatar.svg` (4. tur: Sims portrelerinden alınan his, vektörde)
+Doruk'un beğendiği yön: yarı gerçekçi yetişkin oranlar, her yüz farklı, 3/4 açı ve hafif baş eğimi, kişilik taşıyan ifade, yumuşak 2–3 ton gölge, düz pastel mavi-yeşil zemin, allık yok.
+Sims ekran görüntüleri Recraft'a **referans verilmez**: sonuç EA'nın görünümüne fazla yaklaşır. Özellikler kelimeyle tarif edildi.
+Model **Recraft V4.1 Vector** · Oran **1:1** · Arka plan rengi `#A9CFCB` (Recraft'ın background color ayarı; oyunda zemin kaldırılır) · Referans görsel yok.
+Üç prompt aynı stilde, yüz ve ifade farklı: çeşitlilik testi.
+
+### A · Deniz, 28
+Palet `#E2B08C` `#3B2418` `#C77F75`
 ```text
-Simple friendly vector avatar for a cozy life-simulation game about families and generations, clean and calm, adult proportions, close to a modern app avatar but with more warmth. Head and shoulders of a 28-year-old woman facing the viewer straight on, soft natural smile, small simple dark eyes, thin soft eyebrows, small rounded nose drawn with one short curve, smooth oval face. Shoulder-length dark brown hair as one smooth rounded shape with a gentle side part, no curls, no strands. Plain muted coral crew-neck top. Flat even lighting: the face is one flat skin color, with only one very subtle soft shadow under the chin on the neck and nothing else on the face. No blush or only a barely visible hint. Skin #E2B08C, hair #3B2418 with one slightly darker tone, top #C77F75. Very few shapes, clean paths, readable at 44 pixels. Centered, shoulders cut off by the bottom edge, fits inside a circle. Plain empty background. No rosy cheeks, no shadow patches on the face, no white highlights, no realism, no gradients, no outline, no texture, no text.
+Semi-realistic stylized vector character portrait for a life-simulation game about families and generations, adult proportions, warm and full of personality, every face clearly individual. A 28-year-old woman with a knowing half smile, eyes glancing slightly to the side, straight dark brown shoulder-length hair swept to one side, defined eyebrows, a slim nose with a soft tip, plain muted coral crew-neck top. Skin #E2B08C, hair #3B2418, top #C77F75. Soft shading with two or three smooth tones per material, warm light from the front left, no hard shadow lines across the face, no blush. Clean flat vector shapes with few simple paths, no outline. Head and shoulders, head slightly turned in a three-quarter view with a small natural tilt, cropped like a portrait photo with the shoulders cut off by the bottom edge, head and shoulders fitting inside a circle. Plain flat soft blue-green background. No 3D render, no plastic shine, no gradients, no texture, no text.
+```
+
+### B · Emre, 35
+Palet `#8A5A3C` `#1F1F1F` `#8DA994`
+```text
+Semi-realistic stylized vector character portrait for a life-simulation game about families and generations, adult proportions, warm and full of personality, every face clearly individual. A 35-year-old man with a broad delighted grin showing teeth, head tilted slightly up as if laughing at a joke, short black hair cut close on the sides, short neat beard, strong rounded jaw, wide nose, sage green henley shirt. Skin #8A5A3C, hair and beard #1F1F1F, shirt #8DA994. Soft shading with two or three smooth tones per material, warm light from the front left, no hard shadow lines across the face, no blush. Clean flat vector shapes with few simple paths, no outline. Head and shoulders, head slightly turned in a three-quarter view with a small natural tilt, cropped like a portrait photo with the shoulders cut off by the bottom edge, head and shoulders fitting inside a circle. Plain flat soft blue-green background. No 3D render, no plastic shine, no gradients, no texture, no text.
+```
+
+### C · Ayla, 52
+Palet `#F3CDB0` `#A0652E` `#514464`
+```text
+Semi-realistic stylized vector character portrait for a life-simulation game about families and generations, adult proportions, warm and full of personality, every face clearly individual. A 52-year-old woman with a skeptical expression, one eyebrow raised and lips pressed into a doubtful smirk, auburn hair in a loose low bun with a few soft strands, thin rectangular glasses, faint smile lines, a long straight nose, dusty plum cardigan. Skin #F3CDB0, hair #A0652E, cardigan #514464. Soft shading with two or three smooth tones per material, warm light from the front left, no hard shadow lines across the face, no blush. Clean flat vector shapes with few simple paths, no outline. Head and shoulders, head slightly turned in a three-quarter view with a small natural tilt, cropped like a portrait photo with the shoulders cut off by the bottom edge, head and shoulders fitting inside a circle. Plain flat soft blue-green background. No 3D render, no plastic shine, no gradients, no texture, no text.
 ```
 
 ## 2 · Cep saati → `pocket-watch.svg`
