@@ -89,7 +89,9 @@ describe('life simulation', () => {
     // let a median of 89 pass, which made every heir a pensioner; these catch that drifting back.
     expect(avg).toBeGreaterThan(65);
     expect(avg).toBeLessThan(85);
-    expect(median).toBeGreaterThanOrEqual(72);
+    // playtest round 2: health 0 now has a real cost (frailty), so a random bot that never sees a doctor dies a little
+    // younger (median 74 → 71–72); 70 is the floor of the target band (https://claude.ai/artifact/75AvakDEdWGKitLEp167kK)
+    expect(median).toBeGreaterThanOrEqual(70);
     expect(median).toBeLessThanOrEqual(86);
     expect(ages.filter((a) => a >= 95).length / ages.length).toBeLessThan(0.12);
   });

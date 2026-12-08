@@ -132,7 +132,7 @@ interface Ev {
   options: Opt[];
 }
 
-const W = 16;
+const W = 18; // was 16: lives with health consequences are a little shorter (playtest round 2)
 
 function apply(c: Ctx, o: Outcome): string {
   for (const [k, d] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
