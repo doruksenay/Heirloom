@@ -294,7 +294,9 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
     const female = rng.chance(0.5);
     const names = freshFirstNames(s, female ? 'female' : 'male');
     const grand = rng.pick(names);
-    const defId = rng.pick(['clock', 'ring', 'quilt', 'recipes'] as const);
+    // playtest round 2 (#13): the intro promises the pocket watch's rewind, so half of all families start with it
+    // (one in four before: a tester never saw it in seven lives). Still one rng call.
+    const defId = rng.pick(['clock', 'clock', 'clock', 'ring', 'quilt', 'recipes'] as const);
     const label = { clock: 'pocket watch', ring: 'ring', quilt: 'quilt', recipes: 'recipe book' }[defId];
     const labelTr = { clock: 'cep saati', ring: 'yüzüğü', quilt: 'yorganı', recipes: 'tarif defteri' }[defId];
     const title = female ? { en: 'Great-grandma', tr: 'Nine' } : { en: 'Great-grandpa', tr: 'Dede' };
@@ -1278,6 +1280,9 @@ export function rewind(s: GameState): void {
 
 // ---------------------------------------------------------------- activities
 
+/** Marks an activity that opened only locked options this year: free, and not offered again until next year. */
+export const deadEndKey = (id: string) => `rel:dead:${id}`;
+
 export function activityUsesLeft(s: GameState): number {
   const used = Object.entries(s.player.actionsThisYear)
     .filter(([k]) => !k.startsWith('rel:'))
@@ -1306,6 +1311,7 @@ export function doActivity(s: GameState, id: string): void {
   const c = makeCtx(s);
   if (c.age < def.minAge || (def.maxAge !== undefined && c.age > def.maxAge)) return;
   if ((s.player.actionsThisYear[id] ?? 0) >= (def.perYear ?? 1)) return;
+  if (s.player.actionsThisYear[deadEndKey(id)]) return; // looked at this year, nothing on offer
   if (activityUsesLeft(s) <= 0) return;
   if (def.available && !def.available(c)) return;
   if (s.player.jailYears > 0 && !allowedInJail(def)) return;
@@ -1316,6 +1322,15 @@ export function doActivity(s: GameState, id: string): void {
   } else {
     const found = findEvent(result.event);
     if (found) openEvent(s, found.def);
+    // playtest round 2 (#9): a holiday, a shop or a pet with every option locked left only "never mind" and still
+    // used up one of the year's activities. Such a dead end is free; it can't be reopened this year (no rerolls).
+    const pend = (s as { pending?: GameState['pending'] }).pending; // set by openEvent (TS narrowed it to null above)
+    if (pend && pend.choices.length >= 2 && pend.choices.filter((x) => !x.disabled).length === 1) {
+      s.player.actionsThisYear[id] = Math.max(0, (s.player.actionsThisYear[id] ?? 1) - 1);
+      if (!s.player.actionsThisYear[id]) delete s.player.actionsThisYear[id];
+      s.player.actionsThisYear[deadEndKey(id)] = 1;
+      pend.body += c.t(' (Nothing here is within reach right now, so this did not use up an activity.)', ' (Şu an buradaki hiçbir seçenek elinin altında değil; bu yüzden bir aktivite hakkı gitmedi.)');
+    }
   }
   checkGoals(s);
   watchDebt(c);
@@ -1332,9 +1347,16 @@ export function buyFurniture(s: GameState, id: string): boolean {
   const c = makeCtx(s);
   c.h.money(-price);
   c.h.stat('happiness', item.happiness);
+  // playtest round 2 (#26): the piece it replaces is sold second-hand, for a third of its price, and the log says so
+  const old = p.home.furniture.map((f) => furniture(f)).find((f) => f?.slot === item.slot);
   p.home.furniture = p.home.furniture.filter((f) => furniture(f)?.slot !== item.slot);
   p.home.furniture.push(id);
   c.h.log(c.t(`You bought a ${item.name.toLowerCase()} for ${c.h.fmt(price)}.`, `${c.h.fmt(price)} verip ${item.nameTr.toLocaleLowerCase('tr')} aldın.`));
+  if (old) {
+    const back = Math.round((old.price * getCountry(p.countryId).wageFactor) / 3);
+    c.h.money(back);
+    c.h.log(c.t(`The old ${old.name.toLowerCase()} went second-hand for ${c.h.fmt(back)}.`, `Eski ${old.nameTr.toLocaleLowerCase('tr')} ${c.h.fmt(back)} karşılığında ikinci ele gitti.`));
+  }
   checkGoals(s);
   return true;
 }

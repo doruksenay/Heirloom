@@ -4,6 +4,7 @@ import { interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '..
 import { Icon } from '../icons';
 import { RibbonIcon } from '../art/RibbonIcon';
 import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
+import { ribbonPack } from '../../content/registry';
 import { T, Tn, fmtInt } from '../../i18n/ui';
 import { Tip } from '../Tip';
 import { ageOf } from '../../engine/context';
@@ -203,20 +204,28 @@ export function Family({ app }: { app: AppApi }) {
             {T('{n}/{max} collected', { n: (app.profile.ribbons ?? []).length, max: allRibbons().length })}
           </span>
         </div>
+        <div class="muted" style={{ fontSize: 'calc(13px * var(--fs, 1))' }}>{T('Tap a ribbon to see how to earn it.')}</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: '8px' }}>
           {allRibbons().map((rb) => {
             const got = (app.profile.ribbons ?? []).includes(rb.id);
+            // playtest round 2 (#13): a tap says how to earn it (title= never shows on a phone), and ribbons from a
+            // pack the player does not have are marked instead of looking like plain "???"
+            const pack = ribbonPack(rb.id);
+            const locked = !!pack && !s.enabledPacks.includes(pack.id);
             return (
-              <div
+              <button
+                type="button"
                 key={rb.id}
                 title={ribbonDesc(rb, app.lang)}
-                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 4px 6px', borderRadius: '12px', background: 'var(--surface)', opacity: got ? 1 : 0.7, textAlign: 'center', minWidth: 0 }}
+                aria-label={got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : ribbonDesc(rb, app.lang)}
+                onClick={() => app.toast(got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : locked ? `${ribbonDesc(rb, app.lang)} (${T('{pack} pack', { pack: pack!.title })})` : ribbonDesc(rb, app.lang))}
+                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 4px 6px', borderRadius: '12px', background: 'var(--surface)', border: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', opacity: got ? 1 : locked ? 0.45 : 0.7, textAlign: 'center', minWidth: 0, minHeight: '44px' }}
               >
                 <RibbonIcon id={rb.id} size={44} locked={!got} />
                 <span class="muted" style={{ fontSize: 'calc(11px * var(--fs, 1))', fontWeight: 700, lineHeight: 1.2, color: got ? 'var(--text-soft)' : undefined, overflowWrap: 'anywhere' }}>
-                  {got ? ribbonName(rb, app.lang) : '???'}
+                  {got ? ribbonName(rb, app.lang) : locked ? T('Pack') : '???'}
                 </span>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -274,6 +283,7 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
           {options.map((o) => (
             <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => run(o.id)}>
               <span>{o.label}</span>
+              {o.reason && <span class="chip">{o.reason}</span>}
               {(o.id === 'divorce' || o.id === 'breakup' || o.id === 'argue') && <span class="chip bad">{T('Risky')}</span>}
               {o.id === 'gift' && <Icon name="bag" size={18} />}
             </button>

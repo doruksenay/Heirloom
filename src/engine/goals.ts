@@ -101,7 +101,8 @@ const PACK_GATES: Record<string, (s: GameState) => boolean> = {
   fame_world_tour: (s) => age(s) < 50 && (peekFame(s.player)?.tours ?? 0) >= 1,
   fame_wax: (s) => age(s) < 45 && (peekFame(s.player)?.peakFame ?? 0) >= 40,
   // round 7: muhtar is a goal you can run for from 40 (culture-tr/muhtar.ts), with a clean record
-  tr_muhtar: (s) => age(s) < 76 && s.player.criminalRecord === 0,
+  // playtest round 2 (#8): only for someone living in Türkiye (it came up in Maastricht and Montreal)
+  tr_muhtar: (s) => age(s) < 76 && s.player.criminalRecord === 0 && s.player.countryId === 'tr',
   // round 7: only random events lead home (culture-tr index.ts), so it is not drawn until an activity does (4.9%)
   tr_memleket: () => false,
   fame_albums3: (s) => (peekFame(s.player)?.albums.length ?? 0) >= 1,
@@ -122,7 +123,9 @@ const OVERLAPS: string[][] = [
   ['crime_heist', 'crime_reformed'],
 ];
 
-const isPackGoal = (s: GameState, id: string) => enabledPacks(s.enabledPacks).some((p) => (p.goals ?? []).some((g) => g.id === id));
+// a goal from a pack the player bought: the "something to chase from your pack" pick is for paid packs only. A free
+// pack (Türkiye) made "Become muhtar" the third goal of every free life there (playtest round 2, #8)
+const isPackGoal = (s: GameState, id: string) => enabledPacks(s.enabledPacks).some((p) => p.entitlement !== null && (p.goals ?? []).some((g) => g.id === id));
 
 /** One weighted pick from the pool (exactly one rng call); removes the pick and its overlap group from the pool. */
 function drawOne(pool: GoalDef[], s: GameState, rng: Rng, from?: (g: GoalDef) => boolean): GoalDef {

@@ -82,7 +82,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 }
 .btn.primary { background: var(--btn-primary, var(--accent)); color: var(--accent-ink); border-color: transparent; font-family: var(--font-display); font-weight: 700; font-size: calc(17px * var(--fs, 1)); letter-spacing: 0.01em; box-shadow: var(--glow, none); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.12); }
 .btn.primary:disabled { box-shadow: none; }
-.btn.small { min-height: 40px; font-size: calc(14px * var(--fs, 1)); padding: 0 14px; }
+.btn.small { min-height: 44px; font-size: calc(14px * var(--fs, 1)); padding: 0 14px; }
 .btn.ghost { background: transparent; }
 .btn:disabled { opacity: 0.45; }
 .chip { font-size: calc(12px * var(--fs, 1)); font-weight: 700; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); color: var(--text-soft); white-space: nowrap; }
@@ -171,20 +171,23 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .field textarea { border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 12px 14px; font: inherit; font-size: calc(16px * var(--fs, 1)); resize: none; line-height: 1.4; }
 .field input, .field select { min-height: 48px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 0 14px; font: inherit; font-size: calc(16px * var(--fs, 1)); }
 .seg { display: flex; gap: 6px; background: var(--surface); border-radius: var(--radius-m); padding: 4px; }
-.seg button { flex: 1; min-height: 40px; border: none; border-radius: calc(var(--radius-m) - 4px); background: transparent; color: var(--muted); font-weight: 600; }
+.seg button { flex: 1; min-height: 44px; border: none; border-radius: calc(var(--radius-m) - 4px); background: transparent; color: var(--muted); font-weight: 600; }
 .seg button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .switch { width: 52px; height: 32px; border-radius: 16px; border: none; background: var(--surface-2); position: relative; flex: none; }
 .switch::after { content: ''; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: var(--muted); transition: left 0.2s; }
 .switch[aria-checked='true'] { background: var(--accent); }
+/* playtest round 2 (#23): the switch keeps its look, its tap area reaches 44px */
+.switch::before { content: ''; position: absolute; inset: -6px -2px; }
 .switch[aria-checked='true']::after { left: 24px; background: var(--accent-ink); }
 .banner { font-size: calc(13px * var(--fs, 1)); background: var(--accent-soft); color: var(--accent); border-radius: var(--radius-m); padding: 10px 12px; font-weight: 600; }
 .swatches { display: flex; gap: 4px; }
 .swatches span { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(127, 127, 127, 0.3); }
 .room { border-radius: var(--radius-l); overflow: hidden; background: var(--surface); line-height: 0; }
 .room svg { width: 100%; height: auto; display: block; }
-.toast { position: absolute; left: 50%; top: calc(var(--safe-top) + 14px); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: calc(14px * var(--fs, 1)); z-index: 30; max-width: 90%; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); animation: drop 0.25s ease; }
-@keyframes drop { from { transform: translate(-50%, -12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+/* playtest round 2 (#26): at the bottom, above the tabs, so it never covers the name and age */
+.toast { position: absolute; left: 50%; bottom: calc(var(--safe-bottom) + 86px); transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-weight: 600; font-size: calc(14px * var(--fs, 1)); z-index: 30; max-width: 90%; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); animation: drop 0.25s ease; }
+@keyframes drop { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 
 /* onboarding */
 .tip { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--accent); flex-shrink: 0; }
@@ -196,7 +199,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 /* activity group chips */
 .chip-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 6px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; flex-shrink: 0; }
 .chip-row::-webkit-scrollbar { display: none; }
-.chip-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text-soft); font: inherit; font-weight: 600; font-size: calc(14px * var(--fs, 1)); cursor: pointer; }
+.chip-tab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text-soft); font: inherit; font-weight: 600; font-size: calc(14px * var(--fs, 1)); cursor: pointer; }
 .chip-tab .num { font-size: calc(12px * var(--fs, 1)); opacity: 0.7; }
 .chip-tab.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 
@@ -234,7 +237,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 /* ---------------------------------------------------------------- Life screen, round 4: the story gets the room */
 .life { gap: 10px; padding-top: calc(var(--safe-top) + 12px); padding-bottom: 12px; }
 .life-top { min-height: 36px; }
-.btn.icon-btn { min-height: 40px; min-width: 40px; padding: 0 8px; border: none; }
+.btn.icon-btn { min-height: 44px; min-width: 44px; padding: 0 8px; border: none; }
 .btn svg { flex-shrink: 0; }
 .life-id { gap: 12px; }
 .life-name { font-size: calc(23px * var(--fs, 1)); font-weight: 800; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -270,10 +273,10 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .life .age-disc { width: 68px; height: 68px; font-size: calc(12px * var(--fs, 1)); }
 
 /* the pocket watch: a quiet link, only on choices that matter */
-.rewind { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: calc(13px * var(--fs, 1)); font-weight: 700; }
+.rewind { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: calc(13px * var(--fs, 1)); font-weight: 700; }
 .rewind .rewind-n { min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-size: calc(11px * var(--fs, 1)); display: inline-flex; align-items: center; justify-content: center; }
 .life .tip { padding: 10px 12px; }
-.life .tip .btn.small { min-height: 34px; }
+.life .tip .btn.small { min-height: 44px; }
 
 /* ---------------------------------------------------------------- Store, round 4: covers and what you get */
 .store-lede { margin: -4px 0 0; line-height: 1.5; font-size: calc(14px * var(--fs, 1)); }
@@ -326,7 +329,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 /* first screens: language and settings without hunting */
 .first-bar { margin: -6px 0 -6px; }
 .lang-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
-.lang-switch button { min-height: 32px; min-width: 40px; padding: 0 10px; border: none; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 800; font-size: calc(13px * var(--fs, 1)); letter-spacing: 0.04em; }
+.lang-switch button { min-height: 38px; min-width: 44px; padding: 0 10px; border: none; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 800; font-size: calc(13px * var(--fs, 1)); letter-spacing: 0.04em; }
 .lang-switch button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 
 /* job board */

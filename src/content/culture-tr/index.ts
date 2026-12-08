@@ -13,7 +13,7 @@ import { closeAll, hasDad, hasMom, inTR } from './common';
 import { aliveKin } from '../base/kin';
 import { inFlat } from '../base/events-flavour';
 import { milestoneEvents, trOnYear, trSchedule } from './milestones';
-import { muhtarActivities, muhtarEvents, muhtarRunning, muhtarSchedule } from './muhtar';
+import { muhtarActivities, muhtarEvents, muhtarOnYear, muhtarRunning, muhtarSchedule } from './muhtar';
 import { bayramLine, FERRY_IST, FERRY_IZMIR, HALISAHA, HALISAHA_HURT, kahveLine, pazarLines, sayBand, TAVLA, teaLine } from './lines';
 import { bandOf } from './common';
 
@@ -1880,5 +1880,8 @@ export const cultureTrPack: ContentPack = {
   ribbons,
   goals,
   schedule: (c, current) => muhtarSchedule(c, trSchedule(c, current)),
-  onYear: trOnYear,
+  onYear: (c) => {
+    trOnYear(c);
+    muhtarOnYear(c);
+  },
 };

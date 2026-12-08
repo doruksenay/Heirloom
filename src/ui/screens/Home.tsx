@@ -702,6 +702,7 @@ function FurnitureRow({ app, f, garden, showSet }: { app: AppApi; f: FurnitureDe
   const price = furniturePrice(s, f.id);
   const needsGarden = f.slot === 'garden' && !garden;
   const set = STYLE_SETS.find((x) => x.id === f.set);
+  const replaces = owned ? undefined : p.home.furniture.map((id) => furniture(id)).find((x) => x?.slot === f.slot);
   return (
     <div class={`furn${owned ? ' owned' : ''}`}>
       <div class="furn-pic">
@@ -717,6 +718,8 @@ function FurnitureRow({ app, f, garden, showSet }: { app: AppApi; f: FurnitureDe
         {T('+{n} Happiness', { n: f.happiness })}
         {set && showSet && ` · ${app.lang === 'tr' ? set.nameTr : set.name}`}
       </div>
+      {/* playtest round 2 (#26): one piece per spot; say which one goes */}
+      {!owned && replaces && <div class="furn-sub muted">{T('Replaces {name}', { name: app.lang === 'tr' ? replaces.nameTr : replaces.name })}</div>}
       <button
         type="button"
         class="btn small furn-buy"
