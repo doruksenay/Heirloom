@@ -121,3 +121,18 @@ Recraft **V4.1** (raster) · 1:1 · Referans görsel yok · Background color bo�
 ```text
 Stylized semi-realistic digital character portrait for a life-simulation game, the look of a friendly modern character-creator game. Soft smooth rendering with gentle three-dimensional volume, matte satin skin, softly rounded features, natural soft hair. A 28-year-old woman with a lively knowing half smile, clearly defined upper eyelids with a visible crease, lids slightly lowered, eyes focused on something just off camera, one eyebrow a little raised. Straight dark brown shoulder-length bob swept to one side, muted coral crew-neck top. Skin #E2B08C, hair #3B2418, top #C77F75. Three-quarter view with a small head tilt, head and shoulders, fits inside a circle. Warm amber-coral rim light from behind on one side, soft dusty plum fill on the shadow side. Background: smooth soft gradient from dusty plum #514464 to a warm coral glow behind the head. No brush texture, no ink lines, no glossy or plastic skin, no photorealism, no blush, no text.
 ```
+
+## 9. tur · onaylanan yön: 8. turun sağdaki sonucu (yarı gerçekçi, olgun)
+Soldaki (kil/animasyon filmi hissi) elendi: iki stil karışırsa aile ağacında tutarlılık bozulur.
+**Custom style:** Recraft'ta sağdaki görseli seç → Create style (Recraft V4.1, tek referans) → "Heirloom Portre" adıyla kaydet → bundan sonraki tüm portreleri bu stil seçiliyken üret.
+Ayarlar: Recraft **V4.1** (raster) · 1:1 · stil: Heirloom Portre (yoksa referans görsel olarak sağdaki sonuç) · Background color boş.
+
+### Emre, 35 · gülüyor · Palet `#8A5A3C` `#1F1F1F` `#8DA994` `#514464`
+```text
+Stylized semi-realistic digital character portrait, mature and natural, soft smooth rendering with gentle volume, matte satin skin, subtle skin detail, not cartoon, not clay. A 35-year-old man laughing at a friend's joke, eyes creased with laughter, clearly defined eyelids, broad warm grin, head tilted slightly back. Short black hair close on the sides, short neat beard, strong jaw, wide nose, sage green henley shirt. Skin #8A5A3C, hair and beard #1F1F1F, shirt #8DA994. Three-quarter view, head and shoulders, fits inside a circle. Warm amber-coral rim light from behind on one side, soft dusty plum fill on the shadow side. Background: smooth soft gradient from dusty plum #514464 to a warm coral glow behind the head. No brush texture, no ink lines, no glossy or plastic skin, no photorealism, no text.
+```
+
+### Ayla, 52 · ikna olmamış · Palet `#F3CDB0` `#A0652E` `#514464` `#D5AD75`
+```text
+Stylized semi-realistic digital character portrait, mature and natural, soft smooth rendering with gentle volume, matte satin skin, subtle skin detail, not cartoon, not clay. A 52-year-old woman who is not convinced, one eyebrow raised, looking over thin rectangular glasses with clearly defined lowered eyelids, lips pressed into a doubtful half smirk, smile lines and faint crow's feet. Auburn hair in a loose low bun with a few soft strands, small antique gold earrings, dusty plum cardigan. Skin #F3CDB0, hair #A0652E, cardigan #514464. Three-quarter view, head and shoulders, fits inside a circle. Warm amber-coral rim light from behind on one side, soft dusty plum fill on the shadow side. Background: smooth soft gradient from dusty plum #514464 to a warm coral glow behind the head. No brush texture, no ink lines, no glossy or plastic skin, no photorealism, no text.
+```
