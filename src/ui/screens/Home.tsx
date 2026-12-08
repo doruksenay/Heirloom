@@ -46,7 +46,7 @@ function coat(pet: Pet): [string, string] {
 }
 const INK = '#1C1622';
 
-function PetShape({ pet }: { pet: Pet }) {
+export function PetShape({ pet }: { pet: Pet }) {
   const [body, head] = coat(pet);
   switch (pet.kind) {
     case 'dog':
@@ -155,7 +155,8 @@ function PetIcon({ pet }: { pet: Pet }) {
 
 const at = (x: number, y: number, s = 1) => `translate(${x} ${y}) scale(${s})`;
 
-function Room({ items, heirlooms, pets, garden }: { items: string[]; heirlooms: string[]; pets: Pet[]; garden: boolean }) {
+/** `noSeat` leaves the seating spot empty (no crate): the art pilot draws a candidate sofa there. */
+export function Room({ items, heirlooms, pets, garden, noSeat }: { items: string[]; heirlooms: string[]; pets: Pet[]; garden: boolean; noSeat?: boolean }) {
   const pick = (slot: string) => items.map((i) => furniture(i)).find((f) => f?.slot === slot)?.id;
   const sofa = pick('sofa');
   const kitchen = pick('kitchen');
@@ -424,7 +425,7 @@ function Room({ items, heirlooms, pets, garden }: { items: string[]; heirlooms: 
             <rect x="168" y="128" width="16" height="46" rx="8" fill={sofa === 'sofa_velvet' ? '#6A4190' : '#4FA493'} />
             <rect x="260" y="128" width="16" height="46" rx="8" fill={sofa === 'sofa_velvet' ? '#6A4190' : '#4FA493'} />
           </g>
-        ) : (
+        ) : noSeat ? null : (
           <rect x="192" y="152" width="60" height="22" rx="4" fill="#8A6A52" aria-label={T('An old crate')} />
         )}
 
