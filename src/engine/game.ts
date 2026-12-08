@@ -22,7 +22,7 @@ import { say, sayWith, type Pair } from '../content/base/lines';
 import { noteChallengeLife } from './challenge';
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
-import { kidReadyForBaby } from '../content/base/kid-milestones';
+import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
 import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
@@ -395,6 +395,24 @@ export function annualMortality(age: number, health: number, shift = 0, pivot = 
 export const PLAYER_HEALTH_PIVOT = 50;
 
 /**
+ * Playtest round 2 (P1): health 0 barely mattered (one player lived 43 years at 0 and was promoted at 85). Under
+ * FRAIL_HEALTH a worn-down body adds its own yearly risk on top of the age curve: about 4% a year at 0 health in the
+ * forties and about 5.5% at seventy, so health 0 is serious but not a death sentence, and the warnings come first
+ * (bodyAndMind). Children are spared: their care is the parents' to pay. No RNG.
+ */
+export const FRAIL_HEALTH = 25;
+export function frailtyRisk(age: number, health: number, frailYears = 0): number {
+  if (age < 16 || health >= FRAIL_HEALTH) return 0;
+  const k = (FRAIL_HEALTH - health) / FRAIL_HEALTH;
+  // a body left worn down for years wears out faster: up to 2x after ten years in a row under FRAIL_HEALTH
+  return Math.pow(k, 2) * (0.005 + 0.0006 * age) * (1 + 0.1 * Math.min(10, frailYears));
+}
+/** The player's yearly chance of dying: the age curve moved by health, plus the frailty risk. */
+export function playerMortality(age: number, health: number, shift = 0, frailYears = 0): number {
+  return Math.min(0.95, annualMortality(age, health, shift, PLAYER_HEALTH_PIVOT) + frailtyRisk(age, health, frailYears));
+}
+
+/**
  * Causes of a natural death by age band, with weights (playtest 3: a car accident killed 15% of
  * Turkish lives, at 53, 65 and 68, because every cause had the same chance at any age).
  * Accidents and rare causes belong to the young; cancer and heart attacks to midlife; heart failure,
@@ -554,7 +572,8 @@ function yearlyTick(c: Ctx): string | null {
     // Round 5: performance-driven, after a minimum stay that grows toward the top (context.minYearsAtLevel)
     const perf = driftPerformance(p);
     const roll = rng.chance(promotionOdds(job, p.jobLevel, perf, age));
-    if (!job.ranked && roll && yearsAtLevel(s) >= minYearsAtLevel(p.jobLevel, job.titles.length)) {
+    // playtest round 2: no promotions for a body at the end of its strength (health 0 at 85 got a promotion)
+    if (!job.ranked && roll && p.stats.health >= 15 && yearsAtLevel(s) >= minYearsAtLevel(p.jobLevel, job.titles.length)) {
       const pct = stepRaisePct(p.jobLevel);
       if (h.promote()) {
         h.log(c.t(`You were promoted to ${h.jobTitle()}. Salary +${pct}%.`, `${h.jobTitle()} oldun. Maaşına %${pct} zam!`), 'good');
@@ -692,6 +711,54 @@ function yearlyTick(c: Ctx): string | null {
   return scheduled;
 }
 
+/** Happiness at or under this is a low mood; two years of it in a row start to wear on the body (bodyAndMind). */
+export const LOW_MOOD = 10;
+
+const FRAIL_LINES: Pair[] = [
+  ['Your doctor looked at your results for a long time. "Your body is running on fumes. Rest, eat, and come and see me."', 'Doktor tahlillerine uzun uzun baktı. "Vücudun son damlasıyla gidiyor. Dinlen, iyi beslen, bana da gel."'],
+  ['Stairs have become a negotiation. Something has to change: a doctor, a walk, a proper night of sleep.', 'Merdivenler artık pazarlık konusu. Bir şeylerin değişmesi lazım: bir doktor, bir yürüyüş, deliksiz bir uyku.'],
+  ['You fainted in the queue at the bank. The cashier said you should see a doctor before you see her again.', 'Bankadaki sırada bayıldın. Gişedeki kadın, onu bir daha görmeden önce bir doktora görünmeni söyledi.'],
+  ['Your body sent a clear message this year. It is tired, and it would like you to look after it.', 'Vücudun bu yıl net bir mesaj gönderdi: yorgun ve biraz ilgi istiyor.'],
+];
+const FRAIL_ELDER: Pair[] = [
+  ['You need a hand to get out of a chair now. Your doctor wants to see you more often.', 'Artık sandalyeden kalkarken bir ele ihtiyacın oluyor. Doktorun seni daha sık görmek istiyor.'],
+  ['The family has started whispering about your health when they think you cannot hear. You can hear.', 'Ailen, duymadığını sandığında sağlığın hakkında fısıldaşmaya başladı. Duyuyorsun.'],
+];
+const MOOD_LINES: Pair[] = [
+  ['You have not felt like yourself for a long time. Sleep is bad, food is grey. Someone to talk to would help.', 'Uzun zamandır kendin gibi hissetmiyorsun. Uyku kötü, yemeklerin tadı yok. Konuşacak biri iyi gelirdi.'],
+  ['Getting out of bed has become the hardest part of the day. Your body is starting to feel it too.', 'Yataktan kalkmak günün en zor kısmı oldu. Vücudun da bunu hissetmeye başladı.'],
+  ['A friend said you look tired. You have looked tired for two years. Maybe it is time to ask for help.', 'Bir arkadaşın yorgun göründüğünü söyledi. İki yıldır yorgun görünüyorsun. Belki yardım istemenin vakti gelmiştir.'],
+];
+
+/**
+ * Playtest round 2 (P1): health 0 and happiness 0 had almost no consequences. Once a year, before the mortality roll:
+ * - Health under FRAIL_HEALTH: a warning that names the way back (a doctor, the gym, rest), at most every 4 years.
+ *   The risk itself is in playerMortality.
+ * - Happiness at LOW_MOOD or under for two years in a row starts to cost health (2 a year) and brings a warning every
+ *   3 years; the Body & Mind pack may also start a depression that can be treated (health/state.ts).
+ * Recoverable by design: the drift pulls happiness back toward 60 and the doctor and gym still lift health.
+ * Line picks use the say() pools (one rng call each, the same in both languages).
+ */
+export function bodyAndMind(c: Ctx): void {
+  const { p, s } = c;
+  if (c.age < 16) return;
+  const eng = engineExt(p);
+  if (p.stats.happiness <= LOW_MOOD) eng.lowMood = (eng.lowMood ?? 0) + 1;
+  else eng.lowMood = 0;
+  if ((eng.lowMood ?? 0) >= 2) {
+    c.h.stat('health', -2);
+    if (eng.moodWarn === undefined || s.year - eng.moodWarn >= 3) {
+      eng.moodWarn = s.year;
+      c.h.log(say(c, 'engine.low_mood', MOOD_LINES), 'bad');
+    }
+  }
+  eng.frailYears = p.stats.health < FRAIL_HEALTH ? (eng.frailYears ?? 0) + 1 : 0;
+  if (p.stats.health < FRAIL_HEALTH && (eng.frailWarn === undefined || s.year - eng.frailWarn >= 4)) {
+    eng.frailWarn = s.year;
+    c.h.log(c.age >= 70 ? say(c, 'engine.frail.elder', FRAIL_ELDER) : say(c, 'engine.frail', FRAIL_LINES), 'bad');
+  }
+}
+
 /** Engine bookkeeping kept on the player (p.ext.engine; optional, so old saves load). */
 interface EngineExt {
   /** A scheduled life-stage event that a death in the family pushed to next year. */
@@ -707,6 +774,14 @@ interface EngineExt {
   peakJob?: { id: string; level: number; salary: number };
   /** The year in which the yearly draw opened a decision; once it is resolved the year may get a second one (see choose). */
   follow?: number;
+  /** Year of the last warning about a worn-down body (bodyAndMind). */
+  frailWarn?: number;
+  /** Years in a row with health under FRAIL_HEALTH. */
+  frailYears?: number;
+  /** Years in a row with happiness at LOW_MOOD or below. */
+  lowMood?: number;
+  /** Year of the last warning about a long low mood. */
+  moodWarn?: number;
 }
 const engineExt = (p: Player): EngineExt => ((p.ext ??= {}).engine ??= {}) as EngineExt;
 
@@ -1152,7 +1227,8 @@ export function ageUp(s: GameState): void {
   goalChapter(s); // round 6: new goals at 30 and 50 (goals.ts)
 
   const country = getCountry(s.player.countryId);
-  if (c.rng.chance(annualMortality(c.age, s.player.stats.health, country.mortalityShift, PLAYER_HEALTH_PIVOT))) {
+  bodyAndMind(c);
+  if (c.rng.chance(playerMortality(c.age, s.player.stats.health, country.mortalityShift, engineExt(s.player).frailYears ?? 0))) {
     s.player.deathCause = deathCause(c);
   }
   if (s.player.deathCause) return finishLife(s);
@@ -1792,15 +1868,25 @@ export function continueAsChild(s: GameState, heirId: string): void {
   for (let i = ownKids.length; i < kidCount; i++) {
     c2.h.addRelation(c2.h.newPerson({ age: rng.int(0, Math.max(0, age - 22)), lastName: child.lastName }), 'child', rng.int(60, 95));
   }
-  if (age >= 26 && rng.chance(0.6)) {
+  // playtest round 2 (P1): the spouse the log named ("Your son Kuzey married Hilal") is the one the heir lives with. A
+  // random spouse is drawn only when the family never heard of a wedding (older saves, or the wedding flag without a
+  // name), and an heir the log never married stays single unless they already have children.
+  const settled = !!prev.flags[KID_WED_FLAG + child.id];
+  const knownPartner = child.partnerName;
+  const drawSpouse = knownPartner ? true : settled ? age >= 26 || kidCount > 0 : kidCount > 0 && rng.chance(0.6);
+  if (drawSpouse) {
     const spouse = c2.h.newPerson({ gender: child.gender === 'female' ? 'male' : 'female', age: age + rng.int(-4, 4) });
-    c2.h.addRelation(spouse, 'spouse', rng.int(55, 90));
+    if (knownPartner) spouse.firstName = knownPartner;
+    c2.h.addRelation(spouse, knownPartner && child.partnerKind === 'partner' ? 'partner' : 'spouse', rng.int(55, 90));
     // married years ago, not this morning: a wedding in their twenties, before the eldest child (playtest 2:
     // a 40-year-old celebrating a "1st anniversary")
     const rel = np.relations[np.relations.length - 1];
     const eldest = Math.min(s.year, ...np.relations.filter((r) => r.kind === 'child').map((r) => s.people[r.personId]?.birthYear ?? s.year));
     const wedding = Math.min(child.birthYear + rng.int(23, 30), eldest - 1, s.year - 1);
     rel.sinceYear = Math.max(child.birthYear + 18, wedding);
+    // the wedding the family saw happened in a known year
+    const seen = prev.flags[KID_WED_FLAG + child.id];
+    if (typeof seen === 'number' && seen <= s.year) rel.sinceYear = seen;
     for (const r of np.relations) if (r.kind === 'child' && s.people[r.personId] && !s.people[r.personId].coParentId) s.people[r.personId].coParentId = spouse.id;
   }
   // the family's story goes with the family: events an ancestor lived through do not start over, and what the family

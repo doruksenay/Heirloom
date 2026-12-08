@@ -174,7 +174,7 @@ const M_ASK: ((n: string) => Pair)[] = [
 ];
 const M_STUDY: ((n: string) => Pair)[] = [
   (n) => [`You studied together after school. ${n} is good at what you are bad at, and the other way round.`, `Okuldan sonra birlikte çalıştınız. ${n} senin kötü olduğun şeyde iyi, sen de onun kötü olduğunda.`],
-  (n) => [`You and ${n} studied at the kitchen table. ${gen(n)} grandmother kept bringing food. Excellent study group.`, `${wth(n)} mutfak masasında çalıştınız. ${gen(n)} büyükannesi durmadan yemek getirdi. Harika bir çalışma grubu.`],
+  (n) => [`You and ${n} studied at the kitchen table. ${n}'s grandmother kept bringing food. Excellent study group.`, `${wth(n)} mutfak masasında çalıştınız. ${gen(n)} büyükannesi durmadan yemek getirdi. Harika bir çalışma grubu.`],
   (n) => [`You quizzed each other on the bus home. ${n} got every answer right and then missed the stop.`, `Eve dönerken otobüste birbirinize soru sordunuz. ${n} hepsini bildi, sonra durağını kaçırdı.`],
   (n) => [`You and ${n} made a song out of the formulas. It is terrible. It works.`, `${wth(n)} formüllerden bir şarkı yaptınız. Berbat. Ama işe yarıyor.`],
 ];

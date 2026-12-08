@@ -23,6 +23,8 @@ function play(seed: number, language: Lang) {
     const fa = activitiesFor(s.enabledPacks).filter((a) => a.group === 'Fame');
     const hasP = !!(s.player as any).ext?.fame?.path;
     const pool = hasP ? fa.filter((a) => a.id !== 'fame_quit' && a.id !== 'fame_start') : fa.filter((a) => a.id === 'fame_start');
+    // playtest round 2: health 0 is now dangerous, so the famous bot sees a doctor when worn down and lives to see late fame
+    if (s.player.stats.health < 30) doActivity(s, 'doctor');
     for (let i = 0; i < 4 && !s.dead && !s.pending; i++) {
       if (y >= 12 && pool.length) doActivity(s, bot.pick(pool).id);
       answer();

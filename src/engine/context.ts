@@ -74,6 +74,8 @@ export function familyFirstNames(s: GameState, kinds?: RelationKind[]): Set<stri
     const q = s.people[r.personId];
     if (!q || (kinds && !kinds.includes(r.kind))) continue;
     taken.add(q.firstName);
+    // a child's partner named on screen (kid-milestones.ts) is family too: a grandchild must not take that name
+    if (q.partnerName) taken.add(q.partnerName);
     for (const id of q.childIds ?? []) if (s.people[id]) taken.add(s.people[id].firstName);
   }
   // grandchildren the elder events named before they had a person record (events-elder.ts, ext key 'base_elder')

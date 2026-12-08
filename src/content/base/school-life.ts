@@ -1,6 +1,6 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from "../types";
 import type { Player, StatKey } from "../../engine/types";
-import { wage } from "./util";
+import { affords, payFor, wage } from "./util";
 import { say, type Pair } from "./lines";
 import { inTr } from "./events-flavour";
 import { SCHOOL_GROUP, grades, inSchool, nudgeGrades } from "./young-kit";
@@ -175,9 +175,14 @@ function apply(c: Ctx, r: Partial<Res>): void {
     c.h.stat(k, d);
   if (r.pop) nudgePop(c, r.pop);
   if (r.grades) nudgeGrades(c, r.grades);
-  if (r.usd) c.h.money(wage(c, r.usd));
+  // a pupil's school costs are the parents' (playtest round 2, P1); money a pupil earns stays theirs
+  if (r.usd && r.usd < 0) payFor(c, wage(c, -r.usd));
+  else if (r.usd) c.h.money(wage(c, r.usd));
 }
 const fill = (c: Ctx, s: string) => s.replace(/\{team\}/g, teamName(c));
+
+/** Weight of a random school-life event (see schoolEvent). */
+export const SCHOOL_WEIGHT = 600;
 
 function schoolEvent(e: {
   id: string;
@@ -196,7 +201,9 @@ function schoolEvent(e: {
     maxAge: e.ages[1],
     once: e.once,
     cooldown: e.cooldown ?? 4,
-    weight: (c) => (out(c) && inSchool(c) && e.when(c) ? 45 : 0),
+    // playtest round 2 (P1): at 45 these sat at the weight floor of a pool of thousands and almost never fired (2 in 40
+    // hand-played school years); SCHOOL_WEIGHT gives a pupil about one school-life moment every year or two
+    weight: (c) => (out(c) && inSchool(c) && e.when(c) ? SCHOOL_WEIGHT : 0),
     title: (c) => fill(c, c.t(...e.title)),
     text: (c) => fill(c, c.t(...e.text)),
     choices: e.options.map(
@@ -204,7 +211,7 @@ function schoolEvent(e: {
         id: o.id,
         label: (c) => fill(c, c.t(...o.label)),
         requires:
-          o.usd && o.usd < 0 ? (c) => c.p.money >= wage(c, -o.usd!) : undefined,
+          o.usd && o.usd < 0 ? (c) => affords(c, wage(c, -o.usd!)) : undefined,
         requiresLabel: o.usd && o.usd < 0 ? "Not enough money" : undefined,
         resolve: (c) => {
           apply(c, o);
@@ -905,10 +912,10 @@ const POPULAR: EventDef = {
           `New clothes everyone wants (${c.h.fmt(wage(c, 150))})`,
           `Herkesin istediği yeni kıyafetler (${c.h.fmt(wage(c, 150))})`
         ),
-      requires: (c) => c.p.money >= wage(c, 150),
+      requires: (c) => affords(c, wage(c, 150)),
       requiresLabel: "Not enough money",
       resolve: (c) => {
-        c.h.money(-wage(c, 150));
+        payFor(c, wage(c, 150));
         nudgePop(c, c.rng.int(3, 8));
         c.h.stat("looks", 2);
         return say(c, "sl_pop.clothes", [
@@ -1275,5 +1282,28 @@ export const schoolLifeActivities: ActivityDef[] = [
 /** The activity events, wired with the young-life content (events-young-more.ts). */
 export const schoolLifeScheduled: EventDef[] = [POPULAR, CROWD, TRYOUT];
 /** The random school events can come back (a match every season), so they live with the teen events (events-teen.ts). */
-export const schoolLifeRandom: EventDef[] = EVENTS;
+/**
+ * Playtest round 2: a pupil who never opens the School tab never found a crowd or a team, so most school-life events
+ * (which need one) could not fire. Once, early in secondary school, the crowd and the try-outs now come to you.
+ */
+const CROWD_FIRST: EventDef = {
+  ...CROWD,
+  id: "base.sl_crowd_first",
+  scheduled: undefined,
+  once: true,
+  minAge: 11,
+  maxAge: 14,
+  weight: (c) => (out(c) && inSchool(c) && !crowd(c) ? 3000 : 0),
+};
+const TRYOUT_FIRST: EventDef = {
+  ...TRYOUT,
+  id: "base.sl_tryout_first",
+  scheduled: undefined,
+  once: true,
+  minAge: 12,
+  maxAge: 16,
+  weight: (c) => (out(c) && inSchool(c) && !team(c) && !!crowd(c) ? 1500 : 0),
+};
+
+export const schoolLifeRandom: EventDef[] = [...EVENTS, CROWD_FIRST, TRYOUT_FIRST];
 export const schoolLifeEvents: EventDef[] = [...schoolLifeScheduled, ...schoolLifeRandom];

@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { fixedWeight, quickEvent, type QuickEvent } from '../base/quick-event';
-import { wage } from '../base/util';
+import { affords, payFor, wage } from '../base/util';
 import { CONDITIONS, condDef, type CondDef } from './conditions';
 import { careUsd, conds, hasAny, hasCond, hasKind, healthOf, peekHealth, publicCare, shiftCond, worst, condName } from './state';
 
@@ -8,7 +8,8 @@ import { careUsd, conds, hasAny, hasCond, hasKind, healthOf, peekHealth, publicC
 // the emergency room, one "living with it" moment per condition and a handful of moments around care itself.
 // Every choice makes at most one rng draw, and the same one in both languages.
 
-const can = (c: Ctx, usd: number) => c.p.money >= wage(c, usd);
+// a minor's care is the parents' to pay (playtest round 2, P1: a 6-year-old with asthma could not see a doctor)
+const can = (c: Ctx, usd: number) => affords(c, wage(c, usd));
 const priced = (usd: (c: Ctx) => number) => ({
   requires: (c: Ctx) => can(c, usd(c)),
   requiresLabel: 'Not enough money',
@@ -60,7 +61,7 @@ function treatmentChoices(): ChoiceDef[] {
       label: (c) => c.t('See your doctor', 'Doktoruna git'),
       ...priced(GP),
       resolve: (c) => {
-        c.h.money(-wage(c, GP(c)));
+        payFor(c, wage(c, GP(c)));
         const d = condOf(c)!;
         if (!c.rng.chance(d.cure)) return c.t(`The doctor tried something for ${d.name[0]}. Not yet.`, `Doktor ${d.name[1]} için bir şey denedi. Henüz olmadı.`);
         const cleared = improve(c);
@@ -76,7 +77,7 @@ function treatmentChoices(): ChoiceDef[] {
       label: (c) => (publicCare(c) ? c.t('Go private, see a specialist', 'Özel hastanede uzmana git') : c.t('See a specialist', 'Uzmana git')),
       ...priced(SPECIALIST),
       resolve: (c) => {
-        c.h.money(-wage(c, SPECIALIST(c)));
+        payFor(c, wage(c, SPECIALIST(c)));
         const d = condOf(c)!;
         if (!c.rng.chance(Math.min(0.97, d.cure + 0.15))) return c.t('An expensive appointment and a careful "let us watch it".', 'Pahalı bir randevu ve dikkatli bir "takip edelim".');
         const cleared = improve(c);
@@ -131,7 +132,7 @@ function treatmentChoices(): ChoiceDef[] {
       label: (c) => c.t('See a therapist', 'Bir terapiste git'),
       ...priced(THERAPY),
       resolve: (c) => {
-        c.h.money(-wage(c, THERAPY(c)));
+        payFor(c, wage(c, THERAPY(c)));
         c.h.stat('happiness', 4);
         const d = condOf(c)!;
         if (!c.rng.chance(d.cure)) return c.t('The first sessions were hard work. You are going back.', 'İlk seanslar zorlu geçti. Gitmeye devam ediyorsun.');
@@ -148,7 +149,7 @@ function treatmentChoices(): ChoiceDef[] {
       label: (c) => c.t('Talk to your doctor about medication', 'Doktorunla ilaç seçeneğini konuş'),
       ...priced(GP),
       resolve: (c) => {
-        c.h.money(-wage(c, GP(c)));
+        payFor(c, wage(c, GP(c)));
         const d = condOf(c)!;
         if (!c.rng.chance(Math.max(0.3, d.cure - 0.1))) return c.t('The first prescription did not suit you. The doctor wants to try another.', 'İlk reçete sana uymadı. Doktor başka bir şey denemek istiyor.');
         improve(c);
@@ -260,7 +261,7 @@ const core: EventDef[] = [
         label: (c) => c.t('Go to the emergency room', 'Acile git'),
         resolve: (c) => {
           // never blocked by money: the bill comes later, and it can push you into debt
-          c.h.money(-wage(c, publicCare(c) ? 60 : 3000));
+          payFor(c, wage(c, publicCare(c) ? 60 : 3000));
           c.h.stat('health', 12);
           if (conds(c.p).some((k) => k.id === c.vars.cond)) shiftCond(c.p, String(c.vars.cond), -1, c.s.year);
           return publicCare(c)
@@ -513,7 +514,59 @@ const CARE: QuickEvent[] = [
 // A living-with moment only opens while you have that condition, so it can carry real weight in a pool of thousands.
 // The engine counts every non-base event double (so free events do not drown the paid packs); this pack is free, so
 // its weights are written at half.
-export const healthEvents: EventDef[] = [...core, ...fixedWeight(LIVE, 40), ...fixedWeight(CARE.map(quickEvent), 8)];
+/**
+ * Playtest round 2 (P1): health 0 had no consequence and no way back was offered. A worn-down body (health under 25)
+ * now gets a wake-up call at most every 4 years, in the pack's free schedule slot (state.ts healthSchedule): two of
+ * the three answers lift health a lot, so the passive player is given a real chance to recover before the frailty risk
+ * (engine playerMortality) catches up. Each choice makes at most one rng draw.
+ */
+const WAKEUP: EventDef = {
+  id: 'hl.wakeup',
+  category: 'health',
+  scheduled: true,
+  inJail: true,
+  title: (c) => c.t('Your body is sending you a final notice.', 'Vücudun son ihtarı gönderiyor.'),
+  text: (c) =>
+    c.t(
+      'You are tired all the time, the stairs win, and your doctor used the word "seriously" three times.',
+      'Sürekli yorgunsun, merdivenler hep kazanıyor ve doktorun üç kez "ciddiyim" dedi.',
+    ),
+  choices: [
+    {
+      id: 'habits',
+      label: (c) => c.t('Change your habits, starting today', 'Bugünden başlayarak alışkanlıklarını değiştir'),
+      resolve: (c) => {
+        c.h.stat('health', 16);
+        c.h.stat('happiness', -2);
+        return c.t('Early nights, real food, a walk after dinner. It is boring, and it is working.', 'Erken yatmak, düzgün yemek, akşam yemeğinden sonra bir yürüyüş. Sıkıcı ama işe yarıyor.');
+      },
+      tone: 'good',
+    },
+    {
+      id: 'care',
+      label: (c) => c.t(`Get properly looked at (${c.h.fmt(wage(c, careUsd(c, 400)))})`, `Baştan aşağı kontrol ol (${c.h.fmt(wage(c, careUsd(c, 400)))})`),
+      // never blocked by money: a minor's parents pay, and an adult may go into debt for it
+      resolve: (c) => {
+        payFor(c, wage(c, careUsd(c, 400)));
+        c.h.stat('health', 22);
+        healthOf(c.p).checkup = c.s.year;
+        return c.t('Tests, a plan and a doctor who checks on you. Within a year you were climbing the stairs again.', 'Tahliller, bir plan ve seni takip eden bir doktor. Bir yıl içinde merdivenleri yeniden çıkıyordun.');
+      },
+      tone: 'good',
+    },
+    {
+      id: 'ignore',
+      label: (c) => c.t('Ignore it', 'Boş ver'),
+      resolve: (c) => {
+        c.h.stat('happiness', 1);
+        return c.t('You ignored it. Your body made a note.', 'Boş verdin. Vücudun bunu bir kenara yazdı.');
+      },
+      tone: 'bad',
+    },
+  ],
+};
+
+export const healthEvents: EventDef[] = [WAKEUP, ...core, ...fixedWeight(LIVE, 40), ...fixedWeight(CARE.map(quickEvent), 8)];
 
 /** Capitalises the first letter; Turkish i takes a dot (İ) only in Turkish text. */
 const cap = (s: string, lang: 'en' | 'tr' = 'tr') => (s ? (lang === 'tr' && s[0] === 'i' ? 'İ' : s[0].toUpperCase()) + s.slice(1) : s);

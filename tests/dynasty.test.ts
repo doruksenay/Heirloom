@@ -263,6 +263,8 @@ describe('inheritance and family history (playtest 2)', () => {
     let seen = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const { s, a } = estate(seed);
+      // playtest round 2: only a child the family saw marry has a spouse at the handover; this one married at 27
+      if (seed % 2) s.player.flags[`kid_wed:${a.id}`] = a.birthYear + 27;
       continueAsChild(s, a.id);
       const sp = s.player.relations.find((r) => r.kind === 'spouse');
       if (!sp) continue;
