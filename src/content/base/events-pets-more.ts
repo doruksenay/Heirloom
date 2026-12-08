@@ -37,7 +37,7 @@ interface PetMoment {
   options: PetOption[];
 }
 
-const W = 40; // the same as a plain pet event (WEIGHT_FLOOR)
+const W = 90; // above a plain pet event (WEIGHT_FLOOR 40): the free pool keeps growing
 
 /** say() with sentence-start forms too: {Acc} {Dat} {Gen} are the Turkish suffixed name, capitalised. */
 function sayC(c: Ctx, pet: Pet | undefined, en: string, tr: string): string {
