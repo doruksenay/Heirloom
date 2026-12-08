@@ -477,7 +477,7 @@ export const fameExtraEvents: EventDef[] = [
       c.vars.pid = c.h.newPerson({ age: Math.max(16, c.age + c.rng.int(-8, 8)) }).id;
     },
     title: (c) => c.t(`${pn(c)} has come to every show.`, `${cap(pn(c))} her konserine geliyor.`),
-    text: (c) => c.t(`${pn(c)} has stood in the same spot at the front for two years and knows the setlist better than you do. After the show, ${pn(c)} hands you a flask of tea.`, `${cap(pn(c))} iki yıldır hep aynı yerde, en önde duruyor ve setlisti senden iyi biliyor. Gösteriden sonra sana bir termos çay uzatıyor.`),
+    text: (c) => c.t(`${pn(c)} has stood in the same spot at the front for two years and knows the setlist better than you do. After the show, ${pn(c)} hands you a flask of tea.`, `${cap(pn(c))} iki yıldır hep aynı yerde, en önde duruyor ve setlisti senden iyi biliyor. Gösteriden sonra sana bir termos sıcak kahve uzatıyor.`),
     choices: [
       {
         id: 'befriend',

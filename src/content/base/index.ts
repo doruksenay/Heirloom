@@ -30,6 +30,13 @@ import { moralWaveEvents } from './events-w-moral';
 import { bodyWaveEvents } from './events-w-body';
 import { loveWaveEvents } from './events-w-love';
 import { echoWaveEvents } from './events-w-echo';
+import { echoEvents } from './events-echoes';
+import { fixedWeight } from './quick-event';
+import { expansionEvents } from './events-expansion';
+import { growingEvents } from './events-growing';
+import { jobEvents } from './events-jobs';
+import { lifeEvents } from './events-life';
+import { lifestageEvents } from './events-lifestage';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -107,6 +114,13 @@ export const basePack: ContentPack = {
     ...scaled(bodyWaveEvents),
     ...scaled(loveWaveEvents),
     ...echoWaveEvents,
+    // round 12: the base events written on feat/heirloom-catalog that never reached this branch
+    ...echoEvents,
+    ...fixedWeight(expansionEvents, 20),
+    ...fixedWeight(growingEvents, 20),
+    ...jobEvents,
+    ...fixedWeight(lifeEvents, 20),
+    ...fixedWeight(lifestageEvents, 20),
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities],
   onYear: (c) => {
