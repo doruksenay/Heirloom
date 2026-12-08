@@ -63,3 +63,28 @@ Aile sofrasını onayladıysan onu referans görsel olarak ekle.
 ```text
 Flat editorial vector scene for a premium mobile life-simulation game, nostalgic family-album warmth, quiet and gentle, same figure style and light logic as the matching family dinner scene. A calm hospital room in the evening: a bed with a folded blanket, a window with soft warm evening light from the top left, a bedside table with a glass of water and a small plant, an IV stand. One seated visitor seen from behind, holding the patient's hand. Not dramatic and not scary, it must suit both a routine check-up and a serious diagnosis. Clear foreground, middle and background, one focal point on the joined hands, everything important inside the central area. Room in dusty plum #514464 and sage #8DA994, warm antique gold #D5AD75 only in the window light, parchment #F0DDC0 sheets, deep shadows #29233E. At most three flat tones per material. No red crosses, no medical symbols, no blood, no gradients, no glow, no text.
 ```
+
+## Avatar: ikinci tur (ilk sonuç fazla poster/editoryal çıktı)
+
+"Editorial portrait" ifadesi gerçekçi, yarım yüzü sert gölgeli poster yüzleri üretti. Bu turda o kelime çıkarıldı, ışık yumuşak ve eşit tutuldu, mevcut Dusk avatarının yuvarlak oranları referans alındı.
+
+**Referans görsel:** `/mnt/project-files/pilot/recraft-referans/` içindeki mevcut avatar PNG'leri (1024 px, şeffaf). Recraft Studio'da **Recraft V4.1** (V4 Styles dahil birleşik model) seç, referans olarak 1–3 görsel ekle (a1 + e1 yeterli), mod **Flexible** (Precise mevcut çizimi fazla kopyalar).
+
+### A · Yumuşak ve yuvarlak (mevcut avatarın olgun hali) — V4.1 Vector, 1:1
+Palet `#C77F75` `#E2B08C` `#3B2418` `#514464`
+```text
+Warm, friendly flat vector character avatar for a cozy mobile life-simulation game about families and generations. Head and shoulders of a 28-year-old woman facing the viewer, gentle closed-mouth smile, soft rounded face shape, simple dot-like eyes with a small highlight, soft eyebrows, rounded shoulder-length dark brown hair as one smooth shape, plain muted coral crew-neck top. Rounded proportions, slightly larger head, smooth curves, no sharp angles. Soft even front lighting: no shadow across the face, only a small soft shadow under the chin and under the hair edge. Skin #E2B08C, hair #3B2418, top #C77F75, small shadows #514464. Centered, shoulders cut off by the bottom edge, fits inside a circle. Plain empty background. No realistic anatomy, no harsh shadows, no gradients, no outline, no text, no glossy 3D.
+```
+
+### B · "Sims gibi" sıcaklık, vektörde — V4.1 Vector, 1:1
+Palet `#C77F75` `#E2B08C` `#3B2418` `#F0DDC0`
+```text
+Soft stylized vector character portrait for a cozy life-simulation game, warm and approachable like a friendly neighbor. Head and shoulders of a 28-year-old woman facing the viewer, relaxed happy expression with a soft smile, slightly large expressive eyes with a small highlight, rounded nose, rosy cheeks, soft rounded jaw, voluminous wavy dark brown hair, muted coral knit sweater. Gentle cel shading with two soft tones per material, warm light from the front top, no hard shadow lines across the face. Skin #E2B08C, hair #3B2418, sweater #C77F75, highlights #F0DDC0. Centered, shoulders cut off by the bottom edge, fits inside a circle. Plain empty background. No realism, no harsh contrast, no gradients, no outline, no text.
+```
+
+### C · Yumuşak 3D render — V4.1 (raster, Vector değil), 1:1
+**Not:** Bu varyant sanat belgesindeki "glossy 3D yok" kuralını bilerek çiğner. Çıktı SVG olamaz, uygulamaya WebP olarak girer. Tema rengine göre boyanamaz, 6 ten × 6 saç × 6 yaş için her kombinasyonun ayrı görsel olması gerekir (bugün prosedürel). Yalnızca yönü görmek için dene.
+Palet `#C77F75` `#E2B08C` `#3B2418` `#514464`
+```text
+Soft 3D rendered character portrait for a cozy life-simulation game, warm and friendly, stylized not realistic. Head and shoulders of a 28-year-old woman facing the viewer, gentle smile, slightly large expressive eyes, rounded features, soft matte clay-like skin, smooth dark brown shoulder-length hair, muted coral knit sweater. Soft diffused studio lighting from the front top, gentle ambient occlusion, matte surfaces, low gloss. Skin #E2B08C, hair #3B2418, sweater #C77F75, soft background shadow tones #514464. Centered, shoulders cut off by the bottom edge, plain empty light background. No plastic shine, no realism, no text.
+```
