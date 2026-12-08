@@ -60,3 +60,29 @@ Oran **2:1** (sofra gibi kırpılır) · Palet `#514464` `#8DA994` `#D5AD75` `#F
 ```text
 Soft stylized vector scene for a cozy life-simulation game about families and generations, quiet, tender and reassuring, same character style as the matching family dinner scene. A calm hospital room in the evening: a bed with a folded blanket, a window with soft warm evening light, a bedside table with a glass of water and a small plant, an IV stand. A patient resting in bed and one visitor sitting beside them holding their hand, rounded proportions and friendly simple faces. Not dramatic and not scary, it must suit both a routine check-up and a serious diagnosis. Clear foreground, middle and background, one focal point on the joined hands, everything important inside the central area. Room in dusty plum #514464 and sage #8DA994, antique gold #D5AD75 window light, parchment #F0DDC0 sheets. Gentle cel shading with two soft tones per material, no hard shadows on faces. Few simple shapes and clean paths. No red crosses, no medical symbols, no blood, no realism, no gradients, no outline, no texture, no text.
 ```
+
+## Avatar raster testi (6. tur) · yumuşak boyalı, yarı 3D, WebP
+
+Doruk: 4–5. tur vektörler "Sims görselleri gibi değil". Düz vektör o yumuşak 3D hacmi veremiyor. Öneri: **avatarlar raster** (küçük WebP), diğer 7 referans vektörde kalır.
+**Bilinçli sapma:** sanat belgesinin "glossy 3D yok" ve "SVG tercih" kuralları avatarlar için esnetiliyor. Promptta oyun adı geçmez, Sims görselleri referans verilmez.
+**Ayarlar:** Model **Recraft V4.1** (Vector değil) · Oran **1:1** · Background color `#A9CFCB` · Referans görsel yok. İndirince PNG; pilot `pilot/assets/adult-avatar.*.png` ve `.webp` kabul ediyor.
+**Onaylanırsa:** avatar oyunda koddan üretilmiyor, görsel kütüphanesinden seçiliyor olur. Hafif kalması için 152×152 WebP (~6–12 KB) ve sınırlı bir set (ör. 2 cinsiyet × 6 yaş × 6 ten × birkaç yüz) planlanmalı; saç rengi ve kıyafet varyasyonu raster'da ayrı görsel demek.
+
+### A · Deniz, 28 · bilmiş yarım gülümseme
+Palet `#E2B08C` `#3B2418` `#C77F75`
+```text
+Stylized semi-realistic digital character portrait for a life-simulation game about families and generations, the look of a friendly modern character-creator game. Soft painted rendering with gentle three-dimensional volume: smooth softly lit skin with subtle warm subsurface glow, soft shadows under the jaw and nose, gently rounded features, slightly enlarged expressive eyes with a clear catchlight, natural soft hair with smooth clumps rather than single strands. Adult proportions, warm and full of personality, every face clearly individual. A 28-year-old woman with a knowing half smile, eyes glancing slightly to the side, straight dark brown shoulder-length bob swept to one side, soft defined eyebrows, a slim nose with a soft rounded tip, plain muted coral crew-neck top. Warm light olive skin #E2B08C, hair #3B2418, top #C77F75. Head and shoulders, head turned in a three-quarter view with a small natural tilt, cropped like a portrait photo with the shoulders cut off by the bottom edge, head and shoulders fitting inside a circle. Soft diffused light from the front left. Plain flat pastel blue-green background. Matte satin skin, not glossy, not plastic, not photorealistic, no blush, no text.
+```
+
+### B · Emre, 35 · kahkaha
+Palet `#8A5A3C` `#1F1F1F` `#8DA994`
+```text
+Stylized semi-realistic digital character portrait for a life-simulation game about families and generations, the look of a friendly modern character-creator game. Soft painted rendering with gentle three-dimensional volume: smooth softly lit skin with subtle warm subsurface glow, soft shadows under the jaw and nose, gently rounded features, slightly enlarged expressive eyes with a clear catchlight, natural soft hair with smooth clumps rather than single strands. Adult proportions, warm and full of personality, every face clearly individual. A 35-year-old man with a broad delighted grin showing teeth, head tilted slightly up as if laughing at a joke, short black hair cut close on the sides, short neat beard, strong rounded jaw, wide nose, sage green henley shirt. Deep brown skin #8A5A3C, hair and beard #1F1F1F, shirt #8DA994. Head and shoulders, head turned in a three-quarter view with a small natural tilt, cropped like a portrait photo with the shoulders cut off by the bottom edge, head and shoulders fitting inside a circle. Soft diffused light from the front left. Plain flat pastel blue-green background. Matte satin skin, not glossy, not plastic, not photorealistic, no blush, no text.
+```
+
+### C · Ayla, 52 · şüpheci
+Palet `#F3CDB0` `#A0652E` `#514464`
+```text
+Stylized semi-realistic digital character portrait for a life-simulation game about families and generations, the look of a friendly modern character-creator game. Soft painted rendering with gentle three-dimensional volume: smooth softly lit skin with subtle warm subsurface glow, soft shadows under the jaw and nose, gently rounded features, slightly enlarged expressive eyes with a clear catchlight, natural soft hair with smooth clumps rather than single strands. Adult proportions, warm and full of personality, every face clearly individual. A 52-year-old woman with a skeptical expression, one eyebrow raised and lips pressed into a doubtful smirk, auburn hair in a loose low bun with a few soft strands, thin rectangular glasses, faint smile lines, a long straight nose, dusty plum cardigan. Fair skin #F3CDB0, hair #A0652E, cardigan #514464. Head and shoulders, head turned in a three-quarter view with a small natural tilt, cropped like a portrait photo with the shoulders cut off by the bottom edge, head and shoulders fitting inside a circle. Soft diffused light from the front left. Plain flat pastel blue-green background. Matte satin skin, not glossy, not plastic, not photorealistic, no blush, no text.
+```
+
