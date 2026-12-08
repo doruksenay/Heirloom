@@ -1,5 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, type QuickEvent } from './quick-event';
+import { socialEvents } from './social-circle';
 
 // Everyday life, v1: small moments for love, money, health and the neighbourhood, the stretches of a life that had
 // the fewest events. Quick events (base/quick-event.ts): no rng, so the numbers are the only moving part. Every event
@@ -192,7 +193,7 @@ const LIFE: QuickEvent[] = [
   {
     ...H, id: 'life.rainy_walk', ages: [10, 95], cooldown: 6,
     title: ['It has been raining for three days.', 'Üç gündür yağmur yağıyor.'],
-    text: ['The flat has begun to feel smaller. The window shows a wet bus and a determined pigeon.', 'Ev küçülmüş gibi geliyor. Pencere ıslak bir otobüs ve kararlı bir güvercin gösteriyor.'],
+    text: ['Home has begun to feel smaller. The window shows a wet bus and a determined pigeon.', 'Ev küçülmüş gibi geliyor. Pencere ıslak bir otobüs ve kararlı bir güvercin gösteriyor.'],
     options: [
       { id: 'out', label: ['Put on a coat and go out anyway', 'Montunu giy, yine de çık'], stats: { health: 2, happiness: 2 }, tone: 'good', result: ['Your shoes were soaked in ten minutes. The air smelled of earth, and you did not want to go home.', 'Ayakkabıların on dakikada ıslandı. Hava toprak koktu ve eve dönmek istemedin.'] },
       { id: 'in', label: ['Stay in and cook something slow', 'İçeride kal, yavaş bir yemek pişir'], stats: { happiness: 2 }, result: ['The windows steamed. You ate from a big bowl with a spoon and asked nothing of the day.', 'Camlar buğulandı. Büyük bir kaseden kaşıkla yedin ve günden hiçbir şey beklemedin.'] },
@@ -283,4 +284,5 @@ const LIFE: QuickEvent[] = [
   },
 ];
 
-export const lifeEvents: EventDef[] = LIFE.map(quickEvent);
+// the social circle (social-circle.ts) rides along here, so it needs no line of its own in index.ts
+export const lifeEvents: EventDef[] = [...LIFE.map(quickEvent), ...socialEvents];
