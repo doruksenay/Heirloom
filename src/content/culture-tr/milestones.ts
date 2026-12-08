@@ -6,6 +6,7 @@ import type { Pair } from '../base/lines';
 import { renameHighSchool } from '../../engine/common-lines';
 import { classYearsFor, hasPrepProgramme, yearsWord } from '../../engine/degree';
 import { closeAll, coastal, hasDad, hasMom, inTR, line, peekTr, trState, WEDDING_MAX_AGE, type Lise } from './common';
+import { muhtarOnYear } from './muhtar';
 
 /*
  * Türkiye life milestones (review 5 §3.1): guaranteed, not left to the random draw.
@@ -104,6 +105,8 @@ export function trSchedule(c: Ctx, current: string | null): string | null {
 
 /** ContentPack.onYear: what the high school and a year of study do, and a private university's fees. */
 export function trOnYear(c: Ctx) {
+  // the muhtar's allowance and the end of the term (playtest round 2, #8), wherever the player lives now
+  muhtarOnYear(c);
   const st = peekTr(c.p);
   if (!st || !inTR(c)) return;
   if (c.p.school === 'highschool' && (st.lise === 'fen' || (st.lise === 'anadolu' && c.age % 2 === 0))) c.h.stat('smarts', 1);

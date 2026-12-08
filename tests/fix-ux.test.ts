@@ -51,7 +51,7 @@ describe('UX fixes (playtest round 2)', () => {
   it('a new heirloom says what it does', () => {
     const s = game('us', 9);
     makeCtx(s).h.addHeirloom('quilt', 'A quilt', 'Sewn by hand.');
-    expect(s.player.log.at(-1)!.text).toMatch(/New heirloom: A quilt\. Its power: .*in old age/);
+    expect(s.player.log[s.player.log.length - 1]!.text).toMatch(/New heirloom: A quilt\. Its power: .*in old age/);
     expect(HEIRLOOMS.quilt).toBeDefined();
   });
 
@@ -64,6 +64,6 @@ describe('UX fixes (playtest round 2)', () => {
     const mid = s.player.money;
     expect(buyFurniture(s, b.id)).toBe(true);
     expect(s.player.money).toBe(mid - b.price + Math.round(a.price / 3));
-    expect(s.player.log.at(-1)!.text).toMatch(/second-hand/);
+    expect(s.player.log[s.player.log.length - 1]!.text).toMatch(/second-hand/);
   });
 });
