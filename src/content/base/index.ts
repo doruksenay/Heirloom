@@ -13,6 +13,8 @@ import { careerEvents } from './events-careers';
 import { careerActivities, careerOnYear } from './activities-careers';
 import { petEvents } from './events-pets';
 import { heirloomEvents } from './events-heirloom';
+import { heirloomMomentEvents } from './events-heirloom-moments';
+import { morePetEvents } from './events-pets-more';
 import { homeActivities, homeOnInherit, homeOnYear, homeTiles } from './activities-home';
 import { griefEvents } from './events-grief';
 import { adoptionActivities, adoptionEvents } from './adoption';
@@ -96,7 +98,9 @@ export const basePack: ContentPack = {
     ...elderEvents,
     ...careerEvents,
     ...petEvents,
+    ...morePetEvents,
     ...heirloomEvents,
+    ...heirloomMomentEvents,
     ...scheduledEvents,
     ...griefEvents,
     ...adoptionEvents,
