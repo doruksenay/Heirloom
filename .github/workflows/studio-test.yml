@@ -1,0 +1,71 @@
+name: Stüdyo testi
+# Stüdyo Panosu'ndaki "Testleri koş" düğmesi bu akışı başlatır (Kalite Laboratuvarı).
+# Testleri koşar, çıktıyı Claude ile Türkçe özetler (ANTHROPIC_API_KEY) ve raporu panoya gönderir.
+# Elle de başlatılabilir: Actions → Stüdyo testi → Run workflow.
+#
+# Gerekenler (Settings → Secrets and variables → Actions):
+#   Secrets:   ANTHROPIC_API_KEY, STUDIO_ACCESS_CLIENT_ID, STUDIO_ACCESS_CLIENT_SECRET
+#   Variables: STUDIO_PANEL_URL
+#   İsteğe bağlı: STUDIO_TEST_MODEL (Claude modeli), STUDIO_TEST_RUNNER (ör. self-hosted; boşsa ubuntu-latest)
+# Ayrıntı: studio-panel reposunda docs/UZAKTAN-TEST.md
+run-name: Stüdyo testi ${{ inputs.istek }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      istek:
+        description: Panonun istek kimliği (elle başlatırken olduğu gibi bırak)
+        required: false
+        default: elle
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-test
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ${{ vars.STUDIO_TEST_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Testler
+        id: test
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          {
+          npm ci --no-audit --no-fund
+          npm test
+          } 2>&1 | tee "$RUNNER_TEMP/studio-test.txt"
+
+      - name: Claude raporu ve panoya gönderim
+        if: always()
+        shell: bash
+        env:
+          TEST_OUTPUT: ${{ runner.temp }}/studio-test.txt
+          TEST_OUTCOME: ${{ steps.test.outcome }}
+          TEST_SUITE: "Vitest"
+          STUDIO_PROJECT: ${{ github.repository }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          STUDIO_TEST_MODEL: ${{ vars.STUDIO_TEST_MODEL }}
+          STUDIO_PANEL_URL: ${{ vars.STUDIO_PANEL_URL }}
+          STUDIO_ACCESS_CLIENT_ID: ${{ secrets.STUDIO_ACCESS_CLIENT_ID }}
+          STUDIO_ACCESS_CLIENT_SECRET: ${{ secrets.STUDIO_ACCESS_CLIENT_SECRET }}
+        run: |
+          npm install --prefix .github/studio-test --no-audit --no-fund --silent
+          node .github/studio-test/rapor.mjs
+
+      # Testler kaldıysa çalışma da kırmızı görünsün (panodaki durum GitHub'dan okunur).
+      - name: Sonuç
+        if: steps.test.outcome != 'success'
+        run: exit 1
