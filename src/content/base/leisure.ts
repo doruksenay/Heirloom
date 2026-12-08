@@ -450,7 +450,7 @@ function hobbyEvent(e: {
     minAge: e.ages?.[0] ?? 10,
     maxAge: e.ages?.[1],
     once: true,
-    weight: (c) => (out(c) && bestAt(c, e.ids, e.min) ? 60 : 0),
+    weight: (c) => (out(c) && bestAt(c, e.ids, e.min) ? 200 : 0),
     title: (c) => c.t(...e.title),
     text: (c) => c.t(...e.text),
     choices: [
@@ -472,7 +472,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'chess_cup',
     ids: ['chess'],
-    min: 30,
+    min: 20,
     title: ['A chess tournament is coming to town.', 'Şehre bir satranç turnuvası geliyor.'],
     text: ['Seven rounds over a weekend, a small cup and a smaller cash prize.', 'Bir hafta sonunda yedi tur, küçük bir kupa ve daha da küçük bir para ödülü.'],
     odds: (s) => s / 110,
@@ -486,7 +486,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'marathon',
     ids: ['running'],
-    min: 40,
+    min: 30,
     ages: [16, 75],
     title: ['A marathon, and a place in it with your name on.', 'Bir maraton ve üzerinde adın yazan bir kayıt.'],
     text: ['Forty-two kilometres. You have run every one of them, just never on the same day.', 'Kırk iki kilometre. Hepsini koştun; sadece hiçbiri aynı gün değildi.'],
@@ -501,7 +501,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'exhibition',
     ids: ['painting', 'photo'],
-    min: 50,
+    min: 35,
     ages: [16, 100],
     title: ['A café wants to hang your work.', 'Bir kafe eserlerini asmak istiyor.'],
     text: ['A month on their walls, with little price tags.', 'Bir ay boyunca duvarlarında, küçük fiyat etiketleriyle.'],
@@ -516,7 +516,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'band',
     ids: ['guitar', 'piano'],
-    min: 40,
+    min: 30,
     ages: [14, 70],
     title: ['Some friends are starting a band.', 'Birkaç arkadaş bir grup kuruyor.'],
     text: ['They need someone who can actually play.', 'Gerçekten çalabilen birine ihtiyaçları var.'],
@@ -531,7 +531,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'cook_off',
     ids: ['cooking'],
-    min: 40,
+    min: 30,
     ages: [14, 100],
     title: ['A neighbourhood cooking contest.', 'Mahallede bir yemek yarışması.'],
     text: ['One dish, three judges, and a neighbour who has won four years running.', 'Tek bir yemek, üç jüri ve dört yıldır üst üste kazanan bir komşu.'],
@@ -546,7 +546,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'giant_veg',
     ids: ['garden'],
-    min: 40,
+    min: 30,
     ages: [16, 100],
     title: ['Something in your garden got enormous.', 'Bahçende bir şey kocaman oldu.'],
     text: ['There is a show for that at the end of summer, with rosettes.', 'Yaz sonunda bunun için bir yarışma var; rozetli.'],
@@ -561,7 +561,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'story_prize',
     ids: ['writing'],
-    min: 40,
+    min: 30,
     ages: [14, 100],
     title: ['A short story competition.', 'Bir öykü yarışması.'],
     text: ['Five thousand words, a deadline in a month, and publication for the winner.', 'Beş bin kelime, bir ay sonra son teslim ve kazanana yayın.'],
@@ -576,7 +576,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'big_fish',
     ids: ['fishing'],
-    min: 30,
+    min: 20,
     ages: [10, 100],
     title: ['Something huge is on the line.', 'Oltaya kocaman bir şey takıldı.'],
     text: ['The rod is bent double. Whatever it is, it is not happy.', 'Olta iki büklüm. Her neyse, hiç memnun değil.'],
@@ -591,7 +591,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'dance_comp',
     ids: ['dance'],
-    min: 40,
+    min: 30,
     ages: [12, 80],
     title: ['Your dance class is entering a competition.', 'Dans kursun bir yarışmaya katılıyor.'],
     text: ['Matching costumes, a stage and a lot of sequins.', 'Aynı kostümler, bir sahne ve bir sürü pul.'],
@@ -606,7 +606,7 @@ const HOBBY_EVENTS: EventDef[] = [
   hobbyEvent({
     id: 'teach_hobby',
     ids: ['guitar', 'piano', 'painting', 'chess', 'cooking', 'photo', 'knitting', 'dance'],
-    min: 70,
+    min: 50,
     ages: [18, 100],
     title: ['Someone asks you for lessons.', 'Biri senden ders istiyor.'],
     text: ['They have seen what you can do and will pay to learn it.', 'Neler yapabildiğini görmüşler ve öğrenmek için para vermeye hazırlar.'],
@@ -623,7 +623,7 @@ const HOBBY_EVENTS: EventDef[] = [
     category: 'family',
     minAge: 14,
     once: true,
-    weight: (c) => (out(c) && skill(c, 'knitting') >= 30 && c.h.relatives(['child', 'partner', 'spouse', 'mother', 'father', 'sibling']).length > 0 ? 60 : 0),
+    weight: (c) => (out(c) && skill(c, 'knitting') >= 20 && c.h.relatives(['child', 'partner', 'spouse', 'mother', 'father', 'sibling']).length > 0 ? 200 : 0),
     setup: (c) => {
       const fam = c.h.relatives(['child', 'partner', 'spouse', 'mother', 'father', 'sibling']).filter((r) => r.person.deathYear === undefined);
       c.vars.who = fam.length ? fam[c.rng.int(0, fam.length - 1)].person.id : '';

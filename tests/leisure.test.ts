@@ -116,3 +116,32 @@ describe('holidays, hobbies and things (content batch 9)', () => {
     expect(assetValue(gold, 2020)).toBeGreaterThan(gold.price);
   });
 });
+
+describe('hobby events are reachable', () => {
+  it('a player who keeps up one hobby meets its events', async () => {
+    const { ageUp } = await import('../src/engine/game');
+    const fired = new Set<string>();
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = start('en', 18, seed);
+      s.player.money = 0;
+      for (let y = 0; y < 30 && !s.dead; y++) {
+        s.player.actionsThisYear = {};
+        if (!s.pending) {
+          doActivity(s, 'lz_hobby');
+          if (pend(s)?.eventId === 'base.lz_hobby') choose(s, 'h0');
+        }
+        while (pend(s)) {
+          if (pend(s)!.eventId.startsWith('base.lz_')) fired.add(pend(s)!.eventId);
+          choose(s, pend(s)!.choices.find((x) => !x.disabled)!.id);
+        }
+        ageUp(s);
+        while (pend(s)) {
+          if (pend(s)!.eventId.startsWith('base.lz_')) fired.add(pend(s)!.eventId);
+          choose(s, pend(s)!.choices.find((x) => !x.disabled)!.id);
+        }
+      }
+    }
+    const hobbyEvents = [...fired].filter((id) => !['base.lz_hobby', 'base.lz_holiday', 'base.lz_shop', 'base.lz_sell'].includes(id));
+    expect(hobbyEvents.length, hobbyEvents.join(' ')).toBeGreaterThanOrEqual(5);
+  }, 60_000);
+});
