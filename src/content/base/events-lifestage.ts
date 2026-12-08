@@ -92,6 +92,8 @@ const LIFESTAGE: QuickEvent[] = [
     ages: [20, 70],
     cooldown: 6,
     weight: 4,
+    // "half the office": only for someone who goes to work (continuity scan: colleagues with no job)
+    when: (c) => !!c.p.jobId && !c.p.retired,
     title: ['Half the office is coughing.', 'Ofisin yarısı öksürüyor.'],
     text: ['A flu is going round. You can feel it hovering near you, hoping you will not notice.', 'Ortalıkta bir grip dolaşıyor. Dikkat etmezsen diye çevrende gezindiğini hissedebiliyorsun.'],
     options: [

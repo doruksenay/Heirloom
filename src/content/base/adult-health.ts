@@ -283,7 +283,7 @@ export const healthEvents: EventDef[] = [
           return c.t('You poured it all away and took up evening walks. The first week was hard. The fourth was easy. You sleep better than you have in years.', 'Hepsini döktün ve akşam yürüyüşlerine başladın. İlk hafta zordu. Dördüncü kolaydı. Yıllardır olmadığı kadar iyi uyuyorsun.');
         }
         c.h.flag(DRINK);
-        return c.t('You stopped for ten days. Then a bad day at work. Then another. It is harder than you thought.', 'On gün bıraktın. Sonra işte kötü bir gün. Sonra bir tane daha. Sandığından zor.');
+        return c.t('You stopped for ten days. Then a bad day. Then another. It is harder than you thought.', 'On gün bıraktın. Sonra kötü bir gün. Sonra bir tane daha. Sandığından zor.');
       }, { badge: 'Risky' }),
       ch('help', 'Talk to your doctor', 'Doktoruna anlat', (c) => {
         c.h.money(-wage(c, 200));
