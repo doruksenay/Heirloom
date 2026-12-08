@@ -453,7 +453,7 @@ const GRAD_ALONE: Pair[] = [
   ['You graduated from university! You walked across the stage and did not trip. A personal best.', 'Üniversiteden mezun oldun! Sahneden geçerken tökezlemedin; bu bile bir başarı.'],
   ['You graduated from university! Your flatmates made a banner with your name spelled wrong. You kept it.', 'Üniversiteden mezun oldun! Ev arkadaşların adını yanlış yazdıkları bir pankart hazırladı. Sakladın.'],
   ['You graduated from university! You had your photo taken with the dean, who had no idea who you were.', 'Üniversiteden mezun oldun! Seni hiç tanımayan dekanla fotoğraf çektirdin.'],
-  ['You graduated from university! Afterwards you sat on the steps in your gown and ate a simit. Perfect day.', 'Üniversiteden mezun oldun! Sonra cübbenle merdivenlere oturup bir simit yedin. Kusursuz bir gün.'],
+  ['You graduated from university! Afterwards you sat on the steps in your gown and ate an ice cream. Perfect day.', 'Üniversiteden mezun oldun! Sonra cübbenle merdivenlere oturup bir dondurma yedin. Kusursuz bir gün.'],
 ];
 
 function graduationLine(c: Ctx): string {
@@ -1196,10 +1196,12 @@ export function choose(s: GameState, choiceId: string): void {
   const before = { money: s.player.money, ...s.player.stats };
   const prevSrc = logTap.src;
   logTap.src = pend.eventId;
+  let next: string | undefined;
   try {
     const line = ch.resolve(c);
     const tone = typeof ch.tone === 'function' ? ch.tone(c) : ch.tone;
     if (line) c.h.log(line, tone);
+    next = ch.next?.(c);
   } finally {
     logTap.src = prevSrc;
   }
@@ -1219,6 +1221,9 @@ export function choose(s: GameState, choiceId: string): void {
   checkGoals(s);
   watchDebt(c);
   if (s.player.deathCause) return finishLife(s);
+  // a mini-game's next round opens at once, and the year's follow-on waits until the game is over
+  const nextDef = next ? findEvent(next)?.def : undefined;
+  if (nextDef && openEvent(s, nextDef)) return;
   followOn(s);
 }
 

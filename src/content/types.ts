@@ -78,6 +78,11 @@ export interface ChoiceDef {
   hidden?: (c: Ctx) => boolean;
   /** Applies effects and returns the life-log line. */
   resolve: (c: Ctx) => string;
+  /**
+   * Mini-games: the id of an event to open straight after this choice (the next round), or undefined to stop.
+   * Runs after `resolve`. A round that returns an empty line from `resolve` writes nothing to the log.
+   */
+  next?: (c: Ctx) => string | undefined;
   tone?: Tone | ((c: Ctx) => Tone);
 }
 

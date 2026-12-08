@@ -1,0 +1,289 @@
+import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
+import type { Player } from '../../engine/types';
+import { wage } from './util';
+import { type Pair } from './lines';
+import { SCHOOL_GROUP, inSchool, nudgeGrades } from './young-kit';
+
+// Mini-games (content plan batch 11, free), played in the ordinary event card: each round is an event, and a
+// choice's `next` opens the following round at once (engine: ChoiceDef.next). Rounds in the middle write nothing to
+// the log; the last one writes the result. State between rounds lives in p.ext.mini and is removed at the end.
+//
+// - Quick quiz: three sums against the clock of your own nerves, sized to your age. Good scores lift grades.
+// - Haggle: a seller at a flea market has a price she will not go below and a limited patience. Read her
+//   reactions, offer, wait, or walk away.
+
+interface QuizState {
+  kind: 'quiz';
+  round: number;
+  right: number;
+}
+interface HaggleState {
+  kind: 'haggle';
+  item: number;
+  ask: number;
+  floor: number;
+  worth: number;
+  patience: number;
+  round: number;
+  /** Your last offer, 0 before the first. */
+  last: number;
+  /** The seller's reaction to the last offer, an index into REACT. */
+  mood: number;
+}
+type Mini = QuizState | HaggleState;
+
+const mini = (p: Player) => p.ext?.mini as Mini | undefined;
+const setMini = (c: Ctx, m: Mini | undefined) => {
+  const ext = (c.p.ext ??= {});
+  if (m) ext.mini = m;
+  else delete ext.mini;
+};
+
+// ------------------------------------------------------------------ quick quiz
+
+export const QUIZ_ROUNDS = 3;
+
+/** A sum for this age: [question, answer]. One to three rng draws. */
+function sum(c: Ctx): [string, number] {
+  const r = (a: number, b: number) => c.rng.int(a, b);
+  if (c.age <= 9) {
+    const a = r(3, 15);
+    const b = r(2, 12);
+    return c.rng.chance(0.5) || a <= b ? [`${a} + ${b}`, a + b] : [`${a} − ${b}`, a - b];
+  }
+  if (c.age <= 12) {
+    const a = r(3, 12);
+    const b = r(3, 12);
+    return [`${a} × ${b}`, a * b];
+  }
+  const a = r(4, 15);
+  const b = r(3, 9);
+  const d = r(5, 40);
+  return [`${a} × ${b} + ${d}`, a * b + d];
+}
+
+const QUIZ: EventDef = {
+  id: 'base.mg_quiz',
+  category: 'school',
+  scheduled: true,
+  setup: (c) => {
+    const m = mini(c.p);
+    if (!m || m.kind !== 'quiz') setMini(c, { kind: 'quiz', round: 0, right: 0 });
+    const [q, ans] = sum(c);
+    // two near misses, then the right answer goes in one of three places
+    const off1 = c.rng.int(1, 3) * (c.rng.chance(0.5) ? 1 : -1);
+    let off2 = c.rng.int(1, 10) * (c.rng.chance(0.5) ? 1 : -1);
+    if (off2 === off1) off2 = -off1 * 2;
+    const opts = [ans, Math.max(0, ans + off1), Math.max(0, ans + off2)];
+    if (new Set(opts).size < 3) opts[2] = ans + 11;
+    const at = c.rng.int(0, 2);
+    [opts[0], opts[at]] = [opts[at], opts[0]];
+    c.vars.q = q;
+    c.vars.ans = ans;
+    opts.forEach((o, i) => (c.vars[`o${i}`] = o));
+  },
+  title: (c) => {
+    const m = mini(c.p) as QuizState | undefined;
+    const n = (m?.round ?? 0) + 1;
+    return c.t(`Quick quiz: question ${n} of ${QUIZ_ROUNDS}`, `Hızlı sınav: soru ${n}/${QUIZ_ROUNDS}`);
+  },
+  text: (c) => `${c.vars.q} = ?`,
+  choices: [0, 1, 2].map(
+    (i): ChoiceDef => ({
+      id: `o${i}`,
+      label: (c) => String(c.vars[`o${i}`] ?? '?'),
+      resolve: (c) => {
+        const m = (mini(c.p) as QuizState | undefined) ?? { kind: 'quiz', round: 0, right: 0 };
+        m.round++;
+        if (Number(c.vars[`o${i}`]) === Number(c.vars.ans)) m.right++;
+        if (m.round < QUIZ_ROUNDS) {
+          setMini(c, m);
+          return '';
+        }
+        setMini(c, undefined);
+        return quizResult(c, m.right);
+      },
+      next: (c) => (mini(c.p)?.kind === 'quiz' ? 'base.mg_quiz' : undefined),
+    }),
+  ),
+};
+
+function quizResult(c: Ctx, right: number): string {
+  if (right === QUIZ_ROUNDS) {
+    nudgeGrades(c, 4);
+    c.h.stat('smarts', 2);
+    c.h.stat('happiness', 3);
+    return c.t(`Three out of three in the quick quiz. The teacher wrote "Excellent!" and underlined it twice.`, 'Hızlı sınavda üçte üç. Öğretmen "Mükemmel!" yazdı ve altını iki kez çizdi.');
+  }
+  if (right === 2) {
+    nudgeGrades(c, 2);
+    c.h.stat('smarts', 1);
+    return c.t('Two out of three in the quick quiz. You knew the third one the moment you handed it in.', 'Hızlı sınavda üçte iki. Üçüncüsünü kâğıdı verdiğin an hatırladın.');
+  }
+  if (right === 1) return c.t('One out of three in the quick quiz. Your brain arrived about a minute after the bell.', 'Hızlı sınavda üçte bir. Beynin zil çaldıktan bir dakika sonra geldi.');
+  nudgeGrades(c, -2);
+  c.h.stat('happiness', -2);
+  return c.t('Nothing right in the quick quiz. You stared at the numbers and they stared back.', 'Hızlı sınavda hiç doğru yok. Rakamlara baktın, onlar da sana baktı.');
+}
+
+// ------------------------------------------------------------------ haggle
+
+const ITEMS: { name: Pair; usd: number }[] = [
+  { name: ['a hand-woven rug', 'el dokuması bir halı'], usd: 600 },
+  { name: ['an old brass lamp', 'eski bir pirinç lamba'], usd: 250 },
+  { name: ['a valve radio that still works', 'hâlâ çalışan lambalı bir radyo'], usd: 300 },
+  { name: ['a carved wooden chest', 'oymalı ahşap bir sandık'], usd: 450 },
+  { name: ['a racing bicycle', 'bir yarış bisikleti'], usd: 500 },
+  { name: ['a framed landscape painting', 'çerçeveli bir manzara tablosu'], usd: 350 },
+];
+
+/** The seller's reaction to an offer: far below, below, close, or a deal. */
+const REACT: Pair[] = [
+  ['She laughs out loud and starts wrapping it up for someone else.', 'Kahkahayı basıyor ve onu başkası için paketlemeye başlıyor.'],
+  ['She sighs and looks at the sky, as if asking it for patience.', 'İç çekiyor ve sabır diler gibi gökyüzüne bakıyor.'],
+  ['She hesitates, turns the price tag over, and bites her lip.', 'Duraksıyor, etiketi çeviriyor ve dudağını ısırıyor.'],
+];
+const OPENING: Pair = ['The seller names her price and waits.', 'Satıcı fiyatını söylüyor ve bekliyor.'];
+
+const hs = (c: Ctx) => mini(c.p) as HaggleState | undefined;
+/** The three offers on the table: from just above your last offer up to just under her price. */
+function offers(m: HaggleState): number[] {
+  const lo = Math.max(m.last, Math.round(m.ask * 0.45));
+  const hi = Math.round(m.ask * 0.95);
+  const span = Math.max(1, hi - lo);
+  return [lo + span * 0.15, lo + span * 0.5, lo + span * 0.85].map((x) => Math.round(x));
+}
+
+function endHaggle(c: Ctx, m: HaggleState, price: number | undefined, how: Pair | undefined): string {
+  setMini(c, undefined);
+  const item = c.t(...ITEMS[m.item].name);
+  if (price === undefined) {
+    c.h.stat('happiness', -1);
+    return `${how ? c.t(...how) + ' ' : ''}${c.t(`You went home without ${item}.`, `${cap(c, item)} olmadan eve döndün.`)}`;
+  }
+  c.h.money(-price);
+  const pct = Math.round((price / m.ask) * 100);
+  const good = price <= m.worth;
+  c.h.stat('happiness', good ? 4 : 1);
+  if (!good) return c.t(`You bought ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Later you saw one like it for less, and decided not to think about it.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Sonra daha ucuzunu gördün ve düşünmemeye karar verdin.`);
+  if (price <= m.worth * 0.75) {
+    // a real bargain: a dealer down the row offers you what it is worth
+    c.h.money(m.worth);
+    c.h.stat('happiness', 3);
+    return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Ten stalls down, a dealer offered you ${c.h.fmt(m.worth)} for it on the spot. You took it, and walked home very slowly, grinning.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. On tezgâh ötede bir antikacı hemen ${c.h.fmt(m.worth)} teklif etti. Kabul ettin ve eve sırıtarak, ağır ağır yürüdün.`);
+  }
+  return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. She shook your hand like you had both won.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Satıcı ikiniz de kazanmışsınız gibi elini sıktı.`);
+}
+const cap = (c: Ctx, s: string) => s.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + s.slice(1);
+
+/** One offer: a deal at or above her floor; otherwise her price comes down, and her patience runs down. */
+function offer(c: Ctx, k: number): string {
+  const m = hs(c);
+  if (!m) return '';
+  const o = offers(m)[k];
+  m.round++;
+  if (o >= m.floor) return endHaggle(c, m, o, undefined);
+  const gap = o / m.floor;
+  m.mood = gap < 0.75 ? 0 : gap < 0.9 ? 1 : 2;
+  m.patience -= gap < 0.75 ? 2 : 1;
+  m.last = o;
+  m.ask = Math.max(m.floor, Math.round(m.ask - (m.ask - m.floor) * 0.35));
+  if (m.patience <= 0) return endHaggle(c, m, undefined, ['"No. Enough." She turns to the next customer.', '"Hayır. Yeter." Bir sonraki müşteriye dönüyor.']);
+  setMini(c, m);
+  return '';
+}
+
+const HAGGLE: EventDef = {
+  id: 'base.mg_haggle',
+  category: 'money',
+  scheduled: true,
+  setup: (c) => {
+    if (hs(c)) return;
+    const item = c.rng.int(0, ITEMS.length - 1);
+    const ask = wage(c, ITEMS[item].usd);
+    const floor = Math.round(ask * (0.55 + c.rng.next() * 0.3));
+    const worth = Math.round(ask * (0.6 + c.rng.next() * 0.7));
+    setMini(c, { kind: 'haggle', item, ask, floor, worth, patience: 4, round: 0, last: 0, mood: -1 });
+  },
+  title: (c) => {
+    const m = hs(c);
+    const item = m ? c.t(...ITEMS[m.item].name) : c.t('something', 'bir şey');
+    return c.t(`Haggling for ${item}: she wants ${c.h.fmt(m?.ask ?? 0)}`, `${cap(c, item)} için pazarlık: ${c.h.fmt(m?.ask ?? 0)} istiyor`);
+  },
+  text: (c) => {
+    const m = hs(c);
+    if (!m) return '';
+    const said = m.mood < 0 ? c.t(...OPENING) : c.t(...REACT[m.mood]);
+    const patience = c.t(['She is relaxed.', 'She is relaxed.', 'She is getting impatient.', 'She is running out of patience.', 'She is about to send you away.'][Math.max(0, 4 - m.patience)], ['Rahat görünüyor.', 'Rahat görünüyor.', 'Sabırsızlanmaya başladı.', 'Sabrı tükeniyor.', 'Seni göndermek üzere.'][Math.max(0, 4 - m.patience)]);
+    return `${said} ${patience}`;
+  },
+  choices: [
+    ...[0, 1, 2].map(
+      (k): ChoiceDef => ({
+        id: `o${k}`,
+        label: (c) => {
+          const m = hs(c);
+          return m ? c.t(`Offer ${c.h.fmt(offers(m)[k])}`, `${c.h.fmt(offers(m)[k])} teklif et`) : '-';
+        },
+        requires: (c) => {
+          const m = hs(c);
+          return !!m && c.p.money >= offers(m)[k];
+        },
+        requiresLabel: 'Not enough money',
+        resolve: (c) => offer(c, k),
+        next: (c) => (hs(c) ? 'base.mg_haggle' : undefined),
+      }),
+    ),
+    {
+      id: 'walk',
+      label: (c) => c.t('Walk away', 'Arkanı dön, git'),
+      resolve: (c) => {
+        const m = hs(c);
+        if (!m) return '';
+        // a bluff: the closer her price is to her floor, the less likely she calls you back
+        const room = (m.ask - m.floor) / m.ask;
+        if (m.round > 0 && c.rng.chance(Math.min(0.7, 0.2 + room * 1.5)) && c.p.money >= m.floor) {
+          const price = Math.round(m.floor * 1.03);
+          return endHaggle(c, m, Math.min(price, c.p.money), ['Three steps away, she calls you back: "All right, all right. For you."', 'Üç adım uzaklaşmıştın ki arkandan seslendi: "Peki, peki. Sana olsun."']);
+        }
+        return endHaggle(c, m, undefined, m.round > 0 ? ['You walked away. She let you.', 'Arkanı dönüp gittin. Seni durdurmadı.'] : undefined);
+      },
+      next: (c) => (hs(c) ? 'base.mg_haggle' : undefined),
+    },
+  ],
+};
+
+// ------------------------------------------------------------------ activities
+
+export const minigameActivities: ActivityDef[] = [
+  {
+    id: 'mg_quiz',
+    label: (c) => c.t('Take a quick quiz', 'Hızlı sınava gir'),
+    description: (c) => c.t('Three sums, no calculator', 'Üç işlem, hesap makinesi yok'),
+    group: SCHOOL_GROUP,
+    minAge: 7,
+    maxAge: 17,
+    jailOk: false,
+    available: inSchool,
+    hideWhenUnavailable: true,
+    run: (c) => {
+      setMini(c, undefined);
+      return { event: 'base.mg_quiz' };
+    },
+  },
+  {
+    id: 'mg_haggle',
+    label: (c) => c.t('Haggle at the flea market', 'Bit pazarında pazarlık yap'),
+    description: (c) => c.t('Read the seller, name your price', 'Satıcıyı oku, fiyatını söyle'),
+    group: 'Money',
+    minAge: 16,
+    jailOk: false,
+    available: (c) => c.p.money >= wage(c, 150),
+    run: (c) => {
+      setMini(c, undefined);
+      return { event: 'base.mg_haggle' };
+    },
+  },
+];
+
+export const minigameEvents: EventDef[] = [QUIZ, HAGGLE];
