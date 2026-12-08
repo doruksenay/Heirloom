@@ -566,7 +566,7 @@ const WAKEUP: EventDef = {
   ],
 };
 
-export const healthEvents: EventDef[] = [WAKEUP, ...core, ...fixedWeight(LIVE, 60), ...fixedWeight(CARE.map(quickEvent), 8)];
+export const healthEvents: EventDef[] = [WAKEUP, ...core, ...fixedWeight(LIVE, 40), ...fixedWeight(CARE.map(quickEvent), 8)];
 
 /** Capitalises the first letter; Turkish i takes a dot (İ) only in Turkish text. */
 const cap = (s: string, lang: 'en' | 'tr' = 'tr') => (s ? (lang === 'tr' && s[0] === 'i' ? 'İ' : s[0].toUpperCase()) + s.slice(1) : s);

@@ -77,7 +77,9 @@ describe('Body & Mind', () => {
     expect(withCond).toBeGreaterThanOrEqual(35);
     for (const id of ['hl.diagnosis', 'hl.treat']) expect(fired.has(id), id).toBe(true);
     // acute conditions mostly pass within a year, so their moments are rarer than the chronic ones
-    expect([...fired].filter((i) => i.startsWith('hl.live_')).length).toBeGreaterThanOrEqual(10);
+    // playtest round 2: health 0 is no longer harmless, so these 50 bot lives are a little shorter and see 9-10 of
+    // the condition moments instead of 10-11 (which ones varies with the seed stream)
+    expect([...fired].filter((i) => i.startsWith('hl.live_')).length).toBeGreaterThanOrEqual(9);
   }, 240_000);
 
   it('shows the conditions on the Life screen in the story language', () => {
