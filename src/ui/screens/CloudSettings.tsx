@@ -187,7 +187,7 @@ export function CloudSettings({ app }: { app: AppApi }) {
             </div>
             {confirmRestore ? (
               <div class="row">
-                <button type="button" class="btn small" style={{ color: 'var(--bad)' }} disabled={busy} onClick={doRestore}>
+                <button type="button" class="btn small" style={{ color: 'var(--text-bad)' }} disabled={busy} onClick={doRestore}>
                   {T('Bring my family')}
                 </button>
                 <button type="button" class="btn small ghost" onClick={() => setConfirmRestore(false)}>
@@ -213,7 +213,7 @@ export function CloudSettings({ app }: { app: AppApi }) {
           <div class="item-sub">{T('Deletes the family code, the online save and your leaderboard entries from our server. The game on this phone stays.')}</div>
           {confirmDelete ? (
             <div class="row">
-              <button type="button" class="btn small" style={{ color: 'var(--bad)' }} disabled={busy} onClick={() => run(async () => {
+              <button type="button" class="btn small" style={{ color: 'var(--text-bad)' }} disabled={busy} onClick={() => run(async () => {
                   const r = await deleteCloudData();
                   setConfirmDelete(false);
                   app.toast(r.ok ? T('Cloud data deleted.') : cloudErrorText(r.error));

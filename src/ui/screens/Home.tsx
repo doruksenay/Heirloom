@@ -794,7 +794,7 @@ export function Home({ app }: { app: AppApi }) {
         {p.home.owned && (
           <div style={{ textAlign: 'right' }}>
             <div class="eyebrow">{T('Value')}</div>
-            <div class="num" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'calc(18px * var(--fs, 1))' }}>
+            <div class="num" style={{ fontFamily: 'var(--font-figures)', fontWeight: 800, fontSize: 'calc(18px * var(--fs, 1))' }}>
               {fmtMoney(p.home.value, p.countryId, app.lang)}
             </div>
           </div>

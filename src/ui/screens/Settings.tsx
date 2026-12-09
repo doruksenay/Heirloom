@@ -10,6 +10,7 @@ import type { Lang } from '../../engine/types';
 import { DATING_PREFS, datingPref, datingPrefLabel, setDatingPref } from '../../content/base/dating';
 import { CloudSettings } from './CloudSettings';
 import { textSizeOf, type TextSize } from '../a11y';
+import { openStoreOn } from './Store';
 
 const TEXT_SIZES: { id: TextSize; label: string }[] = [
   { id: 'normal', label: 'Normal' },
@@ -105,7 +106,10 @@ export function Settings({ app }: { app: AppApi }) {
                 aria-pressed={active}
                 style={active ? { border: '1px solid var(--accent)' } : undefined}
                 onClick={() => {
-                  if (!ownedT) return app.go('store');
+                  if (!ownedT) {
+                    openStoreOn('theme');
+                    return app.go('store');
+                  }
                   set({ themeId: t.id });
                   track('theme', { id: t.id });
                 }}

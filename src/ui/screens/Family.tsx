@@ -103,7 +103,7 @@ export function Family({ app }: { app: AppApi }) {
           <span class="k">{T('History')}</span>
         </div>
         <div class="tile">
-          <span class="v num" style={{ color: 'var(--accent)' }}>
+          <span class="v num" style={{ color: 'var(--text-accent)' }}>
             {fmtInt(d.legacyScore)}
           </span>
           <span class="k">{T('Legacy')}</span>
@@ -128,7 +128,7 @@ export function Family({ app }: { app: AppApi }) {
           return (
             <figure class="polaroid" key={life.personId} style={{ '--tilt': `${i % 2 ? 1.2 : -1.2}deg`, '--fade': String(fade) }}>
               <div class="photo">
-                <Avatar id={life.personId + life.name} gender={life.gender} age={Math.min(life.age, 60)} size={84} label={life.name} {...(s.people[life.personId]?.portrait ? portraitProps(s, s.people[life.personId]) : {})} frame={life.generation === 1 ? 'founder' : life.handedOver && !life.diedYear ? 'family' : 'deceased'} />
+                <Avatar id={life.personId + life.name} gender={life.gender} age={life.age} size={84} label={life.name} {...(s.people[life.personId]?.portrait ? portraitProps(s, s.people[life.personId]) : {})} frame={life.generation === 1 ? 'founder' : life.handedOver && !life.diedYear ? 'family' : 'deceased'} />
               </div>
               <figcaption>
                 <div class="eyebrow">{T('Gen {n}', { n: life.generation })}</div>
@@ -148,7 +148,7 @@ export function Family({ app }: { app: AppApi }) {
             <Avatar id={p.id + p.firstName} gender={p.gender} age={Math.max(age, 1)} size={84} label={p.firstName} tone={skinTone(s, p)} {...portraitProps(s, p)} frame={d.generation === 1 ? 'founder' : 'player'} />
           </div>
           <figcaption>
-            <div class="eyebrow" style={{ color: 'var(--accent)' }}>
+            <div class="eyebrow" style={{ color: 'var(--text-accent)' }}>
               {T('Gen {n} · You', { n: d.generation })}
             </div>
             <div class="item-title">
@@ -187,14 +187,17 @@ export function Family({ app }: { app: AppApi }) {
           {living.map(({ rel, person }) => (
             <button type="button" class="item" key={person.id} onClick={() => setOpenId(person.id)} aria-label={T('{name}: open interactions', { name: person.firstName })}>
               <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={44} label={person.firstName} tone={skinTone(s, person)} {...portraitProps(s, person)} frame={rel.kind === 'friend' ? 'friend' : rel.kind === 'ex' ? 'npc' : 'family'} />
-              <div class="grow" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div class="row between">
-                  <div class="item-title">
+              {/* round 5 (P2): the closeness bar took most of the card and every close child's card looked the same;
+                  now the name and kin lead, and closeness is a number with a thin line under it */}
+              <div class="grow fam-card">
+                <div class="row between" style={{ gap: '8px' }}>
+                  <div class="item-title fam-name">
                     {person.firstName} {person.lastName}
                   </div>
-                  <span class="item-sub">{kinLabel(rel, person, p, app.lang)} · {ageOf(s, person)}</span>
+                  <span class="fam-close num" aria-hidden="true">{rel.closeness}%</span>
                 </div>
-                <div class="bar" role="meter" aria-label={T('Closeness with {name}', { name: person.firstName })} aria-valuenow={rel.closeness} aria-valuemin={0} aria-valuemax={100}>
+                <span class="item-sub">{kinLabel(rel, person, p, app.lang)} · {ageOf(s, person)}</span>
+                <div class="bar thin" role="meter" aria-label={T('Closeness with {name}', { name: person.firstName })} aria-valuenow={rel.closeness} aria-valuemin={0} aria-valuemax={100}>
                   <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
                 </div>
               </div>

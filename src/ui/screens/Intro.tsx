@@ -17,15 +17,16 @@ export function Intro({ app }: { app: AppApi }) {
 
   };
 
+  // round 5 (P2): the painted portraits of the game, not the old drawn avatars (falls back to them if portraits are off)
   const pages = [
     {
       title: T('Live a whole life'),
       body: T('Be born, grow up, fall in love, chase a career. Every tap of Age up is one year, and your choices write the story.'),
       art: (
         <div class="row" style={{ gap: '18px', justifyContent: 'center', alignItems: 'flex-end' }}>
-          <Avatar id="introA" gender="female" age={2} size={56} label="" />
-          <Avatar id="introA" gender="female" age={30} size={76} label="" />
-          <Avatar id="introA" gender="female" age={80} size={64} label="" />
+          <Avatar id="introA" gender="female" age={2} size={56} label="" portrait="ayla-001" frame="player" />
+          <Avatar id="introA" gender="female" age={30} size={76} label="" portrait="ayla-001" frame="player" />
+          <Avatar id="introA" gender="female" age={80} size={64} label="" portrait="ayla-001" frame="player" />
         </div>
       ),
     },
@@ -34,11 +35,11 @@ export function Intro({ app }: { app: AppApi }) {
       body: T('When you die, the story does not end. Pick one of your children and keep the family going: generation after generation.'),
       art: (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-          <Avatar id="introP" gender="male" age={55} size={60} label="" />
+          <Avatar id="introP" gender="male" age={55} size={60} label="" portrait="emre-001" frame="family" />
           <div style={{ width: '2px', height: '22px', background: 'var(--accent)' }} />
           <div class="row" style={{ gap: '28px' }}>
-            <Avatar id="introK1" gender="female" age={20} size={52} label="" />
-            <Avatar id="introK2" gender="male" age={17} size={52} label="" />
+            <Avatar id="introK1" gender="female" age={20} size={52} label="" portrait="elin-001" frame="player" />
+            <Avatar id="introK2" gender="male" age={17} size={52} label="" portrait="can-001" frame="family" />
           </div>
         </div>
       ),
