@@ -1571,7 +1571,7 @@ export const teenEvents: EventDef[] = [
     weight: 7,
     title: (c) => c.t(`You are ${c.age} and have no idea what you're doing.`, `${c.age} yaşındasın ve ne yaptığın hakkında en ufak fikrin yok.`),
     text: (c) =>
-      c.t('Everyone online seems to be engaged, promoted or on a beach in Bali.', 'İnternette herkes ya nişanlanmış, ya terfi almış ya da Bali sahilinde.'),
+      c.t('Everyone online seems to be engaged, promoted or on a beach somewhere.', 'İnternette herkes ya nişanlanmış, ya terfi almış ya da bir sahilde.'),
     choices: [
       {
         id: 'learn',
