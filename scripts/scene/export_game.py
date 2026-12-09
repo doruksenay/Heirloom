@@ -22,8 +22,8 @@ SALON = {
     'lamp_brass': 46, 'lamp_paper': 52, 'lamp_lava': 14, 'art_botanical': 45, 'art_print': 50, 'art_calligraphy': 84,
     'art_sunburst': 62, 'rug_kilim': 330, 'rug_wool': 330, 'rug_shag': 320, 'shelf_books': 92, 'shelf_walnut': 112,
     'shelf_ladder': 80, 'plant_cactus': 15, 'plant_fig': 92, 'bed_cat': 58, 'lamp_mosaic': 34,
-    'pet_dog': 76, 'pet_cat': 19, 'pet_rabbit': 22, 'pet_turtle': 28, 'pet_bird': 32, 'pet_fish': 24,
-    'h_clock': 38, 'h_trophy': 19,
+    'pet_dog': 76, 'pet_cat': 23, 'pet_rabbit': 22, 'pet_turtle': 28, 'pet_bird': 32, 'pet_fish': 24,
+    'h_clock': 38, 'h_trophy': 16,
 }
 SALON_PX, SALON_DZ = 1.95, 1.25   # 1 cm = 1.95 px, en öndeki eşya en çok ~1.25x büyür
 
