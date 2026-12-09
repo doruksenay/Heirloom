@@ -451,7 +451,8 @@ describe('boss round-3 playtest fixes (playtest 3 §2.9)', () => {
     expect(valuate(young, 2003)).toBeGreaterThan(valuate(young, 2045) * 2);
     expect(valuate(young, 2003)).toBe(valuate(young)); // callers without a year: no discount
     const s = start('en');
-    const comp = company(s, s.year - 5, 1, { cash: 100_000, ownership: 0.5 });
+    // playtest round 4: a dividend is half of last year's profit (never more than the cash), so 30,000 here
+    const comp = company(s, s.year - 5, 1, { cash: 100_000, ownership: 0.5, lastProfit: 60_000 });
     const before = s.player.money;
     doActivity(s, 'boss_dividend');
     expect(s.player.money - before).toBe(Math.round(30_000 * 0.5 * (1 - DIVIDEND_TAX)));

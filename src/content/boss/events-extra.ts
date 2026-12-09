@@ -14,6 +14,7 @@ import {
   saleShare,
   valuate,
   type Company,
+  IPO_VALUATION,
 } from './state';
 
 // Boss pack, second set: twenty more stories from the life of a company. Each one is gated on the company's own
@@ -1064,7 +1065,7 @@ export const bossExtraEvents: EventDef[] = [
       {
         id: 'bell',
         label: (c) => c.t('Ring the bell now', 'Gongu hemen çal'),
-        hidden: (c) => co(c)!.valuation < wage(c, 300_000_000),
+        hidden: (c) => co(c)!.valuation < wage(c, IPO_VALUATION),
         resolve: (c) => {
           const comp = co(c)!;
           comp.stage = 'public';

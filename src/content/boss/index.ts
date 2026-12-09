@@ -6,6 +6,11 @@ import { inheritanceTax } from '../../engine/economy';
 import {
   INDUSTRIES,
   DIVIDEND_TAX,
+  DIVIDEND_SHARE,
+  IPO_VALUATION,
+  UNICORN_VALUATION,
+  RAISE_GAP,
+  OVERHEAD_EXTRA,
   MIN_YEARS_TO_SELL,
   SALE_RANGE,
   STAGE_NAMES,
@@ -96,16 +101,35 @@ export const ownerTitle = (c: Ctx, comp: Company) =>
 const formerTitle = (c: Ctx, comp: Company) =>
   genOf(comp) === 1 ? c.t(`Founder of ${comp.name}`, `${comp.name} Kurucusu`) : c.t(`Former owner of ${comp.name}`, `${comp.name} Eski Sahibi`);
 
+/**
+ * Playtest round 4 (P1): a bankruptcy left the founder's own money untouched however deep the hole. What it costs now
+ * depends on what the founder signed: the company's debts end with it (limited liability), and whatever savings went
+ * in are gone with it, but a loan the founder guaranteed personally (the emergency loan) is called in, up to the debt
+ * still owed. That can leave the founder in debt; it never takes more than was signed for.
+ */
+export function guaranteeCall(comp: Company): number {
+  return Math.max(0, Math.min(debtOf(comp), comp.guarantee ?? 0));
+}
+
 function bankrupt(c: Ctx, reason: string, reasonTr: string): string {
   const b = bossState(c.p);
-  const name = b.company?.name ?? c.t('your company', 'şirketin');
+  const comp = b.company;
+  const name = comp?.name ?? c.t('your company', 'şirketin');
+  const owed = comp ? guaranteeCall(comp) : 0;
   endCompany(c.p, c.s.year);
   b.bankruptcies++;
   c.h.stat('happiness', -18);
   c.h.stat('health', -5);
+  if (owed > 0) {
+    c.h.money(-owed);
+    return c.t(
+      `${name} ${reason}. You declared bankruptcy, and the bank called in the loan you had guaranteed: ${c.h.fmt(owed)} is now your own debt.`,
+      `${cap(name)} ${reasonTr}. İflasını açıkladın; banka kefil olduğun krediyi istedi: ${c.h.fmt(owed)} artık senin kendi borcun.`,
+    );
+  }
   return c.t(
-    `${name} ${reason}. You declared bankruptcy. The office plants went home with you.`,
-    `${cap(name)} ${reasonTr}. İflasını açıkladın. Ofisteki saksı çiçekleri seninle eve geldi.`,
+    `${name} ${reason}. You declared bankruptcy. The company's debts end with it, and so does everything you put in. The office plants went home with you.`,
+    `${cap(name)} ${reasonTr}. İflasını açıkladın. Şirketin borçları onunla birlikte kapandı, içine koyduğun her şey de. Ofisteki saksı çiçekleri seninle eve geldi.`,
   );
 }
 
@@ -184,6 +208,7 @@ const events: EventDef[] = [
         resolve: (c) => {
           const comp = co(c)!;
           comp.cash += Number(c.vars.amt);
+          comp.raised = c.s.year;
           comp.ownership *= 1 - Number(c.vars.stake) / 100;
           comp.stage = NEXT_STAGE[comp.stage];
           comp.hype = Math.min(100, comp.hype + 15);
@@ -203,6 +228,7 @@ const events: EventDef[] = [
           const comp = co(c)!;
           if (c.rng.chance(0.35 + c.p.stats.smarts / 400)) {
             comp.cash += Number(c.vars.amt) * 1.3;
+            comp.raised = c.s.year;
             comp.ownership *= 1 - (Number(c.vars.stake) - 5) / 100;
             comp.stage = NEXT_STAGE[comp.stage];
             comp.valuation = valuate(comp, c.s.year);
@@ -344,10 +370,13 @@ const events: EventDef[] = [
       },
       {
         id: 'loan',
-        label: (c) => c.t('Take an emergency bank loan', 'Acil banka kredisi çek'),
+        label: (c) => c.t('Take an emergency bank loan (you guarantee it)', 'Acil banka kredisi çek (kefil sensin)'),
         resolve: (c) => {
           const comp = co(c)!;
           if (c.rng.chance(0.55)) {
+            // the bank wants the founder's own signature for the hole it covers (called in if the company fails)
+            // ... up to what one person could ever repay: five years of the country's living costs
+            comp.guarantee = Math.min((comp.guarantee ?? 0) + debtOf(comp), Math.round(5 * getCountry(c.p.countryId).costOfLiving));
             // playtest round 3 (Y10): the loan used to wipe a multi-million overdraft for nothing. The bank now takes
             // its price as a share of the company, as large as the hole against the company's worth (at most half).
             const hole = debtOf(comp);
@@ -739,7 +768,7 @@ const activities: ActivityDef[] = [
     run: (c) => {
       const comp = co(c)!;
       const room = Math.max(0, 1 - comp.revenue / wage(c, INDUSTRIES[comp.industry].market));
-      comp.revenue = Math.round(comp.revenue * (1 + (0.04 + c.p.stats.smarts / 2000) * room));
+      comp.revenue = Math.round(comp.revenue * (1 + (0.02 + c.p.stats.smarts / 4000) * room));
       comp.hype = Math.min(100, comp.hype + 3);
       c.h.stat('health', -3);
       return sayWith(c, 'boss_grind', GRIND, comp.name);
@@ -811,10 +840,12 @@ const activities: ActivityDef[] = [
     description: (c) => c.t('Take some company cash home (dividend tax applies)', 'Şirket kasasından biraz eve götür (kâr payı vergisi kesilir)'),
     group: 'Business',
     minAge: 18,
-    available: (c) => !!co(c) && co(c)!.cash > 0,
+    // playtest round 4: dividends come out of profit. Before, investor money paid in for growth could be taken home
+    // at 30% a year, and that alone made a smart founder 20-100 times richer than a career
+    available: (c) => !!co(c) && co(c)!.cash > 0 && co(c)!.lastProfit > 0,
     run: (c) => {
       const comp = co(c)!;
-      const take = Math.round(comp.cash * 0.3);
+      const take = Math.round(Math.min(comp.cash, comp.lastProfit) * DIVIDEND_SHARE);
       comp.cash -= take;
       // your share, after dividend tax (the lines show what actually lands in your account)
       const net = Math.round(take * comp.ownership * (1 - DIVIDEND_TAX));
@@ -844,7 +875,8 @@ const activities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     maxAge: 80,
-    available: (c) => !!co(c) && co(c)!.stage !== 'public' && co(c)!.revenue >= wage(c, 40_000) && free(c),
+    // playtest round 4: investors came back every single year, so a company could lose millions a year on their money
+    available: (c) => !!co(c) && co(c)!.stage !== 'public' && co(c)!.revenue >= wage(c, 40_000) && free(c) && c.s.year - (co(c)!.raised ?? -99) >= RAISE_GAP,
     run: (c) => {
       if (c.rng.chance(0.35 + c.p.stats.smarts / 300 + co(c)!.hype / 300)) return { event: 'boss.investors' };
       return sayWith(c, 'boss_pitch', PITCH_FAIL, co(c)!.name);
@@ -866,7 +898,7 @@ const activities: ActivityDef[] = [
     description: (c) => c.t('Ring the bell on the stock exchange', 'Borsada gong çal'),
     group: 'Business',
     minAge: 18,
-    available: (c) => !!co(c) && co(c)!.stage === 'scaleup' && co(c)!.valuation >= wage(c, 300_000_000) && free(c),
+    available: (c) => !!co(c) && co(c)!.stage === 'scaleup' && co(c)!.valuation >= wage(c, IPO_VALUATION) && free(c),
     run: (c) => {
       const comp = co(c)!;
       comp.stage = 'public';
@@ -898,9 +930,12 @@ function onYear(c: Ctx) {
   growth -= scaleDrag(comp.revenue, getCountry(c.p.countryId).wageFactor);
   if (comp.revenue > capacity) growth = Math.min(growth, 0.01 - (comp.revenue / capacity - 1) * 0.2);
   if (c.p.jailYears > 0) growth -= 0.3;
+  // playtest round 4: rent, contracts and marketing are signed for the year ahead, so they follow last year's sales.
+  // A good year pays them easily; a year when demand falls away does not, and that is where the losses come from.
+  const committed = comp.revenue * ((ind.overhead ?? 0) + OVERHEAD_EXTRA);
   comp.revenue = Math.max(0, Math.round(comp.revenue * (1 + growth)));
   const staff = comp.employees * wage(c, ind.staffCost);
-  const pretax = comp.revenue * (ind.grossMargin - (ind.overhead ?? 0)) - staff - wage(c, 1500);
+  const pretax = comp.revenue * ind.grossMargin - committed - staff - wage(c, 1500);
   const profit = Math.round(pretax > 0 ? pretax * 0.75 : pretax); // 25% corporate tax on profit
   comp.lastProfit = profit;
   comp.cash += profit;
@@ -909,7 +944,7 @@ function onYear(c: Ctx) {
   comp.valuation = valuate(comp, c.s.year);
   b.peakValuation = Math.max(b.peakValuation, comp.valuation);
   if (!c.p.jobId) c.p.jobTitle = ownerTitle(c, comp);
-  if (comp.valuation >= local(c.p.countryId, 1_000_000_000)) c.h.achieve('unicorn');
+  if (comp.valuation >= local(c.p.countryId, UNICORN_VALUATION)) c.h.achieve('unicorn');
 }
 
 const equity = (comp: Company) => Math.max(0, Math.round((comp.valuation - debtOf(comp)) * comp.ownership));
@@ -946,7 +981,10 @@ export const bossPack: ContentPack = {
   schedule: (c: Ctx, current: string | null) => current ?? (c.p.jailYears === 0 && crisisDue(c) ? 'boss.crisis' : current),
   netWorth: (s) => {
     const comp = companyOf(s.player);
-    return comp ? equity(comp) : 0;
+    if (!comp) return 0;
+    // playtest round 4: a company deeper in debt than it is worth counts against the owner up to what they guaranteed
+    const short = debtOf(comp) - comp.valuation;
+    return short > 0 ? (comp.guarantee ? -Math.min(short, comp.guarantee) : 0) : equity(comp);
   },
   onInherit: (prev, next, s) => {
     const comp = companyOf(prev);
@@ -1029,7 +1067,7 @@ export const bossPack: ContentPack = {
     },
   ],
   ribbons: [
-    { id: 'unicorn', name: 'Unicorn', desc: 'Built a billion-dollar company.', nameTr: 'Tek Boynuzlu At', descTr: 'Milyar dolarlık bir şirket kurdu.', test: (_r, p) => p.achievements.includes('unicorn') },
+    { id: 'unicorn', name: 'Unicorn', desc: 'Built a company worth sixty million dollars.', nameTr: 'Tek Boynuzlu At', descTr: 'Altmış milyon dolarlık bir şirket kurdu.', test: (_r, p) => p.achievements.includes('unicorn') },
     { id: 'self_made', name: 'Self-Made', desc: 'Sold a company and died a millionaire.', nameTr: 'Kendi Yağıyla Kavrulan', descTr: 'Bir şirket sattı ve milyoner olarak öldü.', test: (r, p) => (peekBoss(p)?.exits ?? 0) > 0 && r.netWorth >= local(p.countryId, 1_000_000) },
     { id: 'three_generations', name: 'Three Generations', desc: 'Ran a family company in its third generation or later.', nameTr: 'Üç Kuşak', descTr: 'Üçüncü kuşağa ulaşmış bir aile şirketini yönetti.', test: (_r, p) => {
       const comp = companyOf(p);
