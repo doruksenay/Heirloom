@@ -167,6 +167,13 @@ export interface ActivityDef {
   run: (c: Ctx) => string | { event: string };
 }
 
+export interface PackPanel {
+  group: ActivityGroup;
+  title: string;
+  rows: { label: string; value: string; tone?: 'good' | 'bad' }[];
+  note?: string;
+}
+
 export interface ContentPack {
   id: string;
   title: string;
@@ -189,6 +196,8 @@ export interface ContentPack {
   schedule?: (c: Ctx, current: string | null) => string | null;
   /** Extra stat tiles on the Life screen (e.g. fans and fame). */
   lifeTiles?: (s: GameState) => { label: string; value: string }[];
+  /** A card at the top of one Activities tab (the Boss pack's company books, round 5). No RNG. */
+  panel?: (s: GameState) => PackPanel | null;
   /** End-of-life ribbons added by this pack; checked before the base ribbons. */
   ribbons?: RibbonDef[];
   /** Life goals this pack adds to the pool. */

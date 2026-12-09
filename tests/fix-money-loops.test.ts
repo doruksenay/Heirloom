@@ -45,6 +45,7 @@ describe('playtest round 2: money loops are closed (P1)', () => {
   it('a company sale takes its overdraft off the payout (Boss pack)', () => {
     expect(saleShare(2_440_000, 1, -3_000_000)).toBe(0);
     expect(saleShare(1_000_000, 0.5, -200_000)).toBe(Math.round(1_000_000 * 0.5 * 0.8 - 100_000));
-    expect(saleShare(1_000_000, 1, 50_000)).toBe(800_000);
+    // round 5: cash in the account is paid out to the owner (taxed as a dividend) instead of going to the buyer
+    expect(saleShare(1_000_000, 1, 50_000)).toBe(800_000 + 37_500);
   });
 });

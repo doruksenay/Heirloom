@@ -51,7 +51,7 @@ describe('Boss pack, round 4', () => {
 
   it('a bankruptcy without a personal guarantee leaves your own money alone', () => {
     const s = start();
-    give(s, { cash: -300_000 });
+    give(s, { cash: -300_000, guarantee: 0 }); // round 5: every company has the standard guarantee unless set to 0
     s.player.money = 20_000;
     openEvent(s, findEvent('boss.crisis')!.def);
     choose(s, 'close');
@@ -69,7 +69,7 @@ describe('Boss pack, round 4', () => {
     openEvent(s, findEvent('boss.crisis')!.def);
     choose(s, 'close');
     expect(s.player.money).toBe(20_000 - 50_000);
-    expect(s.player.log.slice(-3).some((l) => l.text.includes('the loan you had guaranteed'))).toBe(true);
+    expect(s.player.log.slice(-3).some((l) => l.text.includes('the credit you had guaranteed'))).toBe(true);
   });
 
   it('a company deeper in debt than it is worth counts against the owner, but only up to the guarantee', () => {

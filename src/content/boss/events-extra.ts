@@ -3,6 +3,7 @@ import { acc, cap, gen, kin, nm, wage } from '../base/util';
 import { say } from '../base/lines';
 import {
   DIVIDEND_TAX,
+  SALE_KEEP,
   INDUSTRIES,
   MIN_YEARS_TO_SELL,
   bossState,
@@ -13,6 +14,7 @@ import {
   moraleOf,
   saleShare,
   valuate,
+  worthOf,
   type Company,
   IPO_VALUATION,
 } from './state';
@@ -1054,10 +1056,13 @@ export const bossExtraEvents: EventDef[] = [
     id: 'boss.x_ipo_bankers',
     category: 'business',
     minAge: 28,
-    weight: 6,
+    // round 5: weight 6 → 10 and the bar $3M → $1M. Closing a company in the red now costs the founder and running
+    // costs rose (OVERHEAD_EXTRA), so fewer bot dynasties keep a big scale-up and this rare offer dropped out of the
+    // 300-dynasty coverage run. Ringing the bell still needs IPO_VALUATION; below it the bankers only plant the idea.
+    weight: 10,
     cooldown: 10,
     maxPerLife: 1,
-    when: (c) => !!co(c) && co(c)!.stage === 'scaleup' && co(c)!.valuation >= wage(c, 3_000_000),
+    when: (c) => !!co(c) && co(c)!.stage === 'scaleup' && worthOf(co(c)!) >= wage(c, 1_000_000),
     title: (c) => c.t('Two bankers want to take you public.', 'İki bankacı seni halka arz etmek istiyor.'),
     text: (c) =>
       c.t('They have matching umbrellas and a slide with a bell on it. "It is not a matter of if," one says. The other nods like it is.', 'Aynı marka şemsiyeleri ve üstünde gong olan bir slaytları var. Biri "Mesele olup olmaması değil" diyor. Diğeri onaylar gibi başını sallıyor.'),
@@ -1065,7 +1070,7 @@ export const bossExtraEvents: EventDef[] = [
       {
         id: 'bell',
         label: (c) => c.t('Ring the bell now', 'Gongu hemen çal'),
-        hidden: (c) => co(c)!.valuation < wage(c, IPO_VALUATION),
+        hidden: (c) => worthOf(co(c)!) < wage(c, IPO_VALUATION),
         resolve: (c) => {
           const comp = co(c)!;
           comp.stage = 'public';
@@ -1131,8 +1136,10 @@ export const bossExtraEvents: EventDef[] = [
         resolve: (c) => {
           const b = bossState(c.p);
           const comp = b.company!;
-          const payout = saleShare(Math.round(comp.valuation * 0.55), comp.ownership, comp.cash) + Math.max(0, Math.round(comp.cash * 0.5 * (1 - DIVIDEND_TAX)));
-          c.h.money(payout);
+          // round 5: saleShare pays the cash out to the owners now; an account in the red calls the guarantee in
+          const payout = saleShare(Math.round(comp.valuation * 0.55), comp.ownership, comp.cash);
+          const short = Math.max(0, -(comp.valuation * 0.55 * SALE_KEEP + comp.cash));
+          c.h.money(payout - Math.min(short, comp.guarantee ?? 0));
           endCompany(c.p, c.s.year);
           b.exits++;
           c.h.stat('happiness', 4);
