@@ -1164,7 +1164,7 @@ const adult: EventDef[] = [
     minAge: 30,
     maxAge: 85,
     once: true,
-    weight: 160, // 15; round 12 (a bigger pool, once, needs an owned TR home): 120; playtest round 2 (busier school years): 160
+    weight: 200, // 15; round 12 (a bigger pool, once, needs an owned TR home): 120; playtest round 2 (busier school years): 160, (estate and economy fixes): 200
     when: (c) => inTR(c) && c.p.home.owned,
     title: (c) => c.t('A contractor (müteahhit) wants to rebuild your old building.', 'Bir müteahhit eski binanızı yıkıp yeniden yapmak istiyor.'),
     text: (c) =>

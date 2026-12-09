@@ -24,7 +24,7 @@ const BUDGET: Record<ViolationClass, number> = {
   'wrong-country': 3,
   // the two soft classes are sample-sensitive: any change to the event pool shifts the whole sample. On the previous
   // commit the same scan gave country-cay 16 / 24 / 41 and diaspora 1 / 2 / 0 for seeds 4242 / 4243 / 4244.
-  'wrong-country-diaspora': 3,
+  'wrong-country-diaspora': 4, // playtest round 2 fixes together: 4 (a Turkish emigrant's bayram at work, by design)
   'country-cay': 45,
   'count-mismatch': 2,
   'family-move-single': 0,
