@@ -1,6 +1,6 @@
 import type { Appearance, GameState, Person, Relation } from './types';
 import { IDENTITY_BY_ID, PORTRAIT_IDENTITIES, type PortraitIdentity, type PortraitStage } from '../content/portraits/identities';
-import { skinTone } from './skin';
+import { keepSkin, skinTone } from './skin';
 import { ageOf } from './context';
 import { inheritLooks, keepPresentation } from './looks';
 
@@ -12,14 +12,18 @@ import { inheritLooks, keepPresentation } from './looks';
  * the pool grows or a relative becomes the player.
  *
  * Among the identities that fit, the one with the lowest cost wins (ties go to a per-person hash order):
- * - a face already worn by the player or anyone in their circle (family, partners, friends, exes) costs the most,
- *   so close people never share a face while another one fits. Dead relatives keep their face in the album, and
- *   the important people (the player, parents, siblings, partners, children, grandparents) also avoid those faces;
- *   a friend or an ex may reuse a dead relative's face.
+ * - the player's own face costs the most: nobody in the player's circle wears it while any other face fits.
+ * - a face already worn by someone in the player's circle (family, partners, friends, exes) costs a lot per wearer,
+ *   and twice as much between siblings, or between the player's children, so close people never share a face while
+ *   another one fits. Dead relatives keep their face in the album, and the important people (the player, parents,
+ *   siblings, partners, children, grandparents) also avoid those faces; a friend or an ex may reuse them.
+ * - a face from a neighbouring skin tone (one step lighter or darker) costs less than a repeat in the family, so a
+ *   big family borrows from the next tone before two sisters share a face (portrait review, 9 Dec 2026: with three
+ *   faces per gender and tone, four daughters had to repeat). The person's stored tone then follows the face.
  * - each living person elsewhere in the save who wears it adds a little, so less used faces come first; the dead
  *   and the people who left the story free their face for reuse.
  * - a face handed out recently (`portraitRecent`, the last RECENT choices) adds a little more.
- * When nothing else fits, the face repeats rather than taking the wrong gender or tone.
+ * When nothing else fits, the face repeats rather than taking the wrong gender.
  */
 
 export type { PortraitStage };
@@ -40,14 +44,14 @@ function hash(s: string): number {
 }
 
 /**
- * The identities that fit a gender and tone, in this person's order of preference. Only an exact tone fits: a face
- * never takes another skin tone to fill a gap (the person keeps the drawn avatar until the pool has one). Rendezvous
- * hashing: adding an identity to the pool only moves the people who now rank it first, and stored choices never move.
+ * The identities that fit a gender and tone, in this person's order of preference: the exact tone, or with
+ * `spread` also the tones up to that many steps away (choosePortrait charges for the distance). Rendezvous hashing:
+ * adding an identity to the pool only moves the people who now rank it first, and stored choices never move.
  */
-export function candidates(personId: string, gender: Person['gender'], tone: number, pool: PortraitIdentity[] = PORTRAIT_IDENTITIES, salt = ''): PortraitIdentity[] {
+export function candidates(personId: string, gender: Person['gender'], tone: number, pool: PortraitIdentity[] = PORTRAIT_IDENTITIES, salt = '', spread = 0): PortraitIdentity[] {
   const key = salt + personId;
   return pool
-    .filter((i) => i.gender === gender && i.skin === tone)
+    .filter((i) => i.gender === gender && Math.abs(i.skin - tone) <= spread)
     .sort((a, b) => hash(key + ':' + b.id) - hash(key + ':' + a.id) || (a.id < b.id ? -1 : 1));
 }
 
@@ -64,6 +68,12 @@ export function portraitSalt(s: GameState): string {
 /** How many recent choices `portraitRecent` remembers. */
 export const RECENT = 12;
 const STRICT = 1000;
+/** On top of STRICT, between two siblings or two of the player's children. */
+const SAME_GEN = 1000;
+/** The player's own face, for anyone in the player's circle: the last resort. */
+const PLAYER = 5000;
+/** Per step of skin tone between the person and a borrowed face: dearer than spreading, cheaper than a repeat. */
+const TONE = 300;
 const USED = 10;
 /** Per trait where an identity differs from a stored Appearance: looks outrank spreading faces, never close family. */
 const LOOK = 25;
@@ -81,18 +91,42 @@ function isImportant(s: GameState, q: Person): boolean {
   return !r || IMPORTANT.has(r.kind); // not on record: a grandchild, niece or nephew, or the next heir
 }
 
-/** Faces `q` must not share while another fits: the player and the player's circle, other than `q`. */
-function takenNearby(s: GameState, q: Person): Set<string> {
-  const out = new Set<string>();
+/** Which generation group a person is in, seen from the player: siblings with the player, children together. */
+function genGroup(s: GameState, q: Person): 'sib' | 'child' | undefined {
+  if (q.id === s.player.id) return 'sib';
+  const kind = s.player.relations.find((x) => x.personId === q.id)?.kind;
+  return kind === 'sibling' ? 'sib' : kind === 'child' ? 'child' : undefined;
+}
+
+/**
+ * What it costs `q` to wear each face already in the player's circle (the player and every relation, other than
+ * `q`): PLAYER for the player's own face, STRICT per wearer, SAME_GEN more per sibling or child of the same group.
+ */
+function takenNearby(s: GameState, q: Person): Map<string, number> {
+  const out = new Map<string, number>();
   const strict = isImportant(s, q);
+  const group = genGroup(s, q);
   const add = (p: Person | undefined, kind?: Relation['kind']) => {
     if (!p || p.id === q.id || !p.portrait) return;
     // the album: a dead relative keeps their face, and only the important people stay away from it
     if (!alive(p) && !(strict && kind && FAMILY.has(kind))) return;
-    out.add(p.portrait);
+    const c = p.id === s.player.id ? (alive(p) ? PLAYER : STRICT) : STRICT + (group && genGroup(s, p) === group ? SAME_GEN : 0);
+    out.set(p.portrait, (out.get(p.portrait) ?? 0) + c);
   };
   add(s.player);
   for (const r of s.player.relations) add(s.people[r.personId], r.kind);
+  // q's own parents, brothers and sisters, also when q is not in the player's records yet: grandchildren and
+  // nieces get their faces at a torch pass, and one of them may make the others the next player's siblings
+  for (const parent of Object.values(s.people)) {
+    if (!parent.childIds?.includes(q.id)) continue;
+    if (!out.has(parent.portrait ?? '')) add(parent, 'mother');
+    for (const id of parent.childIds) {
+      const sib = s.people[id];
+      if (!sib || sib.id === q.id || !sib.portrait || !alive(sib)) continue;
+      // counted once as a sibling, whatever the player's records call them
+      out.set(sib.portrait, Math.max(out.get(sib.portrait) ?? 0, STRICT + SAME_GEN));
+    }
+  }
   return out;
 }
 
@@ -107,7 +141,8 @@ function usage(s: GameState, skip: Set<string>): Map<string, number> {
 }
 
 export function choosePortrait(s: GameState, q: Person, pool: PortraitIdentity[] = PORTRAIT_IDENTITIES): string | undefined {
-  const list = candidates(q.id, q.gender, skinTone(s, q), pool, portraitSalt(s));
+  const tone = skinTone(s, q);
+  const list = candidates(q.id, q.gender, tone, pool, portraitSalt(s), 1);
   if (!list.length) return undefined;
   const taken = takenNearby(s, q);
   const used = usage(s, new Set([q.id, s.player.id, ...s.player.relations.map((r) => r.personId)]));
@@ -115,7 +150,7 @@ export function choosePortrait(s: GameState, q: Person, pool: PortraitIdentity[]
   const cost = (id: string) => {
     const at = recent.lastIndexOf(id);
     const look = q.look ? LOOK_KEYS.filter((k) => IDENTITY_BY_ID[id].look[k] !== q.look![k]).length * LOOK : 0;
-    return (taken.has(id) ? STRICT : 0) + look + (used.get(id) ?? 0) * USED + (at < 0 ? 0 : RECENT - (recent.length - 1 - at));
+    return (taken.get(id) ?? 0) + Math.abs(IDENTITY_BY_ID[id].skin - tone) * TONE + look + (used.get(id) ?? 0) * USED + (at < 0 ? 0 : RECENT - (recent.length - 1 - at));
   };
   let best = list[0];
   let bestCost = cost(best.id);
@@ -184,9 +219,17 @@ export function portraitOf(s: GameState, q: Person): string | undefined {
  * (outfit, glasses, facial hair) are stored with the face.
  */
 export function keepPortrait(s: GameState, q: Person): void {
+  // the tone is fixed together with the face, so a later player's view of the family cannot move it away from the
+  // face on screen (screenshot report, 9 Dec 2026: a third of the family wore a face of another tone)
+  const fresh = q.portrait === undefined;
+  if (fresh) keepSkin(s, q);
   inheritLooks(s, q);
   resolver.keep(s, q);
-  if (q.portrait) keepPresentation(s, q);
+  if (!q.portrait) return;
+  // a face borrowed from the next tone: the person's tone follows what the family sees, and so do their children's
+  const ident = IDENTITY_BY_ID[q.portrait];
+  if (fresh && ident && q.skin !== ident.skin) q.skin = ident.skin;
+  keepPresentation(s, q);
 }
 
 /** Fixes the faces of the player and every relative on record; called once a year and when the torch passes. */

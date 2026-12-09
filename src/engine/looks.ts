@@ -104,7 +104,9 @@ export function presentationOf(s: GameState, q: Person): Presentation {
 export function keepPresentation(s: GameState, q: Person): void {
   if (q.presentation) return;
   const pres = derivePresentation(s, q);
-  const circle = [s.player, ...s.player.relations.map((r) => s.people[r.personId])];
+  // the player's circle and q's own brothers and sisters (a grandchild is not in the player's records yet)
+  const sibs = Object.values(s.people).filter((p) => p.childIds?.includes(q.id)).flatMap((p) => p.childIds ?? []);
+  const circle = [s.player, ...s.player.relations.map((r) => s.people[r.personId]), ...sibs.map((id) => s.people[id])];
   for (const o of circle) {
     if (!o || o.id === q.id || !o.portrait || o.portrait !== q.portrait || o.deathYear !== undefined) continue;
     const theirs = presentationOf(s, o);

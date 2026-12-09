@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync } from 'node:fs';
 import '../src/content/registry';
 import { ageUp, choose, newGame } from '../src/engine/game';
-import { PORTRAIT_IDENTITIES, PORTRAIT_STAGES } from '../src/content/portraits/identities';
+import { IDENTITY_BY_ID, PORTRAIT_IDENTITIES, PORTRAIT_STAGES } from '../src/content/portraits/identities';
 import { RECENT, portraitSalt, activeResolver, rasterPoolResolver, ageStage, candidates, choosePortrait, keepPortrait, keepPortraits, portraitOf, portraitStage } from '../src/engine/portraits';
 import { parentsOf, skinTone } from '../src/engine/skin';
 import type { GameState, Lang, Person, Profile } from '../src/engine/types';
@@ -48,9 +48,12 @@ describe('portrait pool', () => {
 });
 
 describe('portrait identity manager', () => {
-  it('only offers the same gender and the exact skin tone', () => {
+  it('offers the same gender and the exact skin tone, or with a spread the next tones too', () => {
     for (const g of ['female', 'male'] as const)
-      for (let t = 0; t < 6; t++) for (const i of candidates('x' + t, g, t)) expect([i.gender, i.skin]).toEqual([g, t]);
+      for (let t = 0; t < 6; t++) {
+        for (const i of candidates('x' + t, g, t)) expect([i.gender, i.skin]).toEqual([g, t]);
+        for (const i of candidates('x' + t, g, t, undefined, '', 1)) expect(i.gender === g && Math.abs(i.skin - t) <= 1).toBe(true);
+      }
   });
   it('is deterministic and needs no RNG', () => {
     const a = play(11, 30);
@@ -82,7 +85,7 @@ describe('portrait identity manager', () => {
     const s = play(3, 40);
     const rel = s.player.relations.map((r) => s.people[r.personId]).filter((p) => p.portrait);
     for (const p of rel) {
-      const fits = candidates(p.id, p.gender, skinTone(s, p));
+      const fits = candidates(p.id, p.gender, skinTone(s, p), undefined, '', 1);
       const sharers = rel.filter((q) => q !== p && q.portrait === p.portrait).length + (s.player.portrait === p.portrait ? 1 : 0);
       // a repeat is only allowed when every fitting identity is already used nearby
       if (sharers) expect(fits.every((i) => rel.some((q) => q.portrait === i.id) || s.player.portrait === i.id)).toBe(true);
@@ -103,6 +106,50 @@ describe('portrait identity manager', () => {
     // once those strangers are dead their faces are free again, so the hash order decides
     pool.slice(0, -1).forEach((_, n) => (s.people['w' + n].deathYear = s.year));
     expect(choosePortrait(s, mk('new'))).toBe(candidates('new', 'female', tone, undefined, portraitSalt(s))[0].id);
+  });
+  it('gives a big family of one tone different faces, borrowing the next tone before any repeat', () => {
+    const s = play(5, 1);
+    const tone = 2;
+    s.player = { ...s.player, gender: 'female', skin: tone, portrait: undefined, look: undefined, relations: [] };
+    s.people[s.player.id] = s.player;
+    s.portraitRecent = [];
+    keepPortrait(s, s.player);
+    const daughters: Person[] = [];
+    for (let k = 0; k < 6; k++) {
+      const d: Person = { ...s.player, id: 'd' + k, portrait: undefined, look: undefined, presentation: undefined, skin: tone, childIds: [] };
+      s.people[d.id] = d;
+      s.player.relations.push({ personId: d.id, kind: "child" } as GameState["player"]["relations"][number]);
+      keepPortrait(s, d);
+      daughters.push(d);
+    }
+    const faces = daughters.map((d) => d.portrait);
+    expect(new Set(faces).size).toBe(6);
+    expect(faces).not.toContain(s.player.portrait);
+    // the exact tone first, then the neighbours; the stored tone follows the face
+    for (const d of daughters) expect(d.skin).toBe(IDENTITY_BY_ID[d.portrait!].skin);
+    for (const d of daughters) expect(Math.abs(d.skin! - tone)).toBeLessThanOrEqual(1);
+    expect(daughters.filter((d) => d.skin === tone).length).toBe(candidates('x', 'female', tone).length - 1);
+  });
+  it('keeps brothers and sisters apart even before they are in the player\'s records', () => {
+    const s = play(5, 1);
+    const tone = 1;
+    s.portraitRecent = [];
+    const mom: Person = { ...s.player, id: 'm', gender: 'female', skin: tone, portrait: undefined, look: undefined, presentation: undefined, childIds: [] };
+    s.people.m = mom;
+    const kids: Person[] = [];
+    for (let k = 0; k < 4; k++) {
+      const c: Person = { ...mom, id: 'g' + k, childIds: [] };
+      s.people[c.id] = c;
+      mom.childIds!.push(c.id);
+      keepPortrait(s, c);
+      kids.push(c);
+    }
+    expect(new Set(kids.map((c) => c.portrait)).size).toBe(4);
+  });
+  it('fixes the skin tone together with the face', () => {
+    const s = play(9, 20);
+    for (const p of [s.player as Person, ...s.player.relations.map((r) => s.people[r.personId])])
+      if (p.portrait && p.skin !== undefined && IDENTITY_BY_ID[p.portrait]) expect(p.skin, p.firstName).toBe(IDENTITY_BY_ID[p.portrait].skin);
   });
   it('remembers recent choices and spreads new faces over the pool', () => {
     const s = play(5, 1);
