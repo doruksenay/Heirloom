@@ -46,6 +46,28 @@
    "slot": "garden",
    "alts": {
     "garden_hammock": "garden_hammock-sahne"
+   },
+   "ties": [
+    [
+     722,
+     222,
+     16
+    ],
+    [
+     925,
+     255,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "patio_bistro",
+   "asset": "patio_bistro",
+   "x": -102.0,
+   "z": 289.9,
+   "showIf": {
+    "slot": "garden",
+    "not": "garden_mangal"
    }
   }
  ]

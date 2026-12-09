@@ -10,7 +10,7 @@ export type AssetSpec = {
   footprint?: [number, number];// zemindeki en × derinlik (cm): gölge ve çakışma testi
   edges?: Record<string, number>; // adlı dikey kenarlar (u): ör. yatak başlığının sağ kenarı
   glow?: { u: number; v: number; r: number }; // ışık kaynağı (lamba) yerel konumu, yarıçap cm
-  shadow?: { o?: number };
+  shadow?: { o?: number; feet?: number };
 };
 /** Yerleşim: zemin koordinatı ya da başka eşyaya göre ilişki */
 export type Placement = {
@@ -18,6 +18,8 @@ export type Placement = {
   x?: number; z?: number;      // zemin temas noktası (cm)
   h?: number;                  // duvar eşyası: alt kenarın yerden yüksekliği
   beside?: { ref: string; edge: string; gap?: number; side?: 'right' | 'left' }; // ref'in adlı kenarına yaslan (yoksa x'e düşer)
+  ties?: [number, number, number][]; // asılı eşyanın bağlandığı yerde ip sargısı: tuval x, y, gövde eni
+  showIf?: { slot: string; not?: string }; // koşullu oda sabiti: slot boşsa ya da 'not' değilse görünür
   slot?: string;               // oyundaki eşya slotu; yoksa oda sabiti (her zaman görünür)
   alts?: Record<string, string | { asset: string; x?: number; z?: number }>; // oyun eşyası id -> sahne asset'i
 };

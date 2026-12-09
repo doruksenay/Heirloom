@@ -11,9 +11,10 @@ type Box = { p: Placement; a: AssetSpec & { feet?: [number, number][] }; L: numb
 /** sahip olunan eşyaya göre yerleşimi seç: boş slot -> gizle, alternatif -> kendi asset'i ve konumu.
  *  Sahne varyantı olmayan bir eşya sahiplenilmişse sessizce gizlenir (fallback); envanterde yine görünür. */
 export function resolve(room: RoomSpec, owned?: Owned): Placement[] {
-  if (!owned) return room.items;
+  if (!owned) return room.items.filter(p => !p.showIf);
   const out: Placement[] = [];
   for (const p of room.items) {
+    if (p.showIf) { const h = owned[p.showIf.slot]; const vis = p.showIf.not ? h !== p.showIf.not : !h; if (!vis) continue; }
     if (!p.slot) { out.push(p); continue; }
     const have = owned[p.slot]; if (!have) continue;
     const alt = p.alts?.[have]; if (!alt) continue;
@@ -64,7 +65,11 @@ export function Scene({ room, w = 1024, debug = false, tag = 's', owned }: { roo
     {/* 2 zemin katmanları (kameraya çarpıtılmış) */}
     {floor.map(f => <image href={S + f.img} width="1024" height="572" opacity={f.opacity ?? 1} />)}
     {/* 3 eşyalar, temas derinliğine göre */}
-    {floorItems.map(b => <g>{shadows(c, b)}<image href={S + b.a.img} x={b.L} y={b.T} width={b.w} height={b.h} /></g>)}
+    {floorItems.map(b => <g>{shadows(c, b)}<image href={S + b.a.img} x={b.L} y={b.T} width={b.w} height={b.h} />
+      {(b.p.ties ?? []).map(([x, y, w]) => <g>
+        <ellipse cx={x + 1} cy={y + 2} rx={w / 2 + 1} ry={3.2} fill="none" stroke="#1a0b1e" stroke-opacity="0.35" stroke-width="3" filter="url(#tiny)" />
+        <ellipse cx={x} cy={y} rx={w / 2 + 0.5} ry={2.6} fill="none" stroke="#C9A77A" stroke-width="2.6" />
+        <ellipse cx={x} cy={y + 4} rx={w / 2 + 0.5} ry={2.6} fill="none" stroke="#B08B5E" stroke-width="2.2" /></g>)}</g>)}
     {/* 4 ışık */}
     {room.window && <polygon points={room.window} fill="url(#win)" style="mix-blend-mode:soft-light" />}
     {glows.map(b => { const g = b.a.glow!; const gx = b.L + g.u * b.w, gy = b.T + g.v * b.h; return <g>
@@ -84,7 +89,8 @@ function shadows(c: CameraProfile, b: Box) {
     const rx = fp[0] / 2 * pr.s * 1.02, ry = Math.max(4, fp[1] / 2 * pr.s * squash(c, zc));
     els.push(<ellipse cx={pr.x + 3} cy={pr.y} rx={rx} ry={ry} fill="#1a0b1e" opacity={o * 0.8} filter="url(#soft)" />);
   }
-  for (const [u, v] of b.a.feet ?? []) els.push(<ellipse cx={b.L + u * b.w + 1} cy={b.T + v * b.h - 1} rx={Math.max(4, b.w * 0.025)} ry={2.2} fill="#12060f" opacity={0.6} filter="url(#tiny)" />);
+  const fk = (b.a.shadow as { feet?: number } | undefined)?.feet ?? 1;
+  for (const [u, v] of b.a.feet ?? []) els.push(<ellipse cx={b.L + u * b.w + 1} cy={b.T + v * b.h - 1} rx={Math.max(4, b.w * 0.025) * fk} ry={2.2 * fk} fill="#12060f" opacity={Math.min(0.85, 0.6 * fk)} filter="url(#tiny)" />);
   if (!b.a.feet?.length) els.push(<ellipse cx={b.L + b.w / 2 + 3} cy={b.T + b.h - 4} rx={b.w * 0.49} ry={Math.max(4, b.h * 0.03)} fill="#1a0b1e" opacity={o} filter="url(#soft)" />);
   return els;
 }

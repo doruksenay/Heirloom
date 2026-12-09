@@ -119,33 +119,68 @@ def cmd_yer(o):
     k = (sy - c['horizon']) / (c['backY'] - c['horizon']); z = c['D'] * (1 - 1 / k); x = (sx - c['vpX']) / (c['s0'] * k)
     print(f"x={x:.0f} z={z:.0f}  (1 cm = {c['s0'] * k:.2f} px)")
 
-def cmd_kontrol(o):
-    r = room(o.oda); man = load(MAN); c = r['camera']; ok = True
-    pos = {}
+def resolve(r, owned):
+    """Scene.tsx resolve() ile aynı kural: slot boşsa gizle, alternatif varsa onun asset/konumu, showIf koşulu"""
+    out = []
     for it in r['items']:
+        if 'showIf' in it:
+            h = owned.get(it['showIf']['slot']); nt = it['showIf'].get('not')
+            if not (h != nt if nt else not h): continue
+        if 'slot' not in it: out.append(it); continue
+        h = owned.get(it['slot']); alt = (it.get('alts') or {}).get(h) if h else None
+        if not alt: continue
+        it2 = dict(it)
+        if isinstance(alt, str): it2['asset'] = alt
+        else: it2.update({k: v for k, v in alt.items()})
+        out.append(it2)
+    return out
+
+def check(r, items, man, tag=''):
+    c = r['camera']; ok = True; pos = {}; msgs = []
+    for it in items:
         a = man.get(it['asset'])
-        if not a: print('EKSİK asset', it['asset']); ok = False; continue
+        if not a: msgs.append(f'EKSİK asset {it["asset"]}'); ok = False; continue
         if 'z' in it and 'x' in it and a.get('footprint'):
             w, d = a['footprint']; cx = it['x'] + (0.5 - a['anchor'][0]) * a['cmW']
             pos[it['id']] = (cx - w / 2, cx + w / 2, it['z'] - d, it['z'])
         if 'z' in it and 'x' in it:
-            x, y = proj(c, it['x'], it['z']); s = c['s0'] / (1 - it['z'] / c['D'])
-            wpx = a['cmW'] * s; hpx = wpx * a['px'][1] / a['px'][0]
+            x, y = proj(c, it['x'], it['z']); s_ = c['s0'] / (1 - it['z'] / c['D'])
+            wpx = a['cmW'] * s_; hpx = wpx * a['px'][1] / a['px'][0]
             vb = c.get('viewBox', [0, 0, 1024, 572])
             L = x - a['anchor'][0] * wpx; T = y - a['anchor'][1] * hpx
             if L < vb[0] - 2 or L + wpx > vb[0] + vb[2] + 2 or T < vb[1] - 2:
-                print('KADRAJ dışına taşıyor:', it['id']); ok = False
+                msgs.append(f'KADRAJ dışına taşıyor: {it["id"]}'); ok = False
     ids = list(pos); allow = set(tuple(sorted(p)) for p in r.get('overlapOk', []))
     for i in range(len(ids)):
         for j in range(i + 1, len(ids)):
-            A, B = pos[ids[i]], pos[ids[j]]
-            if A[0] < B[1] and B[0] < A[1] and A[2] < B[3] and B[2] < A[3] and tuple(sorted((ids[i], ids[j]))) not in allow:
-                print('ÇAKIŞMA:', ids[i], ids[j]); ok = False
+            A, B = pos[ids[i]], pos[ids[j]]; pair = tuple(sorted((ids[i], ids[j])))
+            if A[0] < B[1] and B[0] < A[1] and A[2] < B[3] and B[2] < A[3]:
+                if pair not in allow: msgs.append(f'ÇAKIŞMA: {ids[i]} {ids[j]}'); ok = False
             else:
                 gap = max(B[0] - A[1], A[0] - B[1], B[2] - A[3], A[2] - B[3])
-                if gap < 8 and tuple(sorted((ids[i], ids[j]))) not in allow:
-                    print(f'DAR GEÇİŞ ({gap:.0f} cm):', ids[i], ids[j])
-    print('kontrol', 'GEÇTİ' if ok else 'KALDI'); sys.exit(0 if ok else 1)
+                if gap < 8 and pair not in allow: msgs.append(f'DAR GEÇİŞ ({gap:.0f} cm): {ids[i]} {ids[j]}')
+    return ok, msgs
+
+def cmd_kontrol(o):
+    """Odanın bütün mobilya kombinasyonlarını (her slot: boş + her sahne alternatifi) dener."""
+    import itertools
+    r = room(o.oda); man = load(MAN)
+    slots = {}
+    for it in r['items']:
+        if 'slot' in it: slots.setdefault(it['slot'], set()).update((it.get('alts') or {}).keys())
+        if 'showIf' in it: slots.setdefault(it['showIf']['slot'], set())
+    for f in r.get('floor', []):
+        if f.get('slot'): slots.setdefault(f['slot'], set()).add(f['slot'] + '_var')
+    names = sorted(slots); choices = [[None] + sorted(slots[n]) for n in names]
+    total = bad = 0; seen = set()
+    for combo in itertools.product(*choices):
+        owned = {n: v for n, v in zip(names, combo) if v}
+        ok, msgs = check(r, resolve(r, owned), man)
+        total += 1
+        if not ok: bad += 1
+        for m in msgs:
+            if (m, ok) not in seen: seen.add((m, ok)); print(('HATA ' if not ok else 'uyarı ') + m, '←', owned)
+    print(f'kontrol {o.oda}: {total} kombinasyon, {bad} hatalı ->', 'GEÇTİ' if bad == 0 else 'KALDI'); sys.exit(0 if bad == 0 else 1)
 
 p = argparse.ArgumentParser(); sp = p.add_subparsers(dest='c', required=True)
 k = sp.add_parser('kes'); k.add_argument('girdi'); k.add_argument('id'); k.add_argument('--cm', type=float); k.add_argument('--oda', help='yerinde görselse odaya otomatik yerleştir'); k.add_argument('--bolge', help='x0,x1 ekran aralığı')
