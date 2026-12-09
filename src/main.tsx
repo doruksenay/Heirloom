@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { App } from './ui/App';
+import { App, RootBoundary } from './ui/App';
 import { applyTheme, getTheme } from './themes/registry';
 import { applyA11y } from './ui/a11y';
 import { initStorage, loadProfile } from './platform/storage';
@@ -15,5 +15,10 @@ initStorage().finally(() => {
   configureAnalytics({ consent: profile.settings.analytics, lang: profile.settings.language ?? 'en' });
   installGlobalHandlers();
   track('app_open', { has_save: !!localStorage.getItem('heirloom.save.v1') });
-  render(<App />, document.getElementById('app')!);
+  render(
+    <RootBoundary>
+      <App />
+    </RootBoundary>,
+    document.getElementById('app')!,
+  );
 });
