@@ -84,6 +84,10 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .btn.primary:disabled { box-shadow: none; }
 .btn.small { min-height: 44px; min-width: 44px; font-size: calc(14px * var(--fs, 1)); padding: 0 14px; }
 .btn.ghost { background: transparent; }
+.btn.danger { background: transparent; color: var(--text-bad, var(--bad)); border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+/* round 5: the question before a family is deleted. Cancel is the big button, the delete a small red one below */
+.confirm-end { display: flex; flex-direction: column; gap: 10px; border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+.confirm-end .btn.danger { align-self: center; }
 .btn:disabled { opacity: 0.45; }
 .chip { font-size: calc(12px * var(--fs, 1)); font-weight: 700; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); color: var(--text-soft); white-space: nowrap; }
 .chip.accent { background: var(--accent-soft); color: var(--accent); }

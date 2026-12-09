@@ -19,8 +19,10 @@ const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFin
 const STATS = ['health', 'happiness', 'smarts', 'looks'] as const;
 
 /**
- * Checks a save read from storage. Parts that can safely start empty (a missing log, list or table) are filled in
- * and named in `repaired`; a save without its person, family or clock is refused with the reasons.
+ * Checks a save read from storage. Only bookkeeping the game rebuilds as it plays (which packs are on, this year's
+ * action counts, the open question) is filled in, and named in `repaired`. A save that is missing anything the player
+ * made (the person, the family, its people, heirlooms, lives, home or story) is refused with the reasons; it never
+ * opens as an emptier family.
  */
 export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
   if (!isObj(raw)) return { ok: false, problems: ['not a save'] };
@@ -64,45 +66,55 @@ export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
   }
   if (daily && !isObj(g.daily)) problems.push('daily missing');
   if (problems.length) return { ok: false, problems };
-  // ---- the parts that can start empty
+  // ---- the family's own story: people, heirlooms, lives, the home, the log. Round 5 (P0): these used to be "repaired"
+  // to empty, and the empty save then replaced the good backup at the next Age up. A save that lost any of them is now
+  // refused, so the player sees the rescue screen and the backup. Every one of these fields has been in the save since
+  // the first release, so a save without one is damaged, not old. A field added later comes in through MIGRATIONS.
+  const arr = (x: unknown) => Array.isArray(x);
+  const need = (obj: Record<string, any>, key: string, label: string, ok: (x: unknown) => boolean) => {
+    if (!ok(obj[key])) problems.push(`${label} missing`);
+  };
+  need(g, 'people', 'people', isObj);
+  if (isObj(g.people))
+    for (const [id, person] of Object.entries(g.people as Record<string, unknown>))
+      if (!isObj(person) || !isObj(person.stats) || !isNum(person.birthYear)) problems.push(`person ${id} damaged`);
+  need(p, 'log', 'player.log', arr);
+  need(p, 'relations', 'player.relations', arr);
+  if (arr(p.relations) && isObj(g.people))
+    for (const r of p.relations as unknown[])
+      if (!isObj(r) || typeof r.personId !== 'string' || !isObj(g.people[r.personId])) problems.push('player.relations damaged');
+  need(p, 'flags', 'player.flags', isObj);
+  need(p, 'achievements', 'player.achievements', arr);
+  need(p, 'home', 'player.home', isObj);
+  if (isObj(p.home)) {
+    need(p.home, 'furniture', 'player.home.furniture', arr);
+    need(p.home, 'owned', 'player.home.owned', (x) => typeof x === 'boolean');
+    need(p.home, 'value', 'player.home.value', isNum);
+  }
+  for (const k of ['jobLevel', 'jobYears', 'jailYears', 'criminalRecord', 'schoolYears'] as const) need(p, k, `player.${k}`, isNum);
+  need(d, 'lives', 'dynasty.lives', arr);
+  need(d, 'heirlooms', 'dynasty.heirlooms', arr);
+  need(d, 'legacyScore', 'dynasty.legacyScore', isNum);
+  if (g.dead !== null && g.dead !== undefined && !isObj(g.dead)) problems.push('dead damaged');
+  if (problems.length) return { ok: false, problems: [...new Set(problems)] };
+  // ---- bookkeeping the game rebuilds as it plays: filling these in loses nothing the player made
   const fill = (obj: Record<string, any>, key: string, value: unknown, label: string, ok: (x: unknown) => boolean) => {
     if (!ok(obj[key])) {
       obj[key] = value;
       repaired.push(label);
     }
   };
-  const arr = (x: unknown) => Array.isArray(x);
-  fill(g, 'people', {}, 'people', isObj);
-  for (const [id, person] of Object.entries(g.people as Record<string, unknown>)) {
-    if (!isObj(person) || !isObj(person.stats) || !isNum(person.birthYear)) {
-      delete g.people[id];
-      repaired.push(`person ${id}`);
-    }
-  }
-  fill(g, 'enabledPacks', [], 'enabledPacks', arr);
+  fill(g, 'enabledPacks', [], 'enabledPacks', arr); // refreshPacks() sets it from the profile on load
   if (g.pending !== null && !isObj(g.pending)) {
-    g.pending = null;
+    g.pending = null; // the open question is asked again or another one comes
     repaired.push('pending');
   }
-  if (g.dead !== null && !isObj(g.dead)) {
+  if (g.dead === undefined) {
     g.dead = null;
     repaired.push('dead');
   }
-  fill(p, 'log', [], 'player.log', arr);
-  fill(p, 'relations', [], 'player.relations', arr);
-  p.relations = p.relations.filter((r: unknown) => isObj(r) && typeof r.personId === 'string' && isObj(g.people[r.personId]));
-  fill(p, 'flags', {}, 'player.flags', isObj);
   fill(p, 'eventLastAge', {}, 'player.eventLastAge', isObj);
   fill(p, 'actionsThisYear', {}, 'player.actionsThisYear', isObj);
-  fill(p, 'achievements', [], 'player.achievements', arr);
-  fill(p, 'home', { name: 'Home', value: 0, owned: false, furniture: [] }, 'player.home', isObj);
-  fill(p.home, 'furniture', [], 'player.home.furniture', arr);
-  fill(p.home, 'owned', false, 'player.home.owned', (x) => typeof x === 'boolean');
-  fill(p.home, 'value', 0, 'player.home.value', isNum);
-  for (const k of ['jobLevel', 'jobYears', 'jailYears', 'criminalRecord', 'schoolYears'] as const) fill(p, k, 0, `player.${k}`, isNum);
-  fill(d, 'lives', [], 'dynasty.lives', arr);
-  fill(d, 'heirlooms', [], 'dynasty.heirlooms', arr);
-  fill(d, 'legacyScore', 0, 'dynasty.legacyScore', isNum);
   fill(d, 'startYear', g.year, 'dynasty.startYear', isNum);
   return { ok: true, game: g as GameState, repaired };
 }

@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { T } from '../../i18n/ui';
+import { ConfirmEnd } from '../ConfirmEnd';
 
 /**
  * Playtest round 4 (P0): shown instead of a blank page when the family save cannot be opened. The save itself is
@@ -25,18 +26,13 @@ export function Rescue({ app }: { app: AppApi }) {
           <p class="muted" style={{ margin: 0 }}>{T('There is no backup of this family yet.')}</p>
         )}
         {confirmNew ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <strong>{T('Start a new family?')}</strong>
-            <span class="muted">{T('The damaged save stays kept aside on this device, but you will not be able to play it.')}</span>
-            <div class="row">
-              <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={app.abandonBrokenSave}>
-                {T('Yes, start a new family')}
-              </button>
-              <button type="button" class="btn small ghost" onClick={() => setConfirmNew(false)}>
-                {T('Cancel')}
-              </button>
-            </div>
-          </div>
+          <ConfirmEnd
+            title={T('Start a new family?')}
+            body={T('The damaged save stays kept aside on this device, but you will not be able to play it.')}
+            yes={T('Yes, start a new family')}
+            onYes={app.abandonBrokenSave}
+            onNo={() => setConfirmNew(false)}
+          />
         ) : (
           <button type="button" class={b ? 'btn ghost' : 'btn primary'} onClick={() => setConfirmNew(true)}>
             {T('Start a new family')}

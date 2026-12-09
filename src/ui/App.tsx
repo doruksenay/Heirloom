@@ -1,4 +1,5 @@
 import { useApp, type Tab } from './app-state';
+import { ConfirmEnd } from './ConfirmEnd';
 import { Icon } from './icons';
 import { NewLife } from './screens/NewLife';
 import { Life } from './screens/Life';
@@ -66,14 +67,13 @@ class Boundary extends Component<BoundaryProps, { failed: boolean; tries: number
           )}
           {again &&
             (confirm ? (
-              <div class="row">
-                <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={() => { clear(); this.props.onNewFamily(); }}>
-                  {T('Yes, start a new family')}
-                </button>
-                <button type="button" class="btn small ghost" onClick={() => this.setState({ confirm: false })}>
-                  {T('Cancel')}
-                </button>
-              </div>
+              <ConfirmEnd
+                title={T('Start a new family?')}
+                body={T('The damaged save stays kept aside on this device, but you will not be able to play it.')}
+                yes={T('Yes, start a new family')}
+                onYes={() => { clear(); this.props.onNewFamily(); }}
+                onNo={() => this.setState({ confirm: false })}
+              />
             ) : (
               <button type="button" class="btn ghost" onClick={() => this.setState({ confirm: true })}>
                 {T('Start a new family')}
@@ -180,14 +180,13 @@ export class RootBoundary extends Component<{ children: ComponentChildren }, { f
               </button>
             )}
             {this.state.confirm ? (
-              <div class="row">
-                <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={() => { setBrokenAside(); reload(); }}>
-                  {T('Yes, start a new family')}
-                </button>
-                <button type="button" class="btn small ghost" onClick={() => this.setState({ confirm: false })}>
-                  {T('Cancel')}
-                </button>
-              </div>
+              <ConfirmEnd
+                title={T('Start a new family?')}
+                body={T('The damaged save stays kept aside on this device, but you will not be able to play it.')}
+                yes={T('Yes, start a new family')}
+                onYes={() => { setBrokenAside(); reload(); }}
+                onNo={() => this.setState({ confirm: false })}
+              />
             ) : (
               <button type="button" class="btn ghost" onClick={() => this.setState({ confirm: true })}>
                 {T('Start a new family')}
