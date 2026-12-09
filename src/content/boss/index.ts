@@ -21,6 +21,7 @@ import {
   hasMark,
   peekBoss,
   saleShare,
+  debtOf,
   scaleDrag,
   stageName,
   teamCapacity,
@@ -237,8 +238,8 @@ const events: EventDef[] = [
         : `${String(c.vars.buyer)[0].toUpperCase()}${String(c.vars.buyer).slice(1)} offers ${c.h.fmt(Number(c.vars.price))} for ${co(c)!.name}.`,
     text: (c) =>
       c.t(
-        `After taxes and fees, your ${Math.round(co(c)!.ownership * 100)}% share would come to ${c.h.fmt(saleShare(Number(c.vars.price), co(c)!.ownership))}.`,
-        `Vergiler ve masraflar düşülünce %${Math.round(co(c)!.ownership * 100)} payına ${c.h.fmt(saleShare(Number(c.vars.price), co(c)!.ownership))} kalır.`,
+        `After taxes and fees, your ${Math.round(co(c)!.ownership * 100)}% share would come to ${c.h.fmt(saleShare(Number(c.vars.price), co(c)!.ownership, co(c)!.cash))}.`,
+        `Vergiler ve masraflar düşülünce %${Math.round(co(c)!.ownership * 100)} payına ${c.h.fmt(saleShare(Number(c.vars.price), co(c)!.ownership, co(c)!.cash))} kalır.`,
       ),
     choices: [
       {
@@ -247,7 +248,7 @@ const events: EventDef[] = [
         resolve: (c) => {
           const b = bossState(c.p);
           const comp = b.company!;
-          const payout = saleShare(Number(c.vars.price), comp.ownership);
+          const payout = saleShare(Number(c.vars.price), comp.ownership, comp.cash);
           c.h.money(payout);
           endCompany(c.p, c.s.year);
           b.exits++;
@@ -288,7 +289,7 @@ const events: EventDef[] = [
         resolve: (c) => {
           const b = bossState(c.p);
           const comp = b.company!;
-          const payout = saleShare(Number(c.vars.price), comp.ownership);
+          const payout = saleShare(Number(c.vars.price), comp.ownership, comp.cash);
           c.h.money(payout);
           endCompany(c.p, c.s.year);
           b.exits++;
@@ -317,7 +318,7 @@ const events: EventDef[] = [
     category: 'business',
     weight: 300,
     cooldown: 1,
-    when: (c) => !!co(c) && co(c)!.cash < -Math.max(wage(c, 5000), co(c)!.revenue * 0.25),
+    when: (c) => crisisDue(c),
     title: (c) => c.t(`${co(c)!.name} has run out of money.`, `${gen(co(c)!.name)} kasası boşaldı.`),
     text: (c) =>
       c.t(
@@ -743,7 +744,8 @@ const activities: ActivityDef[] = [
     description: (c) => c.t('More staff, more capacity, more salaries', 'Daha çok kadro, daha çok kapasite, daha çok maaş'),
     group: 'Business',
     minAge: 18,
-    available: (c) => !!co(c) && free(c),
+    // playtest round 2 (P1): spending needs money in the company account; a firm in the red can only cut costs or raise cash
+    available: (c) => !!co(c) && co(c)!.cash >= 0 && free(c),
     run: (c) => {
       const comp = co(c)!;
       const before = comp.employees;
@@ -785,7 +787,7 @@ const activities: ActivityDef[] = [
     description: (c) => c.t('Spend company cash on hype', 'Şirket kasasını gaz yaratmaya harca'),
     group: 'Business',
     minAge: 18,
-    available: (c) => !!co(c) && free(c),
+    available: (c) => !!co(c) && co(c)!.cash >= 0 && free(c),
     run: (c) => {
       const comp = co(c)!;
       const spend = Math.max(wage(c, 2000), Math.round(comp.revenue * 0.08));
@@ -875,6 +877,9 @@ const activities: ActivityDef[] = [
 ];
 
 // ------------------------------------------------------------------ yearly tick
+/** The company is too far in the red to pay its people (the crisis event; also scheduled, so it cannot be dodged). */
+export const crisisDue = (c: Ctx) => !!co(c) && co(c)!.cash < -Math.max(wage(c, 5000), co(c)!.revenue * 0.25);
+
 function onYear(c: Ctx) {
   const b = peekBoss(c.p);
   const comp = b?.company;
@@ -900,7 +905,7 @@ function onYear(c: Ctx) {
   if (comp.valuation >= local(c.p.countryId, 1_000_000_000)) c.h.achieve('unicorn');
 }
 
-const equity = (comp: Company) => Math.round(comp.valuation * comp.ownership);
+const equity = (comp: Company) => Math.max(0, Math.round((comp.valuation - debtOf(comp)) * comp.ownership));
 
 // ------------------------------------------------------------------ punctuation-aware joins
 // Company names can end in a full stop ("Steep & Co."), and many lines end with the name. Every boss line
@@ -929,6 +934,9 @@ export const bossPack: ContentPack = {
   events: [...events, ...moreEvents, ...bossExtraEvents].map(tidyEvent),
   activities: [...activities, ...moreActivities].map(tidyActivity),
   onYear,
+  // playtest round 2 (P1): the payroll crisis used to be one random event among many, so a firm could sit millions in
+  // the red for years. Now it takes the life-stage slot when nobody else wants it.
+  schedule: (c: Ctx, current: string | null) => current ?? (c.p.jailYears === 0 && crisisDue(c) ? 'boss.crisis' : current),
   netWorth: (s) => {
     const comp = companyOf(s.player);
     return comp ? equity(comp) : 0;

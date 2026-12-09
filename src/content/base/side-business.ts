@@ -36,7 +36,7 @@ interface KindDef {
 export const SIDE: Record<SideKind, KindDef> = {
   stall: { en: 'a market stall', tr: 'bir pazar tezgâhı', start: 600, profit: 3500, levels: [['a market stall', 'pazar tezgâhı'], ['two stalls', 'iki tezgâh'], ['a little shop', 'küçük bir dükkân'], ['a shop with a name', 'adı bilinen bir dükkân']] },
   crafts: { en: 'an online craft shop', tr: 'internette bir el işi dükkânı', start: 400, profit: 2800, levels: [['an online craft shop', 'internetteki el işi dükkânı'], ['a busy craft shop', 'yoğun bir el işi dükkânı'], ['a craft brand', 'bir el işi markası'], ['a craft brand with a studio', 'atölyesi olan bir el işi markası']] },
-  tutor: { en: 'private tutoring', tr: 'özel ders', start: 150, profit: 4000, levels: [['private lessons', 'özel dersler'], ['a full timetable', 'dolu bir ders programı'], ['a small study centre', 'küçük bir etüt merkezi'], ['a study centre with a waiting list', 'bekleme listesi olan bir etüt merkezi']] },
+  tutor: { en: 'private tutoring', tr: 'özel ders', start: 300, profit: 3300, levels: [['private lessons', 'özel dersler'], ['a full timetable', 'dolu bir ders programı'], ['a small study centre', 'küçük bir etüt merkezi'], ['a study centre with a waiting list', 'bekleme listesi olan bir etüt merkezi']] },
   bakery: { en: 'baking from home', tr: 'evden ev yapımı yiyecek satışı', start: 500, profit: 3200, levels: [['home baking', 'ev pastacılığı'], ['a catering sideline', 'küçük bir catering işi'], ['a tiny bakery', 'minicik bir fırın'], ['the bakery everyone queues for', 'önünde kuyruk olan fırın']] },
   repair: { en: 'a repair bench', tr: 'bir tamir tezgâhı', start: 700, profit: 3800, levels: [['a repair bench in the garage', 'garajda bir tamir tezgâhı'], ['a repair corner', 'bir tamir köşesi'], ['a repair shop', 'bir tamirhane'], ['the repair shop the whole town uses', 'bütün şehrin gittiği tamirhane']] },
   plants: { en: 'a plant nursery', tr: 'bir fide ve çiçek bahçesi', start: 800, profit: 3000, levels: [['a few rows of seedlings', 'birkaç sıra fide'], ['a plant stall', 'bir çiçek tezgâhı'], ['a small nursery', 'küçük bir fidanlık'], ['a garden centre', 'bir bahçe merkezi']] },
@@ -54,13 +54,43 @@ const bizName = (c: Ctx) => {
   return c.t(en, tr);
 };
 const clampRep = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
-const growCost = (c: Ctx, b: SideExt) => wage(c, SIDE[b.kind].start * 3 * (b.level + 1));
-/** What a buyer pays: two and a half years of profit, never less than the start-up cost. */
-export const saleValue = (c: Ctx, b: SideExt) => Math.max(wage(c, SIDE[b.kind].start), Math.round(Math.max(0, b.last) * 2.5));
+// playtest round 2: growing private lessons cost a third of a shop's, which made tutoring the one right answer
+const growCost = (c: Ctx, b: SideExt) => wage(c, Math.max(600, SIDE[b.kind].start) * 3 * (b.level + 1));
+/** Years before a buyer pays the full multiple of a year's profit for the name and the customers. */
+export const SALE_FULL_YEARS = 8;
+/** After a sale, years before you can start another business (the buyer's contract says so). */
+export const RESTART_YEARS = 3;
+/**
+ * What a buyer pays (playtest round 2, P1: "start, wait a year, sell for 2.5x, repeat" printed money; a $150 tutoring
+ * business sold for $11,280 a year later). Now:
+ * - the goodwill part is a steady year's profit (luck and extra hours left out, a lucky last year is not paid for)
+ *   times a multiple that grows with the years the business has run: 0.3x after one year, 2.5x from SALE_FULL_YEARS;
+ * - plus the kit at half its cost (start-up and growth);
+ * - and selling bars a new start for RESTART_YEARS.
+ * So a business you build and keep is worth a lot, and one flipped after a year is worth about its kit.
+ */
+export function saleValue(c: Ctx, b: SideExt): number {
+  const years = Math.max(0, c.s.year - b.since);
+  const steady = Math.max(0, Math.min(b.last, yearProfit(c, { ...b, pushed: undefined }, 1)));
+  const multiple = years < 1 ? 0 : Math.min(2.5, 0.3 + (2.2 * (years - 1)) / (SALE_FULL_YEARS - 1));
+  let kit = SIDE[b.kind].start;
+  for (let l = 0; l < b.level; l++) kit += Math.max(600, SIDE[b.kind].start) * 3 * (l + 1);
+  return Math.round(steady * multiple) + wage(c, kit * 0.5);
+}
+/** Marks a sale: no new business for RESTART_YEARS. */
+const markSold = (c: Ctx) => {
+  (c.p.ext ??= {}).sideSold = c.s.year;
+};
+export const canRestart = (c: Ctx) => {
+  const sold = c.p.ext?.sideSold as number | undefined;
+  return sold === undefined || c.s.year - sold >= RESTART_YEARS;
+};
 
 /** This year's profit: size, name and one roll of luck. Exported for tests. */
 export function yearProfit(c: Ctx, b: SideExt, luck: number): number {
-  const base = SIDE[b.kind].profit * (1 + b.level * 0.9) * (0.5 + b.rep / 100) * luck;
+  // playtest round 2: a level-3 business with a full name earned more than most careers (a jobless $401K life); a
+  // level now adds 70% of the base, not 90%
+  const base = SIDE[b.kind].profit * (1 + b.level * 0.7) * (0.5 + b.rep / 100) * luck;
   // a business beside a full-time job gets the evenings only
   const time = c.p.jobId && !c.p.retired ? 0.7 : 1;
   return wage(c, base * time * (1 + (b.pushed === c.s.year ? 0.25 : 0)));
@@ -317,6 +347,7 @@ BUY.choices![0] = {
   resolve: (c) => {
     c.h.money(Number(c.vars.price));
     if (c.p.ext) delete c.p.ext.side;
+    markSold(c);
     c.h.stat('happiness', 3);
     return c.t('You signed. Strange, light and a little sad. The new owner kept the sign.', 'İmzaladın. Tuhaf, hafif ve biraz hüzünlü. Yeni sahibi tabelayı değiştirmedi.');
   },
@@ -372,7 +403,11 @@ const CLOSE: EventDef = {
     c.vars.price = b ? saleValue(c, b) : 0;
   },
   title: (c) => c.t(`What to do with ${bizName(c)}?`, `${bizName(c).charAt(0).toLocaleUpperCase('tr')}${bizName(c).slice(1)} ne olacak?`),
-  text: (c) => c.t('Every business ends one way or another.', 'Her iş bir şekilde biter.'),
+  text: (c) =>
+    c.t(
+      `Every business ends one way or another. Buyers pay for the years behind a name, and a sale means no new business for ${RESTART_YEARS} years.`,
+      `Her iş bir şekilde biter. Alıcılar bir ismin arkasındaki yıllara para öder; satarsan ${RESTART_YEARS} yıl yeni iş kuramazsın.`,
+    ),
   choices: [
     {
       id: 'sell',
@@ -380,6 +415,7 @@ const CLOSE: EventDef = {
       resolve: (c) => {
         c.h.money(Number(c.vars.price));
         if (c.p.ext) delete c.p.ext.side;
+        markSold(c);
         return c.t('You handed over the keys and a notebook of everything you know. It felt like sending a child to school.', 'Anahtarları ve bildiğin her şeyin yazılı olduğu bir defteri teslim ettin. Çocuğu okula gönderir gibiydi.');
       },
     },
@@ -433,7 +469,7 @@ export const sideActivities: ActivityDef[] = [
     minAge: 16,
     maxAge: 80,
     jailOk: false,
-    available: (c) => !hasBiz(c) && c.p.money >= wage(c, 150),
+    available: (c) => !hasBiz(c) && canRestart(c) && c.p.money >= wage(c, 300),
     run: () => ({ event: 'base.sb_start' }),
   },
   {

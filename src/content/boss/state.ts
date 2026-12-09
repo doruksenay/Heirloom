@@ -213,7 +213,13 @@ export function valuate(c: Company, year?: number): number {
  * lawyers and bankers (about a fifth). Every sale path uses this so the numbers agree.
  */
 export const SALE_KEEP = 0.8;
-export const saleShare = (price: number, ownership: number) => Math.round(price * ownership * SALE_KEEP);
+/**
+ * Playtest round 2 (P1): a company $3.0M in the red sold for $2.44M and the debt vanished. The buyer now takes the
+ * debt out of the price: pass the company's cash and your share of any overdraft comes off the payout (never below 0).
+ */
+export const saleShare = (price: number, ownership: number, cash = 0) => Math.max(0, Math.round(price * ownership * SALE_KEEP - Math.max(0, -cash) * ownership));
+/** The company's overdraft (0 when it has cash). */
+export const debtOf = (comp: { cash: number }) => Math.max(0, -comp.cash);
 
 /**
  * How many people's worth of sales a team of `employees` plus you can carry. Each hire adds a little less than the
