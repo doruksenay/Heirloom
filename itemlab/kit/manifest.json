@@ -578,5 +578,120 @@
    "v": 0.16,
    "r": 55
   }
+ },
+ "bed_water-sahne": {
+  "id": "bed_water-sahne",
+  "img": "bed_water-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   878,
+   457
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 184.0,
+  "feet": [],
+  "footprint": [
+   184.0,
+   215.0
+  ],
+  "edges": {
+   "headL": 0.261,
+   "headR": 0.736
+  }
+ },
+ "desk_fold-sahne": {
+  "id": "desk_fold-sahne",
+  "img": "desk_fold-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   617,
+   526
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 118.0,
+  "feet": [
+   [
+    0.037,
+    0.829
+   ],
+   [
+    0.19,
+    0.951
+   ],
+   [
+    0.303,
+    0.789
+   ],
+   [
+    0.405,
+    0.901
+   ],
+   [
+    0.467,
+    0.894
+   ],
+   [
+    0.58,
+    0.996
+   ],
+   [
+    0.937,
+    0.92
+   ]
+  ],
+  "footprint": [
+   60.0,
+   110.0
+  ]
+ },
+ "desk_inlay-sahne": {
+  "id": "desk_inlay-sahne",
+  "img": "desk_inlay-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   621,
+   567
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 125.0,
+  "feet": [
+   [
+    0.05,
+    0.824
+   ],
+   [
+    0.2,
+    0.929
+   ],
+   [
+    0.298,
+    0.788
+   ],
+   [
+    0.459,
+    0.877
+   ],
+   [
+    0.559,
+    0.995
+   ],
+   [
+    0.916,
+    0.961
+   ]
+  ],
+  "footprint": [
+   60.0,
+   120.0
+  ]
  }
 }

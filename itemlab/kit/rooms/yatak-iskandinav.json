@@ -26,8 +26,7 @@
     268
    ],
    "src": "rug_stripe-ust.png",
-   "opacity": 0.93,
-   "slot": "rug"
+   "opacity": 0.93
   }
  ],
  "window": "1024,60 1024,560 700,572 820,330",
@@ -36,11 +35,7 @@
    "id": "art1",
    "asset": "art_botanical",
    "x": -47,
-   "h": 112,
-   "slot": "art",
-   "alts": {
-    "art_botanical": "art_botanical"
-   }
+   "h": 112
   },
   {
    "id": "art2",
@@ -59,7 +54,8 @@
     "bed_mattress": {
      "asset": "bed_mattress-sahne",
      "z": 208
-    }
+    },
+    "bed_water": "bed_water-sahne"
    }
   },
   {
@@ -86,7 +82,15 @@
    "z": 196,
    "slot": "desk",
    "alts": {
-    "desk_oak": "desk_oak-sahne"
+    "desk_oak": "desk_oak-sahne",
+    "desk_fold": {
+     "asset": "desk_fold-sahne",
+     "x": 182
+    },
+    "desk_inlay": {
+     "asset": "desk_inlay-sahne",
+     "x": 182
+    }
    }
   },
   {
