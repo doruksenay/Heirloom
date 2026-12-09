@@ -27,6 +27,7 @@ export const CRIMES = {
   embezzlement: { en: 'embezzlement', tr: 'Zimmete para geçirme', min: 1, max: 4 },
   tax_fraud: { en: 'tax fraud', tr: 'Vergi kaçakçılığı', min: 1, max: 3 },
   escape: { en: 'escaping from prison', tr: 'Firar', min: 1, max: 2 },
+  bribery: { en: 'bribery', tr: 'Rüşvet', min: 1, max: 1, petty: true },
 } as const;
 export type CrimeKey = keyof typeof CRIMES;
 export const isCrimeKey = (k: unknown): k is CrimeKey => typeof k === 'string' && k in CRIMES;
@@ -148,6 +149,14 @@ export function reform(c: Ctx): void {
   crimeState(c.p).reformedYear = c.s.year;
 }
 
+/**
+ * A child caught at something: the parents are called, nothing goes on a record (playtest round 2, #14: being
+ * driven home at 14 was a conviction for life and closed community service at 19). Counted, for the stories.
+ */
+export function juvenile(c: Ctx): void {
+  c.p.flags.juvenile = (c.p.flags.juvenile ?? 0) + 1;
+}
+
 /** Records a petty crime with no prison time (fines, slaps on the wrist). */
 export function petty(c: Ctx, heat = 3): void {
   const st = crimeState(c.p);
@@ -169,6 +178,10 @@ export function convict(c: Ctx, years: number, crime: string, crimeTr: string): 
     years += 2 + (st.owed ?? 0) + (st.wanted && CRIMES[st.wanted].en !== crime ? CRIMES[st.wanted].min : 0);
     folded += c.t(' They also found the old warrant with your name on it.', ' Adına çıkmış eski yakalama kararı da dosyaya eklendi.');
   }
+  // a long record makes a longer sentence: a year more for every three convictions (playtest round 2, #14: sixty
+  // convictions, almost all of them two years); petty crimes stay short
+  // petty crimes keep their short sentences
+  if (!Object.values(CRIMES).some((k) => k.en === crime && 'petty' in k && k.petty)) years += Math.floor(c.p.criminalRecord / 3);
   years = Math.max(1, Math.min(MAX_SENTENCE, years));
   addJail(c, years);
   c.p.criminalRecord++;

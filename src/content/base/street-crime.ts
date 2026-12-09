@@ -3,7 +3,7 @@ import type { RelationKind } from '../../engine/types';
 import { acc, cap, dat, kin, nm, wage } from './util';
 import { say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
-import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, peekCrime, petty, type CrimeKey } from './street-law';
+import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, type CrimeKey } from './street-law';
 
 // Free light crime and jail (round 4): shoplifting, pickpocketing, graffiti, a bike, a fare, a fight; a court date
 // with a fine, community service or a short sentence; a few things to do inside; the day you walk out.
@@ -119,7 +119,7 @@ export const streetCrimeActivities: ActivityDef[] = [
       }
       if (c.age < 18) {
         c.h.stat('happiness', -6);
-        c.p.criminalRecord++;
+        juvenile(c);
         return say(c, 'shoplift.kid', [
           ['You were caught shoplifting. Your parents had to pick you up from the police station.', 'Mağazada suçüstü yakalandın. Ailen seni karakoldan almak zorunda kaldı.'],
           ['A shop assistant caught you red-handed and called your parents. The drive home was very quiet.', 'Bir tezgâhtar seni suçüstü yakalayıp aileni aradı. Eve dönüş yolu çok sessiz geçti.'],
@@ -165,7 +165,7 @@ export const streetCrimeActivities: ActivityDef[] = [
       }
       if (c.age < 18) {
         c.h.stat('happiness', -6);
-        c.p.criminalRecord++;
+        juvenile(c);
         return c.t('An off-duty officer grabbed your wrist. He drove you home and had a very long talk with your parents.', 'İzindeki bir polis bileğini yakaladı. Seni eve bıraktı ve ailenle çok uzun bir konuşma yaptı.');
       }
       if (c.rng.chance(0.35)) return c.t('The "tourist" was an undercover officer. ', 'O "turist" sivil polis çıktı. ') + cite(c, 'pickpocket');
@@ -182,8 +182,12 @@ export const streetCrimeActivities: ActivityDef[] = [
     group: 'Street',
     minAge: 13,
     maxAge: 60,
-    available: free,
-    run: () => ({ event: 'base.street_graffiti' }),
+    // playtest round 2 (#14): the same wall 96 times in four lives; once every two years
+    available: (c) => free(c) && c.s.year - (c.p.flags.graffiti ?? -99) >= 2,
+    run: (c) => {
+      c.p.flags.graffiti = c.s.year;
+      return { event: 'base.street_graffiti' };
+    },
   },
   {
     id: 'street_bike',
@@ -459,13 +463,16 @@ export const streetCrimeEvents: EventDef[] = [
     },
     setup: (c) => {
       const ch = crimeState(c.p).charge!;
+      // playtest round 2 (#25): "your first time in a courtroom" also after a civil case or an earlier court date
+      c.vars.first = c.p.criminalRecord === 0 && !c.h.has('been_in_court') ? 1 : 0;
+      c.h.flag('been_in_court');
       c.vars.crime = ch.crime;
       c.vars.fine = wage(c, 400 + 250 * ch.years + 200 * c.p.criminalRecord);
       c.vars.fee = wage(c, 1800);
     },
     title: (c) => c.t(`Court date: ${crimeEn(c)}`, `Duruşma günü: ${crimeTr(c).toLocaleLowerCase('tr')}`),
     text: (c) =>
-      c.p.criminalRecord === 0
+      Number(c.vars.first)
         ? c.t('It is your first time in a courtroom. The judge has seen worse before breakfast.', 'İlk kez bir mahkeme salonundasın. Hâkim kahvaltıdan önce bundan beterlerini görmüş.')
         : c.t('The judge looks at your file, then at you, then at your file again. That is never good.', 'Hâkim önce dosyana, sonra sana, sonra yine dosyana baktı. Bu hiç iyiye işaret değil.'),
     choices: [
@@ -482,7 +489,7 @@ export const streetCrimeEvents: EventDef[] = [
         id: 'service',
         label: (c) => c.t('Ask for community service', 'Kamu hizmeti cezası iste'),
         requires: (c) => c.p.criminalRecord <= 1,
-        requiresLabel: 'Risky',
+        requiresLabel: 'Only for a first or second offence',
         resolve: (c) => {
           const st = crimeState(c.p);
           st.charge = null;

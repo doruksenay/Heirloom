@@ -115,7 +115,7 @@ const BLIND: EventDef = {
   choices: [
     {
       id: 'go',
-      label: (c) => c.t('Go on the blind date', 'Görücü usulü randevuya git'),
+      label: (c) => c.t('Go on the blind date', 'Kör randevuya git'),
       resolve: (c) => {
         const q = c.h.person(String(c.vars.pid));
         if (c.vars.fid) c.h.closeness(String(c.vars.fid), 3);
@@ -197,15 +197,23 @@ const NIGHT: EventDef = {
 const GIFTS: Plan[] = [
   { id: 'flowers', label: ['Flowers, for no reason', 'Sebepsiz yere çiçek'], usd: 40, close: 6, hap: 2, lines: [
     ['"What did you do?" {n} asked, suspicious. "Nothing," you said. The flowers are still on the table, a week later.', '"Ne yaptın?" diye sordu {n}, şüpheyle. "Hiçbir şey," dedin. Çiçekler bir hafta sonra hâlâ masada.'],
+    ['{n} put the flowers in the only vase you own, which is a jug. They looked wonderful anyway.', '{n} çiçekleri evdeki tek vazoya koydu; yani bir sürahiye. Yine de harika göründüler.'],
+    ['You hid the flowers behind your back for the whole walk home. {n} pretended not to see them for exactly four seconds.', 'Eve kadar çiçekleri arkanda sakladın. {n} tam dört saniye görmemiş gibi yaptı.'],
   ] },
   { id: 'jewel', label: ['Something that sparkles', 'Parıldayan bir şey'], usd: 400, close: 10, hap: 3, lines: [
     ['{n} opened the box and went quiet in the good way. It has not come off since.', '{n} kutuyu açtı ve güzel bir şekilde sessizleşti. O günden beri hiç çıkarmadı.'],
+    ['"You remembered," {n} said, holding up the very one from the shop window last spring. You had, barely.', '"Hatırlamışsın," dedi {n}, geçen bahar vitrinde gördüğü şeyi kaldırarak. Hatırlamıştın, kıl payı.'],
+    ['{n} wore it to dinner that same night and touched it every few minutes, as if checking it was real.', '{n} onu aynı akşam yemeğe taktı ve gerçek mi diye birkaç dakikada bir dokunup durdu.'],
   ] },
   { id: 'tickets', label: ['Tickets to their favourite band', 'En sevdiği grubun konserine bilet'], usd: 150, close: 9, hap: 4, lines: [
     ['{n} screamed. Then hugged you. Then screamed again. You went together and sang every word, badly.', '{n} çığlık attı. Sonra sarıldı. Sonra yine çığlık attı. Birlikte gittiniz ve bütün şarkılara kötü ama eksiksiz eşlik ettiniz.'],
+    ['The band played the song {n} loves most as the very last one. {n} cried, and pretended it was the smoke machine.', 'Grup, {n} en çok sevdiği şarkıyı en sona sakladı. {n} ağladı ve sis makinesinden diye geçiştirdi.'],
+    ['You were too far back to see anything. {n} sat on your shoulders for one song and you felt it for a week.', 'Hiçbir şey göremeyecek kadar arkadaydınız. {n} bir şarkı boyunca omuzlarına çıktı; bir hafta boyunca hissettin.'],
   ] },
   { id: 'letter', label: ['A handwritten letter', 'El yazısıyla bir mektup'], usd: 0, close: 8, hap: 2, lines: [
-    ['Three pages about why you love {acc}. {n} read it twice and put it somewhere safe. You know where. You will never mention it.', '{acc} neden sevdiğini anlatan üç sayfa. {n} iki kere okudu ve güvenli bir yere koydu. Neresi olduğunu biliyorsun. Asla açmayacaksın.'],
+    ['Three pages about why you love {acc}. {n} read it twice and put it somewhere safe. You know where. You will never mention it.', '{acc} neden sevdiğini anlatan üç sayfa. {n} iki kere okudu ve güvenli bir yere koydu. Neresi olduğunu biliyorsun. Bundan asla bahsetmeyeceksin.'],
+    ['You wrote it four times before you were happy with it. {n} read it once, then looked at you for a long time.', 'Beğenene kadar dört kere yazdın. {n} bir kere okudu, sonra uzun uzun sana baktı.'],
+    ['A short letter, mostly crossed out. {n} said it was the best thing anyone had ever given them, crossings and all.', 'Kısa bir mektup, çoğu karalanmış. {n}, karalamalarıyla birlikte, şimdiye kadar aldığı en güzel şey olduğunu söyledi.'],
   ] },
 ];
 
@@ -305,7 +313,7 @@ export const loveNightActivities: ActivityDef[] = [
   {
     id: 'lv_blind',
     label: (c) => c.t('Let a friend set you up', 'Bir arkadaşın seni biriyle tanıştırsın'),
-    description: (c) => c.t('A blind date', 'Görücü usulü bir randevu'),
+    description: (c) => c.t('A blind date', 'Tanımadığın biriyle buluşma'),
     group: 'Love',
     minAge: 18,
     jailOk: false,
@@ -441,7 +449,7 @@ export const loveNightActivities: ActivityDef[] = [
     group: 'Mind & Body',
     minAge: 16,
     jailOk: false,
-    available: quietYear,
+    available: (c) => quietYear(c) && c.p.money >= wage(c, 15), // playtest round 2 (#27): it took money it never checked
     run: (c) => {
       c.h.money(-wage(c, 15));
       c.h.stat('happiness', 4);
@@ -456,7 +464,8 @@ export const loveNightActivities: ActivityDef[] = [
     group: 'Mind & Body',
     minAge: 18,
     jailOk: false,
-    available: quietYear,
+    // "with friends" needs a friend (playtest round 2, #27)
+    available: (c) => quietYear(c) && c.h.relatives('friend').length > 0,
     run: (c) => {
       c.h.stat('smarts', 1);
       if (c.rng.chance(Math.min(0.6, 0.1 + c.p.stats.smarts / 200))) {
@@ -475,7 +484,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 18,
     maxAge: 70,
     jailOk: false,
-    available: (c) => quietYear(c) && fmtNeed(c, 150),
+    available: (c) => quietYear(c) && fmtNeed(c, 150) && c.h.relatives(['friend', 'sibling', 'partner', 'spouse']).length > 0,
     run: (c) => {
       c.h.money(-wage(c, 150));
       for (const f of c.h.relatives('friend')) c.h.closeness(f.person.id, 4);

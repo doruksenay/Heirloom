@@ -1618,6 +1618,12 @@ export function careerLine(s: GameState, c: Ctx = makeCtx(s)): string {
     return retiredish ? c.t(`Retired ${peakEn}`, `Emekli ${peakTr}`) : c.t(`Former ${peakEn}`, `Eski ${peakTr}`);
   }
   if (p.jobTitle) return p.retired ? c.t(`Retired ${p.jobTitle}`, `Emekli ${p.jobTitle}`) : p.jobTitle;
+  // thirty years of part-time work is still a working life (playtest round 2, #25: "No career")
+  if (lastDef) {
+    const en = titleFor(lastDef, Math.min(last!.level, lastDef.titles.length - 1), 'en');
+    const tr = titleFor(lastDef, Math.min(last!.level, lastDef.titles.length - 1), 'tr');
+    return c.t(`Former ${en}`, `Eski ${tr}`);
+  }
   return p.education === 'university' ? c.t('University graduate', 'Üniversite mezunu') : c.t('No career', 'Kariyeri yok');
 }
 

@@ -24,7 +24,8 @@ function formatter(countryId: string, compact: boolean, lang: Lang = 'en'): Intl
         : new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
             style: 'currency',
             currency: code,
-            currencyDisplay: 'narrowSymbol',
+            // the peso's narrow symbol is a bare "$" (playtest round 2, #25): MX$ keeps it apart from the dollar
+            currencyDisplay: code === 'MXN' ? 'symbol' : 'narrowSymbol',
             ...(compact ? { maximumSignificantDigits: 3 } : { minimumFractionDigits: 0, maximumFractionDigits: 0 }),
             notation: compact ? 'compact' : 'standard',
           });

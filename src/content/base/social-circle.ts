@@ -1,7 +1,7 @@
 import type { Ctx, EventDef, ChoiceDef } from '../types';
 import type { Person, Player, StatKey } from '../../engine/types';
 import { inMourning } from '../../engine/context';
-import { abl, acc, dat, gen, loc, wth } from '../../i18n/tr-grammar';
+import { abl, acc, da, dat, gen, loc, wth } from '../../i18n/tr-grammar';
 import { officeJob, wage } from './util';
 import { type Pair } from './lines';
 
@@ -86,10 +86,11 @@ function befriend(c: Ctx, id: string, closeness = 55) {
 function fill(c: Ctx, [en, tr]: Pair): string {
   const q = c.vars.pid ? c.s.people[String(c.vars.pid)] : undefined;
   const n = q?.firstName ?? '';
-  const sub = (s: string, m: Record<string, string>) => s.replace(/\{(n|acc|dat|gen|abl|loc|wth|Acc|Dat|Gen)\}/g, (_, k: string) => m[k]);
+  // {da}: the name with "de/da" in vowel harmony (playtest round 2, #24: "{n} da" read "Mehmet da")
+  const sub = (s: string, m: Record<string, string>) => s.replace(/\{(n|acc|dat|gen|abl|loc|wth|Acc|Dat|Gen|da)\}/g, (_, k: string) => m[k]);
   return c.t(
-    sub(en, { n, acc: n, dat: n, gen: `${n}'s`, abl: n, loc: n, wth: n, Acc: n, Dat: n, Gen: `${n}'s` }),
-    sub(tr, { n, acc: acc(n), dat: dat(n), gen: gen(n), abl: abl(n), loc: loc(n), wth: wth(n), Acc: acc(n), Dat: dat(n), Gen: gen(n) }),
+    sub(en, { n, acc: n, dat: n, gen: `${n}'s`, abl: n, loc: n, wth: n, Acc: n, Dat: n, Gen: `${n}'s`, da: n }),
+    sub(tr, { n, acc: acc(n), dat: dat(n), gen: gen(n), abl: abl(n), loc: loc(n), wth: wth(n), Acc: acc(n), Dat: dat(n), Gen: gen(n), da: da(n) }),
   );
 }
 
@@ -212,7 +213,7 @@ const WORK: Ev[] = [
     title: ['{n} from work asks if you want to get lunch.', 'İşten {n} öğle yemeğine çıkmak isteyip istemediğini soruyor.'],
     text: ['Every day you eat at your desk. {n} has noticed.', 'Her gün masanda yemek yiyorsun. {n} bunu fark etmiş.'],
     options: [
-      { id: 'yes', label: ['Go', 'Git'], stats: { happiness: 3 }, apply: (c, id) => befriend(c, id, 50), result: ['Lunch became a habit, and {n} became a friend. You now know far too much about each other\'s families.', 'Öğle yemeği alışkanlık oldu, {n} da arkadaşın. Artık birbirinizin aileleri hakkında fazlasıyla şey biliyorsunuz.'] },
+      { id: 'yes', label: ['Go', 'Git'], stats: { happiness: 3 }, apply: (c, id) => befriend(c, id, 50), result: ['Lunch became a habit, and {n} became a friend. You now know far too much about each other\'s families.', 'Öğle yemeği alışkanlık oldu, {da} arkadaşın. Artık birbirinizin aileleri hakkında fazlasıyla şey biliyorsunuz.'] },
       { id: 'no', label: ['Say you are busy', 'Meşgul olduğunu söyle'], result: ['"Another time," you said. {n} did not ask again. The sandwich at your desk tasted of nothing.', '"Başka zaman," dedin. {n} bir daha sormadı. Masandaki sandviçin hiç tadı yoktu.'] },
     ],
   },
@@ -405,7 +406,7 @@ const RIVAL: Ev[] = [
     who: 'rival',
     category: 'random',
     ages: [16, 90],
-    title: ['{n} is at the same party, in the same outfit.', '{n} da aynı partide, üstelik aynı kıyafetle.'],
+    title: ['{n} is at the same party, in the same outfit.', '{da} aynı partide, üstelik aynı kıyafetle.'],
     text: ['Everyone has noticed. Someone is already taking a photo.', 'Herkes fark etti. Biri şimdiden fotoğraf çekiyor.'],
     options: [
       { id: 'pose', label: ['Pose together for the photo', 'Fotoğraf için birlikte poz ver'], stats: { happiness: 3 }, roll: { p: 0.4, win: { apply: (c) => makePeace(c), result: ['You both laughed despite yourselves. It was the end of the war, though neither of you said so.', 'İkiniz de elinizde olmadan güldünüz. Savaşın sonu buydu, gerçi ikiniz de bunu söylemediniz.'] }, lose: { result: ['A great photo, and a ceasefire that lasted exactly as long as the party.', 'Harika bir fotoğraf ve tam olarak parti boyunca süren bir ateşkes.'] } } },
@@ -491,7 +492,7 @@ const FRIEND: Ev[] = [
     title: ['{n} asks to borrow money.', '{n} borç para istiyor.'],
     text: ['Not a little. "Just until the end of the month," they say, looking at the table.', 'Az değil. "Sadece ay sonuna kadar," diyor, gözlerini masadan kaldırmadan.'],
     options: [
-      { id: 'lend', label: ['Lend it', 'Ver'], usd: -500, close: 6, roll: { p: 0.6, win: { usd: 500, stats: { happiness: 2 }, result: ['Paid back in full, on the last day of the month, with a bottle of wine. {n} is a good one.', 'Ayın son günü, bir şişe şarapla birlikte tamamen geri ödendi. {n} iyi biri.'] }, lose: { stats: { happiness: -3 }, close: -8, result: ['The end of the month came and went, and so did the next one. You have stopped mentioning it. So has {n}.', 'Ay sonu geldi geçti, ertesi ay da. Artık bundan bahsetmiyorsun. {n} da.'] } } },
+      { id: 'lend', label: ['Lend it', 'Ver'], usd: -500, close: 6, roll: { p: 0.6, win: { usd: 500, stats: { happiness: 2 }, result: ['Paid back in full, on the last day of the month, with a bottle of wine. {n} is a good one.', 'Ayın son günü, bir şişe şarapla birlikte tamamen geri ödendi. {n} iyi biri.'] }, lose: { stats: { happiness: -3 }, close: -8, result: ['The end of the month came and went, and so did the next one. You have stopped mentioning it. So has {n}.', 'Ay sonu geldi geçti, ertesi ay da. Artık bundan bahsetmiyorsun. {da}.'] } } },
       { id: 'gift', label: ['Give a smaller amount, as a gift', 'Daha az bir miktarı hediye olarak ver'], usd: -150, close: 8, stats: { happiness: 2 }, result: ['"Do not pay me back." {n} cried a little. Some money is better spent than lent.', '"Geri ödeme." {n} biraz ağladı. Bazı paralar borç vermektense harcanmaya daha layık.'] },
       { id: 'no', label: ['Say no, gently', 'Nazikçe hayır de'], close: -4, result: ['You said no. {n} said it was fine. It was mostly fine.', 'Hayır dedin. {n} sorun olmadığını söyledi. Çoğunlukla sorun değildi.'] },
     ],
