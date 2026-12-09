@@ -51,7 +51,18 @@ const CLAIM: Record<ClaimKind, { en: string; tr: string; usd: [number, number] }
 };
 const CLAIM_KINDS: ClaimKind[] = ['fender', 'slip', 'invoice'];
 
-const lawyerFee = (c: Ctx) => wage(c, 1200);
+// Playtest round 2 (#15): suing yourself was free money (expected +$560 to +$790 a case) and a lawyer always lost
+// money. Now filing costs a fee, a lost case pays the other side's costs, and a lawyer costs less and wins more:
+// at average smarts a case is worth about +$70 alone and +$120 with a lawyer (a sharp player does better alone), and
+// a defence with a lawyer costs about what one without does (-$900). The verdict is a court date (legalSchedule), not a random draw that could wait 11 years.
+const lawyerFee = (c: Ctx) => wage(c, 600);
+export const FILING_USD = 200;
+export const COSTS_USD = 300;
+export const SUE_COOLDOWN = 3;
+/** Odds of winning your own case. */
+export const sueOdds = (smarts: number, lawyer: boolean) => (lawyer ? 0.8 : Math.min(0.6, 0.25 + smarts / 400));
+/** Odds of beating a claim against you. */
+export const defenceOdds = (smarts: number, lawyer: boolean) => (lawyer ? 0.8 : Math.min(0.65, 0.3 + smarts / 300));
 
 // ------------------------------------------------------------------ a small event kit
 
@@ -489,20 +500,23 @@ const SUE: EventDef = {
   choices: [
     {
       id: 'self',
-      label: (c) => c.t('File in small claims yourself', 'Küçük davalar mahkemesine kendin başvur'),
+      label: (c) => c.t(`File in small claims yourself (${c.h.fmt(wage(c, FILING_USD))} fee)`, `Küçük davalar mahkemesine kendin başvur (harç ${c.h.fmt(wage(c, FILING_USD))})`),
+      requires: (c) => c.p.money >= wage(c, FILING_USD),
+      requiresLabel: 'Not enough money',
       resolve: (c) => {
+        c.h.money(-wage(c, FILING_USD));
         legalOf(c.p).suit = { k: String(c.vars.sk) as SuitKind, usd: Number(c.vars.usd), year: c.s.year, lawyer: false };
         return c.t('You filled in the forms, made three copies and filed the case. The hearing is next year.', 'Formları doldurdun, üç kopya çıkardın ve davayı açtın. Duruşma seneye.');
       },
     },
     {
       id: 'lawyer',
-      label: (c) => c.t(`Hire a lawyer (${c.h.fmt(lawyerFee(c))})`, `Avukat tut (${c.h.fmt(lawyerFee(c))})`),
+      label: (c) => c.t(`Hire a lawyer (${c.h.fmt(lawyerFee(c) + wage(c, FILING_USD))} with the fee)`, `Avukat tut (harçla ${c.h.fmt(lawyerFee(c) + wage(c, FILING_USD))})`),
       badge: 'Costs more',
-      requires: (c) => c.p.money >= lawyerFee(c),
+      requires: (c) => c.p.money >= lawyerFee(c) + wage(c, FILING_USD),
       requiresLabel: 'Not enough money',
       resolve: (c) => {
-        c.h.money(-lawyerFee(c));
+        c.h.money(-lawyerFee(c) - wage(c, FILING_USD));
         legalOf(c.p).suit = { k: String(c.vars.sk) as SuitKind, usd: Number(c.vars.usd), year: c.s.year, lawyer: true };
         return c.t('Your lawyer sent a letter on heavy paper. The other side went very quiet. The hearing is next year.', 'Avukatın kalın bir kâğıda bir ihtarname yazdı. Karşı taraf bir anda sustu. Duruşma seneye.');
       },
@@ -523,11 +537,12 @@ const VERDICT: EventDef = {
   category: 'money',
   minAge: 18,
   cooldown: 0,
-  maxPerLife: 20,
-  weight: (c) => (free(c) && due(peekLegal(c.p)?.suit, c) ? 100_000 : 0),
+  maxPerLife: 40,
+  scheduled: true, // a court date: legalSchedule opens it the year after the filing
   setup: (c) => {
-    const s = legalOf(c.p).suit!;
-    const odds = s.lawyer ? 0.75 : Math.min(0.75, 0.35 + c.p.stats.smarts / 300);
+    // a court date can be deferred a year by a bigger moment: read the case as it stands when it opens
+    const s = legalOf(c.p).suit;
+    const odds = sueOdds(c.p.stats.smarts, !!s?.lawyer);
     c.vars.won = c.rng.chance(odds) ? 1 : 0;
   },
   title: (c) => c.t('Your day in court.', 'Duruşma günü.'),
@@ -552,9 +567,9 @@ const VERDICT: EventDef = {
           return c.t(`You won. The judge ordered them to pay ${c.h.fmt(wage(c, s.usd))}. You walked out into the sunshine like a film ending.`, `Kazandın. Hâkim ${c.h.fmt(wage(c, s.usd))} ödemelerine hükmetti. Güneşe bir film sonu gibi çıktın.`);
         }
         l.losses = (l.losses ?? 0) + 1;
-        c.h.money(-wage(c, 150));
+        c.h.money(-wage(c, COSTS_USD));
         c.h.stat('happiness', -5);
-        return c.t('You lost, and paid the court costs. The judge said your case was "understandable but unproven", which you will be quoting bitterly for years.', 'Kaybettin ve mahkeme masraflarını ödedin. Hâkim davanın "anlaşılır ama kanıtlanmamış" olduğunu söyledi; bunu yıllarca acı acı tekrarlayacaksın.');
+        return c.t('You lost, and paid the other side\'s costs. The judge said your case was "understandable but unproven", which you will be quoting bitterly for years.', 'Kaybettin ve karşı tarafın masraflarını ödedin. Hâkim davanın "anlaşılır ama kanıtlanmamış" olduğunu söyledi; bunu yıllarca acı acı tekrarlayacaksın.');
       },
     },
   ],
@@ -565,11 +580,11 @@ const DEFENCE: EventDef = {
   category: 'money',
   minAge: 18,
   cooldown: 0,
-  maxPerLife: 20,
-  weight: (c) => (free(c) && due(peekLegal(c.p)?.claim, c) ? 100_000 : 0),
+  maxPerLife: 40,
+  scheduled: true, // a court date: legalSchedule opens it the year after the filing
   setup: (c) => {
-    const s = legalOf(c.p).claim!;
-    const odds = s.lawyer ? 0.7 : Math.min(0.65, 0.3 + c.p.stats.smarts / 300);
+    const s = legalOf(c.p).claim;
+    const odds = defenceOdds(c.p.stats.smarts, !!s?.lawyer);
     c.vars.won = c.rng.chance(odds) ? 1 : 0;
   },
   title: (c) => c.t('The hearing: the case against you.', 'Duruşma: sana açılan dava.'),
@@ -621,6 +636,14 @@ const CASH_OK: Pair[] = [
   ['Two days at a wedding as a waiter, cash in hand. You also ate very well.', 'Bir düğünde iki gün garsonluk, elden nakit. Bir de çok iyi yemek yedin.'],
 ];
 
+const WILL_UPDATE: Pair[] = [
+  ['You updated your will. One cousin is out, one charity is in. You told nobody.', 'Vasiyetini güncelledin. Bir kuzen çıktı, bir dernek girdi. Kimseye söylemedin.'],
+  ['You updated your will to mention the grandchildren by name. The notary said it was the nicest will he had read all week.', 'Vasiyetine torunları tek tek adlarıyla yazdırdın. Noter, bu hafta okuduğu en güzel vasiyet olduğunu söyledi.'],
+  ['A new will: the good china goes to whoever actually uses it. You expect an argument, and you will not be there for it.', 'Yeni bir vasiyet: güzel porselenler, gerçekten kullanacak olana. Bir tartışma bekliyorsun ve o tartışmada olmayacaksın.'],
+  ['You read your old will and laughed at who you were five years ago. Then you rewrote most of it.', 'Eski vasiyetini okudun ve beş yıl önceki hâline güldün. Sonra çoğunu yeniden yazdın.'],
+  ['You added one line to your will: "Be kind to each other." The notary charged for the whole page anyway.', 'Vasiyetine tek bir satır ekledin: "Birbirinize iyi davranın." Noter yine de bütün sayfanın parasını aldı.'],
+];
+
 export const legalActivities: ActivityDef[] = [
   {
     id: 'lg_will',
@@ -639,7 +662,8 @@ export const legalActivities: ActivityDef[] = [
         c.s.dynasty.legacyScore += 3;
         return c.t('A notary, a pen that cost more than your shoes, and a will. It felt strangely good to be prepared.', 'Bir noter, ayakkabılarından pahalı bir kalem ve bir vasiyet. Hazırlıklı olmak tuhaf bir şekilde iyi hissettirdi.');
       }
-      return c.t('You updated your will. One cousin is out, one charity is in. You told nobody.', 'Vasiyetini güncelledin. Bir kuzen çıktı, bir dernek girdi. Kimseye söylemedin.');
+      // playtest round 2 (#18): one line every five years, three or four times a life
+      return say(c, 'lg_will', WILL_UPDATE);
     },
   },
   {
@@ -648,8 +672,12 @@ export const legalActivities: ActivityDef[] = [
     description: (c) => c.t('Small claims, big feelings', 'Küçük davalar, büyük duygular'),
     group: 'Money',
     minAge: 18,
-    available: (c) => free(c) && !peekLegal(c.p)?.suit,
-    run: () => ({ event: 'lg.sue' }),
+    // once every few years: the same landlord and the same blood-boiling line every year was the loop (#15)
+    available: (c) => free(c) && !peekLegal(c.p)?.suit && c.s.year - (c.p.flags.lg_sued ?? -99) >= SUE_COOLDOWN,
+    run: (c) => {
+      c.p.flags.lg_sued = c.s.year;
+      return { event: 'lg.sue' };
+    },
   },
   {
     id: 'st_dine_dash',
@@ -745,3 +773,15 @@ export const legalActivities: ActivityDef[] = [
 ];
 
 export const legalEvents: EventDef[] = [...EVERYDAY, SUE, VERDICT, DEFENCE];
+
+/** Base pack schedule: a court date is kept the year after the filing (only takes a slot nobody else wanted). */
+export function legalSchedule(c: Ctx, current: string | null): string | null {
+  if (current || !free(c)) return current;
+  // already pushed back a year by a bigger moment: the engine opens it next
+  const deferred = (c.p.ext?.engine as { deferred?: string } | undefined)?.deferred;
+  if (deferred === 'lg.verdict' || deferred === 'lg.defence') return current;
+  const l = peekLegal(c.p);
+  if (due(l?.claim, c)) return 'lg.defence';
+  if (due(l?.suit, c)) return 'lg.verdict';
+  return current;
+}

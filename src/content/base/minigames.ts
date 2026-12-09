@@ -3,6 +3,7 @@ import type { Player } from '../../engine/types';
 import { wage } from './util';
 import { type Pair } from './lines';
 import { SCHOOL_GROUP, inSchool, nudgeGrades } from './young-kit';
+import { assets, MAX_ASSETS, type Asset } from './leisure';
 
 // Mini-games (content plan batch 11, free), played in the ordinary event card: each round is an event, and a
 // choice's `next` opens the following round at once (engine: ChoiceDef.next). Rounds in the middle write nothing to
@@ -29,6 +30,8 @@ interface HaggleState {
   last: number;
   /** The seller's reaction to the last offer, an index into REACT. */
   mood: number;
+  /** What a dealer nearby guesses it is worth (worth ± 15%), shown to the player. Older saves have none. */
+  hint?: number;
 }
 type Mini = QuizState | HaggleState;
 
@@ -56,10 +59,11 @@ function sum(c: Ctx): [string, number] {
     const b = r(3, 12);
     return [`${a} × ${b}`, a * b];
   }
-  const a = r(4, 15);
-  const b = r(3, 9);
-  const d = r(5, 40);
-  return [`${a} × ${b} + ${d}`, a * b + d];
+  // playtest round 2 (#17): every grown-up tester scored 3/3; from 13 the sums take real work in your head
+  const a = r(12, 29);
+  const b = r(6, 9);
+  const d = r(15, 60);
+  return [`${a} × ${b} − ${d}`, a * b - d];
 }
 
 const QUIZ: EventDef = {
@@ -71,8 +75,10 @@ const QUIZ: EventDef = {
     if (!m || m.kind !== 'quiz') setMini(c, { kind: 'quiz', round: 0, right: 0 });
     const [q, ans] = sum(c);
     // two near misses, then the right answer goes in one of three places
-    const off1 = c.rng.int(1, 3) * (c.rng.chance(0.5) ? 1 : -1);
-    let off2 = c.rng.int(1, 10) * (c.rng.chance(0.5) ? 1 : -1);
+    // from 13 the near misses end in the same digit, so the last digit gives nothing away
+    const big = c.age > 12 ? 10 : 1;
+    const off1 = c.rng.int(1, 3) * big * (c.rng.chance(0.5) ? 1 : -1);
+    let off2 = c.rng.int(1, 10) * big * (c.rng.chance(0.5) ? 1 : -1);
     if (off2 === off1) off2 = -off1 * 2;
     const opts = [ans, Math.max(0, ans + off1), Math.max(0, ans + off2)];
     if (new Set(opts).size < 3) opts[2] = ans + 11;
@@ -128,13 +134,13 @@ function quizResult(c: Ctx, right: number): string {
 
 // ------------------------------------------------------------------ haggle
 
-const ITEMS: { name: Pair; usd: number }[] = [
-  { name: ['a hand-woven rug', 'el dokuması bir halı'], usd: 600 },
-  { name: ['an old brass lamp', 'eski bir pirinç lamba'], usd: 250 },
-  { name: ['a valve radio that still works', 'hâlâ çalışan lambalı bir radyo'], usd: 300 },
-  { name: ['a carved wooden chest', 'oymalı ahşap bir sandık'], usd: 450 },
-  { name: ['a racing bicycle', 'bir yarış bisikleti'], usd: 500 },
-  { name: ['a framed landscape painting', 'çerçeveli bir manzara tablosu'], usd: 350 },
+const ITEMS: { name: Pair; usd: number; trAcc: string }[] = [
+  { name: ['a hand-woven rug', 'el dokuması bir halı'], usd: 600, trAcc: 'el dokuması halıyı' },
+  { name: ['an old brass lamp', 'eski bir pirinç lamba'], usd: 250, trAcc: 'eski pirinç lambayı' },
+  { name: ['a valve radio that still works', 'hâlâ çalışan lambalı bir radyo'], usd: 300, trAcc: 'hâlâ çalışan lambalı radyoyu' },
+  { name: ['a carved wooden chest', 'oymalı ahşap bir sandık'], usd: 450, trAcc: 'oymalı ahşap sandığı' },
+  { name: ['a racing bicycle', 'bir yarış bisikleti'], usd: 500, trAcc: 'yarış bisikletini' },
+  { name: ['a framed landscape painting', 'çerçeveli bir manzara tablosu'], usd: 350, trAcc: 'çerçeveli manzara tablosunu' },
 ];
 
 /** The seller's reaction to an offer: far below, below, close, or a deal. */
@@ -157,6 +163,8 @@ function offers(m: HaggleState): number[] {
 function endHaggle(c: Ctx, m: HaggleState, price: number | undefined, how: Pair | undefined): string {
   setMini(c, undefined);
   const item = c.t(...ITEMS[m.item].name);
+  // the object of "aldın" takes the accusative (playtest round 2, #24: "Eski bir pirinç lamba … aldın")
+  const itemAcc = c.t(ITEMS[m.item].name[0], ITEMS[m.item].trAcc);
   if (price === undefined) {
     c.h.stat('happiness', -1);
     return `${how ? c.t(...how) + ' ' : ''}${c.t(`You went home without ${item}.`, `${cap(c, item)} olmadan eve döndün.`)}`;
@@ -165,14 +173,25 @@ function endHaggle(c: Ctx, m: HaggleState, price: number | undefined, how: Pair 
   const pct = Math.round((price / m.ask) * 100);
   const good = price <= m.worth;
   c.h.stat('happiness', good ? 4 : 1);
-  if (!good) return c.t(`You bought ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Later you saw one like it for less, and decided not to think about it.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Sonra daha ucuzunu gördün ve düşünmemeye karar verdin.`);
+  // playtest round 2 (#17): what you buy is yours now, with its real worth, in "Value and sell your things"
+  const keep = () => {
+    const list = assets(c.p);
+    if (list.length >= MAX_ASSETS) return;
+    c.p.ext ??= {};
+    c.p.ext.assets = [...list, { kind: 'find', price: m.worth, year: c.s.year, seed: m.item * 97 + m.floor, name: ITEMS[m.item].name, acc: ITEMS[m.item].trAcc } satisfies Asset];
+  };
+  if (!good) {
+    keep();
+    return c.t(`You bought ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Later you saw one like it for less, and decided not to think about it.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Sonra daha ucuzunu gördün ve düşünmemeye karar verdin.`);
+  }
   if (price <= m.worth * 0.75) {
     // a real bargain: a dealer down the row offers you what it is worth
     c.h.money(m.worth);
     c.h.stat('happiness', 3);
-    return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Ten stalls down, a dealer offered you ${c.h.fmt(m.worth)} for it on the spot. You took it, and walked home very slowly, grinning.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. On tezgâh ötede bir antikacı hemen ${c.h.fmt(m.worth)} teklif etti. Kabul ettin ve eve sırıtarak, ağır ağır yürüdün.`);
+    return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Ten stalls down, a dealer offered you ${c.h.fmt(m.worth)} for it on the spot. You took it, and walked home very slowly, grinning.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. On tezgâh ötede bir antikacı hemen ${c.h.fmt(m.worth)} teklif etti. Kabul ettin ve eve sırıtarak, ağır ağır yürüdün.`);
   }
-  return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. She shook your hand like you had both won.`, `${cap(c, item)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Satıcı ikiniz de kazanmışsınız gibi elini sıktı.`);
+  keep();
+  return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. She shook your hand like you had both won.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Satıcı ikiniz de kazanmışsınız gibi elini sıktı.`);
 }
 const cap = (c: Ctx, s: string) => s.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + s.slice(1);
 
@@ -203,7 +222,8 @@ const HAGGLE: EventDef = {
     const ask = wage(c, ITEMS[item].usd);
     const floor = Math.round(ask * (0.55 + c.rng.next() * 0.3));
     const worth = Math.round(ask * (0.6 + c.rng.next() * 0.7));
-    setMini(c, { kind: 'haggle', item, ask, floor, worth, patience: 4, round: 0, last: 0, mood: -1 });
+    const hint = Math.round(worth * (0.85 + c.rng.next() * 0.3));
+    setMini(c, { kind: 'haggle', item, ask, floor, worth, patience: 4, round: 0, last: 0, mood: -1, hint });
   },
   title: (c) => {
     const m = hs(c);
@@ -214,8 +234,11 @@ const HAGGLE: EventDef = {
     const m = hs(c);
     if (!m) return '';
     const said = m.mood < 0 ? c.t(...OPENING) : c.t(...REACT[m.mood]);
-    const patience = c.t(['She is relaxed.', 'She is relaxed.', 'She is getting impatient.', 'She is running out of patience.', 'She is about to send you away.'][Math.max(0, 4 - m.patience)], ['Rahat görünüyor.', 'Rahat görünüyor.', 'Sabırsızlanmaya başladı.', 'Sabrı tükeniyor.', 'Seni göndermek üzere.'][Math.max(0, 4 - m.patience)]);
-    return `${said} ${patience}`;
+    // the patience line follows her reaction: "sighs … She is relaxed" read as a contradiction (playtest round 2, #17)
+    const i = m.round === 0 ? 0 : Math.min(3, Math.max(1, 4 - m.patience));
+    const patience = c.t(['She is relaxed.', 'She is still willing to talk.', 'She is getting impatient.', 'She is about to send you away.'][i], ['Rahat görünüyor.', 'Hâlâ konuşmaya razı.', 'Sabırsızlanmaya başladı.', 'Seni göndermek üzere.'][i]);
+    const hint = m.hint ? c.t(` A dealer at the next stall mutters that it is worth about ${c.h.fmt(m.hint)}.`, ` Yandaki tezgâhtaki antikacı, bunun aşağı yukarı ${c.h.fmt(m.hint)} ettiğini mırıldanıyor.`) : '';
+    return `${said} ${patience}${hint}`;
   },
   choices: [
     ...[0, 1, 2].map(

@@ -879,7 +879,11 @@ const homeEvents: EventDef[] = [
       c.vars.amt = Math.round(c.p.home.value * 0.95) - (c.p.home.loan?.balance ?? 0);
     },
     title: (c) => c.t('You call an estate agent.', 'Bir emlakçı çağırdın.'),
-    text: (c) => c.t(`After the fee, the sale would bring in about ${c.h.fmt(amt(c))}.`, `Komisyondan sonra satıştan eline yaklaşık ${c.h.fmt(amt(c))} geçer.`),
+    // playtest round 2 (#21): an underwater home read "would bring in about -$12K"
+    text: (c) =>
+      amt(c) >= 0
+        ? c.t(`After the fee, the sale would bring in about ${c.h.fmt(amt(c))}.`, `Komisyondan sonra satıştan eline yaklaşık ${c.h.fmt(amt(c))} geçer.`)
+        : c.t(`After the fee, the sale would not cover the mortgage: you would still owe about ${c.h.fmt(-amt(c))}.`, `Komisyondan sonra satış krediyi kapatmaya yetmez: yaklaşık ${c.h.fmt(-amt(c))} borcun kalır.`),
     choices: [
       {
         id: 'flat',

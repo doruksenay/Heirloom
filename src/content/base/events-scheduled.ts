@@ -897,6 +897,7 @@ export const scheduledEvents: EventDef[] = [
         label: (c) => (c.p.home.owned ? c.t('Sell the house and rent', 'Evi sat, kiraya geç') : c.t('Sell your furniture', 'Eşyalarını sat')),
         badge: 'Big change',
         requires: (c) => (c.p.home.owned && c.p.home.value > 0) || c.p.home.furniture.length > 0,
+        requiresLabel: 'Nothing to sell', // playtest round 2 (#21): it was greyed out with no reason
         resolve: (c) => {
           c.h.stat('happiness', -6);
           if (c.p.home.owned) return `${moveTo(c, 'flat', 'rent')} ${c.t('The bank sent a thank-you letter. In black ink.', 'Banka bir teşekkür mektubu gönderdi. Bu sefer siyah mürekkeple.')}`;

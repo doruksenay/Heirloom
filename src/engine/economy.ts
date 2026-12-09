@@ -178,7 +178,9 @@ export const OWNER_DISCOUNT = 0.7;
  */
 export const PENSION_ACCRUAL = 0.015;
 export const PENSION_MAX_RATE = 0.6;
-export const PENSION_MIN = 0.7;
+// playtest round 2 (#21): at 70% of the basics every pensioner who had not worked long drifted into debt, and care
+// from 70 deepened it; the minimum pension now covers 90%, and care rises more slowly (2% a year, up to 40%)
+export const PENSION_MIN = 0.9;
 /** Kept for old callers: the pension before round 7 was half the last salary. */
 export const PENSION_RATE = 0.5;
 /** Age from which an adult without a job lives on a pension. */
@@ -254,7 +256,7 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   cost += share * Math.max(0, pay + support - cost - instalment);
   if (p.home.owned) cost *= OWNER_DISCOUNT;
   cost += instalment;
-  if (age >= 70) cost += col * Math.min(0.5, 0.03 * (age - 69)); // care and medicine
+  if (age >= 70) cost += col * Math.min(0.4, 0.02 * (age - 69)); // care and medicine
   if ('debt_plan' in p.flags && p.money < 0) cost *= 0.9; // a repayment plan: fewer takeaways, no holidays
   // on top: spending that grows with savings, and interest
   if (age >= 23) {

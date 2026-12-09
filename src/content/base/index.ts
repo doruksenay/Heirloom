@@ -3,6 +3,7 @@ import type { ContentPack, EventDef } from '../types';
 import { youngEvents } from './events-young';
 import { adultEvents } from './events-adult';
 import { scheduledEvents } from './events-scheduled';
+import { legalSchedule } from './street-legal';
 import { moreEvents } from './events-more';
 import { baseActivities } from './activities';
 import { midlifeEvents } from './events-midlife';
@@ -130,6 +131,7 @@ export const basePack: ContentPack = {
     ...loveNightEvents,
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
+  schedule: (c, current) => legalSchedule(c, current),
   onYear: (c) => {
     careerOnYear(c);
     homeOnYear(c);

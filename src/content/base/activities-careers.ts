@@ -195,12 +195,15 @@ export const careerActivities: ActivityDef[] = [
     group: 'Career',
     minAge: 18,
     maxAge: 62,
-    available: (c) => working(c) && c.p.money >= wage(c, 1200),
+    // playtest round 2 (#16): $1,200 for a 30% promotion every year was the one right move; now a course every
+    // three years and a 20% nudge (the yearly promotion roll and the years-at-level rule still apply)
+    available: (c) => working(c) && c.p.money >= wage(c, 1200) && c.s.year - (c.p.flags.career_course ?? -99) >= 3,
     run: (c) => {
+      c.p.flags.career_course = c.s.year;
       c.h.money(-wage(c, 1200));
       c.h.stat('smarts', 2);
       c.h.stat('health', -1);
-      if (c.rng.chance(0.3) && ladderPromote(c)) {
+      if (c.rng.chance(0.2) && ladderPromote(c)) {
         c.h.stat('happiness', 5);
         return c.t(
           `You framed your certificate. Your boss noticed and promoted you to ${c.h.jobTitle()}.`,

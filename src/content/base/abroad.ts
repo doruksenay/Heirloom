@@ -153,10 +153,14 @@ export function relocate(c: Ctx, dest: string, city: string, cost: number): stri
   c.h.money(-cost);
   const ext = (p.ext ??= {});
   const returning = dest === home;
+  p.flags.ab_moved = c.s.year;
   if (returning) {
     delete ext[EXT];
     delete c.s.dynasty.roots;
     c.h.flag('returned_home');
+    // a move home a year after leaving: no "first weeks in Sendai" waiting next year (playtest round 2, #20)
+    const eng = ext.engine as { deferred?: string } | undefined;
+    if (eng?.deferred === 'base.ab_first_weeks') delete eng.deferred;
   } else {
     const old = ext[EXT] as Emig | undefined;
     if (old && old.from !== from) {
@@ -218,6 +222,9 @@ export function relocate(c: Ctx, dest: string, city: string, cost: number): stri
 // ---------------------------------------------------------------- activities
 
 const canMove = (c: Ctx) => c.p.jailYears === 0 && c.p.school !== 'primary' && c.p.school !== 'highschool';
+/** Years to settle before the next move abroad (playtest round 2, #20: eight countries in eleven years). */
+export const MOVE_COOLDOWN = 5;
+const settled = (c: Ctx) => c.s.year - (c.p.flags.ab_moved ?? -99) >= MOVE_COOLDOWN;
 
 export const abroadActivities: ActivityDef[] = [
   {
@@ -235,7 +242,7 @@ export const abroadActivities: ActivityDef[] = [
     group: 'Family',
     minAge: 18,
     maxAge: 75,
-    available: canMove,
+    available: (c) => canMove(c) && settled(c),
     run: () => ({ event: 'base.ab_choose' }),
   },
   {
@@ -255,6 +262,13 @@ export const abroadActivities: ActivityDef[] = [
     run: () => ({ event: 'base.ab_go_home' }),
   },
 ];
+
+/** What a move costs beyond the ticket, said before the choice (playtest round 2, #20). */
+function moveWarning(c: Ctx): string {
+  const job = c.h.job();
+  const work = job && !c.p.retired ? c.t(' Employers keep about one job in three when someone moves to another country.', ' Başka bir ülkeye taşınanların ancak üçte biri işini koruyabiliyor.') : '';
+  return `${work}${c.t(` After a move you stay at least ${MOVE_COOLDOWN} years.`, ` Taşındıktan sonra en az ${MOVE_COOLDOWN} yıl kalırsın.`)}`;
+}
 
 const destChoice = (i: number): ChoiceDef => ({
   id: `d${i}`,
@@ -357,8 +371,8 @@ export const abroadEvents: EventDef[] = [
     title: (c) => c.t('Where to?', 'Nereye?'),
     text: (c) =>
       movers(c).length
-        ? c.t('A new country means new papers, a new language and a new kitchen. The family comes with you.', 'Yeni bir ülke; yeni evraklar, yeni bir dil, yeni bir mutfak demek. Ailen de seninle geliyor.')
-        : c.t('A new country means new papers, a new language and a new kitchen.', 'Yeni bir ülke; yeni evraklar, yeni bir dil, yeni bir mutfak demek.'),
+        ? c.t('A new country means new papers, a new language and a new kitchen. The family comes with you.', 'Yeni bir ülke; yeni evraklar, yeni bir dil, yeni bir mutfak demek. Ailen de seninle geliyor.') + moveWarning(c)
+        : c.t('A new country means new papers, a new language and a new kitchen.', 'Yeni bir ülke; yeni evraklar, yeni bir dil, yeni bir mutfak demek.') + moveWarning(c),
     choices: [
       destChoice(0),
       destChoice(1),
