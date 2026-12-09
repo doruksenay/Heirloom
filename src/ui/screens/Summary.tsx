@@ -15,7 +15,7 @@ import { track } from '../../platform/analytics';
 import { Tip } from '../Tip';
 import { lifeCardData, shareCardImage } from '../chronicle';
 import { CHALLENGE_GENERATIONS, challengeTotal, recordChallenge } from '../../engine/challenge';
-import { portraitOf } from '../../engine/portraits';
+import { portraitProps } from '../../engine/looks';
 
 export function Summary({ app }: { app: AppApi }) {
   const s = app.game!;
@@ -134,7 +134,7 @@ export function Summary({ app }: { app: AppApi }) {
           {/* playtest round 3: "Gone too soon" at 66 */}
           {handed ? T('Passing the torch') : r.age >= 60 ? T('A life well lived') : T('Gone too soon')}
         </div>
-        <Avatar id={r.personId + r.name.split(' ')[0]} gender={r.gender} age={r.age} size={92} label={r.name} tone={s.people[r.personId]?.skin} portrait={s.people[r.personId]?.portrait ?? (r.personId === s.player.id ? portraitOf(s, s.player) : undefined)} frame={handed ? 'player' : r.generation === 1 ? 'founder' : 'deceased'} />
+        <Avatar id={r.personId + r.name.split(' ')[0]} gender={r.gender} age={r.age} size={92} label={r.name} tone={s.people[r.personId]?.skin} {...(s.people[r.personId]?.portrait || r.personId === s.player.id ? portraitProps(s, s.people[r.personId] ?? s.player) : {})} frame={handed ? 'player' : r.generation === 1 ? 'founder' : 'deceased'} />
         <div>
           <h1 class="title-xl">{r.name}</h1>
           <div class="muted num" style={{ marginTop: '4px' }}>

@@ -2,6 +2,7 @@ import type { Appearance, GameState, Person, Relation } from './types';
 import { IDENTITY_BY_ID, PORTRAIT_IDENTITIES, type PortraitIdentity, type PortraitStage } from '../content/portraits/identities';
 import { skinTone } from './skin';
 import { ageOf } from './context';
+import { inheritLooks, keepPresentation } from './looks';
 
 /**
  * Portrait identity manager. Every person is drawn as one painted identity for their whole life
@@ -177,13 +178,25 @@ export function portraitOf(s: GameState, q: Person): string | undefined {
   return resolver.identityOf(s, q);
 }
 
-/** Records the identity and looks on the person (save-game continuity). */
+/**
+ * Records the identity and looks on the person (save-game continuity). A newcomer whose parents' looks are known
+ * takes after them first (engine/looks.ts), so the resolver picks a face that fits; the presentation layers
+ * (outfit, glasses, facial hair) are stored with the face.
+ */
 export function keepPortrait(s: GameState, q: Person): void {
+  inheritLooks(s, q);
   resolver.keep(s, q);
+  if (q.portrait) keepPresentation(s, q);
 }
 
 /** Fixes the faces of the player and every relative on record; called once a year and when the torch passes. */
 export function keepPortraits(s: GameState): void {
+  // the older generation first, so the player and their siblings can take after their parents
+  const elders = s.player.relations.filter((r) => r.kind === 'grandparent' || r.kind === 'mother' || r.kind === 'father');
+  for (const r of elders) {
+    const p = s.people[r.personId];
+    if (p) keepPortrait(s, p);
+  }
   keepPortrait(s, s.player);
   for (const r of s.player.relations) {
     const p = s.people[r.personId];

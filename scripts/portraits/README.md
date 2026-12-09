@@ -52,3 +52,27 @@ narrow shoulders…` (the review found 16-year-olds reading as 20+).
 
 If the Looks stat ever changes the portrait, do it with grooming, hair, clothes and tiredness layers, never with
 skin tone, age or face shape.
+
+## Portrait engine: layers over the identities (Dec 2026)
+
+One painted identity shows as many people: the device draws layers over it (`src/ui/portraits/compose.ts`), and
+the game decides them per person (`src/engine/looks.ts`, stored as `Person.presentation`, salted per save).
+
+- **Hair colour** follows the person's lasting looks (`Person.look.hairColor`). A child's looks come from the
+  parents' before a face is picked (family resemblance), so a child of two blond parents is drawn blond even on a
+  face painted dark-haired. The painting's light and shade and its local tints (amber rim, plum fill) stay; only the
+  hue ramp changes. Middle age keeps some grey; old age keeps all of it.
+- **Outfit colour**: ten muted colours; a lighter under-layer (a shirt under a jacket) stays a light neutral.
+  Babies keep the painted clothes.
+- **Glasses**: drawn from the face anchors, tilted and slid with the head turn, far arm hidden, contact shadow.
+  Images already painted with glasses are listed in `src/ui/portraits/painted.json` and get no second pair.
+- **Facial hair**: a painted layer per image (`src/ui/portraits/layers/<id>-<stage>.beard.webp`, ~5 KB), cut from
+  an AI edit of that image by `beard_layer.py` (7 credits each; sources in
+  `/mnt/project-files/portraits/engine/kaynak/URLS.md`). Recoloured with the hair. Shown only where a layer exists.
+- Two people in the player's circle who must share a face (a gender × tone with few identities) are dressed apart:
+  another outfit colour family and the opposite glasses.
+- Nothing reads the looks stat. Skin, age and face shape never change.
+
+After adding identities: `python3 scripts/portraits/layers.py` (masks + anchors; free, offline), and add any image
+painted with glasses to `painted.json`. `tests/portrait-engine.test.ts` fails if an image has no mask or anchors.
+Look at it: `npm run dev` → `/portraits/engine.html` (`?ids=ayla,emre`, `&stage=middle`, or `?family=3`).
