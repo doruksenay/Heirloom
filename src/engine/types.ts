@@ -6,6 +6,22 @@ export type RelationKind = 'mother' | 'father' | 'sibling' | 'partner' | 'spouse
 export type Education = 'none' | 'primary' | 'highschool' | 'university';
 export type Tone = 'good' | 'bad' | 'big' | 'neutral';
 
+/**
+ * A person's lasting looks, kept in the save apart from any picture (portrait review, 9 Dec 2026: Football Manager
+ * newgen note). The painted pool (engine/portraits.ts) fills it from the identity a person first gets; a later
+ * modular or procedural portrait resolver draws from it, so a save keeps its people when the drawing method changes.
+ * Skin tone lives in Person.skin. Looks never set or follow the looks stat. Family resemblance is not used yet.
+ */
+export interface Appearance {
+  face: 'round' | 'oval' | 'long' | 'square';
+  build: 'slim' | 'average' | 'heavy';
+  hairColor: 'black' | 'brown' | 'blond' | 'red';
+  hairType: 'straight' | 'wavy' | 'curly' | 'coily';
+  eyeColor: 'brown' | 'hazel' | 'blue' | 'grey';
+  freckles: boolean;
+  mole: boolean;
+}
+
 export interface Person {
   id: string;
   firstName: string;
@@ -23,6 +39,8 @@ export interface Person {
   skin?: number;
   /** Painted portrait identity (content/portraits/identities.ts), fixed once chosen (engine/portraits.ts). Older saves: unset. */
   portrait?: string;
+  /** Lasting looks (Appearance), set together with the first portrait. Older saves: unset until then. */
+  look?: Appearance;
   /** Money this person leaves to the player when they die (a retired former player keeps part of their savings). */
   estate?: number;
   /** For a child of the player: the other parent at birth, when known (older saves do not have it). */

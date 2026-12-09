@@ -1,4 +1,4 @@
-import type { GameState, Person, Relation } from './types';
+import type { Appearance, GameState, Person, Relation } from './types';
 import { IDENTITY_BY_ID, PORTRAIT_IDENTITIES, type PortraitIdentity, type PortraitStage } from '../content/portraits/identities';
 import { skinTone } from './skin';
 import { ageOf } from './context';
@@ -53,6 +53,9 @@ export function candidates(personId: string, gender: Person['gender'], tone: num
 export const RECENT = 12;
 const STRICT = 1000;
 const USED = 10;
+/** Per trait where an identity differs from a stored Appearance: looks outrank spreading faces, never close family. */
+const LOOK = 25;
+const LOOK_KEYS: (keyof Appearance)[] = ['face', 'build', 'hairColor', 'hairType', 'eyeColor', 'freckles', 'mole'];
 
 const IMPORTANT: ReadonlySet<Relation['kind']> = new Set(['mother', 'father', 'sibling', 'partner', 'spouse', 'child', 'grandparent']);
 const FAMILY: ReadonlySet<Relation['kind']> = new Set(['mother', 'father', 'sibling', 'child', 'grandparent']);
@@ -99,7 +102,8 @@ export function choosePortrait(s: GameState, q: Person, pool: PortraitIdentity[]
   const recent = s.portraitRecent ?? [];
   const cost = (id: string) => {
     const at = recent.lastIndexOf(id);
-    return (taken.has(id) ? STRICT : 0) + (used.get(id) ?? 0) * USED + (at < 0 ? 0 : RECENT - (recent.length - 1 - at));
+    const look = q.look ? LOOK_KEYS.filter((k) => IDENTITY_BY_ID[id].look[k] !== q.look![k]).length * LOOK : 0;
+    return (taken.has(id) ? STRICT : 0) + look + (used.get(id) ?? 0) * USED + (at < 0 ? 0 : RECENT - (recent.length - 1 - at));
   };
   let best = list[0];
   let bestCost = cost(best.id);
@@ -110,19 +114,61 @@ export function choosePortrait(s: GameState, q: Person, pool: PortraitIdentity[]
   return best.id;
 }
 
-/** The person's portrait identity: the stored one, or the one they would get now. */
-export function portraitOf(s: GameState, q: Person): string | undefined {
-  if (q.portrait && IDENTITY_BY_ID[q.portrait]) return q.portrait;
-  return choosePortrait(s, q);
+/**
+ * The one door the game and the UI use to turn a person into a picture (portrait review, 9 Dec 2026). 1.0 ships the
+ * painted pool; a modular or procedural resolver can replace it later without touching saves, because what a save
+ * keeps is the person's identity id and their Appearance, not a file.
+ */
+export interface PortraitResolver {
+  readonly kind: string;
+  /** The identity the person shows, stable across screens; undefined = the drawn avatar. */
+  identityOf(s: GameState, q: Person): string | undefined;
+  /** The stage image for the person's current age, when there is one. */
+  stageOf(s: GameState, q: Person): { identity: string; stage: PortraitStage } | undefined;
+  /** Fixes the person's face and looks in the save; never moves a stored one. */
+  keep(s: GameState, q: Person): void;
 }
 
-/** Records the identity on the person (save-game continuity). */
+export const rasterPoolResolver: PortraitResolver = {
+  kind: 'raster-pool',
+  identityOf(s, q) {
+    if (q.portrait && IDENTITY_BY_ID[q.portrait]) return q.portrait;
+    return choosePortrait(s, q);
+  },
+  stageOf(s, q) {
+    const identity = this.identityOf(s, q);
+    if (!identity) return undefined;
+    const stage = ageStage(ageOf(s, q));
+    return IDENTITY_BY_ID[identity].stages.includes(stage) ? { identity, stage } : undefined;
+  },
+  keep(s, q) {
+    if (q.portrait === undefined) {
+      const id = choosePortrait(s, q);
+      if (!id) return;
+      q.portrait = id;
+      s.portraitRecent = [...(s.portraitRecent ?? []), id].slice(-RECENT);
+    }
+    // the looks follow the first face and then stay, even if the pool later loses or redraws that face
+    const ident = IDENTITY_BY_ID[q.portrait];
+    if (!q.look && ident) q.look = { ...ident.look };
+  },
+};
+
+let resolver: PortraitResolver = rasterPoolResolver;
+export const activeResolver = (): PortraitResolver => resolver;
+/** Swaps the resolver (tests, or a later drawing method). */
+export function useResolver(r: PortraitResolver): void {
+  resolver = r;
+}
+
+/** The person's portrait identity: the stored one, or the one they would get now. */
+export function portraitOf(s: GameState, q: Person): string | undefined {
+  return resolver.identityOf(s, q);
+}
+
+/** Records the identity and looks on the person (save-game continuity). */
 export function keepPortrait(s: GameState, q: Person): void {
-  if (q.portrait !== undefined) return;
-  const id = choosePortrait(s, q);
-  if (!id) return;
-  q.portrait = id;
-  s.portraitRecent = [...(s.portraitRecent ?? []), id].slice(-RECENT);
+  resolver.keep(s, q);
 }
 
 /** Fixes the faces of the player and every relative on record; called once a year and when the torch passes. */
@@ -136,8 +182,5 @@ export function keepPortraits(s: GameState): void {
 
 /** The stage image a person shows now, or undefined when the pool has none (Avatar falls back to the drawing). */
 export function portraitStage(s: GameState, q: Person): { identity: string; stage: PortraitStage } | undefined {
-  const identity = portraitOf(s, q);
-  if (!identity) return undefined;
-  const stage = ageStage(ageOf(s, q));
-  return IDENTITY_BY_ID[identity].stages.includes(stage) ? { identity, stage } : undefined;
+  return resolver.stageOf(s, q);
 }
