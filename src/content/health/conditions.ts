@@ -64,7 +64,7 @@ export const CONDITIONS: CondDef[] = [
       options: [
         { id: 'doctor', label: ['See the doctor', 'Doktora git'], usd: -80, stats: { health: 4 }, level: -1, result: ['Syrup, steam and a stern talk. It worked.', 'Şurup, buhar ve sert bir konuşma. İşe yaradı.'] },
         { id: 'honey', label: ['Honey and lemon', 'Bal ve limon'], stats: { health: 1, happiness: 1 }, result: ['Delicious. Medically, a draw.', 'Çok lezzetliydi. Tıbbi açıdan berabere.'] },
-        { id: 'ignore', label: ['Ignore it', 'Boşver'], stats: { health: -2 }, level: 1, result: ['The cough ignored you back, louder.', 'Öksürük de seni boşverdi, daha yüksek sesle.'] },
+        { id: 'ignore', label: ['Ignore it', 'Boş ver'], stats: { health: -2 }, level: 1, result: ['The cough ignored you back, louder.', 'Öksürük de seni boş verdi, daha yüksek sesle.'] },
       ],
     },
   },

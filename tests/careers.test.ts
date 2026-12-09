@@ -138,7 +138,9 @@ describe('yearly career logic', () => {
 
   it('takes careers well over a decade from entry title to the top', { timeout: 120_000 }, () => {
     const spans: number[] = [];
-    for (let seed = 1; seed <= 80; seed++) {
+    // playtest round 3: 160 lives, not 80. The spans are bimodal (short ladders in 2-7 years, long ones in 14-33), so
+    // the median of 14-17 spans flipped between 7 and 16 with any change to the random stream; with 35+ it sits at 14-15
+    for (let seed = 1; seed <= 160; seed++) {
       let start: number | undefined;
       let job: string | null = null;
       play('en', seed, (s) => {

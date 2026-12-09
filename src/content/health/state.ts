@@ -138,13 +138,17 @@ export function healthSchedule(c: Ctx, current: string | null): string | null {
   if (current) return current;
   const h = peekHealth(c.p);
   if (h?.pending && c.p.jailYears === 0) return 'hl.diagnosis';
-  // playtest round 2: a worn-down body gets a wake-up call (events.ts WAKEUP), at most every 4 years
+  // playtest round 2: a worn-down body gets a wake-up call (events.ts WAKEUP). Round 3: 4 years after the first, then
+  // 6, 8 and at most 10 (one life saw the same notice ten times)
   if (c.age >= 16 && c.p.stats.health < 25) {
     const last = c.p.eventLastAge['hl.wakeup'];
-    if (last === undefined || c.age - last >= 4) return 'hl.wakeup';
+    if (last === undefined || c.age - last >= wakeupGap(c.p)) return 'hl.wakeup';
   }
   return current;
 }
+
+/** Years before the next wake-up call: 4 after the first, then 2 more each time, at most 10. */
+export const wakeupGap = (p: Player) => Math.min(10, 4 + 2 * Math.max(0, (p.eventCount?.['hl.wakeup'] ?? 1) - 1));
 
 /** "Conditions" on the Life screen: up to two names, then "+n". */
 export function healthTiles(s: GameState): { label: string; value: string }[] {
