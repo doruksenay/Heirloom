@@ -35,13 +35,16 @@ const only = q.get('ids')?.split(',');
 function looks(i: number, idn: (typeof PORTRAIT_IDENTITIES)[0]): (PortraitDress | undefined)[] {
   const hairs = (['black', 'brown', 'blond', 'red'] as const).filter((h) => h !== idn.look.hairColor && (idn.skin < 4 || h === 'brown' || h === 'black'));
   const beard = idn.gender === 'male' && hasBeardLayer(idn.id, stage);
-  return [
+  // as in the game (engine/looks.ts portraitDress): middle age keeps half the grey, old age all of it
+  const amt = stage === 'old' ? 0 : stage === 'middle' ? 0.5 : 1;
+  const out = [
     undefined,
     { outfit: (i * 3) % 10 },
     { outfit: (i * 3 + 4) % 10, hair: hairs[0], glasses: { shape: 'rect', frame: 'black' }, beard },
     { outfit: (i * 3 + 7) % 10, hair: hairs[1] ?? hairs[0], glasses: { shape: 'round', frame: i % 2 ? 'tortoise' : 'gold' } },
     { outfit: (i * 3 + 1) % 10, hair: hairs[2] ?? hairs[0], beard },
-  ];
+  ] as (PortraitDress | undefined)[];
+  return out.map((d) => (d?.hair ? (amt ? { ...d, hairAmount: amt } : { ...d, hair: undefined }) : d));
 }
 
 const profile: Profile = { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: 'tr' } };

@@ -140,7 +140,7 @@ export function portraitDress(s: GameState, q: Person, identity: string | undefi
   const want = q.look?.hairColor;
   if (want && painted && want !== painted && age < 65) {
     d.hair = want;
-    d.hairAmount = age >= 45 ? 0.6 : 1;
+    d.hairAmount = age >= 45 ? 0.5 : 1;
   }
   // babies are swaddled in whatever the painting has
   if (pres.outfit >= 0 && age >= 3) d.outfit = pres.outfit;
