@@ -1,8 +1,8 @@
 import { render } from 'preact';
-import { Scene } from './kit/Scene';
-import type { RoomSpec } from './kit/types';
+import { Scene } from '../src/ui/scene/Scene';
+import type { RoomSpec } from '../src/ui/scene/types';
 /* Tek sayfa, her oda: /itemlab/oda.html?oda=<id>. Oda eklemek = kit/rooms/<id>.json yazmak. */
-const rooms = import.meta.glob('./kit/rooms/*.json', { eager: true, import: 'default' }) as Record<string, RoomSpec>;
+const rooms = import.meta.glob('../src/ui/scene/rooms/*.json', { eager: true, import: 'default' }) as Record<string, RoomSpec>;
 const q = new URLSearchParams(location.search); const rid = q.get('oda') ?? 'yatak-iskandinav';
 const room = Object.values(rooms).find(r => r.id === rid)!;
 document.title = room.title;

@@ -1,8 +1,8 @@
 import { render } from 'preact';
-import { Scene } from './kit/Scene';
-import type { Owned, RoomSpec } from './kit/types';
+import { Scene } from '../src/ui/scene/Scene';
+import type { Owned, RoomSpec } from '../src/ui/scene/types';
 /* Golden Scene incelemesi: her oda varsayılan donanımıyla 1024 + 342, altında slot değişimleri. */
-const rooms = import.meta.glob('./kit/rooms/*.json', { eager: true, import: 'default' }) as Record<string, RoomSpec>;
+const rooms = import.meta.glob('../src/ui/scene/rooms/*.json', { eager: true, import: 'default' }) as Record<string, RoomSpec>;
 const R = (id: string) => Object.values(rooms).find(r => r.id === id)!;
 const SETS: { id: string; name: string; main: Owned; alts: [string, Owned][] }[] = [
   { id: 'yatak-iskandinav', name: 'Yatak odası · İskandinav', main: { bed: 'bed_platform', desk: 'desk_oak', petbed: 'petbed_basket', art: 'art_botanical', rug: 'rug_wool' },

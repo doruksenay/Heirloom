@@ -3,7 +3,7 @@ import { project, squash } from './camera';
 import type { AssetSpec, Owned, Placement, RoomSpec } from './types';
 import MAN from './manifest.json';
 /** Genel oda renderer'ı: oda dosyası (rooms/*.json) + asset manifest'i -> SVG. Oda başına kod yazılmaz. */
-const S = '/itemlab/scene/';
+import { sceneUrl } from './assets';
 const M = MAN as unknown as Record<string, AssetSpec & { feet?: [number, number][] }>;
 
 type Box = { p: Placement; a: AssetSpec & { feet?: [number, number][] }; L: number; T: number; w: number; h: number; z: number; cx: number };
@@ -57,15 +57,15 @@ export function Scene({ room, w = 1024, debug = false, tag = 's', owned }: { roo
       <radialGradient id="vig" cx="0.48" cy="0.5" r="0.75"><stop offset="0.55" stop-color="#1a0b1e" stop-opacity="0" /><stop offset="1" stop-color="#1a0b1e" stop-opacity="0.45" /></radialGradient>
       <linearGradient id="win" x1="1" y1="0" x2="0" y2="0.4"><stop offset="0" stop-color="#FF9E6E" stop-opacity="0.35" /><stop offset="1" stop-color="#FF9E6E" stop-opacity="0" /></linearGradient>
     </defs>
-    <image href={S + room.shell} width="1024" height="572" />
+    <image href={sceneUrl(room.shell)} width="1024" height="572" />
     {/* 1 duvar eşyaları */}
     {wallItems.map(b => <g>
       <rect x={b.L + 4} y={b.T + 6} width={b.w} height={b.h} fill="#1a0b1e" opacity={0.28} filter="url(#tiny4)" />
-      <image href={S + b.a.img} x={b.L} y={b.T} width={b.w} height={b.h} /></g>)}
+      <image href={sceneUrl(b.a.img)} x={b.L} y={b.T} width={b.w} height={b.h} /></g>)}
     {/* 2 zemin katmanları (kameraya çarpıtılmış) */}
-    {floor.map(f => <image href={S + f.img} width="1024" height="572" opacity={f.opacity ?? 1} />)}
+    {floor.map(f => <image href={sceneUrl(f.img)} width="1024" height="572" opacity={f.opacity ?? 1} />)}
     {/* 3 eşyalar, temas derinliğine göre */}
-    {floorItems.map(b => <g>{shadows(c, b)}<image href={S + b.a.img} x={b.L} y={b.T} width={b.w} height={b.h} />
+    {floorItems.map(b => <g>{shadows(c, b)}<image href={sceneUrl(b.a.img)} x={b.L} y={b.T} width={b.w} height={b.h} />
       {(b.p.ties ?? []).map(([x, y, w]) => <g>
         <ellipse cx={x + 1} cy={y + 2} rx={w / 2 + 1} ry={3.2} fill="none" stroke="#1a0b1e" stroke-opacity="0.35" stroke-width="3" filter="url(#tiny)" />
         <ellipse cx={x} cy={y} rx={w / 2 + 0.5} ry={2.6} fill="none" stroke="#C9A77A" stroke-width="2.6" />

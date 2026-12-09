@@ -3,7 +3,7 @@
 
   kes     <girdi> <id> --cm W [--footprint w,d] [--view room-front|wall] [--key]
           Recraft çıktısını keser (alfa yoksa düz zemini anahtarlar), itemlab/scene/<id>-master.png yazar,
-          temas noktası + ayak temaslarını bulur, itemlab/kit/manifest.json'a kaydeder.
+          temas noktası + ayak temaslarını bulur, src/ui/scene/manifest.json'a kaydeder.
   zemin   <doku.png> <oda> x0 x1 z0 z1 <cikti_id>
           Üstten düz dokuyu (halı, kilim) odanın kamerasıyla zemine çarpıtır -> scene/<cikti_id>.png (tuval boyu).
   kamera  <kabuk> --back L,R --backY y --left x,y --right x,y --wall-cm W
@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SCENE = os.path.join(ROOT, 'itemlab/scene'); KIT = os.path.join(ROOT, 'itemlab/kit')
+SCENE = os.path.join(ROOT, 'itemlab/scene'); KIT = os.path.join(ROOT, 'src/ui/scene')
 MAN = os.path.join(KIT, 'manifest.json')
 
 def load(p):

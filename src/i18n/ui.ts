@@ -137,6 +137,12 @@ export const TR: Record<string, string> = {
 
   // home
   'Your living room': 'Oturma odan',
+  Rooms: 'Odalar',
+  'Living room': 'Salon',
+  Bedroom: 'Yatak odası',
+  Kitchen: 'Mutfak',
+  Bathroom: 'Banyo',
+  Garden: 'Bahçe',
   'An old crate': 'Eski bir kasa',
   'Heirloom clock': 'Yadigâr saat',
   Value: 'Değer',

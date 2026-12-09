@@ -1,8 +1,8 @@
 import { render } from 'preact';
-import { Scene } from './kit/Scene';
-import type { Owned, RoomSpec } from './kit/types';
+import { Scene } from '../src/ui/scene/Scene';
+import type { Owned, RoomSpec } from '../src/ui/scene/types';
 /* Mobilya değişim testi: her oda için boş, kısmi, dolu ve slot değişimleri aynı kamerayla. */
-const rooms = import.meta.glob('./kit/rooms/*.json', { eager: true, import: 'default' }) as Record<string, RoomSpec>;
+const rooms = import.meta.glob('../src/ui/scene/rooms/*.json', { eager: true, import: 'default' }) as Record<string, RoomSpec>;
 const R = (id: string) => Object.values(rooms).find(r => r.id === id)!;
 const cases: [string, string, Owned][] = [
   ['yatak-iskandinav', 'Dolu (varsayılan)', { bed: 'bed_platform', desk: 'desk_oak', petbed: 'petbed_basket', art: 'art_botanical', rug: 'rug_wool' }],
