@@ -1,5 +1,7 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { fixedWeight, quickEvent, type QuickEvent } from '../base/quick-event';
+import { rotateWith } from '../base/lines';
+import { IGNORED_GREW, REMEDY_NOTHING } from '../base/repeat-lines';
 import { affords, payFor, wage } from '../base/util';
 import { CONDITIONS, condDef, type CondDef } from './conditions';
 import { careUsd, conds, hasAny, hasCond, hasKind, healthOf, peekHealth, publicCare, shiftCond, worst, condName } from './state';
@@ -109,7 +111,7 @@ function treatmentChoices(): ChoiceDef[] {
           return c.t('Your grandmother\'s methods were comforting and nothing else.', 'Büyükannenin yöntemleri iç ısıttı ama o kadar.');
         }
         c.h.stat('happiness', 1);
-        return c.t(`Ginger, honey and hope. ${cap(d.name[0], 'en')} did not notice.`, `Zencefil, bal ve umut. ${cap(d.name[1])} hiç oralı olmadı.`);
+        return rotateWith(c, 'hl_remedy', REMEDY_NOTHING, { C: [cap(d.name[0], 'en'), cap(d.name[1])] }, c.s.year);
       },
     },
     {
@@ -121,7 +123,7 @@ function treatmentChoices(): ChoiceDef[] {
         const d = condOf(c)!;
         if (d.kind === 'chronic') {
           worsen(c);
-          return c.t('Ignored, it grew. Some things do.', 'Görmezden gelince büyüdü. Bazı şeyler böyledir.');
+          return rotateWith(c, 'hl_ignored', IGNORED_GREW, undefined, c.s.year);
         }
         c.h.stat('happiness', 1);
         return c.t('Out of sight, out of mind. Mostly out of mind.', 'Gözden ırak, gönülden ırak. Daha çok gönülden.');

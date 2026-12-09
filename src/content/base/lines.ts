@@ -53,6 +53,38 @@ export function pickIndex(c: Ctx, key: string, n: number, window?: number): numb
   return i;
 }
 
+/**
+ * Like pickIndex without any RNG call (round 4, dynasty repetition): for lines inside the engine's yearly tick and
+ * other places where an extra draw would move every later roll. Takes the variant this family has gone longest
+ * without (never used first, in list order from a start that `salt` sets), so a family reads every variant before
+ * the first one comes back.
+ */
+export function rotateIndex(c: Ctx, key: string, n: number, salt = 0): number {
+  if (n <= 1) return 0;
+  const mem = memory(c);
+  const prev = Array.isArray(mem[key]) ? mem[key].filter((x) => Number.isInteger(x) && x >= 0 && x < n) : [];
+  const start = ((salt % n) + n) % n;
+  let best = start;
+  let bestAt = Infinity;
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) % n;
+    const at = prev.lastIndexOf(i); // -1: never used, which beats any use
+    if (at < bestAt) {
+      best = i;
+      bestAt = at;
+      if (at === -1) break;
+    }
+  }
+  mem[key] = [...prev, best].slice(-Math.min(n - 1, MAX_MEMORY));
+  return best;
+}
+
+/** Like sayWith, without an RNG call (see rotateIndex). */
+export function rotateWith<A>(c: Ctx, key: string, lines: readonly ((a: A) => Pair)[], a: A, salt = 0): string {
+  const [en, tr] = lines[rotateIndex(c, key, lines.length, salt)](a);
+  return c.t(en, tr);
+}
+
 /** Picks one item of `list` for `key` (see pickIndex). */
 export function pickFrom<T>(c: Ctx, key: string, list: readonly T[], window?: number): T {
   return list[pickIndex(c, key, list.length, window)];

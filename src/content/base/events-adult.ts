@@ -7,6 +7,8 @@ import { promoteAnyway } from '../../engine/context';
 import { catName, syncFlagCat } from '../../engine/pets';
 import { divorceTerms, divorcedLine, yearsWith } from './relationships';
 import { hlCaseTr, isOwnHeirloom, nameOrOwn } from './heirloom-words';
+import { rotateWith } from './lines';
+import { ANNIVERSARY } from './repeat-lines';
 
 const TOPICS_EN = ['the dishes', 'your phone screen time', 'whose family to visit for the holidays', 'money', 'the thermostat'];
 const TOPICS_TR = ['bulaşıklar', 'telefona gömülmen', 'bayramda kimin ailesine gidileceği', 'para', 'kombinin derecesi'];
@@ -151,10 +153,8 @@ export const adultEvents: EventDef[] = [
       const years = c.s.year - sp.rel.sinceYear;
       c.h.closeness(sp.person.id, 5);
       c.h.stat('happiness', 4);
-      return c.t(
-        `You and ${sp.person.firstName} celebrated ${years === 1 ? 'your first year' : `${years} years`} of marriage with dinner at your favorite place.`,
-        `${sp.person.firstName} ve sen ${years}. evlilik yıl dönümünüzü en sevdiğiniz mekânda yemekle kutladınız.`,
-      );
+      // round 4: every generation of a family reached this line several times; now it turns over (repeat-lines.ts)
+      return rotateWith(c, 'anniversary', ANNIVERSARY, { N: sp.person.firstName, y: years }, c.s.year);
     },
   },
   {

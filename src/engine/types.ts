@@ -220,6 +220,11 @@ export interface Dynasty {
   /** Random event id -> index of the life (dynasty.lives.length at the time) in which it last fired (game.ts). */
   eventMemory?: Record<string, number>;
   /**
+   * Event id -> how many lives of the family opened it (engine/event-repeat.ts: the repeat policy weighs it). Older
+   * saves start without it; their `eventMemory` counts as one life.
+   */
+  eventLives?: Record<string, number>;
+  /**
    * Where the family came from, set when a life first moves abroad (content/base/abroad.ts): the home country and
    * city, and the generation that left. The children of that life grow up between two countries; the grandchildren
    * are locals. Older saves have none.
