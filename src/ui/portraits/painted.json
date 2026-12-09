@@ -1,0 +1,31 @@
+{
+  "_": "Pool images whose painting already has glasses: the engine draws none over them (ui/portraits/compose.ts). Add new ones when the pool grows.",
+  "glasses": [
+    "amara-001-old",
+    "ana-001-old",
+    "can-001-middle",
+    "giulia-001-middle",
+    "giulia-001-old",
+    "hana-001-adult",
+    "hana-001-middle",
+    "hana-001-old",
+    "hasan-001-old",
+    "kenji-001-middle",
+    "kenji-001-old",
+    "mateo-001-old",
+    "mei-001-adult",
+    "mei-001-middle",
+    "mei-001-old",
+    "murat-001-child",
+    "murat-001-teen",
+    "murat-001-adult",
+    "murat-001-middle",
+    "murat-001-old",
+    "omar-001-old",
+    "thiago-001-middle",
+    "thiago-001-old",
+    "oskar-001-adult",
+    "oskar-001-middle",
+    "oskar-001-old"
+  ]
+}

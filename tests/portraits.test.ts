@@ -3,8 +3,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import '../src/content/registry';
 import { ageUp, choose, newGame } from '../src/engine/game';
 import { PORTRAIT_IDENTITIES, PORTRAIT_STAGES } from '../src/content/portraits/identities';
-import { RECENT, activeResolver, rasterPoolResolver, ageStage, candidates, choosePortrait, keepPortrait, keepPortraits, portraitOf, portraitStage } from '../src/engine/portraits';
-import { skinTone } from '../src/engine/skin';
+import { RECENT, portraitSalt, activeResolver, rasterPoolResolver, ageStage, candidates, choosePortrait, keepPortrait, keepPortraits, portraitOf, portraitStage } from '../src/engine/portraits';
+import { parentsOf, skinTone } from '../src/engine/skin';
 import type { GameState, Lang, Person, Profile } from '../src/engine/types';
 
 const profile = (language: Lang): Profile => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language } });
@@ -102,7 +102,7 @@ describe('portrait identity manager', () => {
     expect(choosePortrait(s, mk('new'))).toBe(pool[pool.length - 1].id);
     // once those strangers are dead their faces are free again, so the hash order decides
     pool.slice(0, -1).forEach((_, n) => (s.people['w' + n].deathYear = s.year));
-    expect(choosePortrait(s, mk('new'))).toBe(candidates('new', 'female', tone)[0].id);
+    expect(choosePortrait(s, mk('new'))).toBe(candidates('new', 'female', tone, undefined, portraitSalt(s))[0].id);
   });
   it('remembers recent choices and spreads new faces over the pool', () => {
     const s = play(5, 1);
@@ -147,8 +147,13 @@ describe('portrait identity manager', () => {
   });
   it('stores lasting looks with the first face, and a stored look steers a new face', () => {
     const s = play(9, 20);
-    for (const p of [s.player as Person, ...s.player.relations.map((r) => s.people[r.personId])])
-      if (p.portrait) expect(p.look, p.firstName).toEqual(PORTRAIT_IDENTITIES.find((i) => i.id === p.portrait)!.look);
+    // someone the game knows no parents for takes the looks of their first face; a child takes after the parents
+    // (engine/looks.ts), so their looks may differ from the face's
+    for (const p of [s.player as Person, ...s.player.relations.map((r) => s.people[r.personId])]) {
+      if (!p.portrait) continue;
+      expect(p.look, p.firstName).toBeDefined();
+      if (!parentsOf(s, p).some((x) => x.look)) expect(p.look, p.firstName).toEqual(PORTRAIT_IDENTITIES.find((i) => i.id === p.portrait)!.look);
+    }
     s.player.relations = [];
     s.portraitRecent = [];
     const tone = 2;
@@ -157,6 +162,14 @@ describe('portrait identity manager', () => {
       const got = PORTRAIT_IDENTITIES.find((i) => i.id === choosePortrait(s, q))!;
       expect(got.look).toEqual(want.look);
     }
+  });
+  it('gives different first families different faces from game to game', () => {
+    const faces = new Set<string>();
+    for (let seed = 1; seed <= 8; seed++) {
+      const s = play(seed, 1);
+      faces.add([s.player, ...s.player.relations.map((r) => s.people[r.personId])].map((p) => p.portrait ?? '-').join(','));
+    }
+    expect(faces.size).toBeGreaterThan(1);
   });
   it('falls back to the drawn avatar when no identity fits', () => {
     const s = play(5, 1);

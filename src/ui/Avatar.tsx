@@ -1,6 +1,10 @@
 import type { Gender } from '../engine/types';
 import { ageStage, type PortraitStage } from '../engine/portraits';
 import { portraitUrl, portraitsEnabled } from './portraits';
+import { dressedUrl, dressedUrlNow } from './portraits/compose';
+import type { PortraitDress } from '../engine/looks';
+import { dressKey } from '../engine/looks';
+import { useEffect, useState } from 'preact/hooks';
 
 const SKIN = ['#F3CDB0', '#E2B08C', '#D9A27E', '#B57A55', '#8A5A3C', '#5E3B27'];
 const HAIR = ['#2B1B12', '#3B2418', '#6B4423', '#A0652E', '#D8B56A', '#1F1F1F'];
@@ -48,14 +52,30 @@ const SHOULDERS: Record<AgeStage, string> = {
  * Six stages (baby, child, teen, adult, middle age, old): the head shrinks relative to the body,
  * the face lengthens, hair greys from the temples, and lines, glasses and baldness arrive late.
  */
-export function Avatar({ id, gender, age, size = 76, label, tone, portrait, frame = 'npc' }: { id: string; gender: Gender; age: number; size?: number; label: string; tone?: number; portrait?: string; frame?: PortraitFrame }) {
+/** The painted image with the person's layers (engine/looks.ts): the plain painting until the dressed one is drawn. */
+function PortraitImg({ identity, stage, dress, size }: { identity: string; stage: PortraitStage; dress?: PortraitDress; size: number }) {
+  const key = dressKey(identity, stage, dress);
+  const [drawn, setDrawn] = useState<{ key: string; url: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!dressedUrlNow(identity, stage, dress)) dressedUrl(identity, stage, dress).then((url) => live && url && setDrawn({ key, url }));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  // while a new look is drawn, the plain painting of this person shows, never the previous person's
+  const src = dressedUrlNow(identity, stage, dress) ?? (drawn?.key === key ? drawn.url : portraitUrl(identity, stage));
+  return <img src={src} alt="" width={size} height={size} decoding="async" draggable={false} />;
+}
+
+export function Avatar({ id, gender, age, size = 76, label, tone, portrait, dress, frame = 'npc' }: { id: string; gender: Gender; age: number; size?: number; label: string; tone?: number; portrait?: string; dress?: PortraitDress; frame?: PortraitFrame }) {
   const stage = ageStage(age);
   // the painted portrait of the person's identity (engine/portraits.ts portraitOf), when the pool has this stage
   const url = portrait && portraitsEnabled() ? portraitUrl(portrait, stage) : undefined;
-  if (url) {
+  if (url && portrait) {
     return (
       <span class={`portrait avatar-${stage} frame-${frame}`} role="img" aria-label={label} style={{ width: size, height: size, '--ps': `${size}px` }}>
-        <img src={url} alt="" width={size} height={size} decoding="async" draggable={false} />
+        <PortraitImg identity={portrait} stage={stage} dress={dress} size={size} />
       </span>
     );
   }

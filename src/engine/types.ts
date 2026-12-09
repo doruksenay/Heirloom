@@ -22,6 +22,19 @@ export interface Appearance {
   mole: boolean;
 }
 
+/**
+ * The portrait engine's layers over a painted identity (engine/looks.ts, ui/portraits/compose.ts): how a person
+ * dresses and wears their face, not who they are. Kept apart from Appearance and never tied to the looks stat.
+ */
+export interface Presentation {
+  /** Index into the outfit palette (ui/portraits/compose.ts OUTFITS); -1 = the clothes as painted. */
+  outfit: number;
+  /** Glasses from this age on. */
+  glasses?: { shape: 'round' | 'rect'; frame: 'black' | 'tortoise' | 'gold' | 'clear'; from: number };
+  /** Facial hair from this age on, where the pool has a layer for the stage (men only). */
+  beardFrom?: number;
+}
+
 export interface Person {
   id: string;
   firstName: string;
@@ -41,6 +54,8 @@ export interface Person {
   portrait?: string;
   /** Lasting looks (Appearance), set together with the first portrait. Older saves: unset until then. */
   look?: Appearance;
+  /** How the portrait is dressed (engine/looks.ts): outfit colour, glasses, facial hair. Older saves: derived from the id. */
+  presentation?: Presentation;
   /** Money this person leaves to the player when they die (a retired former player keeps part of their savings). */
   estate?: number;
   /** For a child of the player: the other parent at birth, when known (older saves do not have it). */
@@ -345,4 +360,6 @@ export interface GameState {
   challenge?: import('./challenge').ChallengeMeta;
   /** The last portrait identities handed out, oldest first (engine/portraits.ts), so a new face favours others. Older saves: unset. */
   portraitRecent?: string[];
+  /** Per-save salt for the portrait face order (engine/portraits.ts portraitSalt). Older saves: set on first use. */
+  portraitSalt?: string;
 }

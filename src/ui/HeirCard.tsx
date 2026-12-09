@@ -7,7 +7,7 @@ import { Icon } from './icons';
 import { fmtShort } from './money';
 import { T, Tn } from '../i18n/ui';
 import { skinTone } from '../engine/skin';
-import { portraitOf } from '../engine/portraits';
+import { portraitProps } from '../engine/looks';
 
 export type HeirKind = 'child' | 'grandchild' | 'nibling';
 
@@ -79,7 +79,7 @@ export function HeirCardView({ v, s, lang, onPick, selected, cta, label }: { v: 
   const work = v.job ?? (v.age < 6 ? T('Little one') : v.student ? T('In school') : T('No job yet'));
   return (
     <button type="button" class={`heir${selected ? ' on' : ''}${cta ? ' cta' : ''}`} aria-pressed={cta ? undefined : !!selected} aria-label={label} onClick={onPick}>
-      <Avatar id={p.id + p.firstName} gender={p.gender} age={v.age} size={54} label={p.firstName} tone={skinTone(s, p)} portrait={portraitOf(s, p)} frame={selected ? 'selected' : 'family'} />
+      <Avatar id={p.id + p.firstName} gender={p.gender} age={v.age} size={54} label={p.firstName} tone={skinTone(s, p)} {...portraitProps(s, p)} frame={selected ? 'selected' : 'family'} />
       <div class="heir-body">
         <div class="heir-head">
           <span class="heir-name">{p.firstName}</span>

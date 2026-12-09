@@ -2,6 +2,7 @@ import type { Appearance, GameState, Person, Relation } from './types';
 import { IDENTITY_BY_ID, PORTRAIT_IDENTITIES, type PortraitIdentity, type PortraitStage } from '../content/portraits/identities';
 import { skinTone } from './skin';
 import { ageOf } from './context';
+import { inheritLooks, keepPresentation } from './looks';
 
 /**
  * Portrait identity manager. Every person is drawn as one painted identity for their whole life
@@ -43,10 +44,21 @@ function hash(s: string): number {
  * never takes another skin tone to fill a gap (the person keeps the drawn avatar until the pool has one). Rendezvous
  * hashing: adding an identity to the pool only moves the people who now rank it first, and stored choices never move.
  */
-export function candidates(personId: string, gender: Person['gender'], tone: number, pool: PortraitIdentity[] = PORTRAIT_IDENTITIES): PortraitIdentity[] {
+export function candidates(personId: string, gender: Person['gender'], tone: number, pool: PortraitIdentity[] = PORTRAIT_IDENTITIES, salt = ''): PortraitIdentity[] {
+  const key = salt + personId;
   return pool
     .filter((i) => i.gender === gender && i.skin === tone)
-    .sort((a, b) => hash(personId + ':' + b.id) - hash(personId + ':' + a.id) || (a.id < b.id ? -1 : 1));
+    .sort((a, b) => hash(key + ':' + b.id) - hash(key + ':' + a.id) || (a.id < b.id ? -1 : 1));
+}
+
+/**
+ * A per-save salt for the face order. Person ids run p0, p1, p2... in every game, so without it every new game's
+ * first family would get the same faces. Taken once from the RNG state without advancing it (no story changes),
+ * then kept in the save; an older save gets one on first use and its stored faces stay as they are.
+ */
+export function portraitSalt(s: GameState): string {
+  if (s.portraitSalt === undefined) s.portraitSalt = (s.rng >>> 0).toString(36) + ':';
+  return s.portraitSalt;
 }
 
 /** How many recent choices `portraitRecent` remembers. */
@@ -95,7 +107,7 @@ function usage(s: GameState, skip: Set<string>): Map<string, number> {
 }
 
 export function choosePortrait(s: GameState, q: Person, pool: PortraitIdentity[] = PORTRAIT_IDENTITIES): string | undefined {
-  const list = candidates(q.id, q.gender, skinTone(s, q), pool);
+  const list = candidates(q.id, q.gender, skinTone(s, q), pool, portraitSalt(s));
   if (!list.length) return undefined;
   const taken = takenNearby(s, q);
   const used = usage(s, new Set([q.id, s.player.id, ...s.player.relations.map((r) => r.personId)]));
@@ -166,13 +178,25 @@ export function portraitOf(s: GameState, q: Person): string | undefined {
   return resolver.identityOf(s, q);
 }
 
-/** Records the identity and looks on the person (save-game continuity). */
+/**
+ * Records the identity and looks on the person (save-game continuity). A newcomer whose parents' looks are known
+ * takes after them first (engine/looks.ts), so the resolver picks a face that fits; the presentation layers
+ * (outfit, glasses, facial hair) are stored with the face.
+ */
 export function keepPortrait(s: GameState, q: Person): void {
+  inheritLooks(s, q);
   resolver.keep(s, q);
+  if (q.portrait) keepPresentation(s, q);
 }
 
 /** Fixes the faces of the player and every relative on record; called once a year and when the torch passes. */
 export function keepPortraits(s: GameState): void {
+  // the older generation first, so the player and their siblings can take after their parents
+  const elders = s.player.relations.filter((r) => r.kind === 'grandparent' || r.kind === 'mother' || r.kind === 'father');
+  for (const r of elders) {
+    const p = s.people[r.personId];
+    if (p) keepPortrait(s, p);
+  }
   keepPortrait(s, s.player);
   for (const r of s.player.relations) {
     const p = s.people[r.personId];
