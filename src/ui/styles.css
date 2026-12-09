@@ -226,6 +226,13 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .stat-ico { display: inline-flex; width: 18px; height: 18px; }
 .bar { overflow: hidden; }
 .bar > div { border-radius: 999px; }
+/* round 5: the delete button of the end-family confirm (ConfirmEnd) is text too */
+.btn.danger { color: var(--text-bad); }
+/* round 5: compact living-family cards */
+.fam-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fam-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fam-close { font-family: var(--font-figures); font-weight: 800; font-size: calc(13px * var(--fs, 1)); color: var(--text-soft); flex: none; }
+.bar.thin { height: 4px; margin-top: 4px; }
 :root[data-theme='evening'] .card, :root[data-theme='evening'] .item, :root[data-theme='evening'] .tile { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
 
 /* ---------------------------------------------------------------- Daily Challenge */
@@ -465,10 +472,3 @@ html[data-text='xlarge'] .tile .k, html[data-text='large'] .tile .k { letter-spa
 .portrait.frame-deceased img { filter: grayscale(0.7) contrast(0.92); opacity: 0.85; }
 .portrait.frame-selected { --ring: var(--accent); --ring-w: max(2px, calc(var(--ps, 76px) * 0.04)); }
 .portrait.frame-selected::after { box-shadow: inset 0 0 0 var(--ring-w) var(--ring), 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
-/* round 5: the delete button of the end-family confirm (ConfirmEnd) is text too */
-.btn.danger { color: var(--text-bad); }
-/* round 5: compact living-family cards */
-.fam-card { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.fam-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.fam-close { font-family: var(--font-figures); font-weight: 800; font-size: calc(13px * var(--fs, 1)); color: var(--text-soft); flex: none; }
-.bar.thin { height: 4px; margin-top: 4px; }
