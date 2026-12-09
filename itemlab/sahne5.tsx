@@ -37,8 +37,10 @@ const Foot = ({ x, y, r = 10, o = 0.6 }: { x: number; y: number; r?: number; o?:
   <ellipse cx={x + 2} cy={y - 1} rx={r} ry={r * 0.32} fill="#12060f" opacity={o} filter="url(#tiny)" />;
 const feet = (b: B, us: number[], r?: number, o?: number) => us.map(u => <Foot x={b.x - b.w / 2 + u * b.w} y={b.y - 1} r={r} o={o} />);
 const href = (k: string) => S + F[k].f + '-master.png';
-type Cfg = { sofa?: string; w?: number; rugK?: string; lampK?: string; artK?: string; shelf?: string; fig?: boolean; lava?: boolean; cat?: boolean; cactus?: boolean; lantern?: boolean; tag?: string };
-function Salon({ sofa = 'sofa_velvet', w = 1024, rugK = 'rug', lampK = 'lamp', artK = 'art', shelf, fig, lava, cat, cactus, lantern = true, tag = '' }: Cfg) {
+const WALLS: Record<string, string> = {"cream": "0.437 0.623 0.116 0 0.510  0.290 0.691 0.106 0 0.440  0.251 0.493 0.212 0 0.326  0 0 0 1 0", "sage": "0.430 0.552 0.103 0 0.170  0.306 0.752 0.112 0 0.238  0.268 0.527 0.248 0 0.187  0 0 0 1 0", "dustyblue": "0.405 0.501 0.093 0 0.136  0.281 0.702 0.103 0 0.170  0.319 0.627 0.267 0 0.255  0 0 0 1 0"};
+const FLOORS: Record<string, string> = {"oak": "0.510 0.413 0.077 0 0.329  0.189 0.672 0.069 0 0.231  0.157 0.310 0.358 0 0.105  0 0 0 1 0"};
+type Cfg = { wall?: string; floor?: string; sofa?: string; w?: number; rugK?: string; lampK?: string; artK?: string; shelf?: string; fig?: boolean; lava?: boolean; cat?: boolean; cactus?: boolean; lantern?: boolean; tag?: string };
+function Salon({ wall, floor, sofa = 'sofa_velvet', w = 1024, rugK = 'rug', lampK = 'lamp', artK = 'art', shelf, fig, lava, cat, cactus, lantern = true, tag = '' }: Cfg) {
   const id = sofa + w + tag;   // filtre/mask id'leri sayfada çakışmasın
   const pr = DECOR[sofa];
   // ORTA PLAN
@@ -50,7 +52,9 @@ function Salon({ sofa = 'sofa_velvet', w = 1024, rugK = 'rug', lampK = 'lamp', a
   const tv = box('tv', con.x - 2, at(con, 0.1), dz(458));
   const art = box(artK, 222, 0, 1); art.y = Math.min(180, tv.y - tv.h - art.h / 2 - 18);
   // RAF: sağ duvar köşesi, çerçeve kenarında hafif kırpılır; lambader önünde durur
-  const sh = shelf ? box(shelf, 0, 455) : null; if (sh) sh.x = 1024 - sh.w * 0.36;
+  const sh = shelf ? box(shelf, 0, 455) : null;
+  // raf varsa lambader kanepe koluna yaslanır, raf lambaderin hemen sağından başlar (önünü kapatmaz)
+  if (sh) { lamp.x = so.x + so.w / 2 + lamp.w / 2 - 30; sh.x = lamp.x + lamp.w / 2 - 12 + sh.w / 2; }
   // İNCİR: sol köşe, konsolun önünde (derinlik)
   const fg = fig ? box('fig', 52, 478) : null;
   // LAV LAMBASI: konsolun üst yüzeyinde TV'nin sağında
@@ -84,13 +88,19 @@ function Salon({ sofa = 'sofa_velvet', w = 1024, rugK = 'rug', lampK = 'lamp', a
       <clipPath id={`front${id}`}><rect x={so.x - so.w / 2} y={at(so, pr.front)} width={so.w} height={so.h} /></clipPath>
       <filter id={`grain${id}`}><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="4" /><feColorMatrix type="saturate" values="0" /></filter>
       <radialGradient id="glow"><stop offset="0" stop-color="#FFB347" stop-opacity="0.45" /><stop offset="0.5" stop-color="#FF6B8B" stop-opacity="0.14" /><stop offset="1" stop-color="#FF6B8B" stop-opacity="0" /></radialGradient>
-      <radialGradient id="lava"><stop offset="0" stop-color="#FF7AB0" stop-opacity="0.45" /><stop offset="1" stop-color="#FF7AB0" stop-opacity="0" /></radialGradient>
+      {wall && <><mask id={`wc${id}`} maskUnits="userSpaceOnUse"><image href={S + 'wallmask.png'} width="1024" height="572" /></mask>
+        <filter id={`w${id}`}><feColorMatrix type="matrix" values={WALLS[wall]} /></filter></>}
+      {floor && <><clipPath id={`fc${id}`}><rect y="398" width="1024" height="174" /></clipPath>
+        <filter id={`f${id}`}><feColorMatrix type="matrix" values={FLOORS[floor]} /></filter></>}
+      <radialGradient id="lava"><stop offset="0" stop-color="#FF8FC0" stop-opacity="0.75" /><stop offset="0.45" stop-color="#FF6B8B" stop-opacity="0.22" /><stop offset="1" stop-color="#FF7AB0" stop-opacity="0" /></radialGradient>
       <radialGradient id="lglow"><stop offset="0" stop-color="#FFC56E" stop-opacity="0.5" /><stop offset="1" stop-color="#FFB347" stop-opacity="0" /></radialGradient>
       <radialGradient id="vig" cx="0.48" cy="0.45" r="0.75"><stop offset="0.55" stop-color="#1a0b1e" stop-opacity="0" /><stop offset="1" stop-color="#1a0b1e" stop-opacity="0.55" /></radialGradient>
       <linearGradient id="key" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="#FFB27A" stop-opacity="0.22" /><stop offset="0.6" stop-color="#FFB27A" stop-opacity="0" /></linearGradient>
     </defs>
     {/* 1 ARKA PLAN */}
     <image href={S + 'salon-v3b.webp'} x="0" y="0" width="1024" height="572" />
+    {wall && <image href={S + 'salon-v3b.webp'} x="0" y="0" width="1024" height="572" filter={`url(#w${id})`} mask={`url(#wc${id})`} />}
+    {floor && <image href={S + 'salon-v3b.webp'} x="0" y="0" width="1024" height="572" filter={`url(#f${id})`} clip-path={`url(#fc${id})`} />}
     {lantern && <ellipse cx={lan.x} cy={lanH * 0.75} rx={190} ry={170} fill="url(#glow)" style="mix-blend-mode:screen" />}
     <ellipse cx={lamp.x} cy={shadeY + 30} rx={150} ry={170} fill="url(#lglow)" style="mix-blend-mode:screen" />
     {/* 2 DUVAR DEKORU */}
@@ -103,13 +113,13 @@ function Salon({ sofa = 'sofa_velvet', w = 1024, rugK = 'rug', lampK = 'lamp', a
     {/* 3 ORTA PLAN */}
     <ellipse cx={con.x + 6} cy={con.y - 3} rx={con.w * 0.5} ry={8} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(con, [0.11, 0.89], 9)}{img(con)}
     <ellipse cx={tv.x + 5} cy={tv.y - 1} rx={tv.w * 0.42} ry={3.5} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(tv)}
-    {lv && <><ellipse cx={lv.x} cy={lv.y - lv.h * 0.55} rx={46} ry={56} fill="url(#lava)" style="mix-blend-mode:screen" /><ellipse cx={lv.x + 3} cy={lv.y - 1} rx={lv.w * 0.5} ry={2.5} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(lv)}</>}
+    {lv && <><ellipse cx={lv.x} cy={lv.y - lv.h * 0.5} rx={70} ry={78} fill="url(#lava)" style="mix-blend-mode:screen" /><ellipse cx={lv.x - 6} cy={lv.y + 2} rx={44} ry={7} fill="#FF8FC0" opacity={0.3} filter="url(#tiny)" style="mix-blend-mode:screen" /><ellipse cx={lv.x + 3} cy={lv.y - 1} rx={lv.w * 0.5} ry={2.5} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(lv)}</>}
     <ellipse cx={sideT.x + 6} cy={sideT.y - 3} rx={sideT.w * 0.5} ry={7} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(sideT, [0.1, 0.9], 7)}{img(sideT)}
     {/* vaz: üst yüzeyde ağırlık, gölge sağ alta (ışık sol üstten) */}
     <ellipse cx={vase.x + 5} cy={vase.y - 1.5} rx={vase.w * 0.36} ry={3.2} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(vase)}
     <ellipse cx={lamp.x + 4} cy={lamp.y - 3} rx={lamp.w * 0.42} ry={6} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(lamp)}
     {/* halı kanepenin altına girer */}
-    <ellipse cx={rug.x} cy={rug.y - 2} rx={rug.w * 0.47} ry={10} fill="#1a0b1e" opacity={0.2} filter="url(#soft)" />{img(rug)}
+    <ellipse cx={rug.x} cy={rug.y - 2} rx={rug.w * 0.47} ry={10} fill="#1a0b1e" opacity={0.2} filter="url(#soft)" />{rugK === 'rug_shag' ? <g transform={`translate(0 ${rug.y}) scale(1 0.8) translate(0 ${-rug.y})`}>{img(rug)}</g> : img(rug)}
     <ellipse cx={so.x + 8} cy={so.y - 4} rx={so.w * 0.49} ry={13} fill="#1a0b1e" opacity={0.5} filter="url(#soft)" />{feet(so, pr.feet, 12, 0.7)}{img(so)}
     {pil && pp && <g transform={`rotate(${pp.rot} ${pil.x} ${pil.y})`}>
       {dark(pil, pp.rot > 0 ? 9 : -2, 6, 0.55)}
@@ -137,8 +147,8 @@ function Salon({ sofa = 'sofa_velvet', w = 1024, rugK = 'rug', lampK = 'lamp', a
 const V: { t: string; n: string; c: Cfg }[] = [
   { t: 'Retro aile', n: 'Kadife kanepe, tüylü turuncu halı, kitaplık sağ köşede, lav lambası TV\'nin yanında, güneş ayna, kedi yatağı lambader ışığında, kaktüs denizlikte.',
     c: { sofa: 'sofa_velvet', rugK: 'rug_shag', artK: 'art_sunburst', shelf: 'shelf_books', lava: true, cat: true, cactus: true, tag: 'r' } },
-  { t: 'İskandinav aile', n: 'Keten kanepe, çizgili yün halı, merdiven raf, kâğıt lambader, botanik baskı, incir sol köşede konsolun önünde, kaktüs denizlikte. Tavan feneri yok.',
-    c: { sofa: 'sofa_linen', rugK: 'rug_wool', lampK: 'lamp_paper', shelf: 'shelf_ladder', fig: true, cactus: true, lantern: false, tag: 's' } },
+  { t: 'İskandinav aile', n: 'Keten kanepe, çizgili yün halı, merdiven raf, kâğıt lambader, botanik baskı, incir sol köşede konsolun önünde, kaktüs denizlikte. Tavan feneri yok. Duvar krem, zemin açık meşe (kodla, yeni görsel yok).',
+    c: { wall: 'cream', floor: 'oak', sofa: 'sofa_linen', rugK: 'rug_wool', lampK: 'lamp_paper', shelf: 'shelf_ladder', fig: true, cactus: true, lantern: false, tag: 's' } },
   { t: 'Geleneksel aile', n: 'Sedir, kilim, ceviz vitrin sağ köşede, hat levhası, fener, pirinç lambader.',
     c: { sofa: 'sofa_sedir', artK: 'art_calligraphy', shelf: 'shelf_walnut', tag: 'o' } },
 ];
