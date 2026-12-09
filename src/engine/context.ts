@@ -7,6 +7,7 @@ import { allJobs } from '../content/registry';
 import { CAREER_TOP_MIN_LEVELS, RANK_RULES, titleFor } from './careers';
 import { kinNamesTr } from '../content/base/kin-names';
 import { localizeEn } from '../i18n/dialect';
+import { HEIRLOOMS } from './heirlooms';
 
 export const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
 
@@ -428,6 +429,9 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
         generations: 1,
         story: [storyLine],
       });
+      // playtest round 2 (#13): a new heirloom arrived silently and its power was shown nowhere
+      const def = HEIRLOOMS[defId];
+      if (def && p.log.length > 0) h.log((s.lang ?? 'en') === 'tr' ? `Yeni yadigâr: ${name}. Gücü: ${def.effectTr}.` : `New heirloom: ${name}. Its power: ${def.effect.charAt(0).toLowerCase()}${def.effect.slice(1)}.`, 'good');
     },
     achieve(id) {
       if (!p.achievements.includes(id)) p.achievements.push(id);

@@ -76,6 +76,11 @@ export function packRibbons(ids?: string[]): RibbonDef[] {
   return (ids ? enabled(ids) : PACKS).flatMap((p) => p.ribbons ?? []);
 }
 
+/** The paid pack a ribbon comes from (undefined for the free game's ribbons). */
+export function ribbonPack(id: string): ContentPack | undefined {
+  return PACKS.find((p) => p.entitlement !== null && (p.ribbons ?? []).some((r) => r.id === id));
+}
+
 export function packNetWorth(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.netWorth ? p.netWorth(s) : 0), 0);
 }

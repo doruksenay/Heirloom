@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { activitiesFor } from '../../content/registry';
-import { activityLimit, activityUsesLeft, allowedInJail, doActivity, grantBonusActions, hasPlus, playerAge } from '../../engine/game';
+import { activityLimit, activityUsesLeft, allowedInJail, deadEndKey, doActivity, grantBonusActions, hasPlus, playerAge } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
 import { AD_REWARDS } from '../../platform/ads';
 import { makeCtx } from '../../engine/context';
@@ -64,16 +64,19 @@ export function Activities({ app }: { app: AppApi }) {
           rows: acts
             .filter((a) => a.group === g)
             .map((a) => {
-              const usedUp = (s.player.actionsThisYear[a.id] ?? 0) >= (a.perYear ?? 1);
-              const ok = (!a.available || a.available(probe)) && (s.player.jailYears === 0 || allowedInJail(a));
-              return { a, usedUp, ok };
+              const usedUp = (s.player.actionsThisYear[a.id] ?? 0) >= (a.perYear ?? 1) || !!s.player.actionsThisYear[deadEndKey(a.id)];
+              const jailed = s.player.jailYears > 0 && !allowedInJail(a);
+              const ok = (!a.available || a.available(probe)) && !jailed;
+              // playtest round 2 (#9): say why something is greyed out
+              const why = ok ? undefined : jailed ? T('Not in prison') : a.lockReason ? a.lockReason(probe) : moneyGap(a, probe) ? T('Not enough money') : T('Not right now');
+              return { a, usedUp, ok, why };
             }),
         })).filter((x) => x.rows.length > 0)}
-        render={({ a, usedUp, ok }) => (
+        render={({ a, usedUp, ok, why }) => (
           <button type="button" class="item" key={a.id} disabled={!ok || usedUp || left === 0 || !!s.pending} onClick={() => run(a.id)}>
             <div class="grow">
               <div class="item-title">{txt(a.label)}</div>
-              <div class="item-sub">{usedUp ? T('Done for this year') : txt(a.description)}</div>
+              <div class="item-sub">{usedUp ? T('Done for this year') : why ? `${txt(a.description)} · ${why}` : txt(a.description)}</div>
             </div>
             {a.group === 'After dark' && <span class="chip bad">18+</span>}
           </button>
@@ -101,7 +104,20 @@ export function Activities({ app }: { app: AppApi }) {
   );
 }
 
-type Row = { a: ReturnType<typeof activitiesFor>[number]; usedUp: boolean; ok: boolean };
+/** Whether money is all that keeps an activity locked: `available` is pure, so ask it again with deep pockets. */
+function moneyGap(a: Row['a'], probe: Parameters<NonNullable<Row['a']['available']>>[0]): boolean {
+  if (!a.available) return false;
+  const p = probe.p;
+  const was = p.money;
+  try {
+    p.money = Number.MAX_SAFE_INTEGER / 4;
+    return a.available(probe);
+  } finally {
+    p.money = was;
+  }
+}
+
+type Row = { a: ReturnType<typeof activitiesFor>[number]; usedUp: boolean; ok: boolean; why?: string };
 
 /**
  * One activity group at a time, picked from a row of chips, so a long list never becomes a wall.
@@ -110,7 +126,12 @@ type Row = { a: ReturnType<typeof activitiesFor>[number]; usedUp: boolean; ok: b
 function GroupedList({ groups, render }: { groups: { group: ActivityGroup; rows: Row[] }[]; render: (r: Row) => preact.JSX.Element }) {
   const usable = (rows: Row[]) => rows.filter((r) => r.ok).length;
   const fallback = groups.find((g) => usable(g.rows) > 0)?.group ?? groups[0]?.group ?? null;
-  const [picked, setPicked] = useState<ActivityGroup | null>(lastGroup);
+  // playtest round 2 (#26): the last tab is remembered only while it has something to do; in prison it opened on an
+  // empty tab with the prison activities one tap away
+  const [picked, setPicked] = useState<ActivityGroup | null>(() => {
+    const last = groups.find((g) => g.group === lastGroup);
+    return last && usable(last.rows) > 0 ? lastGroup : fallback;
+  });
   const [showLocked, setShowLocked] = useState(false);
   const current = groups.find((g) => g.group === picked) ?? groups.find((g) => g.group === fallback);
   if (!current) return null;

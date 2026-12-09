@@ -42,6 +42,36 @@ interface MuhtarState {
 const peek = (p: Player) => p.ext?.muhtar as MuhtarState | undefined;
 const state = (p: Player): MuhtarState => ((p.ext ??= {}).muhtar ??= {}) as MuhtarState;
 export const muhtarRunning = (p: Player) => peek(p)?.election !== undefined;
+
+/** A muhtar's term (playtest round 2, #8: winning gave nothing but a ribbon). */
+export const MUHTAR_TERM = 5;
+/** The muhtar's monthly allowance, a year of it in US dollars before the wage factor. */
+export const MUHTAR_PAY_USD = 3600;
+/** True while the player serves a term. */
+export const muhtarInOffice = (c: Ctx) => {
+  const won = peek(c.p)?.won;
+  return won !== undefined && c.s.year - won < MUHTAR_TERM && inTR(c);
+};
+
+/** Yearly: the allowance while in office, and the end of the term. No RNG. */
+export function muhtarOnYear(c: Ctx): void {
+  const st = peek(c.p);
+  if (st?.won === undefined) return;
+  if (muhtarInOffice(c)) {
+    c.h.money(wage(c, MUHTAR_PAY_USD));
+    return;
+  }
+  if (c.s.year - st.won === MUHTAR_TERM) {
+    c.s.dynasty.legacyScore += 20;
+    c.h.log(
+      c.t(
+        'Your five years as muhtar are over. You handed over the seal, a drawer of paperwork and the names of every cat in the street.',
+        'Beş yıllık muhtarlığın bitti. Mührü, bir çekmece evrakı ve sokaktaki bütün kedilerin adlarını devrettin.',
+      ),
+      'big',
+    );
+  }
+}
 const isMuhtar = (p: Player) => p.achievements.includes('tr_muhtar');
 const add = (c: Ctx, n: number) => {
   const st = state(c.p);
@@ -233,7 +263,8 @@ function count(c: Ctx, wait: boolean): string {
     c.h.achieve('tr_muhtar');
     c.h.flag('tr_muhtar');
     c.h.stat('happiness', 10);
-    return wait
+    const term = c.t(` The term is ${MUHTAR_TERM} years, with an allowance of ${c.h.fmt(wage(c, MUHTAR_PAY_USD))} a year.`, ` Görev süren ${MUHTAR_TERM} yıl, yıllık ödeneğin ${c.h.fmt(wage(c, MUHTAR_PAY_USD))}.`);
+    return (wait
       ? c.t(
           `You won by ${margin} votes. The count ended after midnight, and the whole schoolyard clapped. Your first act as muhtar: a new bench under the old plane tree.`,
           `${margin} oy farkla kazandın! Sayım gece yarısını geçti, bütün okul bahçesi alkışladı. Muhtar olarak ilk icraatın çınarın altına yeni bir bank koydurmak oldu.`,
@@ -241,7 +272,7 @@ function count(c: Ctx, wait: boolean): string {
       : c.t(
           `You won by ${margin} votes. The neighbors rang your doorbell with the news before the TV had it. You were handed the seal the next morning.`,
           `${margin} oy farkla kazandın! Komşular haberi televizyondan önce kapını çalarak verdi. Mührü ertesi sabah teslim aldın.`,
-        );
+        )) + term;
   }
   st.lost = (st.lost ?? 0) + 1;
   c.h.stat('happiness', -4);

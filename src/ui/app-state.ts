@@ -110,7 +110,14 @@ export function useApp(): AppApi {
   const act = useCallback(
     (fn: (s: GameState) => void) => {
       if (!game) return;
+      const who = game.player.id;
+      const dead = !!game.dead;
       fn(game);
+      // playtest round 2 (#26): a toast from the old life stayed on the heir's first screen and on the summary
+      if (game.player.id !== who || !!game.dead !== dead) {
+        window.clearTimeout(toastTimer.current);
+        setToast(null);
+      }
       if (game.daily) trackDaily(game);
       persist(game);
       setVersion((v) => v + 1);

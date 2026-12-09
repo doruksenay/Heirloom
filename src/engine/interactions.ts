@@ -907,6 +907,35 @@ export interface InteractionOption {
   id: string;
   label: string;
   disabled: boolean;
+  /** Why it is greyed out, when that is not the yearly limit (playtest round 2, #9). */
+  reason?: string;
+}
+
+/** Why one interaction is not on offer with this person, in the player's language. No RNG. */
+function whyNot(c: Ctx, d: InteractionDef, p: Person, r: Relation): string {
+  const t = (en: string, tr: string) => c.t(en, tr);
+  const far = t('Lives abroad', 'Yurt dışında yaşıyor');
+  const money = t('Not enough money', 'Para yetmiyor');
+  const young = t('Too young for this', 'Bunun için çok küçük');
+  const usesNear = ['hug', 'game', 'cook', 'help', 'holiday', 'introduce'].includes(d.id);
+  switch (d.id) {
+    case 'gift':
+      return money;
+    case 'story':
+      return t('Too old for bedtime stories', 'Masal dinlemek için büyük');
+    case 'holiday':
+      if (c.p.money < wage(c, 600)) return money;
+      break;
+    case 'introduce': {
+      const love = loveOf(c, p);
+      if (!love) return t('You are not seeing anyone', 'Kimseyle birlikte değilsin');
+      if (c.h.has(`met:${love.id}:${p.id}`)) return t('They have already met', 'Zaten tanıştılar');
+      break;
+    }
+  }
+  if (usesNear && !near(c, p)) return far;
+  void r;
+  return young;
 }
 
 export function usesWith(s: GameState, personId: string): number {
@@ -923,6 +952,7 @@ export function interactionsFor(s: GameState, personId: string): InteractionOpti
     id: d.id,
     label: s.lang === 'tr' ? d.labelTr : d.label,
     disabled: limitHit || (d.available ? !d.available(c, person, rel) : false),
+    reason: !limitHit && d.available && !d.available(c, person, rel) ? whyNot(c, d, person, rel) : undefined,
   }));
 }
 
