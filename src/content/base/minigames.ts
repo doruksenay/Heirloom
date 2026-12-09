@@ -174,15 +174,21 @@ function endHaggle(c: Ctx, m: HaggleState, price: number | undefined, how: Pair 
   const good = price <= m.worth;
   c.h.stat('happiness', good ? 4 : 1);
   // playtest round 2 (#17): what you buy is yours now, with its real worth, in "Value and sell your things"
-  const keep = () => {
+  // playtest round 3 (Y5): "you paid" is what you paid (its worth rides on mult), and with every shelf full the dealer
+  // down the row takes it off your hands at its worth instead of the money silently vanishing
+  const keep = (): string => {
     const list = assets(c.p);
-    if (list.length >= MAX_ASSETS) return;
+    if (list.length >= MAX_ASSETS) {
+      c.h.money(m.worth);
+      return ' ' + c.t(`You already own ${MAX_ASSETS} things and have nowhere to put it, so a dealer down the row bought it from you for ${c.h.fmt(m.worth)}.`, `Zaten ${MAX_ASSETS} eşyan var ve koyacak yer yok; sıranın ilerisindeki bir antikacı onu senden ${c.h.fmt(m.worth)} karşılığında aldı.`);
+    }
     c.p.ext ??= {};
-    c.p.ext.assets = [...list, { kind: 'find', price: m.worth, year: c.s.year, seed: m.item * 97 + m.floor, name: ITEMS[m.item].name, acc: ITEMS[m.item].trAcc } satisfies Asset];
+    c.p.ext.assets = [...list, { kind: 'find', price, mult: m.worth / price, year: c.s.year, seed: m.item * 97 + m.floor, name: ITEMS[m.item].name, acc: ITEMS[m.item].trAcc } satisfies Asset];
+    return '';
   };
   if (!good) {
-    keep();
-    return c.t(`You bought ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Later you saw one like it for less, and decided not to think about it.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Sonra daha ucuzunu gördün ve düşünmemeye karar verdin.`);
+    const extra = keep();
+    return c.t(`You bought ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Later you saw one like it for less, and decided not to think about it.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Sonra daha ucuzunu gördün ve düşünmemeye karar verdin.`) + extra;
   }
   if (price <= m.worth * 0.75) {
     // a real bargain: a dealer down the row offers you what it is worth
@@ -190,8 +196,8 @@ function endHaggle(c: Ctx, m: HaggleState, price: number | undefined, how: Pair 
     c.h.stat('happiness', 3);
     return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. Ten stalls down, a dealer offered you ${c.h.fmt(m.worth)} for it on the spot. You took it, and walked home very slowly, grinning.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. On tezgâh ötede bir antikacı hemen ${c.h.fmt(m.worth)} teklif etti. Kabul ettin ve eve sırıtarak, ağır ağır yürüdün.`);
   }
-  keep();
-  return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. She shook your hand like you had both won.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Satıcı ikiniz de kazanmışsınız gibi elini sıktı.`);
+  const extra = keep();
+  return c.t(`You got ${item} for ${c.h.fmt(price)}, ${pct}% of her first price. She shook your hand like you had both won.`, `${cap(c, itemAcc)} ${c.h.fmt(price)} karşılığında, ilk fiyatın %${pct} kadarına aldın. Satıcı ikiniz de kazanmışsınız gibi elini sıktı.`) + extra;
 }
 const cap = (c: Ctx, s: string) => s.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + s.slice(1);
 

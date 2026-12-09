@@ -23,6 +23,8 @@ export interface HeirView {
   home?: boolean;
   /** What the home is worth, when the engine can say. */
   homeValue?: number;
+  /** A business and things that come with the family (round 3). */
+  estate?: number;
   heirlooms: number;
   kids: number;
   named?: boolean;
@@ -38,6 +40,7 @@ export const fromCard = (c: HeirInfo): HeirView => ({
   money: c.money,
   home: c.home,
   homeValue: c.homeValue,
+  estate: c.estate,
   heirlooms: c.heirlooms.length,
   kids: c.kids,
   named: c.named,
@@ -106,6 +109,11 @@ export function HeirCardView({ v, s, lang, onPick, selected, cta, label }: { v: 
           {v.money !== undefined && (v.money > 0 || !v.home) && (
             <span class="fact num" title={T('Cash')}>
               {v.home ? T('+{amount} cash', { amount: fmtShort(v.money, s.player.countryId, lang) }) : T('{amount} cash', { amount: fmtShort(v.money, s.player.countryId, lang) })}
+            </span>
+          )}
+          {!!v.estate && v.estate > 0 && (
+            <span class="fact num" title={T('Business and things')}>
+              {T('+{amount} in business and things', { amount: fmtShort(v.estate, s.player.countryId, lang) })}
             </span>
           )}
           {v.heirlooms > 0 && (

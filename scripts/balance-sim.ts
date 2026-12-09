@@ -9,6 +9,8 @@
  * - neglect: never a Mind & Body activity, always the last (usually riskiest) choice, three other random activities.
  * - keeper: a job and a small business that is grown and never sold.
  * - flipper: a job and a small business that is started, run a year and sold, again and again (the old money loop).
+ * - career: a job and nothing else on the side (round 3: the yardstick the business strategies are measured against).
+ * - bizonly: a small business grown and kept, never a job (round 3: the "business and benefits" path).
  */
 import { ageUp, choose, doActivity, newGame } from '../src/engine/game';
 import { activitiesFor } from '../src/content/registry';
@@ -19,8 +21,8 @@ import { getCountry } from '../src/engine/world';
 
 const free: Profile = { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true } };
 
-type Strategy = 'idle' | 'random' | 'careful' | 'neglect' | 'keeper' | 'flipper';
-const STRATS: Strategy[] = ['idle', 'random', 'careful', 'neglect', 'keeper', 'flipper'];
+type Strategy = 'idle' | 'random' | 'careful' | 'neglect' | 'keeper' | 'flipper' | 'career' | 'bizonly';
+const STRATS: Strategy[] = ['idle', 'random', 'careful', 'neglect', 'keeper', 'flipper', 'career', 'bizonly'];
 
 interface Out {
   age: number;
@@ -92,17 +94,21 @@ function playLife(seed: number, strat: Strategy): Out {
       randomActs(1);
     } else if (strat === 'neglect') {
       randomActs(3, (g) => g !== 'Mind & Body');
-    } else if (strat === 'keeper' || strat === 'flipper') {
+    } else if (strat === 'career') {
       if (!s.player.jobId && age >= 18) run('job_search');
+      if (s.player.stats.health < 40) run('doctor');
+      randomActs(1, (_g, id) => !id.startsWith('sb_'));
+    } else if (strat === 'keeper' || strat === 'flipper' || strat === 'bizonly') {
+      if (strat !== 'bizonly' && !s.player.jobId && age >= 18) run('job_search');
       if (age >= 18) {
         run('sb_start', (id) => id === 'tutor' || id === 'stall');
-        if (strat === 'keeper') {
+        if (strat === 'keeper' || strat === 'bizonly') {
           run('sb_grow');
           run('sb_push');
         } else run('sb_close', (id) => id === 'sell');
       }
       if (s.player.stats.health < 40) run('doctor');
-      randomActs(1);
+      randomActs(1, (_g, id) => strat !== 'bizonly' || (id !== 'job_search' && !id.startsWith('job')));
     }
     if (s.dead) break;
     ageUp(s);

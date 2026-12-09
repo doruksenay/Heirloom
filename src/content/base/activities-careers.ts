@@ -233,7 +233,12 @@ export const careerActivities: ActivityDef[] = [
     run: (c) => {
       c.h.money(-wage(c, 150));
       const roll = c.rng.next();
-      if (roll < 0.15 && ladderPromote(c)) {
+      // playtest round 3 (Y12): the shortcut moved here from the night course ($150 for 15% a year, no wait): one
+      // promotion from a taxi ride every 4 years, and never a military rank
+      const last = c.p.flags.net_promo as number | undefined;
+      const open = (last === undefined || c.s.year - last >= 4) && !['soldier', 'officer'].includes(c.p.jobId ?? '');
+      if (roll < 0.15 && open && ladderPromote(c)) {
+        c.p.flags.net_promo = c.s.year;
         c.h.stat('happiness', 6);
         return c.t(
           `You shared a taxi with a director. By the end of the ride you had been promoted to ${c.h.jobTitle()}.`,

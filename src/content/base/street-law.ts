@@ -180,8 +180,10 @@ export function convict(c: Ctx, years: number, crime: string, crimeTr: string): 
   }
   // a long record makes a longer sentence: a year more for every three convictions (playtest round 2, #14: sixty
   // convictions, almost all of them two years); petty crimes stay short
-  // petty crimes keep their short sentences
-  if (!Object.values(CRIMES).some((k) => k.en === crime && 'petty' in k && k.petty)) years += Math.floor(c.p.criminalRecord / 3);
+  // petty crimes keep their short sentences, but a habitual offender (nine convictions or more) gets a year more
+  // (playtest round 3: every free crime is petty, so a record of 15 still meant 1-2 years)
+  const petty = Object.values(CRIMES).some((k) => k.en === crime && 'petty' in k && k.petty);
+  years += petty ? (c.p.criminalRecord >= 9 ? 1 : 0) : Math.floor(c.p.criminalRecord / 3);
   years = Math.max(1, Math.min(MAX_SENTENCE, years));
   addJail(c, years);
   c.p.criminalRecord++;

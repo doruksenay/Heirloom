@@ -1,7 +1,7 @@
 import type { GameState, Player } from '../../engine/types';
 import { fmtMoneyShort, makeCtx } from '../../engine/context';
 import { SIDE, saleValue, sideBiz } from './side-business';
-import { assetValue, assets } from './leisure';
+import { MAX_ASSETS, assetValue, assets } from './leisure';
 
 // What a life owns besides money and the home (playtest round 2, P2 #10 and #11): the small business and the things
 // bought with "Buy something nice". They count towards net worth, show on the Life screen, and go to the heir instead
@@ -70,12 +70,25 @@ export function estateOnInherit(prev: Player, next: Player, s: GameState): strin
   if (things.length) {
     next.ext = next.ext ?? {};
     const mine = assets(next);
-    next.ext.assets = [...mine, ...things.map((a) => ({ ...a }))].slice(0, 8);
-    lines.push(
-      tr
-        ? `${things.length === 1 ? 'Bir eşyası' : `${things.length} eşyası`} da sana kaldı; Eşyalarını değerlendir aktivitesinde duruyor.`
-        : `${things.length === 1 ? 'One of their things' : `${things.length} of their things`} came to you too; they are under "Value and sell your things".`,
-    );
+    const all = [...mine, ...things.map((a) => ({ ...a }))];
+    next.ext.assets = all.slice(0, MAX_ASSETS);
+    // playtest round 3 (Y5): what does not fit (8 things at most) is sold for the heir, not dropped without a word
+    const over = all.slice(MAX_ASSETS);
+    const overWorth = over.reduce((sum, a) => sum + assetValue(a, s.year), 0);
+    next.money += overWorth;
+    const kept = things.length - over.length;
+    if (kept > 0)
+      lines.push(
+        tr
+          ? `${kept === 1 ? 'Bir eşyası' : `${kept} eşyası`} da sana kaldı; Eşyalarını değerlendir aktivitesinde duruyor.`
+          : `${kept === 1 ? 'One of their things' : `${kept} of their things`} came to you too; they are under "Value and sell your things".`,
+      );
+    if (over.length)
+      lines.push(
+        tr
+          ? `Sığmayan ${over.length} eşya satıldı; parası (${fmtMoneyShort(overWorth, next.countryId, s.lang)}) sana geçti.`
+          : `${over.length} more did not fit (${MAX_ASSETS} things at most) and were sold; the money (${fmtMoneyShort(overWorth, next.countryId, s.lang)}) came to you.`,
+      );
   }
   return lines.length ? lines.join(' ') : undefined;
 }
