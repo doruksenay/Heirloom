@@ -20,7 +20,10 @@ const F: Record<string, { f: string; ar: number; cm: number; top?: number }> = {
   shelf_books: { f: 'shelf_books', ar: 283 / 497, cm: 92 }, shelf_walnut: { f: 'shelf_walnut', ar: 345 / 527, cm: 112 }, shelf_ladder: { f: 'shelf_ladder', ar: 322 / 590, cm: 80 },
   cactus: { f: 'plant_cactus', ar: 261 / 380, cm: 15 }, fig: { f: 'plant_fig', ar: 409 / 639, cm: 92 }, catbed: { f: 'bed_cat', ar: 776 / 460, cm: 58 },
   art_calligraphy: { f: 'art_calligraphy', ar: 855 / 551, cm: 84 }, art_sunburst: { f: 'art_sunburst', ar: 873 / 874, cm: 62 }, lantern: { f: 'lamp_mosaic', ar: 463 / 952, cm: 34 },
-  tv_flat: { f: 'tv_flat', ar: 687 / 558, cm: 118 }, art_print: { f: 'art_print', ar: 517 / 677, cm: 50 },
+  tv_flat: { f: 'tv_flat', ar: 687 / 558, cm: 118 },
+  dog: { f: 'pet_dog', ar: 232 / 173, cm: 76 }, cat: { f: 'pet_cat', ar: 115 / 183, cm: 30 }, rabbit: { f: 'pet_rabbit', ar: 120 / 142, cm: 30 },
+  turtle: { f: 'pet_turtle', ar: 147 / 113, cm: 32 }, bird: { f: 'pet_bird', ar: 139 / 217, cm: 38 }, fish: { f: 'pet_fish', ar: 138 / 134, cm: 24 },
+  clock: { f: 'h_clock', ar: 605 / 829, cm: 38 }, piano: { f: 'h_piano', ar: 713 / 781, cm: 150 }, trophy: { f: 'h_trophy', ar: 650 / 812, cm: 19 }, art_print: { f: 'art_print', ar: 517 / 677, cm: 50 },
 };
 type B = { x: number; y: number; w: number; h: number; k: string };
 const box = (k: string, x: number, y: number, s = dz(y)): B => { const w = F[k].cm * PX * s; return { k, x, y, w, h: w / F[k].ar }; };
@@ -42,8 +45,10 @@ const WALLS: Record<string, string> = {"cream": "0.437 0.623 0.116 0 0.510  0.29
 const FLOORS: Record<string, string> = {"oak": "0.510 0.413 0.077 0 0.329  0.189 0.672 0.069 0 0.231  0.157 0.310 0.358 0 0.105  0 0 0 1 0"};
 /** null = that slot is empty (nothing drawn); the console, side and coffee tables are fixed room props */
 export type SalonCfg = { wall?: string; floor?: string; sofa?: string | null; tv?: 'tv_tube' | 'tv_flat' | null; w?: number; rugK?: string | null; lampK?: string | null; artK?: string | null;
-  shelf?: string; fig?: boolean; lava?: boolean; cat?: boolean; cactus?: boolean; lantern?: boolean; tulips?: boolean; teaset?: boolean; tag?: string; label?: string };
-export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', w = 1024, rugK = 'rug', lampK = 'lamp', artK = 'art', shelf, fig, lava, cat, cactus, lantern = true, tulips = true, teaset = true, tag = '', label }: SalonCfg) {
+  shelf?: string; fig?: boolean; lava?: boolean; cat?: boolean; cactus?: boolean; lantern?: boolean; tulips?: boolean; teaset?: boolean; clock?: boolean; piano?: boolean; trophy?: boolean;
+  /** living pets by kind (at most 2 of a kind are drawn); the horse lives in the garden */
+  pets?: Partial<Record<'dog' | 'cat' | 'rabbit' | 'turtle' | 'bird' | 'fish', number>>; tag?: string; label?: string };
+export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', w = 1024, rugK = 'rug', lampK = 'lamp', artK = 'art', shelf, fig, lava, cat, cactus, lantern = true, tulips = true, teaset = true, clock, piano, trophy, pets = {}, tag = '', label }: SalonCfg) {
   const id = (sofa ?? 'none') + w + tag;   // filtre/mask id'leri sayfada çakışmasın
   const pr = DECOR[sofa ?? 'sofa_basic'];
   // ORTA PLAN
@@ -58,7 +63,10 @@ export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', 
   // RAF: sağ duvar köşesi, çerçeve kenarında hafif kırpılır; lambader önünde durur
   const sh = shelf ? box(shelf, 0, 455) : null;
   // raf varsa lambader kanepe koluna yaslanır, raf lambaderin hemen sağından başlar (önünü kapatmaz)
-  if (sh) { lamp.x = so.x + so.w / 2 + lamp.w / 2 - 30; sh.x = lamp.x + lamp.w / 2 - 12 + sh.w / 2; }
+  // PİYANO: sağ köşe (aynalanmış, klavye odaya bakar), çerçeve kırpar; raf varsa sol köşeye geçer, lambader önünde kalır
+  const pia = piano ? box('piano', 1024 - 150 * PX * dz(452) / 2 + 70, 452) : null;
+  if (sh && pia) sh.x = sh.w / 2 - 70;
+  else if (sh) { lamp.x = so.x + so.w / 2 + lamp.w / 2 - 30; sh.x = lamp.x + lamp.w / 2 - 12 + sh.w / 2; }
   // İNCİR: sol köşe, konsolun önünde (derinlik)
   const fg = fig ? box('fig', 52, 478) : null;
   // LAV LAMBASI: konsolun üst yüzeyinde TV'nin sağında
@@ -67,6 +75,32 @@ export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', 
   const ca = cactus ? box('cactus', 748, 276, 1) : null;
   // KEDİ YATAĞI: ön plan sağ, lambader ışığının altında
   const cb = cat ? box('catbed', 890, 552) : null;
+  // DUVAR SAATİ: pencereyle tablo arasındaki boş duvar; KUŞ KAFESİ: sağ üst köşede tavandan asılı
+  const clk = clock ? box('clock', 478, 205, 1) : null;
+  const brd = (pets.bird ?? 0) > 0 ? box('bird', 950, 150, 1) : null;
+  // KONSOL ÜSTÜ: TV ortada; uçlara lav lambası, akvaryum, kupa (sığmayan kupa piyanonun ya da yan sehpanın üstüne)
+  const eu = tvK === 'tv_flat' ? 0.43 : 0.36;   // düz TV konsolu neredeyse kaplar: uçlara daha yakın
+  const ends = [con.x + con.w * eu, con.x - con.w * eu].filter((_, i) => !(i === 0 && lava));
+  const onTop: B[] = [];
+  const put = (k: string) => { const x = ends.shift(); if (x != null) onTop.push(box(k, x, at(con, 0.1), dz(458))); return x != null; };
+  if ((pets.fish ?? 0) > 0) put('fish');
+  if (trophy && !put('trophy')) {
+    if (pia) onTop.push(box('trophy', pia.x - pia.w * 0.12, at(pia, 0.04), dz(452)));
+    else if (!tulips) onTop.push(box('trophy', sideT.x, at(sideT, 0.11), dz(460)));
+  }
+  // YERDEKİ HAYVANLAR: köpek sol önde, kedi yan sehpanın önünde (kedi yatağı varsa ilk kedi yatağında), tavşan lambader dibinde, kaplumbağa önde
+  const two = (n?: number) => Math.min(2, n ?? 0);
+  const pf: { b: B; flip?: boolean }[] = [];
+  const dogs = two(pets.dog), cats = two(pets.cat);
+  if (dogs > 0) pf.push({ b: box('dog', 150, 548) });
+  if (dogs > 1) pf.push({ b: box('dog', 335, 566), flip: true });
+  for (let i = 0; i < cats; i++) pf.push(i === 0 && cb ? { b: box('cat', cb.x + 4, cb.y - 14) } : { b: box('cat', i === 0 ? 425 : 300, i === 0 ? 506 : 518), flip: i === 1 });
+  if ((pets.rabbit ?? 0) > 0) pf.push({ b: box('rabbit', 790, 498) });
+  if ((pets.turtle ?? 0) > 0) pf.push({ b: box('turtle', 765, 562) });
+  pf.sort((a, c) => a.b.y - c.b.y);
+  const petImg = ({ b: p, flip }: { b: B; flip?: boolean }) => <g>
+    <ellipse cx={p.x + 4} cy={p.y - 2} rx={p.w * 0.42} ry={Math.max(3, p.w * 0.05)} fill="#12060f" opacity={0.5} filter="url(#tiny)" />
+    {flip ? <g transform={`translate(${2 * p.x} 0) scale(-1 1)`}>{img(p)}</g> : img(p)}</g>;
   // ÖN PLAN
   const rug = box(rugK ?? 'rug', so.x - 25, 563, 1.08);
   const cof = box('coffee', so.x - 28, 548);
@@ -112,12 +146,16 @@ export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', 
     {ca && <><ellipse cx={ca.x + 4} cy={ca.y - 1} rx={ca.w * 0.42} ry={2.2} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(ca)}</>}
     {sh && <><rect x={sh.x - sh.w * 0.45 + 8} y={sh.y - sh.h + 8} width={sh.w * 0.9} height={sh.h * 0.95} rx={14} fill="#1a0b1e" opacity={0.3} filter="url(#wall)" />
       <ellipse cx={sh.x + 6} cy={sh.y - 3} rx={sh.w * 0.5} ry={7} fill="#1a0b1e" opacity={0.5} filter="url(#soft)" />{feet(sh, [0.08, 0.92], 8)}{img(sh)}</>}
+    {pia && <><rect x={pia.x - pia.w * 0.45 + 8} y={pia.y - pia.h + 8} width={pia.w * 0.9} height={pia.h * 0.9} rx={14} fill="#1a0b1e" opacity={0.3} filter="url(#wall)" />
+      <ellipse cx={pia.x + 6} cy={pia.y - 3} rx={pia.w * 0.5} ry={8} fill="#1a0b1e" opacity={0.5} filter="url(#soft)" /><g transform={`translate(${2 * pia.x} 0) scale(-1 1)`}>{img(pia)}</g></>}
+    {clk && <>{dark(clk, 5, 7, 0.5)}{img(clk)}</>}
     {sofa && <rect x={so.x - so.w * 0.44 + 10} y={so.y - so.h * 0.92 + 8} width={so.w * 0.9} height={so.h * 0.7} rx={30} fill="#1a0b1e" opacity={0.28} filter="url(#wall)" />}
     {tvK && <rect x={con.x - con.w * 0.45 + 8} y={tv.y - tv.h + 6} width={con.w * 0.9} height={tv.h + con.h * 0.6} rx={20} fill="#1a0b1e" opacity={0.22} filter="url(#wall)" />}
     {/* 3 ORTA PLAN */}
     <ellipse cx={con.x + 6} cy={con.y - 3} rx={con.w * 0.5} ry={8} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(con, [0.11, 0.89], 9)}{tvK === 'tv_flat' ? img(tvf) : img(con)}
     {tvK === 'tv_tube' && <><ellipse cx={tv.x + 5} cy={tv.y - 1} rx={tv.w * 0.42} ry={3.5} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(tv)}</>}
     {lv && <><ellipse cx={lv.x} cy={lv.y - lv.h * 0.5} rx={70} ry={78} fill="url(#lava)" style="mix-blend-mode:screen" /><ellipse cx={lv.x - 6} cy={lv.y + 2} rx={44} ry={7} fill="#FF8FC0" opacity={0.3} filter="url(#tiny)" style="mix-blend-mode:screen" /><ellipse cx={lv.x + 3} cy={lv.y - 1} rx={lv.w * 0.5} ry={2.5} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(lv)}</>}
+    {onTop.map(t => <><ellipse cx={t.x + 3} cy={t.y - 1} rx={t.w * 0.45} ry={2.5} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(t)}</>)}
     <ellipse cx={sideT.x + 6} cy={sideT.y - 3} rx={sideT.w * 0.5} ry={7} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(sideT, [0.1, 0.9], 7)}{img(sideT)}
     {/* vaz: üst yüzeyde ağırlık, gölge sağ alta (ışık sol üstten) */}
     {tulips && <><ellipse cx={vase.x + 5} cy={vase.y - 1.5} rx={vase.w * 0.36} ry={3.2} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(vase)}</>}
@@ -136,9 +174,12 @@ export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', 
     {/* 4 ÖN PLAN */}
     {fg && <><ellipse cx={fg.x + 6} cy={fg.y - 3} rx={fg.w * 0.3} ry={6} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(fg)}</>}
     {cb && <><ellipse cx={cb.x + 6} cy={cb.y - 6} rx={cb.w * 0.47} ry={9} fill="#12060f" opacity={0.5} filter="url(#soft)" />{img(cb)}</>}
+    {pf.filter(p => p.b.y < cof.y).map(petImg)}
     <ellipse cx={cof.x + 8} cy={cof.y - 4} rx={cof.w * 0.5} ry={12} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(cof, [0.07, 0.93], 9)}{img(cof)}
     {teaset && <><ellipse cx={tea.x + 6} cy={tea.y - 4} rx={tea.w * 0.47} ry={5} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(tea)}</>}
+    {pf.filter(p => p.b.y >= cof.y).map(petImg)}
     {/* 5 TAVAN */}
+    {brd && <><path d={`M${brd.x} 0V${brd.y - brd.h + 4}`} stroke="#8a6a3a" stroke-width="2.5" />{img(brd)}</>}
     {lantern && <><path d={`M${lan.x} 0v10`} stroke="#8a6a3a" stroke-width="3" />
     <image href={href('lantern')} x={lan.x - lan.w / 2} y={8} width={lan.w} height={lanH} /></>}
     {/* 6 ORTAK IŞIK: aynı ışık, vinyet ve gren bütün katmanların üstünde, sahneyi tek resim gibi bağlar */}
@@ -152,7 +193,7 @@ export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', 
 const RUG: Record<string, string> = { rug_kilim: 'rug', rug_wool: 'rug_wool', rug_shag: 'rug_shag' };
 const ART: Record<string, string> = { art_botanical: 'art', art_print: 'art_print', art_calligraphy: 'art_calligraphy', art_sunburst: 'art_sunburst' };
 /** the player's furniture (one id per slot) -> what the living room shows; an empty slot shows nothing */
-export function salonFrom(owned: Record<string, string | undefined>, heirlooms: string[]): SalonCfg {
+export function salonFrom(owned: Record<string, string | undefined>, heirlooms: string[], petKinds: string[] = []): SalonCfg {
   const lamp = owned.lamp, plant = owned.plant, sofa = owned.sofa ?? null;
   const scandi = sofa === 'sofa_linen';   // approved İskandinav variant: cream wall + light oak floor (code tint)
   return {
@@ -162,6 +203,8 @@ export function salonFrom(owned: Record<string, string | undefined>, heirlooms: 
     lava: lamp === 'lamp_lava', lantern: lamp === 'lamp_mosaic',
     shelf: owned.shelf, tulips: plant === 'plant_tulips', cactus: plant === 'plant_cactus', fig: plant === 'plant_fig',
     cat: owned.petbed === 'bed_cat', teaset: heirlooms.includes('teaset'),
+    clock: heirlooms.includes('clock'), piano: heirlooms.includes('piano'), trophy: heirlooms.includes('trophy'),
+    pets: Object.fromEntries((['dog', 'cat', 'rabbit', 'turtle', 'bird', 'fish'] as const).map((k) => [k, petKinds.filter((x) => x === k).length])),
     wall: scandi ? 'cream' : undefined, floor: scandi ? 'oak' : undefined,
   };
 }

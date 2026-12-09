@@ -69,6 +69,17 @@
     "slot": "garden",
     "not": "garden_mangal"
    }
+  },
+  {
+   "id": "horse",
+   "asset": "pet_horse-sahne",
+   "x": -45,
+   "z": -60,
+   "slot": "pet_horse",
+   "alts": {
+    "horse": "pet_horse-sahne"
+   },
+   "clipY": 150
   }
  ]
 }
