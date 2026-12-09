@@ -238,6 +238,17 @@ export const sideIncome = (p: Player): number => {
   return typeof side?.last === 'number' ? side.last : 0;
 };
 
+/**
+ * The owner's share of last year's profit of a Boss company (content/boss keeps it on p.ext.boss.company); 0 without
+ * one. Playtest round 4: a founder with a profitable company and no job drew unemployment benefits on top. The profit
+ * stays in the company (only dividends reach the account), so it counts for the means test, not for spending.
+ */
+export const companyIncome = (p: Player): number => {
+  const comp = (p.ext as Record<string, { company?: { lastProfit?: unknown; ownership?: unknown } | null } | undefined> | undefined)?.boss?.company;
+  if (!comp || typeof comp.lastProfit !== 'number' || typeof comp.ownership !== 'number') return 0;
+  return Math.max(0, comp.lastProfit) * comp.ownership;
+};
+
 export function yearBudget(p: Player, age: number, salary: number, partner: boolean, kidsAtHome: number): Budget {
   const country = getCountry(p.countryId);
   const col = country.costOfLiving;
@@ -260,8 +271,8 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   let support = 0;
   if (!salary) {
     if (p.retired || age >= PENSION_AGE) support = pensionFor(p, basic, age);
-    else if (age >= 23 && !atParents) support = Math.max(0, col * 0.7 - other); // odd jobs and benefits
-  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost + care - pay - other);
+    else if (age >= 23 && !atParents) support = Math.max(0, col * 0.7 - other - companyIncome(p)); // odd jobs and benefits
+  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost + care - pay - other - companyIncome(p));
   // career debt check (2026-12-09): the top-up of a low wage now covers the care costs from 70 too. Before, a modest
   // earner who kept working past 70 got poorer every year than one who retired (whom the safety net covers).
   // the mortgage instalment comes first: the household spends from what is left after it

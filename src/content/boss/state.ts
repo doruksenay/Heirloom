@@ -33,9 +33,16 @@ export type NamePair = readonly [string, string];
 /** A proper name that reads the same in both languages. */
 const same = (...xs: string[]): NamePair[] => xs.map((x) => [x, x] as const);
 
+/**
+ * Playtest round 4 (P1): a smart founder ended 20-150 times richer than a career, with almost no risk. Doruk's target:
+ * a career 1x, a small business 1.5x, a standard company 2x, a well-run Boss company about 3x, and a rare great
+ * success 10x or more; and real risk (losses, cash crunches, debt, bankruptcy). Markets are a fifth of their old size,
+ * growth a little slower, valuations about 60%, running costs higher and signed a year ahead (index.ts onYear), one
+ * investment round every RAISE_GAP years, dividends from profit only. scripts/boss-sim.ts measures it.
+ */
 export const INDUSTRIES: Record<Industry, IndustryDef> = {
   cafe: {
-    name: 'Café', pitch: 'A cozy neighborhood café', nameTr: 'Kafe', pitchTr: 'Sıcacık bir mahalle kafesi', kindTr: 'mahalle kafesi', startCost: 9000, growth: 0.08, grossMargin: 0.5, volatility: 0.12, multiple: 1.2, staffCost: 18000, revPerHead: 70000, market: 4_000_000, overhead: 0.1,
+    name: 'Café', pitch: 'A cozy neighborhood café', nameTr: 'Kafe', pitchTr: 'Sıcacık bir mahalle kafesi', kindTr: 'mahalle kafesi', startCost: 9000, growth: 0.05, grossMargin: 0.5, volatility: 0.18, multiple: 0.7, staffCost: 18000, revPerHead: 70000, market: 200_000, overhead: 0.1,
     names: {
       tr: [['Bean There', 'Köşe Kahve'], ['The Daily Grind', 'Demlik Kafe'], ['Kettle House', 'Bi Kahve Daha'], ['Second Cup Corner', 'Mahalle Kahvecisi']],
       other: [['Bean There', 'Bean There'], ['Corner Cup', 'Köşe Fincan'], ['Kettle House', 'Kettle House'], ['Morning Ritual', 'Sabah Ritüeli']],
@@ -44,7 +51,7 @@ export const INDUSTRIES: Record<Industry, IndustryDef> = {
     },
   },
   tea: {
-    name: 'Tea brand', pitch: 'Packaged tea for the whole country', nameTr: 'Çay markası', pitchTr: 'Bütün ülkeye paket çay', kindTr: 'çay markası', startCost: 6000, growth: 0.12, grossMargin: 0.58, volatility: 0.18, multiple: 2, staffCost: 22000, revPerHead: 120000, market: 80_000_000, overhead: 0.22,
+    name: 'Tea brand', pitch: 'Packaged tea for the whole country', nameTr: 'Çay markası', pitchTr: 'Bütün ülkeye paket çay', kindTr: 'çay markası', startCost: 6000, growth: 0.08, grossMargin: 0.58, volatility: 0.25, multiple: 1.2, staffCost: 22000, revPerHead: 120000, market: 1_200_000, overhead: 0.22,
     names: {
       tr: [['Rize Gold', 'Rize Altını'], ['Rabbit Blood Tea', 'Tavşan Kanı Çay'], ['Leaf Republic', 'Yaprak Cumhuriyeti'], ['Tulip Glass Tea', 'İnce Belli Çay']],
       other: [['Steep & Co.', 'Steep & Co.'], ['Leaf Republic', 'Yaprak Cumhuriyeti'], ['Silver Kettle', 'Gümüş Çaydanlık'], ['Cloud Leaf', 'Bulut Yaprak']],
@@ -53,14 +60,14 @@ export const INDUSTRIES: Record<Industry, IndustryDef> = {
     },
   },
   fashion: {
-    name: 'Fashion label', pitch: 'Your own clothing line', nameTr: 'Moda markası', pitchTr: 'Kendi giyim markan', kindTr: 'giyim markası', startCost: 12000, growth: 0.15, grossMargin: 0.55, volatility: 0.3, multiple: 1.8, staffCost: 30000, revPerHead: 130000, market: 250_000_000, overhead: 0.17,
+    name: 'Fashion label', pitch: 'Your own clothing line', nameTr: 'Moda markası', pitchTr: 'Kendi giyim markan', kindTr: 'giyim markası', startCost: 12000, growth: 0.09, grossMargin: 0.55, volatility: 0.3, multiple: 1.1, staffCost: 30000, revPerHead: 130000, market: 3_000_000, overhead: 0.17,
     names: {
       tr: [['Atelier North', 'Atölye Poyraz'], ['Loom & Thread', 'İğne İplik'], ['Velvet Riot', 'Kadife İsyan'], ['Plain Studio', 'Sade Stüdyo']],
       other: [['Atelier North', 'Atelier North'], ['Loom & Thread', 'İğne İplik'], ['Velvet Riot', 'Kadife İsyan'], ['Plain Studio', 'Sade Stüdyo']],
     },
   },
   food: {
-    name: 'Food delivery', pitch: 'Hot meals to doors in 20 minutes', nameTr: 'Yemek siparişi', pitchTr: '20 dakikada kapıya sıcak yemek', kindTr: 'yemek siparişi girişimi', startCost: 10000, growth: 0.25, grossMargin: 0.32, volatility: 0.35, multiple: 2.5, staffCost: 25000, revPerHead: 100000, market: 600_000_000, overhead: 0.02,
+    name: 'Food delivery', pitch: 'Hot meals to doors in 20 minutes', nameTr: 'Yemek siparişi', pitchTr: '20 dakikada kapıya sıcak yemek', kindTr: 'yemek siparişi girişimi', startCost: 10000, growth: 0.14, grossMargin: 0.32, volatility: 0.35, multiple: 1.2, staffCost: 25000, revPerHead: 100000, market: 6_000_000, overhead: 0.02,
     names: {
       tr: [['Doorstep', 'Sıcak Sefer'], ['Hungry Fox', 'Aç Tilki'], ['Lunchbox', 'Sefer Tası'], ['Kapı Kapı', 'Kapı Kapı']],
       other: [['Doorstep', 'Kapıda'], ['Hungry Fox', 'Aç Tilki'], ['Lunchbox', 'Lunchbox'], ['Hot Plate', 'Sıcak Tabak']],
@@ -68,14 +75,14 @@ export const INDUSTRIES: Record<Industry, IndustryDef> = {
     },
   },
   app: {
-    name: 'Tech startup', pitch: 'An app that fixes something annoying', nameTr: 'Teknoloji girişimi', pitchTr: 'Sinir bozucu bir derde çare olan bir uygulama', kindTr: 'teknoloji girişimi', startCost: 5000, growth: 0.35, grossMargin: 0.85, volatility: 0.5, multiple: 5, staffCost: 60000, revPerHead: 260000, market: 2_500_000_000, overhead: 0.45,
+    name: 'Tech startup', pitch: 'An app that fixes something annoying', nameTr: 'Teknoloji girişimi', pitchTr: 'Sinir bozucu bir derde çare olan bir uygulama', kindTr: 'teknoloji girişimi', startCost: 5000, growth: 0.19, grossMargin: 0.75, volatility: 0.5, multiple: 2.1, staffCost: 60000, revPerHead: 260000, market: 12_000_000, overhead: 0.45,
     names: {
       tr: [['Nudgely', 'Dürtbi'], ['Orbit Labs', 'Yörünge Lab'], ['Pocketwise', 'Cepte'], ['Fixr', 'Hallet']],
       other: [['Nudgely', 'Dürtbi'], ['Orbit Labs', 'Yörünge Lab'], ['Pocketwise', 'Pocketwise'], ['Fixr', 'Fixr']],
     },
   },
   games: {
-    name: 'Mobile game studio', pitch: 'Little games, big downloads', nameTr: 'Mobil oyun stüdyosu', pitchTr: 'Küçük oyunlar, büyük indirmeler', kindTr: 'mobil oyun stüdyosu', startCost: 7000, growth: 0.3, grossMargin: 0.7, volatility: 0.6, multiple: 4, staffCost: 55000, revPerHead: 220000, market: 1_200_000_000, overhead: 0.35,
+    name: 'Mobile game studio', pitch: 'Little games, big downloads', nameTr: 'Mobil oyun stüdyosu', pitchTr: 'Küçük oyunlar, büyük indirmeler', kindTr: 'mobil oyun stüdyosu', startCost: 7000, growth: 0.16, grossMargin: 0.62, volatility: 0.6, multiple: 1.8, staffCost: 55000, revPerHead: 220000, market: 6_000_000, overhead: 0.35,
     names: {
       // "Heirloom" is "yadigâr": no English studio name in a life in Türkiye (playtest 3 §2.15)
       tr: [['Tiny Lantern', 'Minik Fener'], ['Pixel Kiln', 'Piksel Fırın'], ['Golden Goose Games', 'Altın Kaz Oyun'], ['Yadigar Games', 'Yadigâr Oyun']],
@@ -130,6 +137,10 @@ export interface Company {
   heirId?: string;
   /** Year the board last asked for a successor and was told "not yet". */
   heirAsked?: number;
+  /** Year the company last took investor money (playtest round 4: at most one round every few years). */
+  raised?: number;
+  /** Company debt the owner has signed for personally (an emergency loan); called in if the company goes bust. */
+  guarantee?: number;
 }
 
 export interface BossState {
@@ -230,6 +241,16 @@ export const teamCapacity = (employees: number) => Math.pow(Math.max(0, employee
 
 /** Share of a dividend that goes to tax before it reaches your account. */
 export const DIVIDEND_TAX = 0.25;
+/** Running costs on top of each industry's overhead, as a share of last year's sales (playtest round 4). */
+export const OVERHEAD_EXTRA = 0.12;
+/** A company worth this much (US-baseline dollars) can go public. */
+export const IPO_VALUATION = 25_000_000;
+/** And this much makes the "Unicorn" ribbon (a billion was out of reach once markets were sized to one family). */
+export const UNICORN_VALUATION = 60_000_000;
+/** Years between two investment rounds. */
+export const RAISE_GAP = 4;
+/** Share of last year's profit (never more than the cash in hand) that "Pay yourself" takes out. */
+export const DIVIDEND_SHARE = 0.5;
 
 /**
  * Diminishing returns on size (playtest 3 §2.9: boss lives ended about 8× richer than free lives): past about
