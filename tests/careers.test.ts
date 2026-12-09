@@ -151,7 +151,9 @@ describe('yearly career logic', () => {
           return;
         }
         const j = p.jobId ? allJobs(s.enabledPacks).find((x) => x.id === p.jobId) : undefined;
-        if (j && !j.ranked && start !== undefined && p.jobLevel === j.titles.length - 1) {
+        // round 4: only ladders of four rungs or more. Short ladders top out in 2-7 years by design, and with them in
+        // the sample the median sat in the gap between the two humps and flipped between 6 and 15 with the RNG stream
+        if (j && !j.ranked && j.titles.length >= 4 && start !== undefined && p.jobLevel === j.titles.length - 1) {
           spans.push(s.year - start);
           start = undefined;
         }
