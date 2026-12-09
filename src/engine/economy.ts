@@ -232,6 +232,12 @@ export function pensionFor(p: Pick<Player, 'ext' | 'jobId' | 'retired' | 'lastSa
  * The household budget for one year at `age`. `salary` is the gross salary of the current job
  * (0 without a job), `partner` whether costs are shared, `kidsAtHome` children under 18.
  */
+/** Last year's small-business profit (content/base/side-business.ts keeps it on p.ext.side.last); 0 without one. */
+export const sideIncome = (p: Player): number => {
+  const side = (p.ext as Record<string, { last?: unknown } | undefined> | undefined)?.side;
+  return typeof side?.last === 'number' ? side.last : 0;
+};
+
 export function yearBudget(p: Player, age: number, salary: number, partner: boolean, kidsAtHome: number): Budget {
   const country = getCountry(p.countryId);
   const col = country.costOfLiving;
@@ -245,15 +251,19 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   if (atParents) cost = salary ? basic * PARENTS_HOME_SHARE : 0;
   else if (p.school === 'university') cost *= 0.2; // student life
   else if (!salary && age < 23 && !p.retired) cost = 0; // between homes, still looked after
+  // playtest round 3 (Y3): last year's profit from a small business (p.ext.side, paid straight into the account) is
+  // income like a wage: benefits are means-tested against it, and the household spends from it as from pay. Before,
+  // "run a business, stay unemployed" beat every career by four times.
+  const other = Math.max(0, sideIncome(p));
   let support = 0;
   if (!salary) {
     if (p.retired || age >= PENSION_AGE) support = pensionFor(p, basic, age);
-    else if (age >= 23 && !atParents) support = col * 0.7; // odd jobs and benefits
-  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost - pay);
+    else if (age >= 23 && !atParents) support = Math.max(0, col * 0.7 - other); // odd jobs and benefits
+  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost - pay - other);
   // the mortgage instalment comes first: the household spends from what is left after it
   const instalment = mortgagePayment(p);
   const share = p.money < 0 ? LIFESTYLE_SHARE_IN_DEBT : p.money < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
-  cost += share * Math.max(0, pay + support - cost - instalment);
+  cost += share * Math.max(0, pay + support + other - cost - instalment);
   if (p.home.owned) cost *= OWNER_DISCOUNT;
   cost += instalment;
   if (age >= 70) cost += col * Math.min(0.4, 0.02 * (age - 69)); // care and medicine

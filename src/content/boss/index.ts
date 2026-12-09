@@ -348,12 +348,19 @@ const events: EventDef[] = [
         resolve: (c) => {
           const comp = co(c)!;
           if (c.rng.chance(0.55)) {
+            // playtest round 3 (Y10): the loan used to wipe a multi-million overdraft for nothing. The bank now takes
+            // its price as a share of the company, as large as the hole against the company's worth (at most half).
+            const hole = debtOf(comp);
+            const stake = Math.min(0.5, hole / Math.max(1, comp.valuation + hole));
+            const before = comp.ownership;
+            comp.ownership = Math.max(0.01, comp.ownership * (1 - stake));
             comp.cash = Math.round(comp.revenue * 0.1);
             comp.revenue = Math.round(comp.revenue * 0.9);
             comp.employees = Math.max(0, Math.floor(comp.employees * 0.8));
+            const lost = Math.round((before - comp.ownership) * 100);
             return c.t(
-              `The bank lent ${comp.name} enough to survive, on painful terms. You let some people go.`,
-              `Banka, ${comp.name} ayakta kalsın diye kredi verdi ama şartlar can yakıyor. Birkaç kişiyi çıkarmak zorunda kaldın.`,
+              `The bank lent ${comp.name} enough to survive, on painful terms: it took ${lost}% of the company for the debt, and you let some people go.`,
+              `Banka, ${comp.name} ayakta kalsın diye kredi verdi ama şartlar can yakıyor: borca karşılık şirketin %${lost} kadarını aldı, sen de birkaç kişiyi çıkarmak zorunda kaldın.`,
             );
           }
           return bankrupt(c, 'could not get a loan', 'kredi bulamadı');
@@ -978,6 +985,8 @@ export const bossPack: ContentPack = {
     return [
       { label: tr ? 'Şirket' : 'Company', value: comp.name },
       { label: tr ? 'Değerleme' : 'Valuation', value: fmtMoneyShort(comp.valuation, s.player.countryId, s.lang) },
+      // playtest round 3 (Y10): a company deep in the red showed only its valuation
+      ...(debtOf(comp) > 0 ? [{ label: tr ? 'Şirket borcu' : 'Company debt', value: fmtMoneyShort(-debtOf(comp), s.player.countryId, s.lang) }] : []),
       { label: stageName(comp.stage, s.lang), value: tr ? `${comp.employees + 1} çalışan` : `${comp.employees + 1} staff` },
     ];
   },

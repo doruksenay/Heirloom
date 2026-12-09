@@ -909,6 +909,9 @@ export interface HeirCard extends HeirOption {
   /** What that home is worth (0 without one). With brothers and sisters the home counts towards the heir's part, so
    * a valuable home can leave `money` at 0: the card shows the home's value next to the cash. */
   homeValue: number;
+  /** A small business and things owned, which go to whoever continues (playtest round 3: the card said $68.6K and the
+   * heir got $97K). 0 without either. */
+  estate: number;
   /** Names of the heirlooms they would carry on (every heirloom goes to whoever continues). */
   heirlooms: string[];
   /** Their own children and partner, as far as the family records know. */
@@ -981,6 +984,7 @@ export function heirCards(s: GameState): HeirCard[] {
         money,
         home: s.player.home.owned,
         homeValue: homeEquity(s.player.home),
+        estate: Math.max(0, Math.round(packNetWorth(s) - Math.max(0, estateDebt(s).carried - homeEquity(s.player.home)))),
         heirlooms,
         kids: Math.max(q.childIds?.length ?? 0, q.kids ?? 0),
         stats: { ...q.stats },

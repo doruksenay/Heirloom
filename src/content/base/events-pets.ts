@@ -1,3 +1,4 @@
+import { mortgagePayoff } from '../../engine/economy';
 import type { Ctx, EventDef } from '../types';
 import { MAX_PETS, addPet, displayName, findPet, nextNum, petAge, petDies, petKind, petNames, petState, petsOf, type Pet, type PetKind } from '../../engine/pets';
 import { currentTier, homeTier, type HomeTier } from '../../engine/home';
@@ -876,7 +877,8 @@ const homeEvents: EventDef[] = [
     category: 'money',
     scheduled: true, // opened by "Sell your home"
     setup: (c) => {
-      c.vars.amt = Math.round(c.p.home.value * 0.95) - (c.p.home.loan?.balance ?? 0);
+      // playtest round 3 (Y4): the same payoff the sale uses (activities-home.ts moveTo), not every future instalment
+      c.vars.amt = Math.round(c.p.home.value * 0.95) - mortgagePayoff(c.p.home.loan);
     },
     title: (c) => c.t('You call an estate agent.', 'Bir emlakçı çağırdın.'),
     // playtest round 2 (#21): an underwater home read "would bring in about -$12K"

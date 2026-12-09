@@ -93,6 +93,8 @@ export const TR: Record<string, string> = {
   'Needs Health {n}+': 'Sağlık {n}+ gerekir',
   'Only for a first or second offence': 'Yalnızca ilk ya da ikinci suçta',
   Safe: 'Güvenli',
+  'Business and things': 'İş ve eşyalar',
+  '+{amount} in business and things': '+{amount} iş ve eşya',
   'Not in prison': 'Hapisteyken olmaz',
   'Not right now': 'Şu an olmaz',
   'Replaces {name}': 'Yerine geçer: {name}',
