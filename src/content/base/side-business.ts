@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
-import { wage } from './util';
+import { inYears, wage } from './util';
 import { say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 
@@ -470,6 +470,8 @@ export const sideActivities: ActivityDef[] = [
     maxAge: 80,
     jailOk: false,
     available: (c) => !hasBiz(c) && canRestart(c) && c.p.money >= wage(c, 300),
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (hasBiz(c) ? c.t('You already run one', 'Zaten bir işin var') : !canRestart(c) ? inYears(c, RESTART_YEARS - (c.s.year - (c.p.ext?.sideSold as number))) : c.t('Not enough money', 'Para yetmiyor')),
     run: () => ({ event: 'base.sb_start' }),
   },
   {

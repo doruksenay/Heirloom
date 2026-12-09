@@ -675,6 +675,8 @@ export const homeActivities: ActivityDef[] = [
     minAge: 4,
     perYear: 2,
     available: (c) => hasPet(c),
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => c.t('No pets', 'Evcil hayvanın yok'),
     run: (c) => {
       const pets = petsAlive(c);
       const target = [...pets].sort((a, b) => a.closeness - b.closeness)[0];
@@ -771,6 +773,8 @@ export const homeActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => c.p.home.owned && c.p.jailYears === 0,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (c.p.home.owned ? c.t('Not in prison', 'Hapisteyken olmaz') : c.t('You do not own a home', 'Ev sahibi değilsin')),
     run: () => ({ event: 'base.home_sell' }),
   },
   {

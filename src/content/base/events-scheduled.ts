@@ -494,6 +494,7 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'try',
         label: (c) => c.t('Start trying', 'Denemeye başlayın'),
         requires: (c) => canHaveBaby(c),
+        requiresLabel: 'Not possible for you two', // playtest round 3: a greyed-out choice with no reason
         resolve: (c) => {
           c.h.flag('trying');
           c.h.closeness(String(c.vars.pid), 5);
@@ -564,6 +565,7 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'try',
         label: (c) => c.t('Try for a baby', 'Bebek için deneyin'),
         requires: (c) => canHaveBaby(c),
+        requiresLabel: 'Not possible for you two', // playtest round 3: a greyed-out choice with no reason
         resolve: (c) => {
           c.h.flag('trying');
           return sayWith(c, 'nudge.try', TRY_LINES, c.h.partner()!.person.firstName);
@@ -574,6 +576,7 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'nibling',
         label: (c) => c.t('Spend time with your niece or nephew', 'Yeğeninle vakit geçir'),
         requires: (c) => !!c.vars.nib,
+        requiresLabel: 'No niece or nephew',
         resolve: (c) => {
           const n = c.h.person(String(c.vars.nib)).firstName;
           c.h.stat('happiness', 4);
@@ -831,6 +834,7 @@ export const scheduledEvents: EventDef[] = [
             ? c.t(`Talk it over with your ${c.h.partner()!.person.gender === 'female' ? 'wife' : 'husband'}`, 'Eşinle konuş')
             : c.t('Talk it over with your partner', 'Sevgilinle konuş'),
         requires: (c) => !!c.h.partner(),
+        requiresLabel: 'No partner',
         resolve: (c) => {
           const p = c.h.partner()!;
           c.h.closeness(p.person.id, 6);

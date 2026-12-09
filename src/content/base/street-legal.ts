@@ -2,7 +2,7 @@ import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { currentTier } from '../../engine/home';
 import { inMourning } from '../../engine/context';
-import { wage } from './util';
+import { inYears, wage } from './util';
 import { say, type Pair } from './lines';
 import { free, juvenile, petty } from './street-law';
 import { cite } from './street-crime';
@@ -542,6 +542,7 @@ const VERDICT: EventDef = {
   setup: (c) => {
     // a court date can be deferred a year by a bigger moment: read the case as it stands when it opens
     const s = legalOf(c.p).suit;
+    c.h.flag('been_in_court'); // playtest round 3: a later criminal court date no longer says "your first time"
     const odds = sueOdds(c.p.stats.smarts, !!s?.lawyer);
     c.vars.won = c.rng.chance(odds) ? 1 : 0;
   },
@@ -584,6 +585,7 @@ const DEFENCE: EventDef = {
   scheduled: true, // a court date: legalSchedule opens it the year after the filing
   setup: (c) => {
     const s = legalOf(c.p).claim;
+    c.h.flag('been_in_court');
     const odds = defenceOdds(c.p.stats.smarts, !!s?.lawyer);
     c.vars.won = c.rng.chance(odds) ? 1 : 0;
   },
@@ -663,7 +665,8 @@ export const legalActivities: ActivityDef[] = [
         return c.t('A notary, a pen that cost more than your shoes, and a will. It felt strangely good to be prepared.', 'Bir noter, ayakkabılarından pahalı bir kalem ve bir vasiyet. Hazırlıklı olmak tuhaf bir şekilde iyi hissettirdi.');
       }
       // playtest round 2 (#18): one line every five years, three or four times a life
-      return say(c, 'lg_will', WILL_UPDATE);
+      // playtest round 3: "the grandchildren by name" without a grandchild
+      return say(c, 'lg_will', c.h.relatives('child').some((r) => (r.person.childIds?.length ?? 0) > 0 || (r.person.kids ?? 0) > 0) ? WILL_UPDATE : WILL_UPDATE.filter((x) => !x[0].includes('grandchildren')));
     },
   },
   {
@@ -674,6 +677,8 @@ export const legalActivities: ActivityDef[] = [
     minAge: 18,
     // once every few years: the same landlord and the same blood-boiling line every year was the loop (#15)
     available: (c) => free(c) && !peekLegal(c.p)?.suit && c.s.year - (c.p.flags.lg_sued ?? -99) >= SUE_COOLDOWN,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (peekLegal(c.p)?.suit ? c.t('A case is already open', 'Zaten açık bir davan var') : c.s.year - (c.p.flags.lg_sued ?? -99) < SUE_COOLDOWN ? inYears(c, SUE_COOLDOWN - (c.s.year - (c.p.flags.lg_sued ?? 0))) : c.t('Not in prison', 'Hapisteyken olmaz')),
     run: (c) => {
       c.p.flags.lg_sued = c.s.year;
       return { event: 'lg.sue' };

@@ -1726,6 +1726,7 @@ const kahveLabel = (c: Ctx) =>
 const activities: ActivityDef[] = [
   {
     id: 'tr_tea',
+    onlyWhere: inTR,
     label: (c) => c.t('Drink tea with the neighbors', 'Komşularla çay iç'),
     description: (c) => c.t('+Happiness, gossip', '+Mutluluk, dedikodu'),
     group: 'Family',
@@ -1739,6 +1740,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_ferry',
+    onlyWhere: inTR,
     label: (c) => (isIstanbul(c) ? c.t('Take the Bosphorus ferry (vapur)', 'Boğaz vapuruna bin') : c.t('Take a ferry ride (vapur)', 'Vapura bin')),
     description: (c) => (isIzmir(c) ? c.t('+Happiness, feed the gulls', '+Mutluluk, martılara gevrek') : c.t('+Happiness, feed the gulls', '+Mutluluk, martılara simit')),
     group: 'Mind & Body',
@@ -1752,6 +1754,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_kahvehane',
+    onlyWhere: inTR,
     label: kahveLabel,
     description: (c) => (c.p.gender === 'female' ? c.t('+Happiness, tea and gossip', '+Mutluluk, çay ve muhabbet') : c.t('+Happiness, okey and chat', '+Mutluluk, okey ve muhabbet')),
     group: 'Mind & Body',
@@ -1767,6 +1770,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_tavla',
+    onlyWhere: inTR,
     label: (c) => c.t('Play tavla (backgammon)', 'Tavla oyna'),
     description: (c) => c.t('+Smarts, +Happiness', '+Zekâ, +Mutluluk'),
     group: 'Mind & Body',
@@ -1782,6 +1786,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_pazar',
+    onlyWhere: inTR,
     label: (c) => c.t('Go to the street market (pazar)', 'Semt pazarına git'),
     description: (c) => c.t('+Health, cheap tomatoes', '+Sağlık, ucuz domates'),
     group: 'Mind & Body',
@@ -1797,6 +1802,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_halisaha',
+    onlyWhere: inTR,
     label: (c) => c.t('Play five-a-side football (halı saha)', 'Halı sahada maç yap'),
     description: (c) => c.t('+Health, +Happiness, sore knees', '+Sağlık, +Mutluluk, ağrıyan dizler'),
     group: 'Mind & Body',
@@ -1819,6 +1825,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_bayram_tour',
+    onlyWhere: inTR,
     label: (c) => c.t('Make bayram visits', 'Bayram ziyaretine çık'),
     description: (c) => c.t('+Family closeness, too much tea', '+Aile bağları, fazla çay'),
     group: 'Family',

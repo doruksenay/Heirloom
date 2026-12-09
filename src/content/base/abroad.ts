@@ -5,7 +5,7 @@ import { hireableIn } from '../../engine/careers';
 import { cityName } from '../../engine/places';
 import { moveTo } from './activities-home';
 import { nameClashesWithFamily } from '../../engine/context';
-import { abl, cap, dat, gen, kin, loc, wage, wth } from './util';
+import { abl, cap, dat, gen, inYears, kin, loc, wage, wth } from './util';
 import { alivePets } from '../../engine/pets';
 import { hasGrandkids, isAbroad, keepsYouHere } from './events-flavour';
 
@@ -243,6 +243,8 @@ export const abroadActivities: ActivityDef[] = [
     minAge: 18,
     maxAge: 75,
     available: (c) => canMove(c) && settled(c),
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (!settled(c) ? inYears(c, MOVE_COOLDOWN - (c.s.year - (c.p.flags.ab_moved ?? 0))) : c.p.jailYears > 0 ? c.t('Not in prison', 'Hapisteyken olmaz') : c.t('Not while at school', 'Okul bitmeden olmaz')),
     run: () => ({ event: 'base.ab_choose' }),
   },
   {
@@ -267,7 +269,7 @@ export const abroadActivities: ActivityDef[] = [
 function moveWarning(c: Ctx): string {
   const job = c.h.job();
   const work = job && !c.p.retired ? c.t(' Employers keep about one job in three when someone moves to another country.', ' Başka bir ülkeye taşınanların ancak üçte biri işini koruyabiliyor.') : '';
-  return `${work}${c.t(` After a move you stay at least ${MOVE_COOLDOWN} years.`, ` Taşındıktan sonra en az ${MOVE_COOLDOWN} yıl kalırsın.`)}`;
+  return `${work}${c.t(` After a move, the next new country is ${MOVE_COOLDOWN} years away; going back home is always open.`, ` Taşındıktan sonra yeni bir ülke için ${MOVE_COOLDOWN} yıl beklersin; memlekete dönüş her zaman açık.`)}`;
 }
 
 const destChoice = (i: number): ChoiceDef => ({

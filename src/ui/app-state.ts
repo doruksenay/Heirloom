@@ -101,6 +101,10 @@ export function useApp(): AppApi {
 
   const a11yKey = [profile.settings.textSize, profile.settings.easyFont, profile.settings.reduceMotion, profile.settings.highContrast].join('|');
   useEffect(() => applyA11y(profile.settings), [a11yKey]);
+  // the page language, for hyphenation and screen readers (playtest round 3: "GENERATION / S")
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.lang = lang;
+  }, [lang]);
 
   useEffect(() => {
     applyTheme(theme);

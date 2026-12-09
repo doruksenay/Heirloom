@@ -305,3 +305,6 @@ export function quietInMourning(defs: EventDef[]): EventDef[] {
   }
   return defs;
 }
+
+/** "Again in 2 years" for an activity on a cooldown (playtest round 3, Y7: the wait was never said). */
+export const inYears = (c: Ctx, n: number) => (n <= 1 ? c.t('Again next year', 'Seneye yeniden') : c.t(`Again in ${n} years`, `${n} yıl sonra yeniden`));
