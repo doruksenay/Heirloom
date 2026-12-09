@@ -120,6 +120,8 @@ export const carActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => free(c) && hasCar(c) && carOf(c.p)!.condition < 80 && c.p.money >= wage(c, 300),
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (!hasCar(c) ? c.t('No car', 'Araban yok') : carOf(c.p)!.condition >= 80 ? c.t('The car is fine', 'Arabanın bir şeyi yok') : c.t('Not enough money', 'Para yetmiyor')),
     run: (c) => {
       const car = carOf(c.p)!;
       const cost = wage(c, 150 + (car.tier + 1) * 100);

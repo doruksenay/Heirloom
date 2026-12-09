@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx } from '../types';
 import { rankPromote } from '../../engine/context';
-import { PART_TIME_JOBS, atAcademy, careersExt, trRules, wage, workKind, wth } from './util';
+import { PART_TIME_JOBS, atAcademy, careersExt, inYears, trRules, wage, workKind, wth } from './util';
 import { RANK_RULES, majorOf } from '../../engine/careers';
 import { say, sayWith } from './lines';
 import { addPerformance, promoteAnyway, yearsAtLevel } from '../../engine/context';
@@ -198,6 +198,8 @@ export const careerActivities: ActivityDef[] = [
     // playtest round 2 (#16): $1,200 for a 30% promotion every year was the one right move; now a course every
     // three years and a 20% nudge (the yearly promotion roll and the years-at-level rule still apply)
     available: (c) => working(c) && c.p.money >= wage(c, 1200) && c.s.year - (c.p.flags.career_course ?? -99) >= 3,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (!working(c) ? c.t('Needs a job', 'Bir iş gerekir') : c.s.year - (c.p.flags.career_course ?? -99) < 3 ? inYears(c, 3 - (c.s.year - (c.p.flags.career_course ?? 0))) : c.t('Not enough money', 'Para yetmiyor')),
     run: (c) => {
       c.p.flags.career_course = c.s.year;
       c.h.money(-wage(c, 1200));

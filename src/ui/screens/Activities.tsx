@@ -23,7 +23,7 @@ export function Activities({ app }: { app: AppApi }) {
   // availability is evaluated on a throwaway copy so checks never mutate the save
   const probe = makeCtx(JSON.parse(JSON.stringify(s)));
   const acts = activitiesFor(s.enabledPacks).filter(
-    (a) => age >= a.minAge && (a.maxAge === undefined || age <= a.maxAge) && !(a.hideWhenUnavailable && a.available && !a.available(probe)),
+    (a) => age >= a.minAge && (a.maxAge === undefined || age <= a.maxAge) && !(a.hideWhenUnavailable && a.available && !a.available(probe)) && !(a.onlyWhere && !a.onlyWhere(probe)),
   );
 
   const txt = (x: Txt | undefined) => (typeof x === 'function' ? x(probe) : (x ?? ''));
@@ -76,7 +76,7 @@ export function Activities({ app }: { app: AppApi }) {
           <button type="button" class="item" key={a.id} disabled={!ok || usedUp || left === 0 || !!s.pending} onClick={() => run(a.id)}>
             <div class="grow">
               <div class="item-title">{txt(a.label)}</div>
-              <div class="item-sub">{usedUp ? T('Done for this year') : why ? `${txt(a.description)} · ${why}` : txt(a.description)}</div>
+              <div class="item-sub">{usedUp ? (s.player.actionsThisYear[deadEndKey(a.id)] ? T('Nothing within reach this year') : T('Done for this year')) : why ? `${txt(a.description)} · ${why}` : txt(a.description)}</div>
             </div>
             {a.group === 'After dark' && <span class="chip bad">18+</span>}
           </button>

@@ -82,7 +82,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 }
 .btn.primary { background: var(--btn-primary, var(--accent)); color: var(--accent-ink); border-color: transparent; font-family: var(--font-display); font-weight: 700; font-size: calc(17px * var(--fs, 1)); letter-spacing: 0.01em; box-shadow: var(--glow, none); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.12); }
 .btn.primary:disabled { box-shadow: none; }
-.btn.small { min-height: 44px; font-size: calc(14px * var(--fs, 1)); padding: 0 14px; }
+.btn.small { min-height: 44px; min-width: 44px; font-size: calc(14px * var(--fs, 1)); padding: 0 14px; }
 .btn.ghost { background: transparent; }
 .btn:disabled { opacity: 0.45; }
 .chip { font-size: calc(12px * var(--fs, 1)); font-weight: 700; padding: 4px 8px; border-radius: 8px; background: var(--surface-2); color: var(--text-soft); white-space: nowrap; }
@@ -329,7 +329,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 /* first screens: language and settings without hunting */
 .first-bar { margin: -6px 0 -6px; }
 .lang-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
-.lang-switch button { min-height: 38px; min-width: 44px; padding: 0 10px; border: none; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 800; font-size: calc(13px * var(--fs, 1)); letter-spacing: 0.04em; }
+.lang-switch button { min-height: 44px; min-width: 44px; padding: 0 10px; border: none; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 800; font-size: calc(13px * var(--fs, 1)); letter-spacing: 0.04em; }
 .lang-switch button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); }
 
 /* job board */
@@ -401,7 +401,7 @@ html[data-text='xlarge'] .album { grid-template-columns: minmax(0, 1fr); }
 html[data-text='xlarge'] .dilemma-actions.two { flex-direction: column; }
 
 .polaroid .chip { white-space: normal; max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
-.tile .k { overflow-wrap: anywhere; }
+.tile .k { overflow-wrap: anywhere; hyphens: auto; } /* playtest round 3: "GENERATION / S" at 390px */
 html[data-text='xlarge'] .polaroid .photo { aspect-ratio: 16 / 10; }
 html[data-text='xlarge'] .tile .k, html[data-text='large'] .tile .k { letter-spacing: 0.02em; }
 @media (max-width: 339px) {

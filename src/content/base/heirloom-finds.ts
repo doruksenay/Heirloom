@@ -1,3 +1,4 @@
+import { HEIRLOOMS } from '../../engine/heirlooms';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { registerHeirlooms, type HeirloomDef } from '../../engine/heirlooms';
 import { inPrison, say, type Pair } from './lines';
@@ -491,7 +492,13 @@ export const heirloomFindEvents: EventDef[] = [
       c.vars.ht = missing[i] ?? 'camera';
       c.vars.amt = wage(c, 150 + i * 20);
     },
-    text: '',
+    // playtest round 3: the body was empty, and the heirloom's power was said only after the purchase
+    text: (c) => {
+      const def = HEIRLOOMS[String(c.vars.ht)];
+      return def
+        ? c.t(`As a family heirloom it would bring: ${def.effect.charAt(0).toLowerCase()}${def.effect.slice(1)}.`, `Aile yadigârı olarak getireceği: ${def.effectTr}.`)
+        : c.t('It would make a fine family heirloom.', 'Güzel bir aile yadigârı olurdu.');
+    },
     title: (c) => {
       const t = String(c.vars.ht) as MoreHeirloomType;
       const [en, tr] = ANTIQUE[t] ?? ANTIQUE.camera;

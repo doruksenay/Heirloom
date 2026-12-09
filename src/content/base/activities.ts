@@ -1046,6 +1046,8 @@ export const baseActivities: ActivityDef[] = [
     minAge: 16,
     jailOk: false,
     available: (c) => !!c.h.partner(),
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => c.t('No partner', 'Sevgilin yok'),
     run: (c) => {
       const p = c.h.partner()!;
       c.h.closeness(p.person.id, 8);
@@ -1063,6 +1065,8 @@ export const baseActivities: ActivityDef[] = [
     group: 'Love',
     minAge: 18,
     available: (c) => c.h.relatives('partner').length > 0 && c.s.year - c.h.relatives('partner')[0].rel.sinceYear >= 1,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (c.h.relatives('partner').length ? c.t('Too soon: together under a year', 'Henüz çok erken: bir yıldan az oldu') : c.t('No partner', 'Sevgilin yok')),
     run: () => ({ event: 'base.proposal' }),
   },
   {
@@ -1078,6 +1082,8 @@ export const baseActivities: ActivityDef[] = [
       const herAge = c.p.gender === 'female' ? c.age : c.h.ageOf(p.person);
       return (c.p.gender === 'female' || p.person.gender === 'female') && herAge <= 45;
     },
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (!c.h.partner() ? c.t('No partner', 'Sevgilin yok') : c.t('Not possible for you two', 'İkiniz için mümkün değil')),
     run: (c) => {
       const p = c.h.partner()!;
       // a newborn in the house: wait a little (review item 7: a baby nearly every year, 13 in one life)
@@ -1128,6 +1134,8 @@ export const baseActivities: ActivityDef[] = [
     group: 'Family',
     minAge: 6,
     available: (c) => c.h.relatives('sibling').length > 0,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => c.t('No brothers or sisters', 'Kardeşin yok'),
     run: (c) => {
       const s = c.rng.pick(c.h.relatives('sibling'));
       c.h.closeness(s.person.id, 8);
@@ -1145,6 +1153,8 @@ export const baseActivities: ActivityDef[] = [
     group: 'Family',
     minAge: 18,
     available: (c) => c.h.relatives('child').length > 0,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => c.t('No children', 'Çocuğun yok'),
     run: (c) => {
       const kids = c.h.relatives('child');
       kids.forEach((k) => c.h.closeness(k.person.id, 6));
@@ -1251,6 +1261,8 @@ export const baseActivities: ActivityDef[] = [
     group: 'Career',
     minAge: 16,
     available: (c) => !!c.p.jobId,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => c.t('No job', 'İşin yok'),
     run: (c) => {
       const title = c.h.jobTitle();
       c.h.setJob(null);

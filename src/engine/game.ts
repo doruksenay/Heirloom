@@ -1377,6 +1377,9 @@ export function rewind(s: GameState): void {
 
 /** Marks an activity that opened only locked options this year: free, and not offered again until next year. */
 export const deadEndKey = (id: string) => `rel:dead:${id}`;
+/** Choice ids that mean "never mind" in the events activities open (base.pet_adopt, adopt, ad_trip, lz_holiday,
+ * lz_shop, hlf_antique, lg.sue, ab_choose). */
+const BACK_OUT = new Set(['none', 'later', 'home', 'leave', 'drop', 'stay']);
 
 export function activityUsesLeft(s: GameState): number {
   const used = Object.entries(s.player.actionsThisYear)
@@ -1420,7 +1423,10 @@ export function doActivity(s: GameState, id: string): void {
     // playtest round 2 (#9): a holiday, a shop or a pet with every option locked left only "never mind" and still
     // used up one of the year's activities. Such a dead end is free; it can't be reopened this year (no rerolls).
     const pend = (s as { pending?: GameState['pending'] }).pending; // set by openEvent (TS narrowed it to null above)
-    if (pend && pend.choices.length >= 2 && pend.choices.filter((x) => !x.disabled).length === 1) {
+    // playtest round 3 (Y6): only when the one open choice is a way out ("Just looking", "Stay home after all"); a
+    // handwritten letter or a picnic is a real thing to do and uses up the activity like any other
+    const open = pend?.choices.filter((x) => !x.disabled) ?? [];
+    if (pend && pend.choices.length >= 2 && open.length === 1 && BACK_OUT.has(open[0].id)) {
       s.player.actionsThisYear[id] = Math.max(0, (s.player.actionsThisYear[id] ?? 1) - 1);
       if (!s.player.actionsThisYear[id]) delete s.player.actionsThisYear[id];
       s.player.actionsThisYear[deadEndKey(id)] = 1;
@@ -1480,6 +1486,15 @@ const FINAL_WORDS: [string, string][] = [
   ['I regret nothing. Well, almost nothing.', 'Hiçbir şeyden pişman değilim. Yani, neredeyse hiçbir şeyden.'],
   ['Look after each other.', 'Birbirinize iyi bakın.'],
   ['Tell them I was funny.', 'Herkese ne kadar komik olduğumu anlatın.'],
+  ['Water the plants.', 'Çiçekleri sulayın.'],
+  ['It went by so fast.', 'Ne çabuk geçti.'],
+];
+
+/** Last words with no one in the family left to hear them. */
+const ALONE_WORDS: [string, string][] = [
+  ['Open the window. I want to hear the street.', 'Pencereyi açın. Sokağın sesini duymak istiyorum.'],
+  ['It was a good run.', 'Güzel bir yolculuktu.'],
+  ['Give my books to someone who will read them.', 'Kitaplarımı okuyacak birine verin.'],
   ['Water the plants.', 'Çiçekleri sulayın.'],
   ['It went by so fast.', 'Ne çabuk geçti.'],
 ];
@@ -1667,8 +1682,11 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
   // heirloom words only for the types the family really owns, and only with someone to say them to
   const owned = [...new Set(s.dynasty.heirlooms.map((x) => x.defId))].filter((id) => HEIRLOOM_WORDS[id]);
   const aboutHeirloom = c.rng.chance(0.35) && !handover && !!heir && owned.length > 0;
-  const words = handover ? HANDOVER_WORDS : aboutHeirloom ? owned.map((id) => HEIRLOOM_WORDS[id]) : FINAL_WORDS;
-  const picked = c.rng.pick(words);
+  // playtest round 3: "Don't fight over the furniture." with nobody to fight, and the same words as the parent
+  const words = handover ? HANDOVER_WORDS : aboutHeirloom ? owned.map((id) => HEIRLOOM_WORDS[id]) : heir ? FINAL_WORDS : ALONE_WORDS;
+  let picked = c.rng.pick(words);
+  const lastWords = s.dynasty.lives[s.dynasty.lives.length - 1]?.finalWords;
+  if (lastWords && words.length > 1 && (lastWords === picked[0] || lastWords === picked[1])) picked = words[(words.indexOf(picked) + 1) % words.length];
   const finalWords = c.t(picked[0], picked[1]).replace('{heir}', heir?.firstName ?? '');
   const record: LifeRecord = {
     personId: p.id,
@@ -1683,6 +1701,8 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
     generation: s.dynasty.generation,
     partnerName: partner ? partner.firstName : undefined,
     partnerYears: partnerRel ? (partner?.deathYear ?? s.year) - partnerRel.sinceYear : undefined,
+    // playtest round 3: a divorce read "Never settled down" next to "Get married ✓"
+    hadPartner: p.relations.some((r) => r.kind === 'ex' || r.kind === 'spouse' || r.kind === 'partner'),
     children: children.length,
     grandchildren: grandkids,
     netWorth,

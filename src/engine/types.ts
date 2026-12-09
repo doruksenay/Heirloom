@@ -154,6 +154,8 @@ export interface LifeRecord {
   generation: number;
   partnerName?: string;
   partnerYears?: number;
+  /** Married or together with someone at some point (an ex counts). */
+  hadPartner?: boolean;
   children: number;
   grandchildren: number;
   netWorth: number;

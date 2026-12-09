@@ -370,8 +370,9 @@ describe('free street crime (round 4)', () => {
       expect(s.player.jailYears).toBeLessThanOrEqual(2);
       if (s.player.jailYears > 0) {
         const probe = makeCtx(s);
-        const yard = activitiesFor(s.enabledPacks).find((a) => a.id === 'jail_yard')!;
-        expect(yard.available!(probe)).toBe(true);
+        // round 3: the gym has the prison version of a workout (the separate yard entry listed it twice)
+        const gym = activitiesFor(s.enabledPacks).find((a) => a.id === 'gym')!;
+        expect(gym.jailOk && (!gym.available || gym.available(probe))).toBe(true);
       }
       for (let y = 0; y < 4 && !s.dead; y++) {
         ageUp(s);
@@ -419,7 +420,7 @@ describe('free street crime (round 4)', () => {
   });
 
   it('free street lives read in Turkish and play the same in both languages', { timeout: 120_000 }, () => {
-    const STREET = [...FREE_CRIME_ACTS, 'jail_yard', 'jail_library', 'jail_letter', 'jail_kitchen'];
+    const STREET = [...FREE_CRIME_ACTS, 'jail_letter', 'jail_kitchen'];
     const EN = new Set(['you', 'your', 'the', 'and', 'with', 'was', 'were', 'got', 'have', 'has', 'into', 'from']);
     const english = (t: string) => (t.replace(/"[^"]*"/g, '').toLowerCase().match(/[\p{L}]+/gu) ?? []).some((w) => EN.has(w));
     const leaks = new Set<string>();

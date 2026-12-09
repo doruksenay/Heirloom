@@ -57,7 +57,7 @@ export function Summary({ app }: { app: AppApi }) {
   // [label, value, highlight]
   const rows: [string, string, boolean?][] = [
     [T('Career'), r.career],
-    [T('Love'), r.partnerName ? (r.partnerYears ? Tn(r.partnerYears, '{name}, {n} year', '{name}, {n} years', { name: r.partnerName }) : r.partnerName) : T('Never settled down')],
+    [T('Love'), r.partnerName ? (r.partnerYears ? Tn(r.partnerYears, '{name}, {n} year', '{name}, {n} years', { name: r.partnerName }) : r.partnerName) : r.hadPartner ? T('Alone at the end') : T('Never settled down')],
     [T('Family'), familyLine],
   ];
   if (!handed) rows.push([T('Cause'), tr ? causeTr(r.cause) : r.cause]);
@@ -130,7 +130,8 @@ export function Summary({ app }: { app: AppApi }) {
       <div class="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', textAlign: 'center', border: '1px solid var(--accent-soft)', padding: '26px 20px' }}>
         <SceneArt id={handed ? 'pass_the_torch' : 'final_words'} />
         <div class="eyebrow" style={{ color: 'var(--accent)', letterSpacing: '0.14em' }}>
-          {handed ? T('Passing the torch') : r.age >= 70 ? T('A life well lived') : T('Gone too soon')}
+          {/* playtest round 3: "Gone too soon" at 66 */}
+          {handed ? T('Passing the torch') : r.age >= 60 ? T('A life well lived') : T('Gone too soon')}
         </div>
         <Avatar id={r.personId + r.name.split(' ')[0]} gender={r.gender} age={r.age} size={92} label={r.name} tone={s.people[r.personId]?.skin} />
         <div>

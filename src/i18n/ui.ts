@@ -195,6 +195,12 @@ export const TR: Record<string, string> = {
   'Hand over to {name}': 'Bayrağı {name} devralsın',
   'Pick someone first': 'Önce birini seç',
   'Open Family': 'Aile sekmesini aç',
+  'Open the Album': 'Albümü aç',
+  'Alone at the end': 'Sonunda yalnızdı',
+  'Not possible for you two': 'İkiniz için mümkün değil',
+  'No niece or nephew': 'Yeğenin yok',
+  'No partner': 'Sevgilin yok',
+  'Nothing within reach this year': 'Bu yıl elinin altında bir şey yok',
   'You can now pass the torch: hand the family to an adult child or grandchild and play on as them. You will stay in their life.':
     'Artık bayrağı devredebilirsin: aileyi yetişkin bir çocuğuna ya da torununa bırak ve onunla oyuna devam et. Sen de onun hayatında kalırsın.',
   'Nobody yet. Go out and meet people.': 'Henüz kimse yok. Dışarı çık, insanlarla tanış.',
@@ -430,8 +436,8 @@ export const TR: Record<string, string> = {
   'This is where Heirloom begins. Continue as one of your children: they inherit the family home, the heirlooms and their share of your money.':
     'Heirloom asıl şimdi başlıyor. Çocuklarından biri olarak devam et: aile evi, yadigârlar ve paradan payı ona kalır.',
   'See the family album': 'Aile albümünü gör',
-  'Generation {n}. {Kin} life is now part of the family tree, and everything they left behind is yours.':
-    '{n}. kuşak. {Kin} hayatı artık soy ağacında; geride bıraktığı her şey artık senin.',
+  'Generation {n}. {Kin} life is now part of the family tree, and your part of what they left behind is yours now.':
+    '{n}. kuşak. {Kin} hayatı artık soy ağacında; geride bıraktıklarından sana düşen pay artık senin.',
   "Generation {n}. Your parent's life is now part of the family tree, and everything they left behind is yours.":
     '{n}. kuşak. Annenin ya da babanın hayatı artık soy ağacında; geride bıraktığı her şey artık senin.',
   // systems (round 4): the free street activities group and the dating preference setting

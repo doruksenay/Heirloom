@@ -231,7 +231,8 @@ const GIFT: EventDef = {
       if (d.usd) c.h.money(-wage(c, d.usd));
       if (c.vars.pid) c.h.closeness(String(c.vars.pid), d.close);
       c.h.stat('happiness', d.hap);
-      return fill(c, d.lines[0]);
+      // playtest round 3 (Y8): the new lines were never shown; turn through them without an rng draw
+      return fill(c, d.lines[((c.p.eventCount?.['lv.gift'] ?? 1) - 1) % d.lines.length]);
     },
   })),
 };

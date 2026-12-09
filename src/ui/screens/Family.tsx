@@ -1,3 +1,4 @@
+import { PRODUCTS } from '../../platform/purchases';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '../../engine/interactions';
@@ -51,6 +52,9 @@ function lifeLine(life: LifeRecord): string {
   if (life.diedYear === undefined) return T('{career} · handed over at {age}, still living (born {from})', { career: life.career, age: life.age, from: life.birthYear });
   return T('{career} · handed over at {age}, lived {died} ({from}–{to})', { career: life.career, age: life.age, died: life.diedYear - life.birthYear, from: life.birthYear, to: life.diedYear });
 }
+
+// playtest round 3: "Fame paketi" in Turkish; the store's own name for the pack
+const packTitle = (pk: { title: string; entitlement?: string | null }, lang: string) => (lang === 'tr' && PRODUCTS.find((x) => x.id === pk.entitlement)?.titleTr) || pk.title;
 
 export function Family({ app }: { app: AppApi }) {
   const s = app.game!;
@@ -236,7 +240,7 @@ export function Family({ app }: { app: AppApi }) {
                 key={rb.id}
                 title={ribbonDesc(rb, app.lang)}
                 aria-label={got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : ribbonDesc(rb, app.lang)}
-                onClick={() => app.toast(got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : locked ? `${ribbonDesc(rb, app.lang)} (${T('{pack} pack', { pack: pack!.title })})` : ribbonDesc(rb, app.lang))}
+                onClick={() => app.toast(got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : locked ? `${ribbonDesc(rb, app.lang)} (${T('{pack} pack', { pack: packTitle(pack!, app.lang) })})` : ribbonDesc(rb, app.lang))}
                 style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 4px 6px', borderRadius: '12px', background: 'var(--surface)', border: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', opacity: got ? 1 : locked ? 0.45 : 0.7, textAlign: 'center', minWidth: 0, minHeight: '44px' }}
               >
                 <RibbonIcon id={rb.id} size={44} locked={!got} />

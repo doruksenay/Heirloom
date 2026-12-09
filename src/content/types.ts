@@ -139,6 +139,9 @@ export interface ActivityDef {
   hideWhenUnavailable?: boolean;
   /** Why it is greyed out, shown under it (playtest round 2, #9). Default: "Not enough money" when that is the gap. */
   lockReason?: (c: Ctx) => string;
+  /** Where the activity exists at all (Türkiye's tea house): elsewhere it is left off the list, not greyed out
+   * (playtest round 3, Y7: a prisoner in the US saw "Play tavla · Not in prison"). */
+  onlyWhere?: (c: Ctx) => boolean;
   /**
    * Whether the activity can be done in prison. When set, it decides; when unset, the old
    * group rule applies (only 'Mind & Body' activities run inside).

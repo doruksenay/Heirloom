@@ -99,7 +99,7 @@ export function Life({ app }: { app: AppApi }) {
           <div class="row eyebrow" style={{ gap: '8px' }}>
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
             {s.challenge && !s.challenge.done
-              ? T('{name} family · Gen {n}/{max} · ~{score} pts', { name: capsName(s.dynasty.familyName, app.lang), n: challengeGen(s), max: CHALLENGE_GENERATIONS, score: fmtInt(challengeTotal(s.challenge) + challengeLiveScore(s)) })
+              ? T('{name} · Gen {n}/{max} · ~{score} pts', { name: capsName(s.dynasty.familyName, app.lang), n: challengeGen(s), max: CHALLENGE_GENERATIONS, score: fmtInt(challengeTotal(s.challenge) + challengeLiveScore(s)) })
               : T('{name} family · Gen {n}', { name: capsName(s.dynasty.familyName, app.lang), n: s.dynasty.generation })}
           </div>
         )}
@@ -265,7 +265,7 @@ function LifeTip({ app, age }: { app: AppApi; age: number }) {
     // round 7: say who it was (review 6 §3.15: a grandchild heir read "your mother's or father's life")
     return (
       <Tip app={app} id="gen2" icon="family" action={{ label: T('See the family album'), run: () => app.go('family') }}>
-        {T('Generation {n}. {Kin} life is now part of the family tree, and everything they left behind is yours.', { n: s.dynasty.generation, Kin: heirKinOf(s, app.lang) })}
+        {T('Generation {n}. {Kin} life is now part of the family tree, and your part of what they left behind is yours now.', { n: s.dynasty.generation, Kin: heirKinOf(s, app.lang) })}
       </Tip>
     );
   }
@@ -280,7 +280,7 @@ function LifeTip({ app, age }: { app: AppApi; age: number }) {
   }
   if (age >= TORCH_AGE && canPassTorch(s) && !s.daily && !seen('torch')) {
     return (
-      <Tip app={app} id="torch" icon="family" action={{ label: T('Open Family'), run: () => app.go('family') }}>
+      <Tip app={app} id="torch" icon="family" action={{ label: T('Open the Album'), run: () => app.go('family') }}>
         {T('You can now pass the torch: hand the family to an adult child or grandchild and play on as them. You will stay in their life.')}
       </Tip>
     );

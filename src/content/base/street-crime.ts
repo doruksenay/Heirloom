@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { RelationKind } from '../../engine/types';
-import { acc, cap, dat, kin, nm, wage } from './util';
+import { acc, cap, dat, inYears, kin, nm, wage } from './util';
 import { say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, type CrimeKey } from './street-law';
@@ -184,6 +184,8 @@ export const streetCrimeActivities: ActivityDef[] = [
     maxAge: 60,
     // playtest round 2 (#14): the same wall 96 times in four lives; once every two years
     available: (c) => free(c) && c.s.year - (c.p.flags.graffiti ?? -99) >= 2,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (c.s.year - (c.p.flags.graffiti ?? -99) < 2 ? inYears(c, 2 - (c.s.year - (c.p.flags.graffiti ?? 0))) : c.t('Not right now', 'Şu an olmaz')),
     run: (c) => {
       c.p.flags.graffiti = c.s.year;
       return { event: 'base.street_graffiti' };
@@ -249,47 +251,8 @@ export const streetCrimeActivities: ActivityDef[] = [
     run: () => ({ event: 'base.street_fight' }),
   },
   // ---- inside: hidden unless you are in prison
-  {
-    id: 'jail_yard',
-    label: (c) => c.t('Work out in the yard', 'Havalandırmada spor yap'),
-    description: (c) => c.t('+Health', '+Sağlık'),
-    group: 'Mind & Body',
-    minAge: 12,
-    jailOk: true,
-    available: inside,
-    hideWhenUnavailable: true,
-    run: (c) => {
-      c.h.stat('health', c.rng.int(3, 6));
-      c.h.stat('happiness', 1);
-      return say(c, 'jail_yard', [
-        ['You did push-ups in the yard until the bell. A man twice your size nodded at you. Respect.', 'Zil çalana kadar havalandırmada şınav çektin. Senin iki katın bir adam sana başıyla selam verdi. Saygı.'],
-        ['You ran laps of the yard: 312 of them. You counted every one.', 'Havalandırmada tur attın: tam 312 tur. Hepsini tek tek saydın.'],
-        ['You lifted a bench, a bucket of water and finally a fellow inmate who asked nicely.', 'Önce bir bankı, sonra bir kova suyu, en son da kibarca rica eden bir koğuş arkadaşını kaldırdın.'],
-        ['You joined the yard football match. Twenty players, one ball, no rules.', 'Havalandırmadaki maça katıldın. Yirmi oyuncu, bir top, sıfır kural.'],
-        ['You did yoga in a corner of the yard. The others laughed on Monday and joined on Friday.', 'Havalandırmanın bir köşesinde yoga yaptın. Pazartesi gülenler cuma günü sana katıldı.'],
-      ]);
-    },
-  },
-  {
-    id: 'jail_library',
-    label: (c) => c.t('Read in the prison library', 'Cezaevi kütüphanesinde oku'),
-    description: (c) => c.t('+Smarts', '+Zekâ'),
-    group: 'Mind & Body',
-    minAge: 12,
-    jailOk: true,
-    available: inside,
-    hideWhenUnavailable: true,
-    run: (c) => {
-      c.h.stat('smarts', c.rng.int(2, 4));
-      return say(c, 'jail_library', [
-        ['You read a thick history book. You now know a lot about a war nobody else in your block has heard of.', 'Kalın bir tarih kitabı okudun. Artık koğuşta kimsenin duymadığı bir savaş hakkında çok şey biliyorsun.'],
-        ['You read a novel with the last page torn out. You have written six endings so far.', 'Son sayfası koparılmış bir roman okudun. Şimdiye kadar altı farklı son yazdın.'],
-        ['You read a law book cover to cover. The other inmates now bring you their paperwork.', 'Bir hukuk kitabını baştan sona okudun. Koğuş arkadaşların artık evraklarını sana getiriyor.'],
-        ['You read poetry. Out loud. Your cellmate pretended to sleep and asked for one more.', 'Şiir okudun. Hem de yüksek sesle. Koğuş arkadaşın uyuyormuş gibi yaptı, sonra bir tane daha istedi.'],
-        ['The library has one cookbook. You read it slowly, like a love letter.', 'Kütüphanede tek bir yemek kitabı var. Bir aşk mektubu okur gibi yavaş yavaş okudun.'],
-      ]);
-    },
-  },
+  // playtest round 3 (#14): the yard workout and the prison library were listed twice in prison, next to the gym and
+  // the library, which already have prison versions (activities.ts GYM_JAIL, LIB_JAIL)
   {
     id: 'jail_letter',
     label: (c) => c.t('Write a letter home', 'Eve mektup yaz'),

@@ -52,12 +52,17 @@ export const RIBBONS: RibbonDef[] = [...EARLY_RIBBONS, ...MORE_RIBBONS, ...BROAD
 export const isTycoon = (netWorth: number, money: number) => netWorth >= 1_000_000 && money >= -0.25 * netWorth;
 
 export function ribbonFor(r: LifeRecord, p: Player, s: GameState): RibbonDef {
-  return [...packRibbons(s.enabledPacks), ...RIBBONS].find((x) => x.test(r, p, s)) ?? RIBBONS[RIBBONS.length - 1];
+  const fits = [...packRibbons(s.enabledPacks), ...RIBBONS].filter((x) => x.test(r, p, s));
+  // playtest round 3 (#13): the same ribbon again (6 deaths in 30) when another one fit too; one the family does not
+  // have yet comes first
+  const had = new Set(s.dynasty.lives.map((l) => l.ribbon));
+  return fits.find((x) => !had.has(x.id)) ?? fits[0] ?? RIBBONS[RIBBONS.length - 1];
 }
 
 /** Every ribbon that exists, including ones from expansions the player may not own yet. */
 export function allRibbons(): RibbonDef[] {
-  return [...packRibbons(), ...RIBBONS];
+  // the free ones first: a free player saw three screens of locked pack ribbons before their own (playtest round 3)
+  return [...RIBBONS, ...packRibbons()];
 }
 
 export function getRibbon(id: string | undefined): RibbonDef | undefined {
