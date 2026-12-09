@@ -2,6 +2,10 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { choose } from '../../engine/game';
 import { applyToJob, jobListingFor, type JobListing } from '../../content/base/job-board';
+import { allJobs } from '../../content/registry';
+import type { GameState } from '../../engine/types';
+
+const partTimeNow = (s: GameState) => !!allJobs(s.enabledPacks).find((j) => j.id === s.player.jobId)?.partTime;
 import { Icon } from '../icons';
 import { T, Tn } from '../../i18n/ui';
 
@@ -40,6 +44,8 @@ export function JobBoard({ app }: { app: AppApi }) {
               {T('Job listings')}
             </h2>
             <div class="muted small">{Tn(rows.filter((r) => r.qualifies).length, '{n} opening you can apply for. Salaries are per year.', '{n} openings you can apply for. Salaries are per year.')}</div>
+            {/* round 5: the part-time nudge explains why the board opened; that text never reached the screen */}
+            {s.player.jobId && s.pending?.eventId === 'base.job_board' && partTimeNow(s) && <div class="banner small" style={{ marginTop: '6px' }}>{s.pending.body}</div>}
           </div>
           <button type="button" class="btn small ghost" style={{ border: 'none' }} onClick={later}>
             {T('Later')}

@@ -908,8 +908,8 @@ const homeEvents: EventDef[] = [
       const f = (k: string) => c.h.fmt(Number(c.vars[k] ?? 0));
       const net = Number(c.vars.net ?? 0);
       return c.t(
-        `Your income: ${f('income')} a year. What you spend now: ${f('now')}. In the new home: ${f('after')}. That leaves ${net < 0 ? '−' : ''}${c.h.fmt(Math.abs(net))} a year. This move could put you in debt: your income may not cover your living costs.`,
-        `Yıllık gelirin: ${f('income')}. Şu anki giderlerin: ${f('now')}. Yeni evde: ${f('after')}. Yılda ${net < 0 ? '−' : ''}${c.h.fmt(Math.abs(net))} kalıyor. Bu karar seni borca sokabilir: gelirin yaşam giderlerini karşılamayabilir.`,
+        `Your income: ${f('income')} a year. What you spend now: ${f('now')}. In the new home: ${f('after')}. That leaves ${net < 0 ? '−\u2060' : ''}${c.h.fmt(Math.abs(net))} a year. This move could put you in debt: your income may not cover your living costs.`,
+        `Yıllık gelirin: ${f('income')}. Şu anki giderlerin: ${f('now')}. Yeni evde: ${f('after')}. Yılda ${net < 0 ? '−\u2060' : ''}${c.h.fmt(Math.abs(net))} kalıyor. Bu karar seni borca sokabilir: gelirin yaşam giderlerini karşılamayabilir.`,
       );
     },
     choices: [
