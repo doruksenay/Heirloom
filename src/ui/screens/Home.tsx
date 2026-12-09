@@ -9,6 +9,7 @@ import { heirloomDef } from '../../engine/heirlooms';
 import { fmtMoney } from '../../engine/context';
 import { Icon } from '../icons';
 import { FurnitureArt } from '../FurnitureArt';
+import { roomPicture } from '../art/itemRaster';
 import { T, Tn } from '../../i18n/ui';
 import { capsName } from '../caps';
 import { cityName } from '../../engine/places';
@@ -297,21 +298,28 @@ function Room({ items, heirlooms, pets, garden }: { items: string[]; heirlooms: 
         )}
 
         {/* lighting */}
-        {lamp === 'lamp_brass' && (
+        {lamp && roomPicture(lamp) && (
+          <g>
+            {/* hanging pieces anchor top-centre under a ceiling chain at x=160 */}
+            <path d="M160 0v14" stroke="#B8893E" stroke-width="1.5" />
+            <image href={roomPicture(lamp)} x={160 - 15.5} y="12" width="31" height="64" />
+          </g>
+        )}
+        {lamp === 'lamp_brass' && !roomPicture(lamp) && (
           <g>
             <path d="M160 176v-72" stroke="#B8893E" stroke-width="3" />
             <ellipse cx="160" cy="175" rx="8" ry="2.5" fill="#B8893E" />
             <path d="M148 106h24l-5 -18h-14z" fill="#E7B55E" />
           </g>
         )}
-        {lamp === 'lamp_paper' && (
+        {lamp === 'lamp_paper' && !roomPicture(lamp) && (
           <g>
             <path d="M154 176l2 -10M166 176l-2 -10" stroke="#C9A574" stroke-width="2" />
             <rect x="151" y="104" width="18" height="64" rx="8" fill="#F6F0E2" />
             <rect x="151" y="104" width="18" height="64" rx="8" fill="#FFE7A8" opacity="0.35" />
           </g>
         )}
-        {lamp === 'lamp_lava' && (
+        {lamp === 'lamp_lava' && !roomPicture(lamp) && (
           <g>
             <rect x="150" y="150" width="20" height="26" rx="2" fill="#5A3E28" />
             <path d="M154 150l3 -30h6l3 30z" fill="#7B4FA0" />
@@ -319,7 +327,7 @@ function Room({ items, heirlooms, pets, garden }: { items: string[]; heirlooms: 
             <circle cx="159" cy="128" r="2" fill="#E07A2E" />
           </g>
         )}
-        {lamp === 'lamp_mosaic' && (
+        {lamp === 'lamp_mosaic' && !roomPicture(lamp) && (
           <g>
             <path d="M160 0v62" stroke="#B8893E" stroke-width="1.5" />
             <circle cx="160" cy="74" r="13" fill="#E7B55E" opacity="0.18" />
@@ -399,7 +407,10 @@ function Room({ items, heirlooms, pets, garden }: { items: string[]; heirlooms: 
         )}
 
         {/* seating */}
-        {sofa === 'sofa_sedir' ? (
+        {sofa && roomPicture(sofa) ? (
+          /* floor pieces anchor bottom-centre on the floor line (y=176), centred on the old sofa (x=222) */
+          <image href={roomPicture(sofa)} x={222 - 57} y={176 - 56} width="114" height="56" />
+        ) : sofa === 'sofa_sedir' ? (
           <g>
             {[0, 1, 2, 3].map((i) => (
               <rect key={i} x={176 + i * 24} y="122" width="22" height="30" rx="6" fill={['#B4304A', '#E7B55E', '#2E8C9A', '#B4304A'][i]} />

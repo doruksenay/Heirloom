@@ -1,4 +1,5 @@
 import type { JSX } from 'preact';
+import { itemPicture } from './itemRaster';
 
 /**
  * Hand-drawn flat-vector keepsakes, one per heirloom id (engine/heirlooms.ts), on a 96x96 grid.
@@ -454,6 +455,12 @@ const KEEPSAKE: Art = (p) => (
 export const HEIRLOOM_ART_IDS = Object.keys(ART);
 
 export function HeirloomArt({ id, size = 96, label }: { id: string; size?: number; label?: string }) {
+  const pic = itemPicture(id);
+  if (pic) {
+    return (
+      <img class="item-pic" src={pic} width={size} height={size} alt={label ?? ''} aria-hidden={label ? undefined : 'true'} style={{ flex: 'none', display: 'block' }} />
+    );
+  }
   const draw = ART[id] ?? KEEPSAKE;
   const p = `ha-${ART[id] ? id : 'box'}-`;
   return (

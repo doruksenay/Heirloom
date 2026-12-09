@@ -1,4 +1,5 @@
 import type { FurnitureDef } from '../engine/home';
+import { itemPicture } from './art/itemRaster';
 
 /** Each style set has its own two colours, so a row tells you the look before you read its name. */
 const SET_COLORS: Record<string, [string, string]> = {
@@ -145,6 +146,9 @@ function shape(slot: FurnitureDef['slot'], a: string, b: string) {
 
 /** A small drawn picture of a piece of furniture, coloured by its style set. */
 export function FurnitureArt({ f, size = 44, owned }: { f: FurnitureDef; size?: number; owned?: boolean }) {
+  const pic = itemPicture(f.id);
+  // painted pictures carry their own transparent margin, so they draw a little larger than the 48-grid SVGs
+  if (pic) return <img class={`furn-art item-pic${owned ? ' owned' : ''}`} src={pic} width={Math.round(size * 1.15)} height={Math.round(size * 1.15)} alt="" aria-hidden="true" />;
   const [a, b] = SET_COLORS[f.set ?? 'basics'] ?? SET_COLORS.basics;
   return (
     <svg class={`furn-art${owned ? ' owned' : ''}`} width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
