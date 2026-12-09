@@ -345,4 +345,6 @@ export interface GameState {
   challenge?: import('./challenge').ChallengeMeta;
   /** The last portrait identities handed out, oldest first (engine/portraits.ts), so a new face favours others. Older saves: unset. */
   portraitRecent?: string[];
+  /** Per-save salt for the portrait face order (engine/portraits.ts portraitSalt). Older saves: set on first use. */
+  portraitSalt?: string;
 }
