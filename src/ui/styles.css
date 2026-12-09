@@ -408,3 +408,49 @@ html[data-text='xlarge'] .tile .k, html[data-text='large'] .tile .k { letter-spa
   .tile .k { font-size: calc(9.5px * var(--fs, 1)); letter-spacing: 0.04em; }
   .polaroid .photo { aspect-ratio: 16 / 10; }
 }
+
+/* Painted portraits (ui/portraits): a transparent head-and-shoulders image over a soft halo in the theme's colours.
+   The ring is thin (portrait review: the full-width Dusk ring took room from small faces). */
+.portrait {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--accent-soft, var(--surface-2));
+  background:
+    radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent-2, var(--accent)) 55%, transparent) 0%, transparent 62%),
+    var(--accent-soft, var(--surface-2));
+  vertical-align: middle;
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.portrait::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 max(1px, calc(var(--ps, 76px) * 0.019)) var(--accent-2);
+  pointer-events: none;
+}
+/* The ring says who this is (PortraitFrame in ui/Avatar.tsx). Widths scale with the portrait (--ps). */
+.portrait { --ring: var(--accent-2, var(--accent)); --ring-w: max(1px, calc(var(--ps, 76px) * 0.019)); }
+.portrait::after { box-shadow: inset 0 0 0 var(--ring-w) var(--ring); }
+.portrait.frame-friend { --ring: var(--muted); }
+.portrait.frame-family { --ring: color-mix(in srgb, var(--accent) 45%, #F2A65A); }
+.portrait.frame-player { --ring: #E9B949; --ring-w: max(1.5px, calc(var(--ps, 76px) * 0.026)); }
+.portrait.frame-founder { --ring: #E9B949; --ring-w: max(2px, calc(var(--ps, 76px) * 0.025)); }
+.portrait.frame-founder::after {
+  box-shadow:
+    inset 0 0 0 var(--ring-w) var(--ring),
+    inset 0 0 0 calc(var(--ring-w) * 1.6) color-mix(in srgb, #E9B949 25%, transparent),
+    inset 0 0 0 calc(var(--ring-w) * 2) color-mix(in srgb, #FFF1C9 70%, transparent);
+}
+.portrait.frame-deceased { --ring: color-mix(in srgb, var(--muted) 55%, transparent); }
+.portrait.frame-deceased img { filter: grayscale(0.7) contrast(0.92); opacity: 0.85; }
+.portrait.frame-selected { --ring: var(--accent); --ring-w: max(2px, calc(var(--ps, 76px) * 0.04)); }
+.portrait.frame-selected::after { box-shadow: inset 0 0 0 var(--ring-w) var(--ring), 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }

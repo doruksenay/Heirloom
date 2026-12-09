@@ -7,6 +7,7 @@ import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, sala
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
 import { currentTier, furniture, hasGarden } from './home';
 import { keepSkin, skinTone } from './skin';
+import { keepPortrait, keepPortraits } from './portraits';
 import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
@@ -1242,6 +1243,7 @@ export function ageUp(s: GameState): void {
   s.player.lastChange = undefined;
   s.player.actionsThisYear = {};
   s.player.bonusActions = 0;
+  keepPortraits(s); // a new relative gets their face once, and keeps it (engine/portraits.ts)
   const c = makeCtx(s);
   const logStart = s.player.log.length;
   const scheduled = yearlyTick(c);
@@ -1865,6 +1867,11 @@ export function continueAsChild(s: GameState, heirId: string): void {
   for (const r of prev.relations) if (s.people[r.personId]) keepSkin(s, s.people[r.personId]);
   for (const g of [...grandchildren(s), ...niblings(s)]) keepSkin(s, g.person);
   keepSkin(s, child);
+  // and their portrait identities, so nobody changes face when the family is seen from the heir (engine/portraits.ts)
+  keepPortraits(s);
+  if (prevPerson && prevPerson.portrait === undefined && prev.portrait) prevPerson.portrait = prev.portrait;
+  for (const g of [...grandchildren(s), ...niblings(s)]) keepPortrait(s, g.person);
+  keepPortrait(s, child);
   const { childIds: ownKids = [], kids: kidCount = 0 } = child;
   const np = makePlayer({ ...child }, prev.countryId, prev.city);
   delete np.childIds;
