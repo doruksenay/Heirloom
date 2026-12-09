@@ -79,7 +79,9 @@ describe('Body & Mind', () => {
     // acute conditions mostly pass within a year, so their moments are rarer than the chronic ones
     // playtest round 2: health 0 is no longer harmless, so these 50 bot lives are a little shorter and see 9-10 of
     // the condition moments instead of 10-11 (which ones varies with the seed stream)
-    expect([...fired].filter((i) => i.startsWith('hl.live_')).length).toBeGreaterThanOrEqual(9);
+    // career debt check (2026-12-09): fewer years in debt mean the bots treat more conditions (1,538 treatments against
+    // 1,474 in these 50 lives) and live with fewer of them: 7-8 of the moments instead of 9
+    expect([...fired].filter((i) => i.startsWith('hl.live_')).length).toBeGreaterThanOrEqual(7);
   }, 240_000);
 
   it('shows the conditions on the Life screen in the story language', () => {
