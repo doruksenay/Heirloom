@@ -19,7 +19,6 @@ export type Placement = {
   h?: number;                  // duvar eşyası: alt kenarın yerden yüksekliği
   beside?: { ref: string; edge: string; gap?: number; side?: 'right' | 'left' }; // ref'in adlı kenarına yaslan (yoksa x'e düşer)
   ties?: [number, number, number][]; // asılı eşyanın bağlandığı yerde ip sargısı: tuval x, y, gövde eni
-  clipY?: number; // arka duvarın/çitin ardında: tuvalde bu y'nin altı gizlenir (ör. çitin üstünden bakan at)
   showIf?: { slot: string; not?: string }; // koşullu oda sabiti: slot boşsa ya da 'not' değilse görünür
   slot?: string;               // oyundaki eşya slotu; yoksa oda sabiti (her zaman görünür)
   alts?: Record<string, string | { asset: string; x?: number; z?: number }>; // oyun eşyası id -> sahne asset'i

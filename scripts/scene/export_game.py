@@ -22,8 +22,8 @@ SALON = {
     'lamp_brass': 46, 'lamp_paper': 52, 'lamp_lava': 14, 'art_botanical': 45, 'art_print': 50, 'art_calligraphy': 84,
     'art_sunburst': 62, 'rug_kilim': 330, 'rug_wool': 330, 'rug_shag': 320, 'shelf_books': 92, 'shelf_walnut': 112,
     'shelf_ladder': 80, 'plant_cactus': 15, 'plant_fig': 92, 'bed_cat': 58, 'lamp_mosaic': 34,
-    'pet_dog': 76, 'pet_cat': 30, 'pet_rabbit': 30, 'pet_turtle': 32, 'pet_bird': 38, 'pet_fish': 24,
-    'h_clock': 38, 'h_piano': 150, 'h_trophy': 19,
+    'pet_dog': 76, 'pet_cat': 19, 'pet_rabbit': 22, 'pet_turtle': 28, 'pet_bird': 32, 'pet_fish': 24,
+    'h_clock': 38, 'h_trophy': 19,
 }
 SALON_PX, SALON_DZ = 1.95, 1.25   # 1 cm = 1.95 px, en öndeki eşya en çok ~1.25x büyür
 
@@ -46,6 +46,49 @@ def save(src, name, width=None, q=Q_ITEM):
     p = os.path.join(OUT, name + '.webp')
     im.save(p, 'WEBP', quality=q, method=6)
     return os.path.getsize(p), im.size
+
+
+# Temas gölgesi (siluetten): her sütunun en alt opak noktası yere (ya da destek yüzeyine) değiyorsa orada yumuşak koyu leke.
+# tol = en alttaki satırdan ne kadar yukarıdaki alt kenar hâlâ temas sayılır (yükseklik oranı; yatan köpek gövdesiyle değer).
+SHADOW = {'pet_dog': 0.42, 'pet_cat': 0.12, 'pet_rabbit': 0.12, 'pet_turtle': 0.16, 'pet_fish': 0.04, 'h_trophy': 0.03, 'h_clock': 0.03}
+PAD_X, PAD_B = 0.10, 0.20
+
+
+def contact_shadow(name):
+    from PIL import ImageDraw, ImageFilter
+    import numpy as np
+    im = Image.open(os.path.join(OUT, name + '.webp')).convert('RGBA')
+    a = np.array(im.getchannel('A')) > 110; H, W = a.shape; tol = SHADOW[name]
+    out = Image.new('L', (round(W * (1 + 2 * PAD_X)), round(H * (1 + PAD_B))), 0); d = ImageDraw.Draw(out)
+    ox = W * PAD_X; rx = max(2.0, W * 0.025); ry = max(1.5, H * 0.018)
+    for x in range(W):
+        ys = np.where(a[:, x])[0]
+        if not len(ys):
+            continue
+        gap = (H - 1 - ys.max()) / H
+        if gap > tol:
+            continue
+        k = 1 - 0.55 * gap / max(tol, 1e-6)          # alttaki temas daha koyu
+        cx, cy = ox + x + W * 0.012, ys.max() + H * 0.006
+        d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=int(255 * k))
+    out = out.filter(ImageFilter.GaussianBlur(max(1.5, W * 0.018)))
+    rgba = Image.new('RGBA', out.size, (18, 6, 15, 0)); rgba.putalpha(out)
+    p = os.path.join(OUT, name + '-golge.webp'); rgba.save(p, 'WEBP', quality=80, method=6)
+    return os.path.getsize(p)
+
+
+def rim_mask(name='bed_cat'):
+    """kedi yatağının ön kenarı: krem iç minderin altındaki opak pikseller; kedi bunun ARKASINA çizilir (yatağın içinde görünür)"""
+    import numpy as np
+    im = Image.open(os.path.join(OUT, name + '.webp')).convert('RGBA'); a = np.array(im); H, W = a.shape[:2]
+    lum = a[:, :, :3].mean(2); op = a[:, :, 3] > 100; m = np.zeros((H, W), bool)
+    for x in range(W):
+        cream = np.where(op[:, x] & (lum[:, x] > 165))[0]
+        y0 = (cream.max() + 2) if len(cream) else int(H * 0.5)
+        m[y0:, x] = op[y0:, x]
+    a[:, :, 3] = np.where(m, a[:, :, 3], 0)
+    p = os.path.join(OUT, name + '-kenar.webp'); Image.fromarray(a).save(p, 'WEBP', quality=82, method=6)
+    return os.path.getsize(p)
 
 
 def main():
@@ -78,7 +121,10 @@ def main():
     for k, (src, w, q) in sorted(need.items()):
         b, sz = save(src, k, w, q); tot += b
         print(f'{k:28s} {sz[0]:5d}x{sz[1]:<5d} {b / 1024:6.1f} KB')
-    print(f'TOPLAM {len(need)} dosya, {tot / 1024:.0f} KB')
+    for k in SHADOW:
+        tot += contact_shadow(k)
+    tot += rim_mask()
+    print(f'TOPLAM {len(need) + len(SHADOW)} dosya, {tot / 1024:.0f} KB')
 
 
 if __name__ == '__main__':

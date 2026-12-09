@@ -44,8 +44,7 @@ export function Scene({ room, w = 1024, debug = false, tag = 's', owned }: { roo
   const c = room.camera; const id = tag + w; const boxes = order(layout(room, owned));
   const floor = room.floor.filter(f => !owned || !f.slot || owned[f.slot]);
   const vb = c.viewBox ?? [0, 0, 1024, 572];
-  const behind = (b: Box) => b.p.clipY != null;
-  const wallItems = boxes.filter(b => b.z < 0 && !behind(b)), floorItems = boxes.filter(b => b.z >= 0 || behind(b));
+  const wallItems = boxes.filter(b => b.z < 0), floorItems = boxes.filter(b => b.z >= 0);
   const glows = floorItems.filter(b => b.a.glow);
   return <svg viewBox={vb.join(' ')} width={w} style="display:block">
     <defs>
@@ -66,9 +65,7 @@ export function Scene({ room, w = 1024, debug = false, tag = 's', owned }: { roo
     {/* 2 zemin katmanları (kameraya çarpıtılmış) */}
     {floor.map(f => <image href={sceneUrl(f.img)} width="1024" height="572" opacity={f.opacity ?? 1} />)}
     {/* 3 eşyalar, temas derinliğine göre */}
-    {floorItems.map(b => <g>{behind(b) ? <g><clipPath id={`cl${id}${b.p.id}`}><rect width="1024" height={b.p.clipY} /></clipPath>
-      <image href={sceneUrl(b.a.img)} x={b.L} y={b.T} width={b.w} height={b.h} clip-path={`url(#cl${id}${b.p.id})`} /></g>
-      : <>{shadows(c, b)}<image href={sceneUrl(b.a.img)} x={b.L} y={b.T} width={b.w} height={b.h} /></>}
+    {floorItems.map(b => <g>{shadows(c, b)}<image href={sceneUrl(b.a.img)} x={b.L} y={b.T} width={b.w} height={b.h} />
       {(b.p.ties ?? []).map(([x, y, w]) => <g>
         <ellipse cx={x + 1} cy={y + 2} rx={w / 2 + 1} ry={3.2} fill="none" stroke="#1a0b1e" stroke-opacity="0.35" stroke-width="3" filter="url(#tiny)" />
         <ellipse cx={x} cy={y} rx={w / 2 + 0.5} ry={2.6} fill="none" stroke="#C9A77A" stroke-width="2.6" />
