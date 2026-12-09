@@ -84,7 +84,7 @@ describe('Boss pack, round 5', () => {
     const panel = bookPanel(s)!;
     expect(panel.group).toBe('Business');
     const labels = panel.rows.map((r) => r.label);
-    for (const l of ['Health', 'Sales a year', 'Last year, net', 'Cash', 'Owed to the bank', 'Your guarantee', 'Your 100%']) expect(labels).toContain(l);
+    for (const l of ['Health', 'Sales a year', 'Last year, net', 'Cash (owed to the bank)', 'Your guarantee', 'Your 100%']) expect(labels).toContain(l);
     expect(panel.rows.find((r) => r.label === 'Health')!.tone).toBe('bad');
     expect(panel.note).toMatch(/would want/);
     expect(panel.title).toContain('2 employees'); // the founder is not counted as staff

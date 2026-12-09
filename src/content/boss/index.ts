@@ -1066,8 +1066,8 @@ export function bookPanel(s: GameState): PackPanel | null {
       { label: tr ? 'Durum' : 'Health', value: health.v, tone: health.tone },
       { label: tr ? 'Yıllık ciro' : 'Sales a year', value: m(comp.revenue) },
       { label: tr ? 'Geçen yıl net kâr' : 'Last year, net', value: m(comp.lastProfit), tone: comp.lastProfit < 0 ? 'bad' : comp.lastProfit > 0 ? 'good' : undefined },
-      { label: tr ? 'Kasa' : 'Cash', value: m(comp.cash), tone: comp.cash < 0 ? 'bad' : undefined },
-      ...(debt > 0 ? [{ label: tr ? 'Bankaya borç' : 'Owed to the bank', value: m(debt), tone: 'bad' as const }] : []),
+      // a cash figure below zero is what the company owes the bank on its credit line
+      { label: debt > 0 ? (tr ? 'Kasa (bankaya borç)' : 'Cash (owed to the bank)') : tr ? 'Kasa' : 'Cash', value: m(comp.cash), tone: comp.cash < 0 ? 'bad' : undefined },
       { label: tr ? 'Kefaletin' : 'Your guarantee', value: m(g) },
       { label: tr ? `Payın (%${Math.round(comp.ownership * 100)})` : `Your ${Math.round(comp.ownership * 100)}%`, value: m(equity(comp)) },
     ],
