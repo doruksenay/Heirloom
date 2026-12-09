@@ -7,7 +7,7 @@ import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
 import { T, Tn, fmtInt } from '../../i18n/ui';
 import { Tip } from '../Tip';
 import { ageOf } from '../../engine/context';
-import { TORCH_AGE, canPassTorch, passTorch, playerAge, torchHeirs } from '../../engine/game';
+import { TORCH_AGE, canPassTorch, grandchildren, passTorch, playerAge, torchHeirs } from '../../engine/game';
 import type { LifeRecord } from '../../engine/types';
 import { track } from '../../platform/analytics';
 import type { Person, Relation, RelationKind } from '../../engine/types';
@@ -63,6 +63,7 @@ export function Family({ app }: { app: AppApi }) {
     .map((rel) => ({ rel, person: s.people[rel.personId] }))
     .filter((x) => x.person && x.person.deathYear === undefined && x.rel.kind !== 'ex')
     .sort((a, b) => ORDER.indexOf(a.rel.kind) - ORDER.indexOf(b.rel.kind));
+  const kidsKids = grandchildren(s).filter((g) => g.person.deathYear === undefined);
 
   const shareBookCard = async () => {
     track('share_card', { kind: 'family', gen: d.generation });
@@ -194,6 +195,23 @@ export function Family({ app }: { app: AppApi }) {
             </button>
           ))}
         </div>
+        {/* the grandchildren (playtest round 2, #19: a player with five children could not see any of theirs) */}
+        {kidsKids.length > 0 && (
+          <>
+            <h3 class="eyebrow" style={{ margin: '6px 0 0' }}>{T('Grandchildren')}</h3>
+            <div class="list">
+              {kidsKids.map(({ person, parent }) => (
+                <div class="item" key={person.id}>
+                  <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={36} label={person.firstName} tone={skinTone(s, person)} />
+                  <div class="grow row between">
+                    <div class="item-title">{person.firstName} {person.lastName}</div>
+                    <span class="item-sub">{T('{parent}\'s child · {n}', { parent: parent.firstName, n: ageOf(s, person) })}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </section>
       {age >= TORCH_AGE && !s.dead && !s.daily && <TorchCard app={app} onOpen={() => setTorchOpen(true)} />}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

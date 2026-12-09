@@ -112,6 +112,12 @@ export function HeirCardView({ v, s, lang, onPick, selected, cta, label }: { v: 
             <span class="fact accent">{Tn(v.heirlooms, '{n} heirloom', '{n} heirlooms')}</span>
           )}
           {v.kids > 0 && <span class="fact">{Tn(v.kids, '{n} kid', '{n} kids')}</span>}
+          {/* an heir past 45 with no children may be the last of the family: say so before the pick (playtest round 2, #19) */}
+          {v.kids === 0 && v.age >= 45 && (
+            <span class="fact tone-bad" title={T('The family may end with them')}>
+              {T('No children')}
+            </span>
+          )}
         </div>
       </div>
       {cta && (

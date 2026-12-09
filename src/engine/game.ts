@@ -19,7 +19,7 @@ import { cityName } from './places';
 import { carryFamilyStory } from './dynasty';
 import { ensureGrandkids, type Grandkid } from '../content/base/events-elder';
 import { say, sayWith, type Pair } from '../content/base/lines';
-import { noteChallengeLife } from './challenge';
+import { goalsReached, noteChallengeLife, ragsFounder, scoreLife } from './challenge';
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
 import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
@@ -689,7 +689,7 @@ function yearlyTick(c: Ctx): string | null {
         const years = record ? s.year - record.deathYear : 0;
         const left = Math.max(0, person.estate) * Math.max(ESTATE_FLOOR, 1 - ESTATE_DRAWDOWN * years);
         inheritance = Math.round(left - inheritanceTax(left, country.wageFactor));
-      } else if (lucky && rel.kind !== 'grandparent') inheritance = Math.round(rng.int(2000, 40000) * country.wageFactor);
+      } else if (lucky && rel.kind !== 'grandparent') inheritance = Math.round((ragsFounder(s) ? rng.int(200, 3000) : rng.int(2000, 40000)) * country.wageFactor);
       person.estate = undefined;
       if (inheritance > 0) {
         h.money(inheritance);
@@ -858,6 +858,7 @@ export const DEBT_WARN_MIN = 0.05;
 export function parentsCover(c: Ctx): boolean {
   const { p } = c;
   if (c.age <= 18) return true;
+  if (ragsFounder(c.s)) return false; // the challenge founder really starts from nothing (playtest round 2, #12)
   if (c.age >= PARENTS_HOME_AGE || p.home.owned || currentTier(p) !== 'parents' || p.retired) return false;
   if (-p.money > 0.5 * getCountry(p.countryId).costOfLiving) return false;
   return c.h.relatives(['mother', 'father']).length > 0;
@@ -912,6 +913,17 @@ export interface HeirCard extends HeirOption {
   named: boolean;
 }
 
+/**
+ * The part of a dead player's debt that the estate covers (playtest round 2, #21). Debts are paid from the estate
+ * before anything is shared out: what the home, the business and the things can cover comes to the heir with them;
+ * whatever they cannot cover dies with the player. Read while s.player is still the old player. No RNG.
+ */
+export function estateDebt(s: GameState): { owed: number; carried: number } {
+  const owed = Math.max(0, -s.player.money);
+  if (!owed) return { owed: 0, carried: 0 };
+  return { owed, carried: Math.round(Math.min(owed, Math.max(0, homeEquity(s.player.home) + packNetWorth(s)))) };
+}
+
 /** The share of the cash an heir starts with, as continueAsChild computes it (no RNG). */
 function heirShare(s: GameState, kind: HeirOption['kind']): { money: number; homeTookShare: boolean } {
   const prev = s.player;
@@ -954,7 +966,7 @@ export function heirCards(s: GameState): HeirCard[] {
       const q = o.person;
       const age = ageOf(s, q);
       const rel = s.player.relations.find((r) => r.personId === q.id);
-      const money = heirShare(s, o.kind).money + heirOwnSavings(s, q);
+      const money = heirShare(s, o.kind).money + heirOwnSavings(s, q) - estateDebt(s).carried;
       return {
         ...o,
         age,
@@ -1587,6 +1599,16 @@ export function careerLine(s: GameState, c: Ctx = makeCtx(s)): string {
   return p.education === 'university' ? c.t('University graduate', 'Üniversite mezunu') : c.t('No career', 'Kariyeri yok');
 }
 
+/** Dynasty Challenge: what the life being played would score if it ended today (the Life header shows it). No RNG. */
+export function challengeLiveScore(s: GameState): number {
+  if (!s.challenge || s.challenge.done || s.dead) return 0;
+  const p = s.player;
+  const kids = p.relations.filter((r) => r.kind === 'child');
+  const grandchildren = kids.reduce((n, r) => n + (s.people[r.personId]?.kids ?? 0), 0);
+  const netWorth = p.money + homeEquity(p.home) + packNetWorth(s);
+  return scoreLife({ age: s.year - p.birthYear, netWorth, children: kids.length, grandchildren }, getCountry(p.countryId).wageFactor, goalsReached(s), s.dynasty.heirlooms.length);
+}
+
 /** Ends the player's life (death or hand-over) and records it in the family history. */
 function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
   checkGoals(s);
@@ -1765,6 +1787,7 @@ export function continueAsChild(s: GameState, heirId: string): void {
   const kids = livingChildren(s);
   const age = ageOf(s, child);
   const savings = Math.max(0, prev.money);
+  const debt = estateDebt(s);
   const wageFactor = getCountry(prev.countryId).wageFactor;
   // the estate is split between all living children; the heir also gets the home (and any business, through
   // the packs). At death the cash pays inheritance tax first. A hand-over gives each child their share of half
@@ -2026,6 +2049,22 @@ export function continueAsChild(s: GameState, heirId: string): void {
   if (own > 0) {
     np.money += own;
     c2.h.log(c2.t(`You also had savings of your own put by: ${c2.h.fmt(own)}.`, `Kenarda kendi birikimin de vardı: ${c2.h.fmt(own)}.`));
+  }
+  if (debt.carried > 0) {
+    np.money -= debt.carried;
+    const pron = prev.gender === 'female' ? 'her' : 'him';
+    c2.h.log(
+      debt.carried < debt.owed
+        ? c2.t(
+            `${prev.firstName} died owing ${c2.h.fmt(debt.owed)}. The estate covers ${c2.h.fmt(debt.carried)} of it, and that is now yours to pay; the rest died with ${pron}.`,
+            `${prev.firstName} ${c2.h.fmt(debt.owed)} borçla öldü. Bunun ${c2.h.fmt(debt.carried)} kadarını miras karşılıyor ve onu artık sen ödeyeceksin; gerisi onunla birlikte gitti.`,
+          )
+        : c2.t(
+            `${prev.firstName} died owing ${c2.h.fmt(debt.owed)}. The debt came with the estate, and it is yours to pay now.`,
+            `${prev.firstName} ${c2.h.fmt(debt.owed)} borçla öldü. Borç mirasla birlikte geldi; artık onu sen ödeyeceksin.`,
+          ),
+      'big',
+    );
   }
   if (np.home.loan)
     c2.h.log(

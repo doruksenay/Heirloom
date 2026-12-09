@@ -64,7 +64,7 @@ export function lifeCardData(s: GameState, r: LifeRecord, lang: 'en' | 'tr'): Sh
     eyebrow: T('{name} family · Gen {n}', { name: s.dynasty.familyName, n: r.generation }),
     name: r.name,
     initials: initialsOf(r.name),
-    years: `${handed ? T('Born {year}', { year: r.birthYear }) : `${r.birthYear} – ${r.deathYear}`} · ${cityName(r.city, lang)}`,
+    years: handed ? T('Born {year} · lives in {city}', { year: r.birthYear, city: cityName(r.city, lang) }) : `${r.birthYear} – ${r.deathYear} · ${cityName(r.city, lang)}`,
     big: { value: String(r.age), caption: handed ? T('Handed over at {n}', { n: r.age }) : T('years lived') },
     quote: r.finalWords || undefined,
     ribbon: ribbon ? { name: ribbonName(ribbon, lang), desc: ribbonDesc(ribbon, lang) } : undefined,
