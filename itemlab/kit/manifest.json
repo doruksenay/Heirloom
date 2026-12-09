@@ -1,0 +1,286 @@
+{
+ "bed_platform-sahne": {
+  "id": "bed_platform-sahne",
+  "img": "bed_platform-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   876,
+   456
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 180.0,
+  "feet": [],
+  "footprint": [
+   180.0,
+   210.0
+  ],
+  "edges": {
+   "headL": 0.261,
+   "headR": 0.739
+  }
+ },
+ "nightstand_lamp-sahne": {
+  "id": "nightstand_lamp-sahne",
+  "img": "nightstand_lamp-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   471,
+   697
+  ],
+  "anchor": [
+   0.174,
+   0.997
+  ],
+  "cmW": 78.0,
+  "feet": [
+   [
+    0.072,
+    0.91
+   ],
+   [
+    0.174,
+    0.997
+   ],
+   [
+    0.72,
+    0.885
+   ],
+   [
+    0.892,
+    0.97
+   ]
+  ],
+  "footprint": [
+   50.0,
+   40.0
+  ],
+  "glow": {
+   "u": 0.43,
+   "v": 0.2,
+   "r": 110
+  }
+ },
+ "wardrobe_oak-sahne": {
+  "id": "wardrobe_oak-sahne",
+  "img": "wardrobe_oak-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   473,
+   876
+  ],
+  "anchor": [
+   0.26,
+   0.998
+  ],
+  "cmW": 100.0,
+  "feet": [
+   [
+    0.26,
+    0.998
+   ],
+   [
+    0.943,
+    0.913
+   ]
+  ],
+  "footprint": [
+   60.0,
+   100.0
+  ]
+ },
+ "desk_oak-sahne": {
+  "id": "desk_oak-sahne",
+  "img": "desk_oak-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   620,
+   525
+  ],
+  "anchor": [
+   0.552,
+   0.996
+  ],
+  "cmW": 125.0,
+  "feet": [
+   [
+    0.048,
+    0.81
+   ],
+   [
+    0.2,
+    0.924
+   ],
+   [
+    0.297,
+    0.771
+   ],
+   [
+    0.458,
+    0.869
+   ],
+   [
+    0.552,
+    0.996
+   ],
+   [
+    0.916,
+    0.958
+   ]
+  ],
+  "footprint": [
+   60.0,
+   120.0
+  ]
+ },
+ "petbed_basket": {
+  "id": "petbed_basket",
+  "img": "petbed_basket-master.png",
+  "view": "room-front",
+  "px": [
+   775,
+   462
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 66.0,
+  "feet": [],
+  "footprint": [
+   62.0,
+   50.0
+  ]
+ },
+ "art_botanical": {
+  "id": "art_botanical",
+  "img": "art_botanical-master.png",
+  "view": "wall",
+  "px": [
+   581,
+   759
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 58.0,
+  "feet": []
+ },
+ "art_print": {
+  "id": "art_print",
+  "img": "art_print-master.png",
+  "view": "wall",
+  "px": [
+   517,
+   677
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 42.0,
+  "feet": []
+ },
+ "kitchen_oak-sahne": {
+  "id": "kitchen_oak-sahne",
+  "img": "kitchen_oak-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   616,
+   279
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 460.0,
+  "feet": [],
+  "footprint": [
+   610.0,
+   62.0
+  ]
+ },
+ "fridge_cream": {
+  "id": "fridge_cream",
+  "img": "fridge_cream-master.png",
+  "view": "room-front",
+  "px": [
+   201,
+   382
+  ],
+  "anchor": [
+   0.557,
+   0.995
+  ],
+  "cmW": 100.8,
+  "feet": [
+   [
+    0.557,
+    0.995
+   ]
+  ],
+  "footprint": [
+   70.0,
+   65.0
+  ]
+ },
+ "dining_round": {
+  "id": "dining_round",
+  "img": "dining_round-master.png",
+  "view": "room-front",
+  "px": [
+   326,
+   249
+  ],
+  "anchor": [
+   0.712,
+   0.992
+  ],
+  "cmW": 131.9,
+  "feet": [
+   [
+    0.037,
+    0.767
+   ],
+   [
+    0.113,
+    0.876
+   ],
+   [
+    0.276,
+    0.743
+   ],
+   [
+    0.417,
+    0.892
+   ],
+   [
+    0.558,
+    0.859
+   ],
+   [
+    0.656,
+    0.671
+   ],
+   [
+    0.712,
+    0.992
+   ],
+   [
+    0.794,
+    0.827
+   ],
+   [
+    0.945,
+    0.948
+   ]
+  ],
+  "footprint": [
+   150.0,
+   110.0
+  ]
+ }
+}

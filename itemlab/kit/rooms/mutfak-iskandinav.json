@@ -1,0 +1,41 @@
+{
+ "id": "mutfak-iskandinav",
+ "title": "Mutfak · İskandinav (G1 hız denemesi)",
+ "camera": {
+  "horizon": 256,
+  "vpX": 524,
+  "backY": 394,
+  "s0": 1.1,
+  "D": 533,
+  "viewBox": [
+   26,
+   22,
+   986,
+   550
+  ]
+ },
+ "shell": "mutfak-bos.webp",
+ "reference": "mutfak-kamera-incil.webp",
+ "floor": [],
+ "window": "1024,60 1024,560 760,572 860,330",
+ "items": [
+  {
+   "id": "kitchen_oak-sahne",
+   "asset": "kitchen_oak-sahne",
+   "x": 17.9,
+   "z": 95.2
+  },
+  {
+   "id": "fridge_cream",
+   "asset": "fridge_cream",
+   "x": -189.6,
+   "z": 238.9
+  },
+  {
+   "id": "dining_round",
+   "asset": "dining_round",
+   "x": 156.3,
+   "z": 295.7
+  }
+ ]
+}
