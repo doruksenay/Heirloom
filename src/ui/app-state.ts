@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { GameState, Profile } from '../engine/types';
 import { refreshPacks } from '../engine/game';
-import { loadDaily, loadGame, loadMode, loadProfile, saveDaily, saveGame, saveMode, saveProfile } from '../platform/storage';
+import { loadDaily, loadFamily, loadMode, loadProfile, restoreBackup, saveDaily, saveGame, saveMode, saveProfile, setBrokenAside } from '../platform/storage';
 import { newDailyGame, todayKey, trackDaily } from '../engine/daily';
 import { applyTheme, getTheme, isThemeOwned, type ThemeDef } from '../themes/registry';
 import { applyA11y } from './a11y';
@@ -40,6 +40,12 @@ export interface AppApi {
   updateProfile(fn: (p: Profile) => Profile): void;
   toast(msg: string): void;
   toastMsg: string | null;
+  /** Set when the family save could not be opened (platform/save-guard.ts): the rescue screen shows instead. */
+  rescue: { problems: string[]; backup: GameState | null } | null;
+  /** Rescue: put the last good backup back and play on from it. */
+  restoreBackup(): void;
+  /** Rescue: keep the broken save aside and start a new family. */
+  abandonBrokenSave(): void;
   /** Shows a rewarded ad (placeholder overlay in the test build). */
   watchAd(placement: AdPlacement): Promise<boolean>;
   ad: { placement: AdPlacement; finish: (ok: boolean) => void } | null;
@@ -62,14 +68,27 @@ function loadOwned(): Profile {
 
 export function useApp(): AppApi {
   const [profile, setProfile] = useState<Profile>(loadOwned);
-  const [family, setFamily] = useState<GameState | null>(() => {
-    const g = loadGame();
-    if (g) refreshPacks(g, loadOwned());
-    return g;
+  // playtest round 4 (P0): a save that does not open shows the rescue screen, never a blank page
+  const [first] = useState(() => {
+    const load = loadFamily();
+    if (load.game) {
+      try {
+        refreshPacks(load.game, loadOwned());
+      } catch (err) {
+        return { game: null, broken: { problems: [`packs: ${String(err)}`], backup: null } };
+      }
+    }
+    return load;
   });
+  const [rescue, setRescue] = useState<AppApi['rescue']>(first.broken ?? null);
+  const [family, setFamily] = useState<GameState | null>(first.game);
   const [daily, setDaily] = useState<GameState | null>(() => {
     const g = loadDaily();
-    if (g) refreshPacks(g, loadOwned());
+    try {
+      if (g) refreshPacks(g, loadOwned());
+    } catch {
+      return null; // a broken challenge life is simply not resumed
+    }
     return g;
   });
   const [mode, setModeState] = useState<'family' | 'daily'>(() => (loadMode() === 'daily' && loadDaily() ? 'daily' : 'family'));
@@ -198,6 +217,28 @@ export function useApp(): AppApi {
       toastTimer.current = window.setTimeout(() => setToast(null), 2600);
     },
     toastMsg,
+    rescue,
+    restoreBackup() {
+      const b = restoreBackup();
+      if (b) {
+        try {
+          refreshPacks(b, profile);
+        } catch {
+          /* the backup passed the checks; packs are refreshed again on the next change */
+        }
+      }
+      setFamily(b);
+      setRescue(null);
+      setMode('family');
+      setTab('life');
+    },
+    abandonBrokenSave() {
+      setBrokenAside();
+      setFamily(null);
+      setRescue(null);
+      setMode('family');
+      setTab('life');
+    },
     ad,
     async watchAd(placement) {
       track('ad_start', { placement });

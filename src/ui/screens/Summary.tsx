@@ -31,6 +31,7 @@ export function Summary({ app }: { app: AppApi }) {
   const tr = app.lang === 'tr';
   const rName = ribbon ? ribbonName(ribbon, app.lang) : '';
   // a first-time ribbon is marked on the ribbon chip itself, not with a toast over the heir cards (review item 5)
+  const [confirmNew, setConfirmNew] = useState(false);
   const [newRibbon] = useState(() => !!ribbon && !(app.profile.ribbons ?? []).includes(ribbon.id));
   useEffect(() => {
     track('life_end', { age: r.age, gen: r.generation, ribbon: r.ribbon ?? '', children: r.children, goals: (s.player.goals ?? []).filter((g) => g.done).length });
@@ -223,9 +224,29 @@ export function Summary({ app }: { app: AppApi }) {
         <button type="button" class="btn ghost" onClick={share}>
           <Icon name="share" size={18} /> {r.gender === 'female' ? T('Share her story') : T('Share his story')}
         </button>
-        <button type="button" class="btn ghost" onClick={app.endGame}>
-          {T('Start a new family')}
-        </button>
+        {/* playtest round 4 (P0): one tap here used to delete the whole family, album and heirlooms with no question */}
+        {confirmNew ? (
+          <div class="card" role="alertdialog" aria-labelledby="new-family-q" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <strong id="new-family-q">{T('Start a new family?')}</strong>
+            <span class="muted">
+              {kids.length
+                ? T('This deletes the {name} family: the album, {n} heirlooms and {g} generations. Your heirs above are lost too. This cannot be undone.', { name: s.dynasty.familyName, n: fmtInt(dyn.heirlooms.length), g: fmtInt(dyn.generation) })
+                : T('This deletes the {name} family album and its {n} heirlooms. This cannot be undone.', { name: s.dynasty.familyName, n: fmtInt(dyn.heirlooms.length) })}
+            </span>
+            <div class="row">
+              <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={() => { setConfirmNew(false); app.endGame(); }}>
+                {T('Yes, delete this family')}
+              </button>
+              <button type="button" class="btn small ghost" onClick={() => setConfirmNew(false)}>
+                {T('Cancel')}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" class="btn ghost" onClick={() => setConfirmNew(true)}>
+            {T('Start a new family')}
+          </button>
+        )}
       </div>
     </div>
   );

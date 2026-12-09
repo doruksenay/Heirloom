@@ -1,5 +1,6 @@
 import type { GameState, Profile } from '../engine/types';
 import { isNative } from './native';
+import { checkGame, cleanProfile } from './save-guard';
 
 // Saves live in localStorage; on phones every write is mirrored to Capacitor Preferences.
 const GAME_KEY = 'heirloom.save.v1';
@@ -8,6 +9,10 @@ const PROFILE_KEY = 'heirloom.profile.v1';
 const DAILY_KEY = 'heirloom.daily.v1';
 /** Which of the two saves is on screen: 'family' or 'daily'. */
 const MODE_KEY = 'heirloom.mode.v1';
+/** The last family save that passed the checks (save-guard.ts), refreshed once a game year and on every load. */
+const BACKUP_KEY = 'heirloom.save.v1.backup';
+/** A family save that failed the checks, kept as it was and never overwritten by the game. */
+const BROKEN_KEY = 'heirloom.save.v1.broken';
 
 /** First launch follows the phone's language: Turkish phones start in Turkish. */
 function deviceLang(): 'en' | 'tr' {
@@ -32,8 +37,8 @@ function read<T>(key: string): T | null {
   }
 }
 
-function write(key: string, value: unknown) {
-  const raw = value === null ? null : JSON.stringify(value);
+function write(key: string, value: unknown, isRaw = false) {
+  const raw = value === null ? null : isRaw ? (value as string) : JSON.stringify(value);
   try {
     if (raw === null) localStorage.removeItem(key);
     else localStorage.setItem(key, raw);
@@ -53,7 +58,7 @@ export async function initStorage(): Promise<void> {
   if (!isNative()) return;
   try {
     const { Preferences } = await import('@capacitor/preferences');
-    for (const key of [GAME_KEY, PROFILE_KEY, DAILY_KEY, MODE_KEY]) {
+    for (const key of [GAME_KEY, PROFILE_KEY, DAILY_KEY, MODE_KEY, BACKUP_KEY, BROKEN_KEY]) {
       const { value } = await Preferences.get({ key });
       if (value !== null) localStorage.setItem(key, value);
     }
@@ -62,19 +67,95 @@ export async function initStorage(): Promise<void> {
   }
 }
 
-export const loadGame = () => {
-  const g = read<GameState>(GAME_KEY);
-  return g && g.version === 1 ? g : null;
+function readRaw(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** What opening the family save found: the game, or a save that failed its checks and what can bring it back. */
+export interface FamilyLoad {
+  game: GameState | null;
+  /** Set when a family save exists but cannot be opened. The save itself stays in storage, untouched. */
+  broken?: { problems: string[]; backup: GameState | null };
+}
+
+/** The backup, if there is one and it passes the checks. */
+export function loadBackup(): GameState | null {
+  const b = read<unknown>(BACKUP_KEY);
+  const c = b ? checkGame(b) : null;
+  return c?.ok ? c.game : null;
+}
+
+/**
+ * Opens the family save. A save that is not JSON, comes from a newer version, cannot be migrated or misses a part the
+ * game needs is not opened: it is copied aside (BROKEN_KEY) and left where it is, and the caller gets the backup to
+ * offer instead. Nothing here ever deletes or overwrites the save.
+ */
+export function loadFamily(): FamilyLoad {
+  const raw = readRaw(GAME_KEY);
+  if (!raw) return { game: null };
+  let parsed: unknown;
+  let problems: string[];
+  try {
+    parsed = JSON.parse(raw);
+    const c = checkGame(parsed);
+    if (c.ok) {
+      // a good save is the newest backup (unless the checks had to fill gaps in it)
+      if (!c.repaired.length) writeBackup(raw, c.game);
+      return { game: c.game };
+    }
+    problems = c.problems;
+  } catch {
+    problems = ['not JSON'];
+  }
+  if (readRaw(BROKEN_KEY) !== raw) write(BROKEN_KEY, raw, true);
+  return { game: null, broken: { problems, backup: loadBackup() } };
+}
+
+let backedUp = '';
+function writeBackup(raw: string, g: GameState) {
+  backedUp = `${g.player.id}:${g.year}`;
+  write(BACKUP_KEY, raw, true);
+}
+
+/** Kept for old callers and tests: the family save if it opens, otherwise null. */
+export const loadGame = () => loadFamily().game;
+
+/** Saves the family. Once a game year, a save that passes the checks also becomes the backup. */
+export const saveGame = (g: GameState | null) => {
+  write(GAME_KEY, g);
+  if (g === null) {
+    // a family ended on purpose: its backup goes with it, so "restore" never brings back a family the player closed
+    backedUp = '';
+    write(BACKUP_KEY, null);
+    return;
+  }
+  const key = `${g.player.id}:${g.year}`;
+  if (key !== backedUp && checkGame(g).ok) writeBackup(JSON.stringify(g), g);
 };
-export const saveGame = (g: GameState | null) => write(GAME_KEY, g);
-export const loadProfile = (): Profile => {
-  const p = read<Profile>(PROFILE_KEY);
-  return p ? { ...DEFAULT_PROFILE, ...p, settings: { ...DEFAULT_PROFILE.settings, ...p.settings } } : DEFAULT_PROFILE;
-};
+
+/** Puts the backup back as the family save (the broken save stays aside). */
+export function restoreBackup(): GameState | null {
+  const b = loadBackup();
+  if (b) write(GAME_KEY, b);
+  return b;
+}
+
+/** Gives up on a save that will not open: it is kept aside (BROKEN_KEY) and the family slot is emptied. */
+export function setBrokenAside(): void {
+  const raw = readRaw(GAME_KEY);
+  if (raw && readRaw(BROKEN_KEY) !== raw) write(BROKEN_KEY, raw, true);
+  write(GAME_KEY, null);
+}
+
+export const loadProfile = (): Profile => cleanProfile(read<unknown>(PROFILE_KEY), DEFAULT_PROFILE);
 export const saveProfile = (p: Profile) => write(PROFILE_KEY, p);
 export const loadDaily = () => {
-  const g = read<GameState>(DAILY_KEY);
-  return g && g.version === 1 && g.daily ? g : null;
+  const c = checkGame(read<unknown>(DAILY_KEY), { daily: true });
+  return c.ok ? c.game : null;
 };
 export const saveDaily = (g: GameState | null) => write(DAILY_KEY, g);
 export const loadMode = (): 'family' | 'daily' => (read<string>(MODE_KEY) === 'daily' ? 'daily' : 'family');

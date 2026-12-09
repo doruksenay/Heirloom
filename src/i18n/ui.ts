@@ -396,6 +396,22 @@ export const TR: Record<string, string> = {
   'Something went wrong': 'Bir şeyler ters gitti',
   'Your family is safe. Tap below to go back to your life.': 'Ailen güvende. Hayatına dönmek için aşağıya dokun.',
   'Back to my life': 'Hayatıma dön',
+  // playtest round 4 (P0): confirm before ending a family, and the rescue screen for a save that will not open
+  'Start a new family?': 'Yeni bir aile kurulsun mu?',
+  'This deletes the {name} family: the album, {n} heirlooms and {g} generations. Your heirs above are lost too. This cannot be undone.':
+    '{name} ailesi silinecek: albüm, {n} yadigâr ve {g} kuşak. Yukarıdaki varislerin de gider. Bu geri alınamaz.',
+  'This deletes the {name} family album and its {n} heirlooms. This cannot be undone.': '{name} ailesinin albümü ve {n} yadigârı silinecek. Bu geri alınamaz.',
+  'Yes, delete this family': 'Evet, bu aileyi sil',
+  'Your save could not be opened': 'Kaydın açılamadı',
+  'Part of it is missing or damaged. Nothing has been deleted: a copy of it is kept on this device.': 'Bir kısmı eksik ya da bozuk. Hiçbir şey silinmedi: bir kopyası bu cihazda saklanıyor.',
+  'Restore the backup: {name}, {year}': 'Yedeğe dön: {name}, {year}',
+  'There is no backup of this family yet.': 'Bu ailenin henüz bir yedeği yok.',
+  'The damaged save stays kept aside on this device, but you will not be able to play it.': 'Bozuk kayıt bu cihazda kenarda durur ama onunla oynayamazsın.',
+  'Yes, start a new family': 'Evet, yeni bir aile kur',
+  'It happened again. Your save is kept on this device; you can go back to the last backup or start a new family.': 'Yine oldu. Kaydın bu cihazda saklanıyor; son yedeğe dönebilir ya da yeni bir aile kurabilirsin.',
+  'Restore the last backup': 'Son yedeğe dön',
+  'Heirloom could not start. Your save is kept on this device.': 'Heirloom açılamadı. Kaydın bu cihazda saklanıyor.',
+  'Try again': 'Tekrar dene',
 
   // brand
   'Live a life. Leave a legacy.': 'Bir hayat yaşa. Bir miras bırak.',

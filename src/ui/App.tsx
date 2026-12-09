@@ -14,31 +14,71 @@ import { Intro } from './screens/Intro';
 import { Daily, DailyEnd } from './screens/Daily';
 import { Component, type ComponentChildren } from 'preact';
 import { reportError } from '../platform/analytics';
+import { Rescue } from './screens/Rescue';
+import { loadBackup, setBrokenAside, restoreBackup } from '../platform/storage';
 
-/** Shows a recovery card instead of a blank screen if a screen throws; the save is untouched. */
-class Boundary extends Component<{ children: ComponentChildren; onReset: () => void }, { failed: boolean }> {
-  state = { failed: false };
+interface BoundaryProps {
+  children: ComponentChildren;
+  onReset: () => void;
+  /** Put the last good backup back (shown once going back has failed). */
+  onRestore?: () => void;
+  /** Keep the save aside and start a new family (after a confirm). */
+  onNewFamily: () => void;
+}
+
+/**
+ * Shows a recovery card instead of a blank screen if a screen throws; the save is untouched. Playtest round 4 (P0):
+ * when "Back to my life" lands on the same error, the card also offers the backup and a new family, so a save that
+ * keeps failing never leaves the player stuck.
+ */
+class Boundary extends Component<BoundaryProps, { failed: boolean; tries: number; confirm: boolean }> {
+  state = { failed: false, tries: 0, confirm: false };
   componentDidCatch(err: unknown) {
     reportError(err, { source: 'render' });
-    this.setState({ failed: true });
+    this.setState((st) => ({ failed: true, tries: st.tries + 1, confirm: false }));
   }
   render() {
-    if (!this.state.failed) return this.props.children;
+    const { failed, tries, confirm } = this.state;
+    if (!failed) return this.props.children;
+    const again = tries >= 2;
+    const clear = () => this.setState({ failed: false, tries: 0, confirm: false });
     return (
       <div class="screen" style={{ justifyContent: 'center' }}>
         <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <h1 class="title-l">{T('Something went wrong')}</h1>
-          <p class="muted" style={{ margin: 0 }}>{T('Your family is safe. Tap below to go back to your life.')}</p>
+          <p class="muted" style={{ margin: 0 }}>
+            {again ? T('It happened again. Your save is kept on this device; you can go back to the last backup or start a new family.') : T('Your family is safe. Tap below to go back to your life.')}
+          </p>
           <button
             type="button"
             class="btn primary"
             onClick={() => {
-              this.setState({ failed: false });
+              this.setState({ failed: false, confirm: false });
               this.props.onReset();
             }}
           >
             {T('Back to my life')}
           </button>
+          {again && this.props.onRestore && (
+            <button type="button" class="btn" onClick={() => { clear(); this.props.onRestore!(); }}>
+              {T('Restore the last backup')}
+            </button>
+          )}
+          {again &&
+            (confirm ? (
+              <div class="row">
+                <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={() => { clear(); this.props.onNewFamily(); }}>
+                  {T('Yes, start a new family')}
+                </button>
+                <button type="button" class="btn small ghost" onClick={() => this.setState({ confirm: false })}>
+                  {T('Cancel')}
+                </button>
+              </div>
+            ) : (
+              <button type="button" class="btn ghost" onClick={() => this.setState({ confirm: true })}>
+                {T('Start a new family')}
+              </button>
+            ))}
         </div>
       </div>
     );
@@ -58,7 +98,8 @@ export function App() {
   const g = app.game;
 
   let body;
-  if (app.tab === 'daily') body = <Daily app={app} />;
+  if (app.rescue) body = <Rescue app={app} />;
+  else if (app.tab === 'daily') body = <Daily app={app} />;
   else if (!g && !app.profile.introSeen && app.tab !== 'settings' && app.tab !== 'store') body = <Intro app={app} />;
   else if (!g) body = app.tab === 'store' ? <Store app={app} /> : app.tab === 'settings' ? <Settings app={app} /> : <NewLife app={app} />;
   else if (g.dead && g.daily && app.tab !== 'store' && app.tab !== 'settings') body = <DailyEnd app={app} />;
@@ -75,11 +116,13 @@ export function App() {
     };
     body = screens[app.tab]();
   }
-  const showNav = !!g && !g.dead && app.tab !== 'daily';
+  const showNav = !!g && !g.dead && app.tab !== 'daily' && !app.rescue;
 
   return (
     <div class="shell">
-      <Boundary onReset={() => app.go('life')}>{body}</Boundary>
+      <Boundary onReset={() => app.go('life')} onRestore={loadBackup() ? app.restoreBackup : undefined} onNewFamily={app.abandonBrokenSave}>
+        {body}
+      </Boundary>
       {showNav && (
         <nav class="nav" aria-label={T('Main')}>
           {NAV.map((n) => (
@@ -106,4 +149,53 @@ export function App() {
       )}
     </div>
   );
+}
+
+/**
+ * The outermost net (playtest round 4, P0): if the app itself cannot start (a damaged profile or save that slips past
+ * the checks), this plain card replaces the blank page. Its buttons work on storage directly and reload.
+ */
+export class RootBoundary extends Component<{ children: ComponentChildren }, { failed: boolean; confirm: boolean }> {
+  state = { failed: false, confirm: false };
+  componentDidCatch(err: unknown) {
+    reportError(err, { source: 'root' });
+    this.setState({ failed: true });
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    const reload = () => window.location.reload();
+    const hasBackup = !!loadBackup();
+    return (
+      <div class="shell">
+        <div class="screen" style={{ justifyContent: 'center' }}>
+          <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <h1 class="title-l">{T('Something went wrong')}</h1>
+            <p class="muted" style={{ margin: 0 }}>{T('Heirloom could not start. Your save is kept on this device.')}</p>
+            <button type="button" class="btn primary" onClick={reload}>
+              {T('Try again')}
+            </button>
+            {hasBackup && (
+              <button type="button" class="btn" onClick={() => { restoreBackup(); reload(); }}>
+                {T('Restore the last backup')}
+              </button>
+            )}
+            {this.state.confirm ? (
+              <div class="row">
+                <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={() => { setBrokenAside(); reload(); }}>
+                  {T('Yes, start a new family')}
+                </button>
+                <button type="button" class="btn small ghost" onClick={() => this.setState({ confirm: false })}>
+                  {T('Cancel')}
+                </button>
+              </div>
+            ) : (
+              <button type="button" class="btn ghost" onClick={() => this.setState({ confirm: true })}>
+                {T('Start a new family')}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 }
