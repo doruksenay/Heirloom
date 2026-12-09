@@ -27,6 +27,9 @@ import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
 import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
+import { RECURRING_EVENTS, rememberEvent, repeatBlocked, repeatFactor } from './event-repeat';
+import { rotateWith } from '../content/base/lines';
+import { PROMOTED, RELATIVE_DIED } from '../content/base/repeat-lines';
 import { ANNIVERSARY_EVENTS, anniversaryDue, markAnniversary, markTravelled, stateAllows } from './continuity';
 
 export const START_YEAR = 2026;
@@ -579,7 +582,7 @@ function yearlyTick(c: Ctx): string | null {
     if (!job.ranked && roll && p.stats.health >= 15 && yearsAtLevel(s) >= minYearsAtLevel(p.jobLevel, job.titles.length)) {
       const pct = stepRaisePct(p.jobLevel);
       if (h.promote()) {
-        h.log(c.t(`You were promoted to ${h.jobTitle()}. Salary +${pct}%.`, `${h.jobTitle()} oldun. Maaşına %${pct} zam!`), 'good');
+        h.log(rotateWith(c, 'promoted', PROMOTED, { T: h.jobTitle() ?? '', p: pct }, s.year), 'good');
         h.stat('happiness', 6);
       }
     }
@@ -675,7 +678,8 @@ function yearlyTick(c: Ctx): string | null {
       const labelTr = rel.step
         ? f ? 'Üvey annen' : 'Üvey baban'
         : { mother: 'Annen', father: 'Baban', sibling: person.birthYear < p.birthYear ? (f ? 'Ablan' : 'Ağabeyin') : f ? 'Kız kardeşin' : 'Erkek kardeşin', spouse: f ? 'Karın' : 'Kocan', partner: 'Sevgilin', ex: 'Eski sevgilin', child: f ? 'Kızın' : 'Oğlun', friend: 'Arkadaşın', grandparent: f ? (rel.side === 'mother' ? 'Anneannen' : rel.side === 'father' ? 'Babaannen' : 'Büyükannen') : 'Deden' }[rel.kind];
-      h.log(c.t(`Your ${label} ${person.firstName} passed away at ${pa}.`, `${labelTr} ${person.firstName}, ${pa} yaşında hayata gözlerini yumdu.`), 'bad');
+      // round 4 (dynasty repetition): the line turns over for the family, without an RNG call (repeat-lines.ts)
+      h.log(rotateWith(c, 'relative_died', RELATIVE_DIED, { L: labelTr, l: labelTr.toLocaleLowerCase('tr'), label, N: person.firstName, a: pa, He: f ? 'She' : 'He' }, s.year), 'bad');
       h.stat('happiness', -Math.round(rel.closeness / 6));
       // a child or a partner: the year belongs to the loss (playtest 3: a class reunion right after a daughter died)
       if (rel.kind === 'child' && loss?.kind !== 'child') loss = { person, kind: 'child' };
@@ -1116,20 +1120,7 @@ export function grandchildren(s: GameState): { person: Person; parent: Person }[
   return out;
 }
 
-/**
- * Yearly rituals and anniversaries that may come back every few years for a whole life (round 4, review item 10:
- * every other choice event fires at most twice per life). Content can also set `maxPerLife` itself.
- */
-export const RECURRING_EVENTS = new Set<string>([
-  'base.hl_ritual',
-  'base.anniversary',
-  'base.ch_birthday',
-  'base.coworker_birthday',
-  'tr.bayram',
-  'tr.bayram_yolu',
-  'tr.kurban',
-  'tr.iftar',
-]);
+export { RECURRING_EVENTS } from './event-repeat';
 
 /** Default number of times a choice event may fire at random in one life (review item 10). */
 export const DEFAULT_MAX_PER_LIFE = 2;
@@ -1157,26 +1148,17 @@ function eligible(c: Ctx, def: EventDef): boolean {
   }
   // round 7: prison (only events marked inJail fire inside) and the state an event needs (engine/continuity.ts);
   // anniversaries are opened by the engine on their round years, never at random
-  if (ANNIVERSARY_EVENTS.has(def.id) || !stateAllows(c.s, def)) return false;
+  if (ANNIVERSARY_EVENTS.has(def.id) || !stateAllows(c.s, def) || repeatBlocked(c.s, def)) return false;
   return def.when ? def.when(c) : true;
 }
 
 /**
  * Dynasty-wide repeats (review 5 §3.5: the grandson lived his grandfather's appendicitis, model trains and pot of
- * sarma under another name). A random event that fired in one of the last DYNASTY_REPEAT_LIVES lives of the
- * family comes back with only DYNASTY_REPEAT_FACTOR of its weight. Rituals and anniversaries, a pack's own yearly
- * loop and grief (which follows a real death) are exempt. Weights only: the number of RNG calls does not change.
+ * sarma under another name; round 4: half of the fifth generation's events were old). The event's repeat policy
+ * and the family's event history set the weight (engine/event-repeat.ts). Kept for callers of the old name.
  */
-export const DYNASTY_REPEAT_LIVES = 2;
-export const DYNASTY_REPEAT_FACTOR = 0.05;
-const dynastyExempt = (def: EventDef) => RECURRING_EVENTS.has(def.id) || def.id.startsWith('base.grief') || (def.cooldown !== undefined && def.cooldown <= 2 && !def.once);
-
-/** Weight multiplier for an event already seen by an earlier life of the dynasty. */
 export function dynastyRepeatFactor(s: GameState, def: EventDef): number {
-  const at = s.dynasty.eventMemory?.[def.id];
-  if (at === undefined || dynastyExempt(def)) return 1;
-  const ago = s.dynasty.lives.length - at;
-  return ago >= 1 && ago <= DYNASTY_REPEAT_LIVES ? DYNASTY_REPEAT_FACTOR : 1;
+  return repeatFactor(s, s.player, def);
 }
 
 /**
@@ -1188,13 +1170,22 @@ export const WEIGHT_FLOOR = 40;
 /** Career moments (base.job_*) only exist while the player has that job; once a life that has it is looking for them, they need real weight. */
 export const JOB_WEIGHT_FLOOR = 260;
 
+/** Sims and tests only: told the id of every event the yearly random draw picks (scripts/dynasty-repeat-sim.ts). */
+export const drawTap: { fn?: (id: string) => void } = {};
+
 function pickRandomEvent(s: GameState): EventDef | undefined {
+  const ev = drawRandomEvent(s);
+  if (ev) drawTap.fn?.(ev.id);
+  return ev;
+}
+
+function drawRandomEvent(s: GameState): EventDef | undefined {
   const c = makeCtx(s);
   const pool = eventsFor(s.enabledPacks).filter((d) => eligible(c, d));
   // pack content is not diluted by the free events (the base pool grew by hundreds): its eligible events count double
   return c.rng.weighted(pool, (d) => {
     const w = typeof d.weight === 'function' ? d.weight(c) : Math.max(d.weight ?? 10, d.weight === 0 ? 0 : d.id.startsWith('base.job_') ? JOB_WEIGHT_FLOOR : WEIGHT_FLOOR);
-    return w * dynastyRepeatFactor(s, d) * (d.id.startsWith('base.') ? 1 : 2);
+    return w * repeatFactor(s, s.player, d) * (d.id.startsWith('base.') ? 1 : 2);
   });
 }
 
@@ -1216,7 +1207,7 @@ function openEventInner(s: GameState, def: EventDef): boolean {
   const counts = (s.player.eventCount ??= {});
   counts[def.id] = (counts[def.id] ?? 0) + 1;
   // remembered for the whole family (not for a Daily Challenge, which is a single life)
-  if (!def.scheduled && !s.daily) (s.dynasty.eventMemory ??= {})[def.id] = s.dynasty.lives.length;
+  rememberEvent(s, def);
   const body = txt(def.text, c) ?? '';
   if (!def.choices || def.choices.length === 0) {
     const line = def.apply?.(c);

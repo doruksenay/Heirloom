@@ -7,6 +7,8 @@ import { moveTo } from './activities-home';
 import { nameClashesWithFamily } from '../../engine/context';
 import { abl, cap, dat, gen, inYears, kin, loc, wage, wth } from './util';
 import { alivePets } from '../../engine/pets';
+import { rotateWith } from './lines';
+import { NOT_HOME_YET, STAY_PUT } from './repeat-lines';
 import { hasGrandkids, isAbroad, keepsYouHere } from './events-flavour';
 
 // Round 6: moving abroad (free). An adult can move the family to another country: the partner and the children under
@@ -379,9 +381,7 @@ export const abroadEvents: EventDef[] = [
       destChoice(0),
       destChoice(1),
       destChoice(2),
-      ch('stay', 'Stay where you are', 'Kalsın, burada iyiyiz', (c) =>
-        c.t('You closed the map. Maybe next year. Maybe never. The kettle is on.', 'Haritayı kapattın. Belki seneye. Belki hiç. Çaydanlık ocakta.'),
-      ),
+      ch('stay', 'Stay where you are', 'Kalsın, burada iyiyiz', (c) => rotateWith(c, 'ab_stay_put', STAY_PUT, undefined, c.s.year)),
     ],
   },
   {
@@ -407,7 +407,7 @@ export const abroadEvents: EventDef[] = [
         requiresLabel: 'Not enough savings',
         tone: 'big',
       }),
-      ch('stay', 'Not yet', 'Daha değil', (c) => c.t('You stayed. Home will wait. It is good at that.', 'Kaldın. Memleket bekler; bu konuda çok iyidir.')),
+      ch('stay', 'Not yet', 'Daha değil', (c) => rotateWith(c, 'ab_not_home', NOT_HOME_YET, undefined, c.s.year)),
     ],
   },
   {

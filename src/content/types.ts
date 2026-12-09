@@ -86,6 +86,17 @@ export interface ChoiceDef {
   tone?: Tone | ((c: Ctx) => Tone);
 }
 
+/**
+ * Repeat policy of an event (playtest round 4, dynasty repetition). See engine/event-repeat.ts for what each does.
+ * - once_per_dynasty: one family story, told to one generation only.
+ * - once_per_generation: once in a life, and later generations get it only after newer material.
+ * - once_per_character: a milestone every character has once (no family penalty).
+ * - cooldown: a random moment; rarely twice in a life, rare for the next generations.
+ * - repeatable: everyday life and rituals; no family penalty.
+ * - contextual: follows what happens (a wedding, a new job, a loss, an illness); gets rarer slowly, never blocked.
+ */
+export type RepeatPolicy = 'once_per_dynasty' | 'once_per_generation' | 'once_per_character' | 'cooldown' | 'repeatable' | 'contextual';
+
 export interface EventDef {
   id: string;
   category: Category;
@@ -101,6 +112,11 @@ export interface EventDef {
    * the yearly rituals listed in RECURRING_EVENTS (game.ts). Set it to raise or lower the cap.
    */
   maxPerLife?: number;
+  /**
+   * How the event may come back within a life and across the generations of a family (engine/event-repeat.ts).
+   * Unset: derived from `once`, `cooldown` and the id (rituals repeatable, illness and grief contextual, others cooldown).
+   */
+  repeat?: RepeatPolicy;
   /** Only fires when explicitly scheduled by the engine (life-stage moments). */
   scheduled?: boolean;
   when?: (c: Ctx) => boolean;

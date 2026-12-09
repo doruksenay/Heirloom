@@ -155,7 +155,8 @@ describe('pass the torch', () => {
       finished++;
       expect(mom.deathYear).toBeGreaterThan(life.deathYear);
       expect(s.dynasty.lives[0].diedYear).toBe(mom.deathYear);
-      expect(s.player.log.some((l) => l.text.startsWith(`Your mother ${old.firstName} passed away`))).toBe(true);
+      // round 4: the death line turns over per family (content/base/repeat-lines.ts RELATIVE_DIED)
+      expect(s.player.log.some((l) => l.text.includes(`your mother ${old.firstName}`) || l.text.startsWith(`Your mother ${old.firstName}`))).toBe(true);
       expect(s.player.log.some((l) => l.text.includes(`from ${old.firstName}.`) && l.text.startsWith('You inherited'))).toBe(true);
       expect(mom.estate).toBeUndefined();
     }
