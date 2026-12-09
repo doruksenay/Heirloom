@@ -103,8 +103,10 @@ export function loadFamily(): FamilyLoad {
     parsed = JSON.parse(raw);
     const c = checkGame(parsed);
     if (c.ok) {
-      // a good save is the newest backup (unless the checks had to fill gaps in it)
+      // a whole save is the newest backup. One that needed bookkeeping filled in opens, but a copy of it as it was is
+      // kept aside and it never becomes the backup as it stands (round 5, P0)
       if (!c.repaired.length) writeBackup(raw, c.game);
+      else if (readRaw(BROKEN_KEY) !== raw) write(BROKEN_KEY, raw, true);
       return { game: c.game };
     }
     problems = c.problems;
@@ -116,9 +118,23 @@ export function loadFamily(): FamilyLoad {
 }
 
 let backedUp = '';
+/** One backup a game year per life; the family name is in it because every new family's first player has the same id. */
+const backupKey = (g: GameState) => `${g.dynasty?.familyName}:${g.dynasty?.startYear}:${g.player.id}:${g.year}`;
 function writeBackup(raw: string, g: GameState) {
-  backedUp = `${g.player.id}:${g.year}`;
+  backedUp = backupKey(g);
+  if (shrinks(g)) return;
   write(BACKUP_KEY, raw, true);
+}
+
+/**
+ * Round 5 (P0): the last line of defence for the backup. A family only ever gains finished lives and generations, so
+ * a save of the same family with fewer of them than the backup has lost something, and it does not replace the backup.
+ */
+function shrinks(g: GameState): boolean {
+  const b = read<GameState>(BACKUP_KEY);
+  if (!b?.dynasty || !Array.isArray(b.dynasty.lives)) return false;
+  const same = b.dynasty.familyName === g.dynasty.familyName && b.dynasty.startYear === g.dynasty.startYear;
+  return same && (g.dynasty.lives.length < b.dynasty.lives.length || g.dynasty.generation < b.dynasty.generation);
 }
 
 /** Kept for old callers and tests: the family save if it opens, otherwise null. */
@@ -133,8 +149,11 @@ export const saveGame = (g: GameState | null) => {
     write(BACKUP_KEY, null);
     return;
   }
-  const key = `${g.player.id}:${g.year}`;
-  if (key !== backedUp && checkGame(g).ok) writeBackup(JSON.stringify(g), g);
+  const key = backupKey(g);
+  if (key === backedUp) return;
+  // only a save that passes every check as it is, with nothing filled in, may replace the backup
+  const c = checkGame(g);
+  if (c.ok && !c.repaired.length) writeBackup(JSON.stringify(g), g);
 };
 
 /** Puts the backup back as the family save (the broken save stays aside). */
