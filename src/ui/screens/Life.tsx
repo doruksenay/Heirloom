@@ -194,7 +194,7 @@ export function Life({ app }: { app: AppApi }) {
               <DilemmaCard pending={pending} onChoose={(id) => app.act((g) => choose(g, id))} />
             ) : (
               <>
-              <h2 id="ev-title" style={{ fontSize: 'calc(25px * var(--fs, 1))', fontWeight: 800, lineHeight: 1.15 }}>
+              <h2 id="ev-title" class="event-title">
                 {pending.title}
               </h2>
               {pending.body && <p style={{ margin: 0, lineHeight: 1.5, color: 'var(--text-soft)', fontSize: 'calc(16px * var(--fs, 1))' }}>{pending.body}</p>}

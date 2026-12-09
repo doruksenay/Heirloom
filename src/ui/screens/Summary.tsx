@@ -131,7 +131,7 @@ export function Summary({ app }: { app: AppApi }) {
     <div class="screen" style={{ background: 'var(--bg-deep)' }}>
       <div class="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', textAlign: 'center', border: '1px solid var(--accent-soft)', padding: '26px 20px' }}>
         <SceneArt id={handed ? 'pass_the_torch' : 'final_words'} />
-        <div class="eyebrow" style={{ color: 'var(--accent)', letterSpacing: '0.14em' }}>
+        <div class="eyebrow" style={{ color: 'var(--text-accent)', letterSpacing: '0.14em' }}>
           {/* playtest round 3: "Gone too soon" at 66 */}
           {handed ? T('Passing the torch') : r.age >= 60 ? T('A life well lived') : T('Gone too soon')}
         </div>
@@ -142,7 +142,7 @@ export function Summary({ app }: { app: AppApi }) {
             {handed ? T('Born {year} · lives in {city}', { year: r.birthYear, city: cityName(r.city, app.lang) }) : `${r.birthYear} – ${r.deathYear} · ${cityName(r.city, app.lang)}`}
           </div>
         </div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 'calc(56px * var(--fs, 1))', fontWeight: 800, lineHeight: 1, color: 'var(--accent)' }}>{r.age}</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 'calc(56px * var(--fs, 1))', fontWeight: 800, lineHeight: 1, color: 'var(--text-accent)' }}>{r.age}</div>
         <div class="eyebrow" style={{ marginTop: '-6px' }}>
           {handed ? T('Handed over at {n}', { n: r.age }) : T('years lived')} · {T('legacy +{n}', { n: fmtInt(r.legacy) })}
         </div>
