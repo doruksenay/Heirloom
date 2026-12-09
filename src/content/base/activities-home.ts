@@ -62,9 +62,10 @@ export const tierPrice = (c: Ctx, t: HomeTierDef) => Math.round((t.price ?? 0) *
 /** Yearly rent for a tier, in game dollars (the engine's living costs include a baseline rent of ~30%). */
 export const tierRent = (c: Ctx, t: HomeTierDef) => Math.round(col(c) * (0.3 + t.rent));
 
+/** Next year's salary, seniority raises included, the way the yearly tick pays it (round 5: the preview left them out). */
 const salary = (c: Ctx) => {
   const job = c.h.job();
-  return job ? salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor) : 0;
+  return job ? salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor, c.p.jobYears) : 0;
 };
 
 /** A year's money at home: what comes in, what goes out, and what is left (negative: the savings shrink). */
@@ -119,10 +120,18 @@ export function homeBudgetPreview(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'):
   return { now, after };
 }
 
-/** A move that leaves next year's budget in the red and worse than now: the listing asks again before it happens. */
+/** Savings that last this many years at the new home's shortfall make a move safe enough not to ask (round 5). */
+export const SAFE_SAVINGS_YEARS = 10;
+
+/**
+ * A move that leaves next year's budget in the red, worse than now, and eats the savings within SAFE_SAVINGS_YEARS:
+ * the listing asks again before it happens. Round 5: a teacher with ₺1M saved was warned about a ₺19,680 gap.
+ */
 export function homeMoveRisky(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): boolean {
   const { now, after } = homeBudgetPreview(c, tier, mode);
-  return after.net < 0 && after.net < now.net;
+  if (!(after.net < 0 && after.net < now.net)) return false;
+  const left = mode === 'buy' ? Math.max(0, c.p.money - tierPrice(c, homeTier(tier)!)) : c.p.money;
+  return left < -after.net * SAFE_SAVINGS_YEARS;
 }
 
 /** "your flat in Zonguldak" / "Zonguldak'taki dairen" (possessive, for the home's name). */

@@ -7,6 +7,7 @@ import { homeTitle } from '../../content/base/activities-home';
 import { HeirloomArt } from '../art/HeirloomArt';
 import { heirloomDef } from '../../engine/heirlooms';
 import { fmtMoney } from '../../engine/context';
+import { mortgagePayoff } from '../../engine/economy';
 import { Icon } from '../icons';
 import { FurnitureArt } from '../FurnitureArt';
 import { roomPicture } from '../art/itemRaster';
@@ -804,7 +805,7 @@ export function Home({ app }: { app: AppApi }) {
         {p.home.owned && (
           <div style={{ textAlign: 'right' }}>
             <div class="eyebrow">{T('Value')}</div>
-            <div class="num" style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'calc(18px * var(--fs, 1))' }}>
+            <div class="num" style={{ fontFamily: 'var(--font-figures)', fontWeight: 800, fontSize: 'calc(18px * var(--fs, 1))' }}>
               {fmtMoney(p.home.value, p.countryId, app.lang)}
             </div>
           </div>
@@ -924,7 +925,9 @@ function MortgageCard({ app }: { app: AppApi }) {
       </div>
       <div class="row between" style={{ fontSize: 'calc(13px * var(--fs, 1))' }}>
         <span class="muted">
-          {T('Left to pay')} <b class="num">{money(loan.balance)}</b>
+          {/* round 5 (P2): the sum of every future instalment (interest included) looked like the debt; selling the home
+              pays off much less. Show what paying it off today would cost, as the sale does */}
+          {T('Left to pay')} <b class="num">{money(mortgagePayoff(loan))}</b>
         </span>
         <span class="muted">
           {T('Yearly payment')} <b class="num">{money(loan.payment)}</b>

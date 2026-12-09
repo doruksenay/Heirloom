@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
+import { ConfirmEnd, familyLoss } from '../ConfirmEnd';
 import { THEMES, isThemeOwned } from '../../themes/registry';
 import { Icon } from '../icons';
 import { isNative } from '../../platform/native';
@@ -9,6 +10,7 @@ import type { Lang } from '../../engine/types';
 import { DATING_PREFS, datingPref, datingPrefLabel, setDatingPref } from '../../content/base/dating';
 import { CloudSettings } from './CloudSettings';
 import { textSizeOf, type TextSize } from '../a11y';
+import { openStoreOn } from './Store';
 
 const TEXT_SIZES: { id: TextSize; label: string }[] = [
   { id: 'normal', label: 'Normal' },
@@ -104,7 +106,10 @@ export function Settings({ app }: { app: AppApi }) {
                 aria-pressed={active}
                 style={active ? { border: '1px solid var(--accent)' } : undefined}
                 onClick={() => {
-                  if (!ownedT) return app.go('store');
+                  if (!ownedT) {
+                    openStoreOn('theme');
+                    return app.go('store');
+                  }
                   set({ themeId: t.id });
                   track('theme', { id: t.id });
                 }}
@@ -188,14 +193,13 @@ export function Settings({ app }: { app: AppApi }) {
         <div class="item-title">{T('Start over')}</div>
         <div class="item-sub">{T('Ends the current family. Purchases and themes stay.')}</div>
         {confirmNew ? (
-          <div class="row">
-            <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={() => { app.endGame(); setConfirmNew(false); }}>
-              {T('Yes, end this family')}
-            </button>
-            <button type="button" class="btn small ghost" onClick={() => setConfirmNew(false)}>
-              {T('Cancel')}
-            </button>
-          </div>
+          <ConfirmEnd
+            title={app.mode === 'daily' ? T('Give up this challenge life?') : T('Start a new family?')}
+            body={app.mode === 'daily' ? T('This challenge life ends. Your family is not touched.') : familyLoss(app.game)}
+            yes={app.mode === 'daily' ? T('Yes, give it up') : T('Yes, delete this family')}
+            onYes={() => { app.endGame(); setConfirmNew(false); }}
+            onNo={() => setConfirmNew(false)}
+          />
         ) : (
           <button type="button" class="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setConfirmNew(true)}>
             {T('New family')}

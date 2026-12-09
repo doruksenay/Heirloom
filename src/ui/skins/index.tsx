@@ -186,7 +186,7 @@ function LogCards({ log, currentAge }: { log: LogEntry[]; currentAge: number }) 
     <div class="log" ref={ref} aria-live="polite">
       {groupByAge(log).map((g) => (
         <div class="log-card" key={`${g.age}-${g.entries[0].text}`} style={g.age === currentAge ? { border: '1px solid var(--accent)' } : undefined}>
-          <div class="eyebrow" style={g.age === currentAge ? { color: 'var(--accent)' } : undefined}>
+          <div class="eyebrow" style={g.age === currentAge ? { color: 'var(--text-accent)' } : undefined}>
             {T('Age {n}', { n: g.age })}
           </div>
           <Entries entries={g.entries} />

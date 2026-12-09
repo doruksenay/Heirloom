@@ -8,9 +8,10 @@ import { carActivities, carEvents, carOf, carsOnYear, carValue, CAR_TIERS } from
 import { datingEvents } from './dating';
 import { peekCrime } from './street-law';
 import { legalActivities, legalEvents } from './street-legal';
+import { fightActivities, fightEvents, fightOnYear, fightTiles } from './fight';
 
-export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents];
-export const streetActivities: ActivityDef[] = [...streetCrimeActivities, ...streetFameActivities, ...carActivities, ...legalActivities];
+export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents, ...fightEvents];
+export const streetActivities: ActivityDef[] = [...streetCrimeActivities, ...streetFameActivities, ...carActivities, ...legalActivities, ...fightActivities];
 
 export function streetOnYear(c: Ctx): void {
   // the police cool off, and a sentence that just ended is noticed (base.jail_out); Crime World reads the same state
@@ -26,6 +27,7 @@ export function streetOnYear(c: Ctx): void {
   if (post) c.h.log(post, 'bad');
   streetFameOnYear(c);
   carsOnYear(c);
+  fightOnYear(c);
 }
 
 /** Extra wealth the free street systems hold for the player: the car's resale value. For basePack.netWorth. */
@@ -42,6 +44,7 @@ export function streetTiles(s: GameState): { label: string; value: string }[] {
   const ch = peekCrime(p)?.charge;
   if (ch && p.jailYears === 0 && !s.enabledPacks.includes('crime_world')) out.push({ label: tr ? 'Mahkeme' : 'Court', value: tr ? 'Duruşma bekliyor' : 'Court date pending' });
   out.push(...streetFameTiles(s));
+  out.push(...fightTiles(s));
   const car = carOf(p);
   if (car) {
     const t = CAR_TIERS[car.tier];

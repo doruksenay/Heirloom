@@ -88,6 +88,9 @@ export const RIBBON_ART: Record<string, Entry> = {
   mahalle_muhtari: r('work', <><rect x="-3" y="-9" width="6" height="7" rx="2.4" /><path d="M-7-2h14v5H-7zM-8.4 9h16.8" /></>),
   local_celeb: r('work', <><path d="M-9 8V1.4C-11.6-1.6-9-8.4-3-8.4h6c6 0 8.6 6.8 6 9.8V8z" /><path d="M-4-5l1.6 3.4M0-5.4l1.6 3.4M4-5l1.6 3.4" stroke-width="1.6" /></>),
 
+  // combat sports (content/base/fight.ts): a championship belt, strap and centre plate
+  fx_belt: r('work', <><path d="M-9.8-2.4h19.6v4.8H-9.8zM-9.8-2.4v4.8M9.8-2.4v4.8" /><ellipse cx="0" cy="0" rx="4.6" ry="5.8" {...solid} /><path d="M-6.8-2.4v4.8M6.8-2.4v4.8" /></>),
+
   // ---------------------------------------------------------------- wealth (teal)
   tycoon: r('wealth', <><path d="M-9.4 7.4h18.8M-5.4 7.4V-7.6h10.8v15" /><rect x="-5.4" y="1.8" width="10.8" height="3.4" {...solid} /></>),
   unicorn: r('wealth', <><path d="M-3.4 9.4L0-9.4l3.4 18.8z" /><path d="M-2.2 3.6h4.4M-1.2-1.6h2.4" /><path d={starPath(7.2, -6.2, 2.6)} {...solid} /></>),

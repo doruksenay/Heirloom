@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { getRibbon, ribbonDesc, ribbonName } from '../../engine/ribbons';
 import { T, Tn, fmtInt } from '../../i18n/ui';
+import { ConfirmEnd, familyLoss } from '../ConfirmEnd';
 import { causeTr } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
 import { continueAsChild, heirCards, heirOptions, heirs } from '../../engine/game';
@@ -131,7 +132,7 @@ export function Summary({ app }: { app: AppApi }) {
     <div class="screen" style={{ background: 'var(--bg-deep)' }}>
       <div class="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', textAlign: 'center', border: '1px solid var(--accent-soft)', padding: '26px 20px' }}>
         <SceneArt id={handed ? 'pass_the_torch' : 'final_words'} />
-        <div class="eyebrow" style={{ color: 'var(--accent)', letterSpacing: '0.14em' }}>
+        <div class="eyebrow" style={{ color: 'var(--text-accent)', letterSpacing: '0.14em' }}>
           {/* playtest round 3: "Gone too soon" at 66 */}
           {handed ? T('Passing the torch') : r.age >= 60 ? T('A life well lived') : T('Gone too soon')}
         </div>
@@ -142,7 +143,7 @@ export function Summary({ app }: { app: AppApi }) {
             {handed ? T('Born {year} · lives in {city}', { year: r.birthYear, city: cityName(r.city, app.lang) }) : `${r.birthYear} – ${r.deathYear} · ${cityName(r.city, app.lang)}`}
           </div>
         </div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: 'calc(56px * var(--fs, 1))', fontWeight: 800, lineHeight: 1, color: 'var(--accent)' }}>{r.age}</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 'calc(56px * var(--fs, 1))', fontWeight: 800, lineHeight: 1, color: 'var(--text-accent)' }}>{r.age}</div>
         <div class="eyebrow" style={{ marginTop: '-6px' }}>
           {handed ? T('Handed over at {n}', { n: r.age }) : T('years lived')} · {T('legacy +{n}', { n: fmtInt(r.legacy) })}
         </div>
@@ -226,22 +227,13 @@ export function Summary({ app }: { app: AppApi }) {
         </button>
         {/* playtest round 4 (P0): one tap here used to delete the whole family, album and heirlooms with no question */}
         {confirmNew ? (
-          <div class="card" role="alertdialog" aria-labelledby="new-family-q" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <strong id="new-family-q">{T('Start a new family?')}</strong>
-            <span class="muted">
-              {kids.length
-                ? T('This deletes the {name} family: the album, {n} heirlooms and {g} generations. Your heirs above are lost too. This cannot be undone.', { name: s.dynasty.familyName, n: fmtInt(dyn.heirlooms.length), g: fmtInt(dyn.generation) })
-                : T('This deletes the {name} family album and its {n} heirlooms. This cannot be undone.', { name: s.dynasty.familyName, n: fmtInt(dyn.heirlooms.length) })}
-            </span>
-            <div class="row">
-              <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={() => { setConfirmNew(false); app.endGame(); }}>
-                {T('Yes, delete this family')}
-              </button>
-              <button type="button" class="btn small ghost" onClick={() => setConfirmNew(false)}>
-                {T('Cancel')}
-              </button>
-            </div>
-          </div>
+          <ConfirmEnd
+            title={T('Start a new family?')}
+            body={familyLoss(s, kids.length > 0)}
+            yes={T('Yes, delete this family')}
+            onYes={() => { setConfirmNew(false); app.endGame(); }}
+            onNo={() => setConfirmNew(false)}
+          />
         ) : (
           <button type="button" class="btn ghost" onClick={() => setConfirmNew(true)}>
             {T('Start a new family')}

@@ -279,7 +279,7 @@ export function DailyEnd({ app }: { app: AppApi }) {
                     ? T('{medal} at {v}', { medal: MEDAL[m + 1], v: fmtScore(cat, next, g.player.countryId, app.lang) })
                     : T('Top medal')}
                 </span>
-                {boardOn && rank?.pct[id] !== undefined && <span class="small" style={{ color: 'var(--accent)', fontWeight: 600 }}>{T('Better than {n}% of players', { n: rank.pct[id] })}</span>}
+                {boardOn && rank?.pct[id] !== undefined && <span class="small" style={{ color: 'var(--text-accent)', fontWeight: 600 }}>{T('Better than {n}% of players', { n: rank.pct[id] })}</span>}
               </span>
               <span class="num daily-value">{fmtScore(cat, fresh.scores[id], g.player.countryId, app.lang)}</span>
               <span class="daily-medal">{MEDAL[m] || '·'}</span>

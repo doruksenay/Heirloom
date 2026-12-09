@@ -32,8 +32,8 @@ const OFFER_TAKEN: Record<string, string> = {
   'ab.offer': 'abroad_stint',
 };
 
-/** Flags (they carry the year) that describe the family, not the person: the heir keeps them. */
-const FAMILY_FLAG = /^(lin_|prop_|home_|abroad_citizen$)/;
+/** Flags (they carry the year) that describe the family, not the person: the heir keeps them (fight_fam*: a family of fighters, content/base/fight.ts). */
+const FAMILY_FLAG = /^(lin_|prop_|home_|fight_fam|abroad_citizen$)/;
 
 /**
  * Hands the family's story to the heir: marks the `once` events an ancestor already lived through, and passes on the

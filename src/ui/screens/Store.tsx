@@ -9,8 +9,18 @@ import { track } from '../../platform/analytics';
 
 type Section = 'packs' | 'theme' | 'premium';
 
+/** Round 5 (P2): where the next visit to the Store opens. Settings sets 'theme' when a locked theme is tapped. */
+let openOn: Section = 'packs';
+export const openStoreOn = (sec: Section) => {
+  openOn = sec;
+};
+
 export function Store({ app }: { app: AppApi }) {
-  const [section, setSection] = useState<Section>('packs');
+  const [section, setSection] = useState<Section>(() => {
+    const first = openOn;
+    openOn = 'packs';
+    return first;
+  });
   const [confirming, setConfirming] = useState<string | null>(null);
   // the store's own localized prices (RevenueCat); until they load, or in the test build, a local approximation
   const [storePrices, setStorePrices] = useState<Record<string, ShownPrice>>({});

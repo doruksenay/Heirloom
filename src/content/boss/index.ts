@@ -1,10 +1,13 @@
-import type { ActivityDef, ChoiceDef, ContentPack, Ctx, EventDef, Txt } from '../types';
+import type { ActivityDef, ChoiceDef, ContentPack, Ctx, EventDef, PackPanel, Txt } from '../types';
+import type { GameState } from '../../engine/types';
 import { acc, cap, dat, gen, kin, kinWord, loc, nm, wage } from '../base/util';
 import { fmtMoneyShort } from '../../engine/context';
 import { getCountry } from '../../engine/world';
 import { inheritanceTax } from '../../engine/economy';
 import {
   INDUSTRIES,
+  CREDIT_LINE_YEARS,
+  GUARANTEE_CAP_YEARS,
   DIVIDEND_TAX,
   DIVIDEND_SHARE,
   IPO_VALUATION,
@@ -32,6 +35,7 @@ import {
   teamCapacity,
   tidy,
   valuate,
+  worthOf,
   type Company,
   type Industry,
 } from './state';
@@ -55,7 +59,7 @@ function industryChoice(id: Industry): ChoiceDef {
   return {
     id,
     label: (c) =>
-      `${c.t(ind.name, ind.nameTr)} · ${c.h.fmt(wage(c, ind.startCost))}${c.p.money < wage(c, ind.startCost) ? c.t(' (bank loan)', ' (banka kredisi)') : ''}`,
+      `${c.t(ind.name, ind.nameTr)} · ${c.h.fmt(wage(c, ind.startCost))}${c.p.money < wage(c, ind.startCost) ? c.t(' (bank loan, you repay it)', ' (banka kredisi, sen ödersin)') : ''}`,
     resolve: (c) => {
       const cost = wage(c, ind.startCost);
       const loan = c.p.money < cost;
@@ -78,17 +82,24 @@ function industryChoice(id: Industry): ChoiceDef {
         valuation: 0,
         lastProfit: 0,
         gen: 1,
+        guarantee: creditLine(c),
       };
       company.valuation = valuate(company, c.s.year);
       bossState(c.p).company = company;
+      // round 5 (P1): the founding loan is the founder's own, not an overdraft the parents quietly pay off
+      if (loan) c.p.flags[OWN_LOAN] = c.s.year;
       c.h.achieve('founder');
+      const line = c.t(
+        ` The bank opened a credit line for the company; you signed for up to ${c.h.fmt(company.guarantee!)} of it yourself.`,
+        ` Banka şirkete bir kredi hesabı açtı; ${c.h.fmt(company.guarantee!)} tutarına kadar kefil sensin.`,
+      );
       if (c.lang === 'tr')
-        return loan
-          ? `${name} adında bir ${ind.kindTr} kurmak için ${c.h.fmt(cost)} banka kredisi çektin. Hiç baskı yok.`
-          : `${c.h.fmt(cost)} yatırıp ${name} adında bir ${ind.kindTr} kurdun. Kurucu da sensin, CEO da, yerleri silen de.`;
-      return loan
-        ? `You took a ${c.h.fmt(cost)} bank loan to start ${ind.pitch.toLowerCase()} called ${name}. No pressure.`
-        : `You put ${c.h.fmt(cost)} into ${ind.pitch.toLowerCase()} called ${name}. You are the founder, the CEO and the person who cleans the floor.`;
+        return (loan
+          ? `${name} adında bir ${ind.kindTr} kurmak için ${c.h.fmt(cost)} banka kredisi çektin; bu borç senin. Hiç baskı yok.`
+          : `${c.h.fmt(cost)} yatırıp ${name} adında bir ${ind.kindTr} kurdun. Kurucu da sensin, CEO da, yerleri silen de.`) + line;
+      return (loan
+        ? `You took a ${c.h.fmt(cost)} bank loan in your own name to start ${ind.pitch.toLowerCase()} called ${name}. No pressure.`
+        : `You put ${c.h.fmt(cost)} into ${ind.pitch.toLowerCase()} called ${name}. You are the founder, the CEO and the person who cleans the floor.`) + line;
     },
     tone: 'big',
   };
@@ -111,20 +122,41 @@ export function guaranteeCall(comp: Company): number {
   return Math.max(0, Math.min(debtOf(comp), comp.guarantee ?? 0));
 }
 
+/** Prefix of the flag that marks a founding loan as the founder's own debt (engine: parentsCover leaves it alone). */
+export const OWN_LOAN = 'own_loan';
+/** The credit line the owner signs for when a company is founded or handed down (round 5). */
+export const creditLine = (c: Ctx) => Math.round(CREDIT_LINE_YEARS * getCountry(c.p.countryId).costOfLiving);
+const guaranteeCap = (c: Ctx) => Math.round(GUARANTEE_CAP_YEARS * getCountry(c.p.countryId).costOfLiving);
+/** What the owner has signed for (old saves from before round 5 get the standard credit line). */
+export const guaranteeOf = (c: Ctx, comp: Company) => comp.guarantee ?? creditLine(c);
+/** The emergency loan: the guarantee it asks for and the share of the company the bank takes. No RNG. */
+export function emergencyTerms(c: Ctx, comp: Company): { guarantee: number; stake: number } {
+  const hole = debtOf(comp);
+  return {
+    guarantee: Math.min(guaranteeOf(c, comp) + hole, guaranteeCap(c)),
+    stake: Math.min(0.5, hole / Math.max(1, comp.valuation + hole)),
+  };
+}
+
 function bankrupt(c: Ctx, reason: string, reasonTr: string): string {
   const b = bossState(c.p);
   const comp = b.company;
   const name = comp?.name ?? c.t('your company', 'şirketin');
+  if (comp) comp.guarantee = guaranteeOf(c, comp);
   const owed = comp ? guaranteeCall(comp) : 0;
+  const written = comp ? debtOf(comp) - owed : 0;
   endCompany(c.p, c.s.year);
   b.bankruptcies++;
   c.h.stat('happiness', -18);
   c.h.stat('health', -5);
+  // round 5 (P2): the title of a company that no longer exists
+  if (!c.p.jobId && comp) c.p.jobTitle = undefined;
   if (owed > 0) {
     c.h.money(-owed);
+    const rest = written > 0 ? c.t(` The bank wrote off the other ${c.h.fmt(written)}.`, ` Kalan ${c.h.fmt(written)} bankanın zararı oldu.`) : '';
     return c.t(
-      `${name} ${reason}. You declared bankruptcy, and the bank called in the loan you had guaranteed: ${c.h.fmt(owed)} is now your own debt.`,
-      `${cap(name)} ${reasonTr}. İflasını açıkladın; banka kefil olduğun krediyi istedi: ${c.h.fmt(owed)} artık senin kendi borcun.`,
+      `${name} ${reason}. You declared bankruptcy, and the bank called in the credit you had guaranteed: ${c.h.fmt(owed)} is now your own debt.${rest}`,
+      `${cap(name)} ${reasonTr}. İflasını açıkladın; banka kefil olduğun krediyi istedi: ${c.h.fmt(owed)} artık senin kendi borcun.${rest}`,
     );
   }
   return c.t(
@@ -348,8 +380,8 @@ const events: EventDef[] = [
     title: (c) => c.t(`${co(c)!.name} has run out of money.`, `${gen(co(c)!.name)} kasası boşaldı.`),
     text: (c) =>
       c.t(
-        `The company is ${c.h.fmt(-co(c)!.cash)} in the hole. Payroll is due Monday.`,
-        `Şirket ${c.h.fmt(-co(c)!.cash)} ekside. Maaşlar pazartesi yatmalı.`,
+        `The company is ${c.h.fmt(-co(c)!.cash)} in the hole. Payroll is due Monday. You have signed for ${c.h.fmt(guaranteeOf(c, co(c)!))} of the bank's money yourself.`,
+        `Şirket ${c.h.fmt(-co(c)!.cash)} ekside. Maaşlar pazartesi yatmalı. Bankaya ${c.h.fmt(guaranteeOf(c, co(c)!))} tutarına kadar kişisel kefilsin.`,
       ),
     choices: [
       {
@@ -370,32 +402,54 @@ const events: EventDef[] = [
       },
       {
         id: 'loan',
-        label: (c) => c.t('Take an emergency bank loan (you guarantee it)', 'Acil banka kredisi çek (kefil sensin)'),
+        // round 5 (P1): the terms are on the button: the guarantee, the share the bank takes, and that it may say no
+        label: (c) => {
+          const t = emergencyTerms(c, co(c)!);
+          const pct = Math.round(t.stake * 100);
+          return c.t(
+            `Emergency bank loan: your guarantee rises to ${c.h.fmt(t.guarantee)}, the bank takes ${pct}% of the company, and it may say no`,
+            `Acil banka kredisi: kefaletin ${c.h.fmt(t.guarantee)} olur, banka şirketin %${pct}'ini alır, kredi reddedilebilir`,
+          );
+        },
         resolve: (c) => {
           const comp = co(c)!;
           if (c.rng.chance(0.55)) {
             // the bank wants the founder's own signature for the hole it covers (called in if the company fails)
             // ... up to what one person could ever repay: five years of the country's living costs
-            comp.guarantee = Math.min((comp.guarantee ?? 0) + debtOf(comp), Math.round(5 * getCountry(c.p.countryId).costOfLiving));
             // playtest round 3 (Y10): the loan used to wipe a multi-million overdraft for nothing. The bank now takes
             // its price as a share of the company, as large as the hole against the company's worth (at most half).
-            const hole = debtOf(comp);
-            const stake = Math.min(0.5, hole / Math.max(1, comp.valuation + hole));
+            const t = emergencyTerms(c, comp);
+            comp.guarantee = t.guarantee;
             const before = comp.ownership;
-            comp.ownership = Math.max(0.01, comp.ownership * (1 - stake));
+            comp.ownership = Math.max(0.01, comp.ownership * (1 - t.stake));
             comp.cash = Math.round(comp.revenue * 0.1);
             comp.revenue = Math.round(comp.revenue * 0.9);
+            const staffBefore = comp.employees;
             comp.employees = Math.max(0, Math.floor(comp.employees * 0.8));
+            comp.valuation = valuate(comp, c.s.year); // round 5: the tile kept the value from before the crisis
             const lost = Math.round((before - comp.ownership) * 100);
+            const cut = staffBefore - comp.employees;
+            const staffLine = cut > 0 ? c.t(cut === 1 ? ' You had to let one person go.' : ` You had to let ${cut} people go.`, cut === 1 ? ' Bir kişiyi çıkarmak zorunda kaldın.' : ` ${cut} kişiyi çıkarmak zorunda kaldın.`) : '';
             return c.t(
-              `The bank lent ${comp.name} enough to survive, on painful terms: it took ${lost}% of the company for the debt, and you let some people go.`,
-              `Banka, ${comp.name} ayakta kalsın diye kredi verdi ama şartlar can yakıyor: borca karşılık şirketin %${lost} kadarını aldı, sen de birkaç kişiyi çıkarmak zorunda kaldın.`,
+              `The bank lent ${comp.name} enough to survive, on painful terms: it took ${lost}% of the company for the debt, and you now guarantee ${c.h.fmt(comp.guarantee)} of its loans yourself.${staffLine}`,
+              `Banka, ${comp.name} ayakta kalsın diye kredi verdi ama şartlar can yakıyor: borca karşılık şirketin %${lost} kadarını aldı, artık ${c.h.fmt(comp.guarantee)} tutarına kadar kişisel kefilsin.${staffLine}`,
             );
           }
           return bankrupt(c, 'could not get a loan', 'kredi bulamadı');
         },
       },
-      { id: 'close', label: (c) => c.t('Close the company', 'Şirketi kapat'), resolve: (c) => bankrupt(c, 'closed its doors', 'kapılarını kapattı') },
+      {
+        id: 'close',
+        // round 5 (P1): closing used to wipe the bank's money; it calls the guarantee in like any other bankruptcy
+        label: (c) => {
+          const comp = co(c)!;
+          const owed = Math.min(debtOf(comp), guaranteeOf(c, comp));
+          return owed > 0
+            ? c.t(`Close the company (the bank wants the ${c.h.fmt(owed)} you guaranteed)`, `Şirketi kapat (banka kefil olduğun ${c.h.fmt(owed)} tutarını ister)`)
+            : c.t('Close the company', 'Şirketi kapat');
+        },
+        resolve: (c) => bankrupt(c, 'closed its doors', 'kapılarını kapattı'),
+      },
     ],
   },
   {
@@ -777,7 +831,16 @@ const activities: ActivityDef[] = [
   {
     id: 'boss_hire',
     label: (c) => c.t('Hire people', 'Eleman al'),
-    description: (c) => c.t('More staff, more capacity, more salaries', 'Daha çok kadro, daha çok kapasite, daha çok maaş'),
+    // round 5 (P1): one tech hire costs about a year of the garage's sales; say what the salaries come to
+    description: (c) => {
+      const comp = co(c);
+      if (!comp) return c.t('More staff, more capacity, more salaries', 'Daha çok kadro, daha çok kapasite, daha çok maaş');
+      const n = Math.max(1, Math.round(comp.employees * 0.3));
+      const cost = n * wage(c, INDUSTRIES[comp.industry].staffCost);
+      return n === 1
+        ? c.t(`One more person: about ${c.h.fmt(cost)} a year in salary`, `Bir kişi daha: yılda yaklaşık ${c.h.fmt(cost)} maaş`)
+        : c.t(`${n} more people: about ${c.h.fmt(cost)} a year in salaries`, `${n} kişi daha: yılda yaklaşık ${c.h.fmt(cost)} maaş`);
+    },
     group: 'Business',
     minAge: 18,
     // playtest round 2 (P1): spending needs money in the company account; a firm in the red can only cut costs or raise cash
@@ -898,7 +961,7 @@ const activities: ActivityDef[] = [
     description: (c) => c.t('Ring the bell on the stock exchange', 'Borsada gong çal'),
     group: 'Business',
     minAge: 18,
-    available: (c) => !!co(c) && co(c)!.stage === 'scaleup' && co(c)!.valuation >= wage(c, IPO_VALUATION) && free(c),
+    available: (c) => !!co(c) && co(c)!.stage === 'scaleup' && worthOf(co(c)!) >= wage(c, IPO_VALUATION) && free(c),
     run: (c) => {
       const comp = co(c)!;
       comp.stage = 'public';
@@ -922,7 +985,12 @@ export const crisisDue = (c: Ctx) => !!co(c) && co(c)!.cash < -Math.max(wage(c, 
 function onYear(c: Ctx) {
   const b = peekBoss(c.p);
   const comp = b?.company;
-  if (!b || !comp) return;
+  if (!b || !comp) {
+    if (c.p.flags[OWN_LOAN] !== undefined && c.p.money >= 0) delete c.p.flags[OWN_LOAN];
+    return;
+  }
+  if (comp.guarantee === undefined) comp.guarantee = creditLine(c); // saves from before round 5
+  if (c.p.flags[OWN_LOAN] !== undefined && c.p.money >= 0) delete c.p.flags[OWN_LOAN];
   const ind = INDUSTRIES[comp.industry];
   const capacity = teamCapacity(comp.employees) * wage(c, ind.revPerHead);
   let growth = ind.growth + comp.hype / 250 + (c.p.stats.smarts - 50) / 600 + moraleGrowth(comp) + (c.rng.next() * 2 - 1) * ind.volatility;
@@ -943,11 +1011,13 @@ function onYear(c: Ctx) {
   afterYear(c, comp);
   comp.valuation = valuate(comp, c.s.year);
   b.peakValuation = Math.max(b.peakValuation, comp.valuation);
-  if (!c.p.jobId) c.p.jobTitle = ownerTitle(c, comp);
-  if (comp.valuation >= local(c.p.countryId, UNICORN_VALUATION)) c.h.achieve('unicorn');
+  // round 5 (P2): a student who starts a company is still a student in the header until school ends
+  if (!c.p.jobId && !c.p.school) c.p.jobTitle = ownerTitle(c, comp);
+  if (worthOf(comp) >= local(c.p.countryId, UNICORN_VALUATION)) c.h.achieve('unicorn');
 }
 
-const equity = (comp: Company) => Math.max(0, Math.round((comp.valuation - debtOf(comp)) * comp.ownership));
+/** The owner's share of the whole company (business plus cash minus the bank's money); 0 when it is underwater. */
+const equity = (comp: Company) => Math.max(0, Math.round(worthOf(comp) * comp.ownership));
 
 // ------------------------------------------------------------------ punctuation-aware joins
 // Company names can end in a full stop ("Steep & Co."), and many lines end with the name. Every boss line
@@ -967,6 +1037,50 @@ const tidyActivity = (a: ActivityDef): ActivityDef => ({
   run: (c) => { const r = a.run(c); return typeof r === 'string' ? tidy(r) : r; },
 });
 
+/**
+ * Round 5 (P1): the company's books, on top of the Business tab. Sales, last year's profit, cash, the bank's money, the
+ * owner's guarantee, the owner's stake and how the company is doing were nowhere on screen; a loss year showed only
+ * once the account went red. No RNG.
+ */
+export function bookPanel(s: GameState): PackPanel | null {
+  const comp = companyOf(s.player);
+  if (!comp) return null;
+  const tr = s.lang === 'tr';
+  const m = (n: number) => fmtMoneyShort(n, s.player.countryId, s.lang);
+  const g = comp.guarantee ?? Math.round(CREDIT_LINE_YEARS * getCountry(s.player.countryId).costOfLiving);
+  const debt = debtOf(comp);
+  const owed = Math.min(debt, g);
+  const crisis = comp.cash < -Math.max(5000 * getCountry(s.player.countryId).wageFactor, comp.revenue * 0.25);
+  const health = crisis
+    ? { v: tr ? 'Batmak üzere' : 'In crisis', tone: 'bad' as const }
+    : comp.cash < 0 || comp.lastProfit < 0
+      ? { v: tr ? 'Zorda' : 'Struggling', tone: 'bad' as const }
+      : comp.lastProfit > comp.revenue * 0.1
+        ? { v: tr ? 'Güçlü' : 'Strong', tone: 'good' as const }
+        : { v: tr ? 'Ayakta' : 'Steady', tone: undefined };
+  const staff = comp.employees;
+  return {
+    group: 'Business',
+    title: tr ? `${comp.name} · ${stageName(comp.stage, s.lang)} · ${staff} eleman` : `${comp.name} · ${stageName(comp.stage, s.lang)} · ${staff === 1 ? '1 employee' : `${staff} employees`}`,
+    rows: [
+      { label: tr ? 'Durum' : 'Health', value: health.v, tone: health.tone },
+      { label: tr ? 'Yıllık ciro' : 'Sales a year', value: m(comp.revenue) },
+      { label: tr ? 'Geçen yıl net kâr' : 'Last year, net', value: m(comp.lastProfit), tone: comp.lastProfit < 0 ? 'bad' : comp.lastProfit > 0 ? 'good' : undefined },
+      // a cash figure below zero is what the company owes the bank on its credit line
+      { label: debt > 0 ? (tr ? 'Kasa (bankaya borç)' : 'Cash (owed to the bank)') : tr ? 'Kasa' : 'Cash', value: m(comp.cash), tone: comp.cash < 0 ? 'bad' : undefined },
+      { label: tr ? 'Kefaletin' : 'Your guarantee', value: m(g) },
+      { label: tr ? `Payın (%${Math.round(comp.ownership * 100)})` : `Your ${Math.round(comp.ownership * 100)}%`, value: m(equity(comp)) },
+    ],
+    note: owed > 0
+      ? tr
+        ? `Şirket şimdi kapanırsa banka ${m(owed)} tutarını senden ister.`
+        : `If the company closed now, the bank would want ${m(owed)} from you.`
+      : tr
+        ? `Şirket batarsa bankaya ${m(g)} tutarına kadar sen ödersin; gerisi şirketle kapanır.`
+        : `If the company fails, you pay the bank up to ${m(g)}; the rest ends with the company.`,
+  };
+}
+
 export const bossPack: ContentPack = {
   id: 'boss',
   title: 'Boss',
@@ -983,7 +1097,7 @@ export const bossPack: ContentPack = {
     const comp = companyOf(s.player);
     if (!comp) return 0;
     // playtest round 4: a company deeper in debt than it is worth counts against the owner up to what they guaranteed
-    const short = debtOf(comp) - comp.valuation;
+    const short = -worthOf(comp);
     return short > 0 ? (comp.guarantee ? -Math.min(short, comp.guarantee) : 0) : equity(comp);
   },
   onInherit: (prev, next, s) => {
@@ -994,38 +1108,52 @@ export const bossPack: ContentPack = {
     // the cofounder retires with the old boss; milestones and the family generation count carry on
     const g = genOf(comp) + 1;
     // a new generation draws up its own succession plan
-    nb.company = { ...comp, gen: g, cofounderId: undefined, heirId: undefined, heirAsked: undefined, marks: [...(comp.marks ?? [])] };
+    // round 5 (P2): a guarantee is a personal signature and ends with the person; the heir signs the bank's standard
+    // credit line, never the emergency loan a parent guaranteed
+    const line = Math.round(CREDIT_LINE_YEARS * getCountry(next.countryId).costOfLiving);
+    nb.company = { ...comp, gen: g, cofounderId: undefined, heirId: undefined, heirAsked: undefined, marks: [...(comp.marks ?? [])], guarantee: line };
     nb.peakValuation = comp.valuation;
     // an heir owns and runs it; only the founder is "Kurucusu" (same title the yearly tick keeps)
     if (!next.jobId) next.jobTitle = tr ? `${comp.name} Sahibi ve CEO'su` : `Owner & CEO of ${comp.name}`;
     // inheritance tax on the family's stake, with 50% business relief: paid from company cash first, then by selling shares
-    const stake = Math.max(0, comp.valuation * comp.ownership);
+    const stake = Math.max(0, worthOf(comp) * comp.ownership);
     let due = Math.round(inheritanceTax(stake, getCountry(next.countryId).wageFactor) * 0.5);
     let taxLine = '';
     if (due > 0) {
       const nc = nb.company!;
+      const tax = fmtMoneyShort(due, next.countryId, s.lang);
       const fromCash = Math.min(due, Math.max(0, nc.cash));
       nc.cash -= fromCash;
       due -= fromCash;
-      if (due > 0 && nc.valuation > 0) nc.ownership = Math.max(0.05, nc.ownership * (1 - Math.min(0.5, due / nc.valuation)));
-      taxLine = tr ? ' Veraset vergisi şirketin kasasından ve bir miktar hisse satışıyla ödendi.' : ' Inheritance tax was paid from company cash and a small share sale.';
+      const sold = due > 0 && nc.valuation > 0;
+      if (sold) nc.ownership = Math.max(0.05, nc.ownership * (1 - Math.min(0.5, due / nc.valuation)));
+      // round 5 (P2): say where the tax came from, and how much it was
+      taxLine = tr
+        ? sold ? ` ${tax} veraset vergisi şirketin kasasından ve bir miktar hisse satışıyla ödendi.` : ` ${tax} veraset vergisi şirketin kasasından ödendi.`
+        : sold ? ` ${tax} of inheritance tax was paid from company cash and a small share sale.` : ` ${tax} of inheritance tax was paid from company cash.`;
     }
+    taxLine += tr
+      ? ` Banka şirketin kredi hesabı için senin kefaletini istedi: ${fmtMoneyShort(line, next.countryId, s.lang)}.`
+      : ` The bank asked you to sign for the company's credit line: ${fmtMoneyShort(line, next.countryId, s.lang)}.`;
     bossState(prev).company = null;
     const extra = (g >= 3 ? (tr ? ` Şirketi yöneten ${g}. kuşak sensin.` : ` You are generation ${g} to run it.`) : '') + taxLine;
     return tidy(tr
       ? kinNamesTr(s, `Aile şirketinin başına geçtin: ${comp.name}. ${comp.founderName} tarafından ${comp.founded} yılında kurulmuştu.${extra}`, next)
       : `You took over the family business, ${comp.name}, founded by ${comp.founderName} in ${comp.founded}.${extra}`);
   },
+  panel: (s) => bookPanel(s),
   lifeTiles: (s) => {
     const comp = companyOf(s.player);
     if (!comp) return [];
     const tr = s.lang === 'tr';
+    // the full books are on the Business tab (bookPanel); the Life screen keeps the three numbers that matter most
     return [
       { label: tr ? 'Şirket' : 'Company', value: comp.name },
-      { label: tr ? 'Değerleme' : 'Valuation', value: fmtMoneyShort(comp.valuation, s.player.countryId, s.lang) },
+      { label: tr ? 'Payının değeri' : 'Your stake', value: fmtMoneyShort(equity(comp), s.player.countryId, s.lang) },
       // playtest round 3 (Y10): a company deep in the red showed only its valuation
-      ...(debtOf(comp) > 0 ? [{ label: tr ? 'Şirket borcu' : 'Company debt', value: fmtMoneyShort(-debtOf(comp), s.player.countryId, s.lang) }] : []),
-      { label: stageName(comp.stage, s.lang), value: tr ? `${comp.employees + 1} çalışan` : `${comp.employees + 1} staff` },
+      debtOf(comp) > 0
+        ? { label: tr ? 'Şirket borcu' : 'Company debt', value: fmtMoneyShort(-debtOf(comp), s.player.countryId, s.lang) }
+        : { label: tr ? 'Geçen yıl' : 'Last year', value: fmtMoneyShort(comp.lastProfit, s.player.countryId, s.lang) },
     ];
   },
   goals: [

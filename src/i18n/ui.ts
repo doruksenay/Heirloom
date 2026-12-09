@@ -402,6 +402,14 @@ export const TR: Record<string, string> = {
     '{name} ailesi silinecek: albüm, {n} yadigâr ve {g} kuşak. Yukarıdaki varislerin de gider. Bu geri alınamaz.',
   'This deletes the {name} family album and its {n} heirlooms. This cannot be undone.': '{name} ailesinin albümü ve {n} yadigârı silinecek. Bu geri alınamaz.',
   'Yes, delete this family': 'Evet, bu aileyi sil',
+  // round 5: one confirm for every way to end a family
+  'This deletes the {name} family: the album, {n} heirlooms and {g} generations. This cannot be undone.':
+    '{name} ailesi silinecek: albüm, {n} yadigâr ve {g} kuşak. Bu geri alınamaz.',
+  'This cannot be undone.': 'Bu geri alınamaz.',
+  'Give up this challenge life?': 'Bu meydan okuma hayatından vazgeçilsin mi?',
+  'This challenge life ends. Your family is not touched.': 'Bu meydan okuma hayatı biter. Ailene dokunulmaz.',
+  'Yes, give it up': 'Evet, vazgeç',
+  'The family save is damaged. This game was not saved, so nothing on this device was overwritten.': 'Aile kaydı bozuk. Bu oyun kaydedilmedi; cihazdaki hiçbir şeyin üzerine yazılmadı.',
   'Your save could not be opened': 'Kaydın açılamadı',
   'Part of it is missing or damaged. Nothing has been deleted: a copy of it is kept on this device.': 'Bir kısmı eksik ya da bozuk. Hiçbir şey silinmedi: bir kopyası bu cihazda saklanıyor.',
   'Restore the backup: {name}, {year}': 'Yedeğe dön: {name}, {year}',

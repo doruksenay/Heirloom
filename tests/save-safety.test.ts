@@ -1,7 +1,8 @@
 // Playtest round 4 (P0): a save with a missing part opened a blank white screen, and "Start a new family" on the
 // summary deleted the whole family with one tap. These tests cover the checks, the backup and the rescue path.
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { ageUp, newGame } from '../src/engine/game';
+import { ageUp, choose, continueAsChild, heirOptions, newGame } from '../src/engine/game';
+import { createRng } from '../src/engine/rng';
 import type { GameState, Profile } from '../src/engine/types';
 import { checkGame, cleanProfile, MIGRATIONS, SAVE_VERSION } from '../src/platform/save-guard';
 import { readFileSync } from 'node:fs';
@@ -45,9 +46,26 @@ describe('save checks', () => {
     }
   });
 
-  it('fills in the parts that can start empty (people, heirlooms, the log, the home) and the game plays on', () => {
+  it('refuses a save that lost part of the family instead of opening it emptier (round 5, P0)', () => {
     const g = game();
-    for (const path of ['people', 'dynasty.heirlooms', 'player.log', 'player.relations', 'player.home', 'enabledPacks']) {
+    for (const path of ['people', 'dynasty.heirlooms', 'dynasty.lives', 'dynasty.legacyScore', 'player.log', 'player.relations', 'player.home', 'player.flags', 'player.jobLevel']) {
+      const c = checkGame(without(g, path));
+      expect(c.ok, path).toBe(false);
+      if (!c.ok) expect(c.problems.join(','), path).toContain(path);
+    }
+    // a person that is there but damaged, or a relation to someone who is gone
+    const hurt = JSON.parse(JSON.stringify(g));
+    const someone = Object.keys(hurt.people)[0];
+    hurt.people[someone] = { name: 'x' };
+    expect(checkGame(hurt).ok).toBe(false);
+    const dangling = JSON.parse(JSON.stringify(g));
+    delete dangling.people[dangling.player.relations[0].personId];
+    expect(checkGame(dangling).ok).toBe(false);
+  });
+
+  it('fills in only bookkeeping the game rebuilds, and the game plays on', () => {
+    const g = game();
+    for (const path of ['enabledPacks', 'player.actionsThisYear', 'player.eventLastAge', 'dynasty.startYear']) {
       const c = checkGame(without(g, path));
       expect(c.ok, path).toBe(true);
       if (!c.ok) continue;
@@ -55,6 +73,30 @@ describe('save checks', () => {
       expect(() => {
         for (let i = 0; i < 3; i++) ageUp(c.game);
       }, path).not.toThrow();
+    }
+  });
+
+  it('real saves pass with nothing filled in, life after life (no false alarms)', { timeout: 120_000 }, () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = game(seed);
+      const bot = createRng(seed);
+      for (let gen = 0; gen < 3; gen++) {
+        for (let y = 0; y < 110 && !s.dead; y++) {
+          ageUp(s);
+          let guard = 0;
+          while (s.pending && guard++ < 6) choose(s, bot.pick(s.pending.choices.filter((c) => !c.disabled)).id);
+          if (y % 9 === 0) {
+            const c = checkGame(JSON.parse(JSON.stringify(s)));
+            expect(c.ok, `seed ${seed} gen ${gen} year ${y}: ${c.ok ? '' : c.problems.join(',')}`).toBe(true);
+            if (c.ok) expect(c.repaired, `seed ${seed} year ${y}`).toEqual([]);
+          }
+        }
+        const heir = s.dead ? heirOptions(s)[0] : undefined;
+        if (!heir) break;
+        continueAsChild(s, heir.person.id);
+        const c = checkGame(JSON.parse(JSON.stringify(s)));
+        expect(c.ok && c.repaired.length === 0, `seed ${seed} after handover`).toBe(true);
+      }
     }
   });
 
@@ -137,6 +179,54 @@ describe('backup and rescue', () => {
     expect(mem.get(BROKEN)).toBe('{"version":1, "player": {');
   });
 
+  it('the playtest case: people and heirlooms gone from the save. Rescue screen, and the backup is never overwritten', () => {
+    const g = game(11);
+    storage.saveGame(null); // the module remembers the last backup; start this test from a clean slate
+    storage.saveGame(g);
+    const good = mem.get(BACKUP)!;
+    expect(JSON.parse(good).dynasty.heirlooms.length).toBe(g.dynasty.heirlooms.length);
+    const bad = JSON.parse(JSON.stringify(g));
+    bad.people = {};
+    bad.player.relations = [];
+    delete bad.dynasty.heirlooms;
+    mem.set(KEY, JSON.stringify(bad));
+    const load = storage.loadFamily();
+    expect(load.game).toBeNull();
+    expect(load.broken?.problems.join(',')).toContain('dynasty.heirlooms');
+    expect(load.broken?.backup?.player.id).toBe(g.player.id);
+    expect(mem.get(BACKUP)).toBe(good);
+    expect(mem.get(BROKEN)).toBe(JSON.stringify(bad));
+  });
+
+  it('a save that needed bookkeeping filled in opens, keeps a copy as it was, and does not replace the backup until it is whole', () => {
+    const g = game();
+    storage.saveGame(g);
+    const good = mem.get(BACKUP)!;
+    const raw = JSON.stringify(without(g, 'player.actionsThisYear'));
+    mem.set(KEY, raw);
+    const load = storage.loadFamily();
+    expect(load.game).not.toBeNull();
+    expect(mem.get(BACKUP)).toBe(good);
+    expect(mem.get(BROKEN)).toBe(raw);
+    ageUp(load.game!);
+    storage.saveGame(load.game!);
+    expect(JSON.parse(mem.get(BACKUP)!).year).toBe(load.game!.year); // whole again after a year: now it is the backup
+  });
+
+  it('a save of the same family with fewer generations than the backup never replaces it', () => {
+    const g = game();
+    g.dynasty.generation = 3;
+    g.dynasty.lives = [{ ...(g.dynasty.lives[0] ?? {}) } as any, {} as any];
+    storage.saveGame(g);
+    const good = mem.get(BACKUP)!;
+    const fewer = JSON.parse(JSON.stringify(g)) as GameState;
+    fewer.dynasty.generation = 1;
+    fewer.dynasty.lives = [];
+    ageUp(fewer);
+    storage.saveGame(fewer);
+    expect(mem.get(BACKUP)).toBe(good);
+  });
+
   it('ending a family on purpose also drops its backup', () => {
     storage.saveGame(game());
     storage.saveGame(null);
@@ -151,5 +241,16 @@ describe('the summary asks before deleting the family', () => {
     expect(src).not.toMatch(/onClick=\{app\.endGame\}/);
     expect(src).toContain('setConfirmNew(true)');
     expect(src).toContain("T('Yes, delete this family')");
+  });
+
+  it('every way to end a family asks the same question, with Cancel as the main button (round 5)', () => {
+    for (const f of ['src/ui/screens/Summary.tsx', 'src/ui/screens/Settings.tsx', 'src/ui/screens/Rescue.tsx', 'src/ui/App.tsx']) {
+      const src = readFileSync(f, 'utf8');
+      expect(src, f).toContain('<ConfirmEnd');
+      expect(src, f).not.toMatch(/style=\{\{ color: 'var\(--bad\)' \}\}/);
+    }
+    const c = readFileSync('src/ui/ConfirmEnd.tsx', 'utf8');
+    expect(c.indexOf('btn primary')).toBeLessThan(c.indexOf('btn small danger'));
+    expect(c).toContain('ref={cancel}');
   });
 });

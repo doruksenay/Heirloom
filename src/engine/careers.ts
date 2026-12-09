@@ -103,6 +103,12 @@ export const BASE_JOBS: JobDef[] = [
   // ---- v0.7: offered only by events and activities (scouts, trials, the recruitment office)
   { id: 'athlete', titles: ['Academy Player', 'Pro Footballer', 'First-Team Star', 'National Team Player'], titlesTr: ['Altyapı Oyuncusu', 'Profesyonel Futbolcu', 'As Oyuncu', 'Milli Futbolcu'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 30000, field: 'creative', eventOnly: true, requires: (c) => c.age >= 16 && c.age <= 22 && c.p.stats.health >= 70 },
   { id: 'coach', titles: ['Youth Coach', 'Assistant Coach', 'Head Coach', 'National Team Coach'], titlesTr: ['Altyapı Antrenörü', 'Yardımcı Antrenör', 'Teknik Direktör', 'Milli Takım Teknik Direktörü'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 34000, field: 'public', eventOnly: true },
+  // ---- combat sports (free base pack): one career, three disciplines. Ranks come from fights (content/base/fight.ts), so the
+  // engine's yearly promotion roll skips them (ranked). The trainer ladder is where a fighter goes after the gloves.
+  { id: 'boxer', titles: ['Amateur Boxer', 'Pro Boxer', 'Ranked Contender', 'Boxing Champion', 'Undisputed Champion'], titlesTr: ['Amatör Boksör', 'Profesyonel Boksör', 'Sıralamadaki Boksör', 'Boks Şampiyonu', 'Tartışmasız Dünya Şampiyonu'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 14000, field: 'creative', eventOnly: true, ranked: true },
+  { id: 'kickboxer', titles: ['Amateur Kickboxer', 'Pro Kickboxer', 'Ranked Kickboxer', 'Kickboxing Champion', 'World Kickboxing Champion'], titlesTr: ['Amatör Kick Boksçu', 'Profesyonel Kick Boksçu', 'Sıralamadaki Kick Boksçu', 'Kick Boks Şampiyonu', 'Dünya Kick Boks Şampiyonu'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 14000, field: 'creative', eventOnly: true, ranked: true },
+  { id: 'mma_fighter', titles: ['Amateur MMA Fighter', 'Pro MMA Fighter', 'Ranked MMA Fighter', 'MMA Champion', 'Undisputed MMA Champion'], titlesTr: ['Amatör MMA Dövüşçüsü', 'Profesyonel MMA Dövüşçüsü', 'Sıralamadaki MMA Dövüşçüsü', 'MMA Şampiyonu', 'Tartışmasız MMA Şampiyonu'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 14000, field: 'creative', eventOnly: true, ranked: true },
+  { id: 'fight_coach', titles: ['Assistant Trainer', 'Trainer', 'Head Trainer', 'Fight Gym Owner'], titlesTr: ['Antrenör Yardımcısı', 'Antrenör', 'Baş Antrenör', 'Dövüş Salonu Sahibi'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 26000, field: 'public', eventOnly: true },
   { id: 'soldier', titles: ['Private', 'Corporal', 'Sergeant', 'Master Sergeant', 'Sergeant Major'], titlesTr: ['Sözleşmeli Er', 'Uzman Onbaşı', 'Uzman Çavuş', 'Astsubay Başçavuş', 'Astsubay Kıdemli Başçavuş'], education: 'highschool', minSmarts: EVENT_ONLY, baseSalary: 30000, field: 'public', eventOnly: true, ranked: true, requires: (c) => c.age >= 18 && c.age <= 32 && c.p.stats.health >= 40 },
   { id: 'officer', titles: ['Second Lieutenant', 'First Lieutenant', 'Captain', 'Major', 'Lieutenant Colonel', 'Colonel', 'Brigadier General'], titlesTr: ['Teğmen', 'Üsteğmen', 'Yüzbaşı', 'Binbaşı', 'Yarbay', 'Albay', 'Tuğgeneral'], education: 'university', minSmarts: EVENT_ONLY, baseSalary: 46000, field: 'public', eventOnly: true, ranked: true, requires: (c) => c.age >= 21 && c.age <= 32 && c.p.stats.health >= 40 },
 
@@ -525,6 +531,10 @@ export interface RankStep {
 export const RANK_RULES: Record<string, RankStep[]> = {
   police: [{ years: 3, exam: true, degree: true }, { years: 4 }, { years: 5 }, { years: 5, exam: true }, { years: 6, exam: true }],
   civil_servant: [{ years: 3, exam: true }, { years: 4, exam: true, degree: true }, { years: 5, appoint: 0.2 }, { years: 6, appoint: 0.1 }],
+  // combat sports: rungs come only from fights (content/base/fight.ts promoteAnyway), never from hard work or the yearly roll
+  boxer: [],
+  kickboxer: [],
+  mma_fighter: [],
 };
 
 /**

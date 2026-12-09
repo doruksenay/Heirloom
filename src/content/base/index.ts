@@ -42,6 +42,7 @@ import { jobEvents } from './events-jobs';
 import { lifeEvents } from './events-life';
 import { lifestageEvents } from './events-lifestage';
 import { loveNightActivities, loveNightEvents } from './love-nightlife';
+import { fightPanel, fightRibbons, fightSchedule } from './fight';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -131,7 +132,9 @@ export const basePack: ContentPack = {
     ...loveNightEvents,
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
-  schedule: (c, current) => legalSchedule(c, current),
+  schedule: (c, current) => fightSchedule(c, legalSchedule(c, current)),
+  panel: fightPanel,
+  ribbons: fightRibbons,
   onYear: (c) => {
     careerOnYear(c);
     homeOnYear(c);
