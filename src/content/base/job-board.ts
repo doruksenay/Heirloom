@@ -408,7 +408,10 @@ export const jobBoardEvents: EventDef[] = [
     title: (c) => c.t('Job listings', 'İş ilanları'),
     text: (c) =>
       c.vars.job0
-        ? c.t('Pick one to apply for. Salaries are per year.', 'Başvurmak için birini seç. Maaşlar yıllık.')
+        ? c.p.jobId && c.h.job()?.partTime && !c.vars.viaActivity
+          ? // playtest round 4: the nudge for a part-timer says why it came
+            c.t('Your part-time job has no raises and adds nothing to a pension. These full-time jobs are open; salaries are per year.', 'Yarı zamanlı işinde zam yok, emekliliğine de bir şey eklemiyor. Bu tam zamanlı işler açık; maaşlar yıllık.')
+          : c.t('Pick one to apply for. Salaries are per year.', 'Başvurmak için birini seç. Maaşlar yıllık.')
         : c.age > MAX_HIRE_AGE
           ? c.t('The listings want "young, dynamic team players". You have earned your rest.', 'İlanlar "genç ve dinamik ekip arkadaşları" arıyor. Sen dinlenmeyi hak ettin.')
           : c.t('Nothing matches you right now. Study, get fitter, or try again next year.', 'Şu an sana uygun bir ilan yok. Oku, formunu toparla ya da seneye yine bak.'),
