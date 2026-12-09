@@ -717,8 +717,8 @@ function yearlyTick(c: Ctx): string | null {
 export const LOW_MOOD = 10;
 
 const FRAIL_LINES: Pair[] = [
-  ['Your doctor looked at your results for a long time. "Your body is running on fumes. Rest, eat, and come and see me."', 'Doktor tahlillerine uzun uzun baktı. "Vücudun son damlasıyla gidiyor. Dinlen, iyi beslen, bana da gel."'],
-  ['Stairs have become a negotiation. Something has to change: a doctor, a walk, a proper night of sleep.', 'Merdivenler artık pazarlık konusu. Bir şeylerin değişmesi lazım: bir doktor, bir yürüyüş, deliksiz bir uyku.'],
+  ['Your doctor looked at your results for a long time. "Your body is running on fumes. Rest, eat, and come and see me."', 'Doktor tahlillerine uzun uzun baktı. "Vücudun alarm veriyor. Dinlen, iyi beslen, bana da gel."'],
+  ['Stairs have become a negotiation. Something has to change: a doctor, a walk, a proper night of sleep.', 'Merdiven çıkmak artık başlı başına bir iş. Bir şeylerin değişmesi lazım: bir doktor, bir yürüyüş, deliksiz bir uyku.'],
   ['You fainted in the queue at the bank. The cashier said you should see a doctor before you see her again.', 'Bankadaki sırada bayıldın. Gişedeki kadın, onu bir daha görmeden önce bir doktora görünmeni söyledi.'],
   ['Your body sent a clear message this year. It is tired, and it would like you to look after it.', 'Vücudun bu yıl net bir mesaj gönderdi: yorgun ve biraz ilgi istiyor.'],
 ];
@@ -755,7 +755,10 @@ export function bodyAndMind(c: Ctx): void {
     }
   }
   eng.frailYears = p.stats.health < FRAIL_HEALTH ? (eng.frailYears ?? 0) + 1 : 0;
-  if (p.stats.health < FRAIL_HEALTH && (eng.frailWarn === undefined || s.year - eng.frailWarn >= 4)) {
+  // playtest round 3 (Y2): no separate warning line within three years of the Body & Mind wake-up call, which says it
+  const wake = p.eventLastAge['hl.wakeup'];
+  const wokeLately = wake !== undefined && c.age - wake < 3;
+  if (p.stats.health < FRAIL_HEALTH && !wokeLately && (eng.frailWarn === undefined || s.year - eng.frailWarn >= 4)) {
     eng.frailWarn = s.year;
     c.h.log(c.age >= 70 ? say(c, 'engine.frail.elder', FRAIL_ELDER) : say(c, 'engine.frail', FRAIL_LINES), 'bad');
   }

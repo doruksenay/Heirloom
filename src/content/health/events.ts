@@ -10,8 +10,10 @@ import { careUsd, conds, hasAny, hasCond, hasKind, healthOf, peekHealth, publicC
 
 // a minor's care is the parents' to pay (playtest round 2, P1: a 6-year-old with asthma could not see a doctor)
 const can = (c: Ctx, usd: number) => affords(c, wage(c, usd));
-const priced = (usd: (c: Ctx) => number) => ({
-  requires: (c: Ctx) => can(c, usd(c)),
+// playtest round 3 (Y9): in a public system the GP co-payment (about 18 dollars) is never refused for a small debt
+const copay = (c: Ctx, usd: number) => can(c, usd) || (publicCare(c) && usd <= 60);
+const priced = (usd: (c: Ctx) => number, copayOk = false) => ({
+  requires: (c: Ctx) => (copayOk ? copay(c, usd(c)) : can(c, usd(c))),
   requiresLabel: 'Not enough money',
   badge: 'Costs more',
 });
@@ -59,7 +61,7 @@ function treatmentChoices(): ChoiceDef[] {
       id: 'gp',
       hidden: (c) => !isBody(c),
       label: (c) => c.t('See your doctor', 'Doktoruna git'),
-      ...priced(GP),
+      ...priced(GP, true),
       resolve: (c) => {
         payFor(c, wage(c, GP(c)));
         const d = condOf(c)!;
@@ -113,7 +115,8 @@ function treatmentChoices(): ChoiceDef[] {
     {
       id: 'ignore',
       hidden: (c) => !isBody(c),
-      label: (c) => c.t('Ignore it', 'Boşver'),
+      // playtest round 3 (Y5): ignoring a chronic condition makes it worse, so the label says so before the choice
+      label: (c) => (condOf(c)?.kind === 'chronic' ? c.t('Ignore it (it may get worse)', 'Boş ver (kötüleşebilir)') : c.t('Ignore it', 'Boş ver')),
       resolve: (c) => {
         const d = condOf(c)!;
         if (d.kind === 'chronic') {
@@ -213,7 +216,15 @@ const core: EventDef[] = [
       c.vars.cond = id;
       h.pending = undefined;
     },
-    title: (c) => c.t('The doctor has a name for it.', 'Doktor buna bir isim koydu.'),
+    // playtest round 3 (#18): the most repeated title of all; now one per kind of news
+    title: (c) =>
+      !condOf(c)
+        ? c.t('The tests came back.', 'Tahliller geldi.')
+        : isMind(c)
+          ? c.t('It has a name.', 'Bunun bir adı var.')
+          : condOf(c)?.kind === 'chronic'
+            ? c.t('A diagnosis to live with.', 'Birlikte yaşanacak bir teşhis.')
+            : c.t('The doctor has a name for it.', 'Doktor buna bir isim koydu.'),
     text: (c) =>
       !condOf(c)
         ? c.t('The tests came back. Whatever it was, it has already gone.', 'Tahliller geldi. Her neyse, çoktan geçip gitmiş.')
@@ -520,17 +531,45 @@ const CARE: QuickEvent[] = [
  * the three answers lift health a lot, so the passive player is given a real chance to recover before the frailty risk
  * (engine playerMortality) catches up. Each choice makes at most one rng draw.
  */
+/** Brings the worst unmanaged chronic condition under control; returns its name, or '' when there was none. */
+function manageWorstChronic(c: Ctx, all: boolean): string {
+  const list = conds(c.p).filter((x) => condDef(x.id)?.kind === 'chronic' && !x.managed).sort((a, b) => b.level - a.level || a.since - b.since);
+  if (!list.length) return '';
+  for (const x of all ? list : list.slice(0, 1)) x.managed = true;
+  return condName(c, list[0].id).replace(/^(a|an) /, '');
+}
+/** The chronic condition the notice is about, if any (no rng). */
+const chronicBehind = (c: Ctx) => conds(c.p).filter((x) => condDef(x.id)?.kind === 'chronic' && !x.managed).sort((a, b) => b.level - a.level || a.since - b.since)[0];
+
+/**
+ * Playtest round 2 (P1): health 0 had no consequence and no way back was offered. A worn-down body (health under 25)
+ * gets a wake-up call in the pack's free schedule slot (state.ts healthSchedule): two of the three answers lift health
+ * a lot, so the passive player is given a real chance to recover before the frailty risk (engine playerMortality)
+ * catches up. Playtest round 3 (P1): the two good answers also bring the chronic condition behind it under control
+ * (an ignored diabetes kept pulling health back to 0 every four years), the text names that condition, and a repeat
+ * reads as a repeat. Each choice makes at most one rng draw.
+ */
 const WAKEUP: EventDef = {
   id: 'hl.wakeup',
   category: 'health',
   scheduled: true,
   inJail: true,
-  title: (c) => c.t('Your body is sending you a final notice.', 'Vücudun son ihtarı gönderiyor.'),
-  text: (c) =>
-    c.t(
-      'You are tired all the time, the stairs win, and your doctor used the word "seriously" three times.',
-      'Sürekli yorgunsun, merdivenler hep kazanıyor ve doktorun üç kez "ciddiyim" dedi.',
-    ),
+  title: (c) =>
+    (c.p.eventCount?.['hl.wakeup'] ?? 0) > 1 // counted before the title is drawn
+      ? c.t('Your body is warning you again.', 'Vücudun yine alarm veriyor.')
+      : c.t('Your body is sending you a warning.', 'Vücudun sana bir uyarı gönderiyor.'),
+  text: (c) => {
+    const x = chronicBehind(c);
+    const why = x
+      ? c.t(` Most of it is ${condName(c, x.id)}, left untreated.`, ` Bunun çoğu, tedavi edilmeyen ${condName(c, x.id)} yüzünden.`)
+      : '';
+    return (
+      c.t(
+        'You are tired all the time, stairs have become hard work, and your doctor said "seriously" three times.',
+        'Sürekli yorgunsun, merdiven çıkmak zor gelmeye başladı ve doktorun üç kez "ciddiyim" dedi.',
+      ) + why
+    );
+  },
   choices: [
     {
       id: 'habits',
@@ -538,19 +577,23 @@ const WAKEUP: EventDef = {
       resolve: (c) => {
         c.h.stat('health', 16);
         c.h.stat('happiness', -2);
-        return c.t('Early nights, real food, a walk after dinner. It is boring, and it is working.', 'Erken yatmak, düzgün yemek, akşam yemeğinden sonra bir yürüyüş. Sıkıcı ama işe yarıyor.');
+        const name = manageWorstChronic(c, false);
+        const base = c.t('Early nights, real food, a walk after dinner. It is boring, and it is working.', 'Erken yatmak, düzgün yemek, akşam yemeğinden sonra bir yürüyüş. Sıkıcı ama işe yarıyor.');
+        return name ? base + c.t(` Even the ${name} is under control now.`, ` ${cap(name)} bile artık kontrol altında.`) : base;
       },
       tone: 'good',
     },
     {
       id: 'care',
-      label: (c) => c.t(`Get properly looked at (${c.h.fmt(wage(c, careUsd(c, 400)))})`, `Baştan aşağı kontrol ol (${c.h.fmt(wage(c, careUsd(c, 400)))})`),
+      label: (c) => c.t(`Get a full check-up (${c.h.fmt(wage(c, careUsd(c, 400)))})`, `Kapsamlı check-up yaptır (${c.h.fmt(wage(c, careUsd(c, 400)))})`),
       // never blocked by money: a minor's parents pay, and an adult may go into debt for it
       resolve: (c) => {
         payFor(c, wage(c, careUsd(c, 400)));
         c.h.stat('health', 22);
         healthOf(c.p).checkup = c.s.year;
-        return c.t('Tests, a plan and a doctor who checks on you. Within a year you were climbing the stairs again.', 'Tahliller, bir plan ve seni takip eden bir doktor. Bir yıl içinde merdivenleri yeniden çıkıyordun.');
+        const name = manageWorstChronic(c, true);
+        const base = c.t('Tests, a plan and a doctor who checks on you. Within a year you were climbing the stairs again.', 'Tahliller, bir plan ve seni takip eden bir doktor. Bir yıl içinde merdivenleri yeniden çıkıyordun.');
+        return name ? base + c.t(` The ${name} has a treatment plan now.`, ` ${cap(name)} için artık bir tedavi planı var.`) : base;
       },
       tone: 'good',
     },
