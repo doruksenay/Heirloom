@@ -23,6 +23,7 @@ import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { SceneArt } from '../scenes/SceneArt';
 import { sceneFor } from '../scenes/map';
+import { portraitOf } from '../../engine/portraits';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
 /** Categories whose label means nothing to a player ("random" is how the engine files odd moments). */
@@ -128,7 +129,7 @@ export function Life({ app }: { app: AppApi }) {
       </div>
 
       <div class="row life-id">
-        <Avatar id={p.id + p.firstName} gender={p.gender} age={age} size={58} label={T('{name}, age {n}', { name: p.firstName, n: age })} tone={skinTone(s, p)} />
+        <Avatar id={p.id + p.firstName} gender={p.gender} age={age} size={58} label={T('{name}, age {n}', { name: p.firstName, n: age })} tone={skinTone(s, p)} portrait={portraitOf(s, p)} frame={s.dynasty.generation === 1 ? 'founder' : 'player'} />
         <div class="grow" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
           <h1 class="life-name">
             {p.firstName} {p.lastName}

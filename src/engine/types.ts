@@ -21,6 +21,8 @@ export interface Person {
   childIds?: string[];
   /** Avatar skin tone index, inherited from the parents (Avatar.tsx). Older saves derive one from the id. */
   skin?: number;
+  /** Painted portrait identity (content/portraits/identities.ts), fixed once chosen (engine/portraits.ts). Older saves: unset. */
+  portrait?: string;
   /** Money this person leaves to the player when they die (a retired former player keeps part of their savings). */
   estate?: number;
   /** For a child of the player: the other parent at birth, when known (older saves do not have it). */

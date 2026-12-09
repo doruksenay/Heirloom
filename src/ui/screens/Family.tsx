@@ -19,6 +19,7 @@ import { HeirCardView, torchView } from '../HeirCard';
 import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { familyBookText, familyCardData, shareCardImage } from '../chronicle';
+import { portraitOf } from '../../engine/portraits';
 
 const KIN: Record<RelationKind, [string, string]> = {
   mother: ['Mother', 'Mother'],
@@ -123,7 +124,7 @@ export function Family({ app }: { app: AppApi }) {
           return (
             <figure class="polaroid" key={life.personId} style={{ '--tilt': `${i % 2 ? 1.2 : -1.2}deg`, '--fade': String(fade) }}>
               <div class="photo">
-                <Avatar id={life.personId + life.name} gender={life.gender} age={Math.min(life.age, 60)} size={84} label={life.name} />
+                <Avatar id={life.personId + life.name} gender={life.gender} age={Math.min(life.age, 60)} size={84} label={life.name} portrait={s.people[life.personId]?.portrait} frame={life.generation === 1 ? 'founder' : life.handedOver && !life.diedYear ? 'family' : 'deceased'} />
               </div>
               <figcaption>
                 <div class="eyebrow">{T('Gen {n}', { n: life.generation })}</div>
@@ -140,7 +141,7 @@ export function Family({ app }: { app: AppApi }) {
         })}
         <figure class="polaroid you" style={{ '--tilt': '0deg', '--fade': '0' }}>
           <div class="photo">
-            <Avatar id={p.id + p.firstName} gender={p.gender} age={Math.max(age, 1)} size={84} label={p.firstName} tone={skinTone(s, p)} />
+            <Avatar id={p.id + p.firstName} gender={p.gender} age={Math.max(age, 1)} size={84} label={p.firstName} tone={skinTone(s, p)} portrait={portraitOf(s, p)} frame={d.generation === 1 ? 'founder' : 'player'} />
           </div>
           <figcaption>
             <div class="eyebrow" style={{ color: 'var(--accent)' }}>
@@ -181,7 +182,7 @@ export function Family({ app }: { app: AppApi }) {
         <div class="list">
           {living.map(({ rel, person }) => (
             <button type="button" class="item" key={person.id} onClick={() => setOpenId(person.id)} aria-label={T('{name}: open interactions', { name: person.firstName })}>
-              <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={44} label={person.firstName} tone={skinTone(s, person)} />
+              <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={44} label={person.firstName} tone={skinTone(s, person)} portrait={portraitOf(s, person)} frame={rel.kind === 'friend' ? 'friend' : rel.kind === 'ex' ? 'npc' : 'family'} />
               <div class="grow" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div class="row between">
                   <div class="item-title">
@@ -203,7 +204,7 @@ export function Family({ app }: { app: AppApi }) {
             <div class="list">
               {kidsKids.map(({ person, parent }) => (
                 <div class="item" key={person.id}>
-                  <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={36} label={person.firstName} tone={skinTone(s, person)} />
+                  <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={36} label={person.firstName} tone={skinTone(s, person)} portrait={portraitOf(s, person)} frame="family" />
                   <div class="grow row between">
                     <div class="item-title">{person.firstName} {person.lastName}</div>
                     <span class="item-sub">{T('{parent}\'s child · {n}', { parent: parent.firstName, n: ageOf(s, person) })}</span>
@@ -273,7 +274,7 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="person-name">
         <div class="row">
-          <Avatar id={person.id + person.firstName} gender={person.gender} age={age} size={64} label={person.firstName} tone={skinTone(s, person)} />
+          <Avatar id={person.id + person.firstName} gender={person.gender} age={age} size={64} label={person.firstName} tone={skinTone(s, person)} portrait={portraitOf(s, person)} frame="selected" />
           <div class="grow">
             <h2 id="person-name" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>
               {person.firstName} {person.lastName}
