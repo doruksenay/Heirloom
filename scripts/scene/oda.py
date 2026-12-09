@@ -62,7 +62,7 @@ def cmd_kes(o):
     A = np.array(out.getchannel('A')); H, W = A.shape
     ft = feet(A) if o.view == 'room-front' and not o.flat else []
     # temas noktası: en öndeki (en alttaki) temasın altı; yoksa alt-orta
-    if ft:
+    if ft and not o.orta:
         u, v = max(ft, key=lambda p: p[1])
     else:
         u, v = 0.5, 1.0
@@ -149,7 +149,7 @@ def cmd_kontrol(o):
 
 p = argparse.ArgumentParser(); sp = p.add_subparsers(dest='c', required=True)
 k = sp.add_parser('kes'); k.add_argument('girdi'); k.add_argument('id'); k.add_argument('--cm', type=float); k.add_argument('--oda', help='yerinde görselse odaya otomatik yerleştir'); k.add_argument('--bolge', help='x0,x1 ekran aralığı')
-k.add_argument('--footprint'); k.add_argument('--flat', action='store_true', help='yuvarlak/düz taban: temas = alt-orta'); k.add_argument('--view', default='room-front')
+k.add_argument('--footprint'); k.add_argument('--flat', action='store_true', help='yuvarlak/düz taban: temas = alt-orta'); k.add_argument('--orta', action='store_true', help='ayakları tut ama temas = alt-orta'); k.add_argument('--view', default='room-front')
 z = sp.add_parser('zemin'); [z.add_argument(n) for n in ('doku', 'oda', 'x0', 'x1', 'z0', 'z1', 'cikti')]
 q = sp.add_parser('kamera'); q.add_argument('kabuk'); q.add_argument('--back'); q.add_argument('--backY'); q.add_argument('--left'); q.add_argument('--right'); q.add_argument('--wall-cm', dest='wall_cm')
 y = sp.add_parser('yer'); [y.add_argument(n) for n in ('oda', 'sx', 'sy')]

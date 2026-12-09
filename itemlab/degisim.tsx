@@ -12,7 +12,12 @@ const cases: [string, string, Owned][] = [
   ['yatak-iskandinav', 'Sahne varyantı olmayan eşya: su yatağı (fallback)', { bed: 'bed_water', desk: 'desk_oak', rug: 'rug_wool' }],
   ['mutfak-iskandinav', 'Mutfak: beyaz meşe', { kitchen: 'kitchen_oak' }],
   ['mutfak-iskandinav', 'Mutfak değişimi: fıstık yeşili', { kitchen: 'kitchen_avocado' }],
+  ['mutfak-iskandinav', 'Mutfak: bakır tencereler ve semaver', { kitchen: 'kitchen_copper' }],
+  ['mutfak-iskandinav', 'Mutfak: ocak ve su ısıtıcısı', { kitchen: 'kitchen_hotplate' }],
   ['mutfak-iskandinav', 'Mutfak yok (yalnız buzdolabı ve masa)', {}],
+  ['banyo', 'Banyo: pembe küvet', { bath: 'bath_pink' }],
+  ['banyo', 'Banyo: yeni duş', { bath: 'bath_shower' }],
+  ['banyo', 'Banyo: mermer kurna', { bath: 'bath_hamam' }],
 ];
 render(<div class="grid">{cases.map(([rid, t, o], i) => <div>
   <h2>{t}</h2><div class="box"><Scene room={R(rid)} owned={o} w={680} tag={'c' + i} /></div>

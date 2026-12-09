@@ -31,6 +31,16 @@
      "asset": "kitchen_avocado-sahne",
      "x": 17.7,
      "z": 92.6
+    },
+    "kitchen_hotplate": {
+     "asset": "kitchen_hotplate-sahne",
+     "x": -0.7,
+     "z": 157.5
+    },
+    "kitchen_copper": {
+     "asset": "kitchen_copper-sahne",
+     "x": 17.9,
+     "z": 95.2
     }
    }
   },

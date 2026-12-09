@@ -323,5 +323,203 @@
    610.0,
    62.0
   ]
+ },
+ "kitchen_hotplate-sahne": {
+  "id": "kitchen_hotplate-sahne",
+  "img": "kitchen_hotplate-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   303,
+   304
+  ],
+  "anchor": [
+   0.927,
+   0.993
+  ],
+  "cmW": 194.1,
+  "feet": [
+   [
+    0.083,
+    0.987
+   ],
+   [
+    0.333,
+    0.984
+   ],
+   [
+    0.927,
+    0.993
+   ]
+  ],
+  "footprint": [
+   120.0,
+   60.0
+  ]
+ },
+ "kitchen_copper-sahne": {
+  "id": "kitchen_copper-sahne",
+  "img": "kitchen_copper-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   614,
+   302
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 458.5,
+  "feet": [],
+  "footprint": [
+   610.0,
+   62.0
+  ]
+ },
+ "bath_pink-sahne": {
+  "id": "bath_pink-sahne",
+  "img": "bath_pink-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   579,
+   228
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 200.0,
+  "feet": [
+   [
+    0.211,
+    0.991
+   ],
+   [
+    0.765,
+    0.864
+   ],
+   [
+    0.839,
+    0.952
+   ]
+  ],
+  "footprint": [
+   170.0,
+   75.0
+  ]
+ },
+ "bath_shower-sahne": {
+  "id": "bath_shower-sahne",
+  "img": "bath_shower-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   277,
+   452
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 114.0,
+  "feet": [],
+  "footprint": [
+   95.0,
+   95.0
+  ]
+ },
+ "bath_hamam-sahne": {
+  "id": "bath_hamam-sahne",
+  "img": "bath_hamam-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   220,
+   152
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 126.4,
+  "feet": [],
+  "footprint": [
+   120.0,
+   60.0
+  ]
+ },
+ "garden_mangal-sahne": {
+  "id": "garden_mangal-sahne",
+  "img": "garden_mangal-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   168,
+   154
+  ],
+  "anchor": [
+   0.78,
+   0.987
+  ],
+  "cmW": 61.6,
+  "feet": [
+   [
+    0.06,
+    0.955
+   ],
+   [
+    0.268,
+    0.727
+   ],
+   [
+    0.78,
+    0.987
+   ],
+   [
+    0.946,
+    0.753
+   ]
+  ],
+  "footprint": [
+   80.0,
+   50.0
+  ]
+ },
+ "garden_fountain-sahne": {
+  "id": "garden_fountain-sahne",
+  "img": "garden_fountain-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   130,
+   167
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 81.8,
+  "feet": [],
+  "footprint": [
+   120.0,
+   120.0
+  ]
+ },
+ "garden_hammock-sahne": {
+  "id": "garden_hammock-sahne",
+  "img": "garden_hammock-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   226,
+   153
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 153.2,
+  "feet": [],
+  "footprint": [
+   200.0,
+   80.0
+  ],
+  "shadow": {
+   "o": 0.12
+  }
  }
 }
