@@ -21,7 +21,7 @@ const F: Record<string, { f: string; ar: number; cm: number; top?: number }> = {
   cactus: { f: 'plant_cactus', ar: 261 / 380, cm: 15 }, fig: { f: 'plant_fig', ar: 409 / 639, cm: 92 }, catbed: { f: 'bed_cat', ar: 776 / 460, cm: 58 },
   art_calligraphy: { f: 'art_calligraphy', ar: 855 / 551, cm: 84 }, art_sunburst: { f: 'art_sunburst', ar: 873 / 874, cm: 62 }, lantern: { f: 'lamp_mosaic', ar: 463 / 952, cm: 34 },
   tv_flat: { f: 'tv_flat', ar: 687 / 558, cm: 118 },
-  dog: { f: 'pet_dog', ar: 232 / 173, cm: 76 }, cat: { f: 'pet_cat', ar: 115 / 183, cm: 22.8 }, rabbit: { f: 'pet_rabbit', ar: 120 / 142, cm: 22 },
+  dog: { f: 'pet_dog', ar: 232 / 173, cm: 76 }, cat: { f: 'pet_cat', ar: 115 / 183, cm: 23.75 }, rabbit: { f: 'pet_rabbit', ar: 120 / 142, cm: 22 },
   turtle: { f: 'pet_turtle', ar: 147 / 113, cm: 28 }, bird: { f: 'pet_bird', ar: 139 / 217, cm: 32 }, fish: { f: 'pet_fish', ar: 138 / 134, cm: 24 },
   clock: { f: 'h_clock', ar: 605 / 829, cm: 38 }, trophy: { f: 'h_trophy', ar: 650 / 812, cm: 16 }, art_print: { f: 'art_print', ar: 517 / 677, cm: 50 },
 };
@@ -29,13 +29,14 @@ type B = { x: number; y: number; w: number; h: number; k: string };
 const box = (k: string, x: number, y: number, s = dz(y)): B => { const w = F[k].cm * PX * s; return { k, x, y, w, h: w / F[k].ar }; };
 
 /** her kanepe için dekorasyon profili: oturma minderinin üst yüzeyi, ön yüzü, ayak noktaları, uyumlu yastık yerleşimi */
-/** catU: minderde yastıksız boş yer (kanepe eninin oranı), kedi oraya oturur */
-type Prof = { seatTop: number; front: number; feet: number[]; catU: number; pillow?: { u: number; rot: number; cm: number } };
+/** catU: minderde yastıksız boş yer (kanepe eninin oranı); seat: minderin üst düzleminin arka ve ön kenarı (görsel yüksekliğinin oranı,
+    o sütunda ölçüldü). Kedinin patileri bu düzlemin arkadan %40'ına basar: ön kenara ve ön yüze değmez. */
+type Prof = { seatTop: number; front: number; feet: number[]; catU: number; seat: [number, number]; pillow?: { u: number; rot: number; cm: number } };
 const DECOR: Record<string, Prof> = {
-  sofa_velvet: { seatTop: 0.49, front: 0.555, feet: [0.13, 0.87], catU: 0.3, pillow: { u: 0.745, rot: 7, cm: 46 } },
-  sofa_basic: { seatTop: 0.50, front: 0.585, feet: [0.06, 0.94], catU: 0.7, pillow: { u: 0.215, rot: -10, cm: 46 } },
-  sofa_linen: { seatTop: 0.55, front: 0.62, feet: [0.08, 0.92], catU: 0.72 },   // kendi turuncu yastığı var: ek yastık yok
-  sofa_sedir: { seatTop: 0.62, front: 0.68, feet: [0.12, 0.88], catU: 0.27 },   // yastıkları kendi üstünde: ek yastık yok
+  sofa_velvet: { seatTop: 0.49, front: 0.555, feet: [0.13, 0.87], catU: 0.3, seat: [0.48, 0.57], pillow: { u: 0.745, rot: 7, cm: 46 } },
+  sofa_basic: { seatTop: 0.50, front: 0.585, feet: [0.06, 0.94], catU: 0.7, seat: [0.47, 0.59], pillow: { u: 0.215, rot: -10, cm: 46 } },
+  sofa_linen: { seatTop: 0.55, front: 0.62, feet: [0.08, 0.92], catU: 0.72, seat: [0.49, 0.585] },   // kendi turuncu yastığı var: ek yastık yok
+  sofa_sedir: { seatTop: 0.62, front: 0.68, feet: [0.12, 0.88], catU: 0.27, seat: [0.47, 0.54] },   // yastıkları kendi üstünde: ek yastık yok
 };
 const at = (b: B, f: number) => b.y - b.h + b.h * f;                 // görselin içindeki bir yüksekliğe karşılık gelen sahne y'si
 const Foot = ({ x, y, r = 10, o = 0.6 }: { x: number; y: number; r?: number; o?: number }) =>
@@ -136,14 +137,14 @@ export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', 
     if (k === 'fish') { if (place('fish', ['konsol-sağ', 'konsol-sol', 'konsol-orta', 'yan-sehpa'])) shown++; continue; }   // orta sehpada tek başına süs gibi duruyordu: oraya konmaz
     if (k === 'cat' && cb) { pf.push({ ...box('cat', cb.x - 2, cb.y - cb.h * 0.2, dz(cb.y)), k, inBed: true }); shown++; continue; }
     if (k === 'cat' && sofa) {   // minderin üstünde, yastığın olmadığı tarafta
-      pf.push({ ...box('cat', so.x - so.w / 2 + pr.catU * so.w, at(so, (pr.seatTop + pr.front) / 2 + 0.02), dz(Y_SOFA)), k, onSeat: true }); shown++; continue;
+      pf.push({ ...box('cat', so.x - so.w / 2 + pr.catU * so.w, at(so, pr.seat[0] + 0.4 * (pr.seat[1] - pr.seat[0])), dz(Y_SOFA)), k, onSeat: true }); shown++; continue;
     }
     for (const [x, y] of SPOTS[k] ?? []) { const q = box(k, x, y); if (clash(q)) continue; taken.push(foot(q)); pf.push({ ...q, k }); shown++; break; }
   }
   pf.sort((a, c) => a.y - c.y);
   const shade = (q: B) => <image href={sceneUrl(F[q.k].f + '-golge')} x={q.x - q.w * 0.6} y={q.y - q.h} width={q.w * 1.2} height={q.h * 1.2} />;
   // minderdeki kedinin gölgesi minderin üst yüzeyinde kalır: ön yüze ya da zemine taşmaz
-  const seatClip = <clipPath id={`seat${id}`}><rect x={so.x - so.w / 2} y={at(so, pr.seatTop - 0.04)} width={so.w} height={at(so, pr.front) - at(so, pr.seatTop - 0.04)} /></clipPath>;
+  const seatClip = <clipPath id={`seat${id}`}><rect x={so.x - so.w / 2} y={at(so, pr.seat[0] - 0.06)} width={so.w} height={at(so, pr.seat[1]) - at(so, pr.seat[0] - 0.06)} /></clipPath>;
   const petImg = (q: B & { inBed?: boolean; onSeat?: boolean }) => q.inBed ? img(q)
     : q.onSeat ? <g>{seatClip}<g clip-path={`url(#seat${id})`}>{shade(q)}</g>{img(q)}</g> : <g>{shade(q)}{img(q)}</g>;
   // ÖN PLAN
