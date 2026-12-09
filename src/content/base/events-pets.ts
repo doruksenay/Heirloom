@@ -9,6 +9,8 @@ import {
   ADOPT_DECLINED,
   adoptableKinds,
   hasPet,
+  homeBudgetPreview,
+  homeMoveRisky,
   listingOptions,
   moveTo,
   petById,
@@ -810,6 +812,19 @@ function listingLabel(c: Ctx, tier: HomeTier, mode: string, loan: boolean): stri
   return loan ? c.t(`Buy a ${word} with a mortgage (${price})`, `Krediyle ${word} al (${price})`) : c.t(`Buy a ${word} outright (${price})`, `Peşin ${word} al (${price})`);
 }
 
+// playtest round 4 (P1): a home that would leave the yearly budget in the red asks again, with the numbers, before
+// the move (base.home_confirm). The player can still take it.
+type HomeOffer = { tier: HomeTier; mode: 'rent' | 'buy' };
+const offerOf = (c: Ctx) => (c.p.ext?.homeOffer as HomeOffer | undefined) ?? undefined;
+function moveOrAsk(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
+  if (homeMoveRisky(c, tier, mode)) {
+    (c.p.ext ??= {}).homeOffer = { tier, mode } satisfies HomeOffer;
+    return '';
+  }
+  return moveTo(c, tier, mode);
+}
+const askNext = (c: Ctx) => (offerOf(c) ? 'base.home_confirm' : undefined);
+
 function listingChoice(i: number) {
   return {
     id: `l${i}`,
@@ -817,7 +832,8 @@ function listingChoice(i: number) {
     requires: (c: Ctx) => !!c.vars[`t${i}`],
     requiresLabel: 'No opening',
     tone: 'big' as const,
-    resolve: (c: Ctx) => moveTo(c, String(c.vars[`t${i}`]) as HomeTier, String(c.vars[`m${i}`]) as 'rent' | 'buy'),
+    resolve: (c: Ctx) => moveOrAsk(c, String(c.vars[`t${i}`]) as HomeTier, String(c.vars[`m${i}`]) as 'rent' | 'buy'),
+    next: askNext,
   };
 }
 
@@ -863,12 +879,57 @@ const homeEvents: EventDef[] = [
         requires: (c) => !!c.vars.loan,
         requiresLabel: 'Not enough savings',
         tone: 'big',
-        resolve: (c) => moveTo(c, String(c.vars.loan) as HomeTier, 'buy'),
+        resolve: (c) => moveOrAsk(c, String(c.vars.loan) as HomeTier, 'buy'),
+        next: askNext,
       },
       {
         id: 'stay',
         label: (c) => c.t('Stay where you are', 'Olduğun yerde kal'),
         resolve: (c) => sayLine(c, 'home_listings.stay', LISTINGS_STAY),
+      },
+    ],
+  },
+  {
+    // playtest round 4 (P1): the budget before a move that would leave it in the red (see moveOrAsk)
+    id: 'base.home_confirm',
+    category: 'money',
+    scheduled: true,
+    setup: (c) => {
+      const o = offerOf(c);
+      if (!o) return;
+      const { now, after } = homeBudgetPreview(c, o.tier, o.mode);
+      c.vars.income = after.income;
+      c.vars.now = now.costs;
+      c.vars.after = after.costs;
+      c.vars.net = after.net;
+    },
+    title: (c) => c.t('Can you afford it?', 'Bütçen yeter mi?'),
+    text: (c) => {
+      const f = (k: string) => c.h.fmt(Number(c.vars[k] ?? 0));
+      const net = Number(c.vars.net ?? 0);
+      return c.t(
+        `Your income: ${f('income')} a year. What you spend now: ${f('now')}. In the new home: ${f('after')}. That leaves ${net < 0 ? '−' : ''}${c.h.fmt(Math.abs(net))} a year. This move could put you in debt: your income may not cover your living costs.`,
+        `Yıllık gelirin: ${f('income')}. Şu anki giderlerin: ${f('now')}. Yeni evde: ${f('after')}. Yılda ${net < 0 ? '−' : ''}${c.h.fmt(Math.abs(net))} kalıyor. Bu karar seni borca sokabilir: gelirin yaşam giderlerini karşılamayabilir.`,
+      );
+    },
+    choices: [
+      {
+        id: 'anyway',
+        label: (c) => (offerOf(c)?.mode === 'buy' ? c.t('Buy it anyway', 'Yine de satın al') : c.t('Rent it anyway', 'Yine de kirala')),
+        tone: 'big',
+        resolve: (c) => {
+          const o = offerOf(c);
+          delete c.p.ext!.homeOffer;
+          return o ? moveTo(c, o.tier, o.mode) : '';
+        },
+      },
+      {
+        id: 'back',
+        label: (c) => c.t('Back out', 'Vazgeç'),
+        resolve: (c) => {
+          if (c.p.ext) delete c.p.ext.homeOffer;
+          return c.t('You did the sums on the back of the listing and stayed where you are.', 'İlanın arkasında hesap yaptın ve olduğun yerde kaldın.');
+        },
       },
     ],
   },

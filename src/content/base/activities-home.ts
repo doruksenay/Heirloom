@@ -3,7 +3,7 @@ import type { GameState, Mortgage, Player, StatKey } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { salaryFor } from '../../engine/careers';
 import { nameClashesWithFamily } from '../../engine/context';
-import { canBorrow, mortgagePayoff, newMortgage, yearlyIncome } from '../../engine/economy';
+import { canBorrow, mortgagePayoff, newMortgage, yearBudget, yearlyIncome } from '../../engine/economy';
 import { FURNITURE, STYLE_SETS, currentTier, setProgress, homeTier, houseState, type HomeTier, type HomeTierDef } from '../../engine/home';
 import {
   MAX_PETS,
@@ -66,6 +66,64 @@ const salary = (c: Ctx) => {
   const job = c.h.job();
   return job ? salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor) : 0;
 };
+
+/** A year's money at home: what comes in, what goes out, and what is left (negative: the savings shrink). */
+export interface HomeBudget {
+  income: number;
+  costs: number;
+  net: number;
+}
+
+/** Rent above the baseline, or upkeep of an owned home, paid each year outside the budget (houseOnYear). */
+function extraHomeCost(c: Ctx, p: Player): number {
+  const st = p.ext?.house as { tier?: HomeTier } | undefined;
+  const def = st?.tier ? homeTier(st.tier) : undefined;
+  if (!def) return 0;
+  if (p.home.owned) return Math.round(col(c) * def.upkeep);
+  if (st!.tier === 'parents') return 0;
+  const extra = Math.round(col(c) * def.rent);
+  return extra > 0 || p.jobId ? extra : 0;
+}
+
+function budgetOf(c: Ctx, p: Player): HomeBudget {
+  const partner = c.h.partner() ? true : false;
+  const kids = c.h.relatives('child').filter((k) => c.h.ageOf(k.person) < 18).length;
+  const age = Math.max(18, c.age + 1);
+  const b = yearBudget(p, age, salary(c), partner, kids);
+  const income = Math.round(b.pay + b.support);
+  const costs = Math.round(b.cost + extraHomeCost(c, p));
+  return { income, costs, net: income - costs };
+}
+
+/**
+ * Playtest round 4 (P1): a home could be rented or bought with no idea of what it does to the yearly budget, and a
+ * rented villa on a modest wage ran into debt without a word. This works out next year's budget now and in the new
+ * home (rent, a mortgage instalment, upkeep), the way the yearly tick will. No RNG; the player is not changed.
+ */
+export function homeBudgetPreview(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): { now: HomeBudget; after: HomeBudget } {
+  const now = budgetOf(c, c.p);
+  const p: Player = structuredClone(c.p);
+  const def = homeTier(tier)!;
+  if (p.home.owned) p.money += Math.round(p.home.value * 0.95) - mortgagePayoff(p.home.loan);
+  let loan: Mortgage | undefined;
+  if (mode === 'buy') {
+    const price = tierPrice(c, def);
+    const down = Math.max(0, Math.min(p.money, price));
+    p.money -= down;
+    if (price - down > 0) loan = newMortgage(price - down, c.age, p.countryId);
+    p.home = { name: p.home.name, value: price, owned: true, furniture: [] };
+  } else p.home = { name: p.home.name, value: 0, owned: false, furniture: [] };
+  if (loan) p.home.loan = loan;
+  p.ext = { ...(p.ext ?? {}), house: { tier } };
+  const after = budgetOf({ ...c, p } as Ctx, p);
+  return { now, after };
+}
+
+/** A move that leaves next year's budget in the red and worse than now: the listing asks again before it happens. */
+export function homeMoveRisky(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): boolean {
+  const { now, after } = homeBudgetPreview(c, tier, mode);
+  return after.net < 0 && after.net < now.net;
+}
 
 /** "your flat in Zonguldak" / "Zonguldak'taki dairen" (possessive, for the home's name). */
 const HOME_NAME: Record<HomeTier, [string, string]> = {

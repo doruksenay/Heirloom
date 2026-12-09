@@ -5,7 +5,7 @@ import { createRng, randomSeed, type Rng } from './rng';
 import { getCountry } from './world';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
-import { currentTier, furniture, hasGarden } from './home';
+import { currentTier, furniture, hasGarden, homeTier } from './home';
 import { keepSkin, skinTone } from './skin';
 import { keepPortrait, keepPortraits } from './portraits';
 import { ribbonFor } from './ribbons';
@@ -598,6 +598,7 @@ function yearlyTick(c: Ctx): string | null {
     const b = yearBudget(p, age, salary, !!h.partner(), kids);
     const net = safetyNet(p, age, b);
     h.money(b.pay + b.support + net - b.cost);
+    warnBudget(c, b.pay + b.support + net - b.cost, !!job?.partTime);
     if (p.home.owned) p.home.value = Math.round(p.home.value * (1 + HOME_GROWTH));
     // the instalment left with the budget; book it on the loan (paused in prison, like the budget)
     if (p.home.loan && p.jailYears === 0 && payMortgage(p))
@@ -802,6 +803,49 @@ const yearsSince = (p: Player, age: number, id: string) => (p.eventLastAge[id] =
 /** Most bank letters per life (review item 6: the same red letter four times in one life). */
 export const DEBT_LETTERS_PER_LIFE = 2;
 
+/** Years between two "your savings are running out" warnings. */
+export const BUDGET_WARN_GAP = 6;
+/** The warning comes when the savings would last fewer years than this at the current rate. */
+export const BUDGET_WARN_YEARS = 4;
+
+/**
+ * Playtest round 4 (P1): a part-time worker or a pensioner whose costs ran ahead of the income slid into debt without
+ * a word; the first word was the overdraft. When a year ends in the red and the savings would be gone within a few
+ * years, the log says so once (at most every BUDGET_WARN_GAP years), with the likely reason and a way out. Also the
+ * rent of a home above the baseline, paid after the budget (houseOnYear), counts. No RNG.
+ */
+function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
+  const { p, h, age } = c;
+  if (age < 23 || p.jailYears > 0 || p.money < 0) return; // a debt already has its own warning (watchDebt)
+  const tier = currentTier(p);
+  const def = homeTier(tier);
+  const col = getCountry(p.countryId).costOfLiving;
+  const homeExtra = def && !p.home.owned && tier !== 'parents' ? Math.max(0, col * def.rent) : def && p.home.owned ? col * def.upkeep : 0;
+  const yearNet = budgetNet - homeExtra;
+  if (yearNet >= 0) return;
+  const years = p.money / -yearNet;
+  if (years >= BUDGET_WARN_YEARS) return;
+  const last = p.flags.budget_warned;
+  if (last !== undefined && c.s.year - last < BUDGET_WARN_GAP) return;
+  p.flags.budget_warned = c.s.year;
+  const pensioner = p.retired || (!p.jobId && age >= PENSION_AGE);
+  const [why, whyTr, out, outTr] = partTime
+    ? ['your part-time job pays the basics, with no raises and nothing toward a pension', 'yarı zamanlı işin temel giderleri karşılıyor ama zam da emeklilik de getirmiyor', 'A full-time job from the listings would change that.', 'İş ilanlarındaki tam zamanlı bir iş bunu değiştirir.']
+    : pensioner
+      ? ['your pension does not cover what you spend', 'emekli maaşın harcamalarını karşılamıyor', 'A cheaper home or a smaller budget would help.', 'Daha ucuz bir ev ya da daha küçük bir bütçe işe yarar.']
+      : homeExtra > 0 && -yearNet <= homeExtra * 1.5
+        ? ['your home costs more than your income covers', 'evin gelirinin karşılayabileceğinden pahalı', 'A cheaper home would help.', 'Daha ucuz bir ev işe yarar.']
+        : ['you spend more than you earn', 'kazandığından fazlasını harcıyorsun', 'A better job, a cheaper home or fewer outings would help.', 'Daha iyi bir iş, daha ucuz bir ev ya da daha az gezme işe yarar.'];
+  const n = Math.max(1, Math.round(years));
+  h.log(
+    c.t(
+      `Your savings shrink by about ${h.fmt(-yearNet)} a year: ${why}. At this rate they run out in ${n === 1 ? 'about a year' : `about ${n} years`}. ${out}`,
+      `Birikimin yılda yaklaşık ${h.fmt(-yearNet)} eriyor: ${whyTr}. Bu gidişle ${n === 1 ? 'bir yıl' : `${n} yıl`} içinde biter. ${outTr}`,
+    ),
+    'bad',
+  );
+}
+
 /**
  * The yearly life-stage nudge, if any (round 4, review items 3 and 6). Each one is a scheduled event with choices,
  * and every choice is a fine answer: the engine never marries anyone off or forces a child.
@@ -851,6 +895,9 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   if (!p.jobId && !p.school && !p.retired && age >= 19 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 2 && opened(p, 'base.job_board') < 8) {
     if (rng.chance(0.5)) return 'base.job_board';
   }
+  // playtest round 4 (P1): a part-time job taken as a student stayed for life, with no raises and no pension, and the
+  // job board only ever came to the jobless. A part-timer past 24 sees the listings now and then (no RNG).
+  if (p.jobId && h.job()?.partTime && !p.school && age >= 24 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 4 && opened(p, 'base.job_board') < 8) return 'base.job_board';
   return null;
 }
 
