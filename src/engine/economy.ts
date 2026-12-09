@@ -191,7 +191,7 @@ export const PARENTS_HOME_SHARE = 0.25;
  * Low pay is topped up to this share of the household's basic costs (in-work benefits, round 7): a full-time job never
  * leaves a household short of the basics, while the jobless get odd jobs and benefits and, in debt, the safety net.
  */
-export const IN_WORK_FLOOR = 1;
+export const IN_WORK_FLOOR = 1.05;
 
 export interface Budget {
   /** Take-home pay this year. */
@@ -255,18 +255,22 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // income like a wage: benefits are means-tested against it, and the household spends from it as from pay. Before,
   // "run a business, stay unemployed" beat every career by four times.
   const other = Math.max(0, sideIncome(p));
+  // care and medicine from 70 (added to the costs below)
+  const care = age >= 70 ? col * Math.min(0.4, 0.02 * (age - 69)) : 0;
   let support = 0;
   if (!salary) {
     if (p.retired || age >= PENSION_AGE) support = pensionFor(p, basic, age);
     else if (age >= 23 && !atParents) support = Math.max(0, col * 0.7 - other); // odd jobs and benefits
-  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost - pay - other);
+  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost + care - pay - other);
+  // career debt check (2026-12-09): the top-up of a low wage now covers the care costs from 70 too. Before, a modest
+  // earner who kept working past 70 got poorer every year than one who retired (whom the safety net covers).
   // the mortgage instalment comes first: the household spends from what is left after it
   const instalment = mortgagePayment(p);
   const share = p.money < 0 ? LIFESTYLE_SHARE_IN_DEBT : p.money < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
-  cost += share * Math.max(0, pay + support + other - cost - instalment);
+  cost += share * Math.max(0, pay + support + other - cost - care - instalment);
   if (p.home.owned) cost *= OWNER_DISCOUNT;
   cost += instalment;
-  if (age >= 70) cost += col * Math.min(0.4, 0.02 * (age - 69)); // care and medicine
+  cost += care;
   if ('debt_plan' in p.flags && p.money < 0) cost *= 0.9; // a repayment plan: fewer takeaways, no holidays
   // on top: spending that grows with savings, and interest
   if (age >= 23) {

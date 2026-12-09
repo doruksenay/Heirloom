@@ -118,7 +118,9 @@ describe('Türkiye culture pack', () => {
     // a grandchild's wedding needs a 60-year-old with grandchildren over 22; the bot rarely gets there, so it has its own test below
     // round 7: this bot runs a tr_ activity half the time, so it is usually already running for muhtar (muhtar.ts)
     // before the neighbors' random invitation (tr.muhtar, 55+) can come
-    const RARE = new Set(['tr.torun_dugun', 'tr.muhtar']);
+    // career debt check (2026-12-09): tavla with a grandchild of 6 to 16 came up in 1 of these 200 lives and drops out
+    // whenever the money stream shifts; it has its own test below too
+    const RARE = new Set(['tr.torun_dugun', 'tr.muhtar', 'tr.tavla_torun']);
     const missing = cultureTrPack.events.map((e) => e.id).filter((id) => !fired.has(id) && !RARE.has(id));
     expect(missing).toEqual([]);
     const idle = (cultureTrPack.activities ?? []).map((a) => a.id).filter((id) => !ran.has(id));
@@ -219,6 +221,26 @@ describe('Türkiye culture pack', () => {
       // each grandchild marries once: after both have, the event is done
       expect(s.player.flags && Object.keys(s.player.flags).some((f) => f.startsWith('gkwed:'))).toBe(true);
     }
+  });
+
+  it('teaches a grandchild tavla, in both languages', () => {
+    const def = cultureTrPack.events.find((e) => e.id === 'tr.tavla_torun')!;
+    for (const lang of ['tr', 'en'] as const)
+      for (const choice of def.choices!) {
+        const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'Bursa', seed: 5 }, profile([cultureTrPack.entitlement!], lang));
+        s.year += 62;
+        const c = makeCtx(s);
+        const kid = c.h.newPerson({ age: 36, lastName: 'Kaya' });
+        kid.kids = 1;
+        c.h.addRelation(kid, 'child', 80);
+        expect(def.when!(makeCtx(s))).toBe(true);
+        expect(openEvent(s, def)).toBe(true);
+        const n = s.player.log.length;
+        choose(s, choice.id);
+        const out = s.player.log.slice(n).map((e) => e.text);
+        expect(out.length, choice.id).toBeGreaterThan(0);
+        if (lang === 'tr') for (const t of out) expect(english(t), t).toBe(false);
+      }
   });
 
   it('only commutes by ferry in İstanbul and İzmir', () => {
