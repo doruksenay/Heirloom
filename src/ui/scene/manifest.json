@@ -1,0 +1,697 @@
+{
+ "bed_platform-sahne": {
+  "id": "bed_platform-sahne",
+  "img": "bed_platform-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   876,
+   456
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 180.0,
+  "feet": [],
+  "footprint": [
+   180.0,
+   210.0
+  ],
+  "edges": {
+   "headL": 0.261,
+   "headR": 0.739
+  },
+  "shadow": {
+   "o": 0.78
+  }
+ },
+ "nightstand_lamp-sahne": {
+  "id": "nightstand_lamp-sahne",
+  "img": "nightstand_lamp-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   471,
+   697
+  ],
+  "anchor": [
+   0.174,
+   0.997
+  ],
+  "cmW": 78.0,
+  "feet": [
+   [
+    0.072,
+    0.91
+   ],
+   [
+    0.174,
+    0.997
+   ],
+   [
+    0.72,
+    0.885
+   ],
+   [
+    0.892,
+    0.97
+   ]
+  ],
+  "footprint": [
+   50.0,
+   40.0
+  ],
+  "glow": {
+   "u": 0.43,
+   "v": 0.2,
+   "r": 110
+  }
+ },
+ "wardrobe_oak-sahne": {
+  "id": "wardrobe_oak-sahne",
+  "img": "wardrobe_oak-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   473,
+   876
+  ],
+  "anchor": [
+   0.26,
+   0.998
+  ],
+  "cmW": 100.0,
+  "feet": [
+   [
+    0.26,
+    0.998
+   ],
+   [
+    0.943,
+    0.913
+   ]
+  ],
+  "footprint": [
+   60.0,
+   100.0
+  ]
+ },
+ "desk_oak-sahne": {
+  "id": "desk_oak-sahne",
+  "img": "desk_oak-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   620,
+   525
+  ],
+  "anchor": [
+   0.552,
+   0.996
+  ],
+  "cmW": 125.0,
+  "feet": [
+   [
+    0.048,
+    0.81
+   ],
+   [
+    0.2,
+    0.924
+   ],
+   [
+    0.297,
+    0.771
+   ],
+   [
+    0.458,
+    0.869
+   ],
+   [
+    0.552,
+    0.996
+   ],
+   [
+    0.916,
+    0.958
+   ]
+  ],
+  "footprint": [
+   60.0,
+   120.0
+  ]
+ },
+ "petbed_basket": {
+  "id": "petbed_basket",
+  "img": "petbed_basket-master.png",
+  "view": "room-front",
+  "px": [
+   775,
+   462
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 66.0,
+  "feet": [],
+  "footprint": [
+   62.0,
+   50.0
+  ]
+ },
+ "art_botanical": {
+  "id": "art_botanical",
+  "img": "art_botanical-master.png",
+  "view": "wall",
+  "px": [
+   581,
+   759
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 58.0,
+  "feet": []
+ },
+ "art_print": {
+  "id": "art_print",
+  "img": "art_print-master.png",
+  "view": "wall",
+  "px": [
+   517,
+   677
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 42.0,
+  "feet": []
+ },
+ "kitchen_oak-sahne": {
+  "id": "kitchen_oak-sahne",
+  "img": "kitchen_oak-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   616,
+   279
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 460.0,
+  "feet": [],
+  "footprint": [
+   610.0,
+   62.0
+  ]
+ },
+ "fridge_cream": {
+  "id": "fridge_cream",
+  "img": "fridge_cream-master.png",
+  "view": "room-front",
+  "px": [
+   201,
+   382
+  ],
+  "anchor": [
+   0.557,
+   0.995
+  ],
+  "cmW": 100.8,
+  "feet": [
+   [
+    0.557,
+    0.995
+   ]
+  ],
+  "footprint": [
+   70.0,
+   65.0
+  ]
+ },
+ "dining_round": {
+  "id": "dining_round",
+  "img": "dining_round-master.png",
+  "view": "room-front",
+  "px": [
+   326,
+   249
+  ],
+  "anchor": [
+   0.712,
+   0.992
+  ],
+  "cmW": 131.9,
+  "feet": [
+   [
+    0.037,
+    0.767
+   ],
+   [
+    0.113,
+    0.876
+   ],
+   [
+    0.276,
+    0.743
+   ],
+   [
+    0.417,
+    0.892
+   ],
+   [
+    0.558,
+    0.859
+   ],
+   [
+    0.656,
+    0.671
+   ],
+   [
+    0.712,
+    0.992
+   ],
+   [
+    0.794,
+    0.827
+   ],
+   [
+    0.945,
+    0.948
+   ]
+  ],
+  "footprint": [
+   150.0,
+   110.0
+  ]
+ },
+ "bed_mattress-sahne": {
+  "id": "bed_mattress-sahne",
+  "img": "bed_mattress-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   618,
+   338
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 182.0,
+  "feet": [],
+  "footprint": [
+   160.0,
+   200.0
+  ]
+ },
+ "kitchen_avocado-sahne": {
+  "id": "kitchen_avocado-sahne",
+  "img": "kitchen_avocado-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   615,
+   278
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 462.0,
+  "feet": [],
+  "footprint": [
+   610.0,
+   62.0
+  ]
+ },
+ "kitchen_hotplate-sahne": {
+  "id": "kitchen_hotplate-sahne",
+  "img": "kitchen_hotplate-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   303,
+   304
+  ],
+  "anchor": [
+   0.927,
+   0.993
+  ],
+  "cmW": 194.1,
+  "feet": [
+   [
+    0.083,
+    0.987
+   ],
+   [
+    0.333,
+    0.984
+   ],
+   [
+    0.927,
+    0.993
+   ]
+  ],
+  "footprint": [
+   120.0,
+   60.0
+  ]
+ },
+ "kitchen_copper-sahne": {
+  "id": "kitchen_copper-sahne",
+  "img": "kitchen_copper-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   614,
+   302
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 458.5,
+  "feet": [],
+  "footprint": [
+   610.0,
+   62.0
+  ]
+ },
+ "bath_pink-sahne": {
+  "id": "bath_pink-sahne",
+  "img": "bath_pink-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   579,
+   228
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 200.0,
+  "feet": [
+   [
+    0.211,
+    0.991
+   ],
+   [
+    0.765,
+    0.864
+   ],
+   [
+    0.839,
+    0.952
+   ]
+  ],
+  "footprint": [
+   170.0,
+   75.0
+  ],
+  "shadow": {
+   "o": 0.6,
+   "feet": 1.6
+  }
+ },
+ "bath_shower-sahne": {
+  "id": "bath_shower-sahne",
+  "img": "bath_shower-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   277,
+   452
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 114.0,
+  "feet": [],
+  "footprint": [
+   95.0,
+   95.0
+  ]
+ },
+ "bath_hamam-sahne": {
+  "id": "bath_hamam-sahne",
+  "img": "bath_hamam-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   220,
+   152
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 126.4,
+  "feet": [],
+  "footprint": [
+   120.0,
+   60.0
+  ]
+ },
+ "garden_mangal-sahne": {
+  "id": "garden_mangal-sahne",
+  "img": "garden_mangal-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   168,
+   154
+  ],
+  "anchor": [
+   0.78,
+   0.987
+  ],
+  "cmW": 61.6,
+  "feet": [
+   [
+    0.06,
+    0.955
+   ],
+   [
+    0.268,
+    0.727
+   ],
+   [
+    0.78,
+    0.987
+   ],
+   [
+    0.946,
+    0.753
+   ]
+  ],
+  "footprint": [
+   80.0,
+   50.0
+  ]
+ },
+ "garden_fountain-sahne": {
+  "id": "garden_fountain-sahne",
+  "img": "garden_fountain-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   130,
+   167
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 81.8,
+  "feet": [],
+  "footprint": [
+   120.0,
+   120.0
+  ]
+ },
+ "garden_hammock-sahne": {
+  "id": "garden_hammock-sahne",
+  "img": "garden_hammock-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   226,
+   153
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 153.2,
+  "feet": [],
+  "footprint": [
+   200.0,
+   80.0
+  ],
+  "shadow": {
+   "o": 0.12
+  }
+ },
+ "patio_bistro": {
+  "id": "patio_bistro",
+  "img": "patio_bistro-master.png",
+  "view": "room-front",
+  "px": [
+   389,
+   279
+  ],
+  "anchor": [
+   0.35,
+   0.989
+  ],
+  "cmW": 96,
+  "feet": [
+   [
+    0.072,
+    0.688
+   ],
+   [
+    0.213,
+    0.763
+   ],
+   [
+    0.35,
+    0.989
+   ],
+   [
+    0.566,
+    0.832
+   ],
+   [
+    0.671,
+    0.713
+   ],
+   [
+    0.789,
+    0.753
+   ],
+   [
+    0.928,
+    0.681
+   ]
+  ],
+  "footprint": [
+   115,
+   70
+  ],
+  "glow": {
+   "u": 0.49,
+   "v": 0.16,
+   "r": 55
+  }
+ },
+ "bed_water-sahne": {
+  "id": "bed_water-sahne",
+  "img": "bed_water-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   878,
+   457
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 184.0,
+  "feet": [],
+  "footprint": [
+   184.0,
+   215.0
+  ],
+  "edges": {
+   "headL": 0.261,
+   "headR": 0.736
+  }
+ },
+ "desk_fold-sahne": {
+  "id": "desk_fold-sahne",
+  "img": "desk_fold-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   617,
+   526
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 118.0,
+  "feet": [
+   [
+    0.037,
+    0.829
+   ],
+   [
+    0.19,
+    0.951
+   ],
+   [
+    0.303,
+    0.789
+   ],
+   [
+    0.405,
+    0.901
+   ],
+   [
+    0.467,
+    0.894
+   ],
+   [
+    0.58,
+    0.996
+   ],
+   [
+    0.937,
+    0.92
+   ]
+  ],
+  "footprint": [
+   60.0,
+   110.0
+  ]
+ },
+ "desk_inlay-sahne": {
+  "id": "desk_inlay-sahne",
+  "img": "desk_inlay-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   621,
+   567
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 125.0,
+  "feet": [
+   [
+    0.05,
+    0.824
+   ],
+   [
+    0.2,
+    0.929
+   ],
+   [
+    0.298,
+    0.788
+   ],
+   [
+    0.459,
+    0.877
+   ],
+   [
+    0.559,
+    0.995
+   ],
+   [
+    0.916,
+    0.961
+   ]
+  ],
+  "footprint": [
+   60.0,
+   120.0
+  ]
+ }
+}

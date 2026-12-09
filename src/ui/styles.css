@@ -484,3 +484,5 @@ html[data-text='xlarge'] .tile .k, html[data-text='large'] .tile .k { letter-spa
 .books-rows dd { margin: 0; font-family: var(--font-figures, inherit); font-weight: 800; font-size: calc(16px * var(--fs, 1)); white-space: nowrap; }
 .books-rows dd.bad { color: var(--text-bad, var(--bad)); }
 .books-rows dd.good { color: var(--text-good, var(--good)); }
+.room-tabs { overflow-x: auto; scrollbar-width: none; gap: 2px; }
+.room-tabs button { flex: 1 1 auto; min-width: 0; padding: 0 6px; font-size: calc(13px * var(--fs, 1)); line-height: 1.1; }
