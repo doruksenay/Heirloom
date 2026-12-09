@@ -1331,6 +1331,7 @@ export function choose(s: GameState, choiceId: string): void {
   if (first && pend.title && !first.title) first.title = pend.title;
   checkGoals(s);
   watchDebt(c);
+  keepPortraits(s); // someone met in this answer gets their face now, before other faces are handed out
   if (s.player.deathCause) return finishLife(s);
   // a mini-game's next round opens at once, and the year's follow-on waits until the game is over
   const nextDef = next ? findEvent(next)?.def : undefined;

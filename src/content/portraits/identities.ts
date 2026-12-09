@@ -192,6 +192,15 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     stages: ALL,
     status: 'approved',
   },
+  {
+    id: 'hasan-001',
+    styleVersion: 'heirloom-portrait-v1',
+    gender: 'male',
+    skin: 2,
+    traits: { hair: 'short dark, receding early, bald when older', eyes: 'brown', face: 'stocky, broad square face, big hooked nose, thick mustache, round glasses when old', marks: [] },
+    stages: ALL,
+    status: 'approved',
+  },
 ];
 
 export const IDENTITY_BY_ID: Record<string, PortraitIdentity> = Object.fromEntries(PORTRAIT_IDENTITIES.map((i) => [i.id, i]));

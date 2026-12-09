@@ -325,4 +325,6 @@ export interface GameState {
   daily?: DailyMeta; // set only for a Daily Challenge life
   /** Dynasty Challenge run (engine/challenge.ts): ten scored generations from nothing. */
   challenge?: import('./challenge').ChallengeMeta;
+  /** The last portrait identities handed out, oldest first (engine/portraits.ts), so a new face favours others. Older saves: unset. */
+  portraitRecent?: string[];
 }
