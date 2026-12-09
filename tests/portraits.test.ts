@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import '../src/content/registry';
 import { ageUp, choose, newGame } from '../src/engine/game';
 import { PORTRAIT_IDENTITIES, PORTRAIT_STAGES } from '../src/content/portraits/identities';
-import { ageStage, candidates, choosePortrait, keepPortraits, portraitOf, portraitStage } from '../src/engine/portraits';
+import { RECENT, activeResolver, rasterPoolResolver, ageStage, candidates, choosePortrait, keepPortrait, keepPortraits, portraitOf, portraitStage } from '../src/engine/portraits';
 import { skinTone } from '../src/engine/skin';
 import type { GameState, Lang, Person, Profile } from '../src/engine/types';
 
@@ -30,6 +30,9 @@ describe('portrait pool', () => {
   });
   it('has at least one identity for every gender and skin tone', () => {
     for (const g of ['female', 'male'] as const) for (let t = 0; t < 6; t++) expect(PORTRAIT_IDENTITIES.some((i) => i.gender === g && i.skin === t), `${g} ${t}`).toBe(true);
+  });
+  it('tags every identity with physical looks', () => {
+    for (const i of PORTRAIT_IDENTITIES) for (const k of ['face', 'build', 'hairColor', 'hairType', 'eyeColor', 'freckles', 'mole'] as const) expect(i.look[k], `${i.id} ${k}`).toBeDefined();
   });
   it('uses unique ids, valid tones and the six stages', () => {
     expect(new Set(PORTRAIT_IDENTITIES.map((i) => i.id)).size).toBe(PORTRAIT_IDENTITIES.length);
@@ -83,6 +86,76 @@ describe('portrait identity manager', () => {
       const sharers = rel.filter((q) => q !== p && q.portrait === p.portrait).length + (s.player.portrait === p.portrait ? 1 : 0);
       // a repeat is only allowed when every fitting identity is already used nearby
       if (sharers) expect(fits.every((i) => rel.some((q) => q.portrait === i.id) || s.player.portrait === i.id)).toBe(true);
+    }
+  });
+  it('prefers faces nobody alive wears, and frees the faces of the dead', () => {
+    const s = play(5, 1);
+    const tone = skinTone(s, s.player);
+    const pool = candidates('x', 'female', tone);
+    if (pool.length < 2) return; // needs a second identity in this cell
+    const mk = (id: string, portrait?: string, deathYear?: number): Person => ({ ...s.player, id, gender: 'female', skin: tone, portrait, look: undefined, deathYear });
+    s.player.relations = [];
+    s.player.portrait = undefined;
+    s.portraitRecent = [];
+    // every fitting face but the last is worn by a living stranger: the last one wins
+    pool.slice(0, -1).forEach((i, n) => (s.people['w' + n] = mk('w' + n, i.id)));
+    expect(choosePortrait(s, mk('new'))).toBe(pool[pool.length - 1].id);
+    // once those strangers are dead their faces are free again, so the hash order decides
+    pool.slice(0, -1).forEach((_, n) => (s.people['w' + n].deathYear = s.year));
+    expect(choosePortrait(s, mk('new'))).toBe(candidates('new', 'female', tone)[0].id);
+  });
+  it('remembers recent choices and spreads new faces over the pool', () => {
+    const s = play(5, 1);
+    s.player.relations = [];
+    s.portraitRecent = [];
+    const tone = 2;
+    const n = candidates('x', 'male', tone).length;
+    const got: string[] = [];
+    for (let k = 0; k < n; k++) {
+      const p: Person = { ...s.player, id: 'r' + k, gender: 'male', skin: tone, portrait: undefined, look: undefined };
+      s.people[p.id] = p;
+      keepPortrait(s, p);
+      got.push(p.portrait!);
+    }
+    expect(new Set(got).size).toBe(n);
+    expect(s.portraitRecent!.length).toBeLessThanOrEqual(RECENT);
+  });
+  it('keeps a dead parent out of the faces of the family, but lets a friend reuse it', () => {
+    const s = play(5, 1);
+    const tone = skinTone(s, s.player);
+    const pool = candidates('x', 'male', tone);
+    if (pool.length < 2) return;
+    const dad: Person = { ...s.player, id: 'dad', gender: 'male', skin: tone, portrait: pool[0].id, look: undefined, deathYear: s.year - 1 };
+    s.people.dad = dad;
+    s.player.relations = [{ personId: 'dad', kind: 'father', closeness: 50, sinceYear: s.year }];
+    s.portraitRecent = [];
+    for (let k = 0; k < 20; k++) {
+      const bro: Person = { ...s.player, id: 'b' + k, gender: 'male', skin: tone, portrait: undefined, look: undefined };
+      s.people[bro.id] = bro;
+      s.player.relations.push({ personId: bro.id, kind: 'sibling', closeness: 50, sinceYear: s.year });
+      expect(choosePortrait(s, bro)).not.toBe(dad.portrait);
+      s.player.relations.pop();
+      s.player.relations.push({ personId: bro.id, kind: 'friend', closeness: 50, sinceYear: s.year });
+      if (choosePortrait(s, bro) === dad.portrait) return; // a friend may wear it
+      s.player.relations.pop();
+    }
+    throw new Error('no friend ever reused the dead father\'s face');
+  });
+  it('goes through one resolver, the painted pool in 1.0', () => {
+    expect(activeResolver()).toBe(rasterPoolResolver);
+    expect(activeResolver().kind).toBe('raster-pool');
+  });
+  it('stores lasting looks with the first face, and a stored look steers a new face', () => {
+    const s = play(9, 20);
+    for (const p of [s.player as Person, ...s.player.relations.map((r) => s.people[r.personId])])
+      if (p.portrait) expect(p.look, p.firstName).toEqual(PORTRAIT_IDENTITIES.find((i) => i.id === p.portrait)!.look);
+    s.player.relations = [];
+    s.portraitRecent = [];
+    const tone = 2;
+    for (const want of candidates('x', 'male', tone)) {
+      const q: Person = { ...s.player, id: 'look-' + want.id, gender: 'male', skin: tone, portrait: undefined, look: { ...want.look } };
+      const got = PORTRAIT_IDENTITIES.find((i) => i.id === choosePortrait(s, q))!;
+      expect(got.look).toEqual(want.look);
     }
   });
   it('falls back to the drawn avatar when no identity fits', () => {
