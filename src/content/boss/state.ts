@@ -202,6 +202,17 @@ export function addMark(c: Company, m: string) {
   c.marks = [...(c.marks ?? []).filter((x) => x !== m), m];
 }
 
+/** Share of a dividend that goes to tax before it reaches your account. */
+export const DIVIDEND_TAX = 0.25;
+
+/**
+ * Round 5 (P1): the company's bank account is a credit line, and the bank asks the owner to sign for it, up to this
+ * many years of the country's living costs. Closing a company in the red calls that guarantee in; the founder can no
+ * longer walk away from the bank's money by closing. The emergency loan raises it, up to GUARANTEE_CAP_YEARS.
+ */
+export const CREDIT_LINE_YEARS = 2;
+export const GUARANTEE_CAP_YEARS = 5;
+
 const STAGE_FACTOR: Record<Stage, number> = { garage: 0.6, startup: 1, scaleup: 1.3, public: 1.6 };
 
 /**
@@ -210,14 +221,21 @@ const STAGE_FACTOR: Record<Stage, number> = { garage: 0.6, startup: 1, scaleup: 
  */
 export const maturity = (age: number) => Math.max(0.3, 1 - 0.02 * Math.max(0, age - 5));
 
-/** What the company is worth. Pass the current year so the age discount applies (older callers may omit it). */
+/**
+ * What the business is worth as a going concern, without the money in its account. Pass the current year so the age
+ * discount applies (older callers may omit it). Round 5: the cash used to be counted here only up to half a year of
+ * sales, and a sale then left the rest of it to the buyer; the cash is now counted once, in full, by `worthOf` and
+ * `saleShare`.
+ */
 export function valuate(c: Company, year?: number): number {
   const ind = INDUSTRIES[c.industry];
   const profitable = c.lastProfit > 0 ? 1 : 0.6;
   const mature = year === undefined ? 1 : maturity(year - c.founded);
-  // cash counts only up to half a year of revenue; beyond that investors assume it gets spent
-  return Math.max(0, Math.round(c.revenue * ind.multiple * mature * profitable * STAGE_FACTOR[c.stage] + Math.max(0, Math.min(c.cash, c.revenue * 0.5))));
+  return Math.max(0, Math.round(c.revenue * ind.multiple * mature * profitable * STAGE_FACTOR[c.stage]));
 }
+
+/** The whole company: the business plus the money in its account, minus what it owes the bank. Can be negative. */
+export const worthOf = (c: Company) => c.valuation + c.cash;
 
 /**
  * What a sale actually puts in your pocket: your share of the price minus capital-gains tax,
@@ -227,8 +245,11 @@ export const SALE_KEEP = 0.8;
 /**
  * Playtest round 2 (P1): a company $3.0M in the red sold for $2.44M and the debt vanished. The buyer now takes the
  * debt out of the price: pass the company's cash and your share of any overdraft comes off the payout (never below 0).
+ * Round 5: the price is for the business; money in the account is paid out to the owners first (taxed as a dividend)
+ * instead of going to the buyer for nothing.
  */
-export const saleShare = (price: number, ownership: number, cash = 0) => Math.max(0, Math.round(price * ownership * SALE_KEEP - Math.max(0, -cash) * ownership));
+export const saleShare = (price: number, ownership: number, cash = 0) =>
+  Math.max(0, Math.round((price * SALE_KEEP + (cash > 0 ? cash * (1 - DIVIDEND_TAX) : cash)) * ownership));
 /** The company's overdraft (0 when it has cash). */
 export const debtOf = (comp: { cash: number }) => Math.max(0, -comp.cash);
 
@@ -239,10 +260,12 @@ export const debtOf = (comp: { cash: number }) => Math.max(0, -comp.cash);
 export const TEAM_EXPONENT = 0.9;
 export const teamCapacity = (employees: number) => Math.pow(Math.max(0, employees) + 1, TEAM_EXPONENT);
 
-/** Share of a dividend that goes to tax before it reaches your account. */
-export const DIVIDEND_TAX = 0.25;
-/** Running costs on top of each industry's overhead, as a share of last year's sales (playtest round 4). */
-export const OVERHEAD_EXTRA = 0.12;
+/**
+ * Running costs on top of each industry's overhead, as a share of last year's sales (playtest round 4: 0.12). Round 5:
+ * 0.15. The company's cash used to count only up to half a year of sales, and a sale left the rest to the buyer; counted
+ * in full (as it should be), a well-run tea brand came out at 4-6x a career. scripts/boss-sim.ts 80: see the PR.
+ */
+export const OVERHEAD_EXTRA = 0.15;
 /** A company worth this much (US-baseline dollars) can go public. */
 export const IPO_VALUATION = 25_000_000;
 /** And this much makes the "Unicorn" ribbon (a billion was out of reach once markets were sized to one family). */

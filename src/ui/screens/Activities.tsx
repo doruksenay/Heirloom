@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
-import { activitiesFor } from '../../content/registry';
+import { activitiesFor, packPanels } from '../../content/registry';
 import { activityLimit, activityUsesLeft, allowedInJail, deadEndKey, doActivity, grantBonusActions, hasPlus, playerAge } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
 import { AD_REWARDS } from '../../platform/ads';
 import { makeCtx } from '../../engine/context';
-import type { ActivityGroup } from '../../content/types';
+import type { ActivityGroup, PackPanel } from '../../content/types';
 import { Icon } from '../icons';
 import { T } from '../../i18n/ui';
 import { Tip } from '../Tip';
@@ -59,6 +59,7 @@ export function Activities({ app }: { app: AppApi }) {
       )}
       {s.player.jailYears > 0 && <div class="banner">{T('You are in prison. Most activities are off-limits.')}</div>}
       <GroupedList
+        panels={packPanels(s)}
         groups={GROUPS.map((g) => ({
           group: g,
           rows: acts
@@ -123,7 +124,7 @@ type Row = { a: ReturnType<typeof activitiesFor>[number]; usedUp: boolean; ok: b
  * One activity group at a time, picked from a row of chips, so a long list never becomes a wall.
  * Activities that are locked right now (no partner, wrong job…) fold into a "show" line at the bottom.
  */
-function GroupedList({ groups, render }: { groups: { group: ActivityGroup; rows: Row[] }[]; render: (r: Row) => preact.JSX.Element }) {
+function GroupedList({ groups, render, panels = [] }: { groups: { group: ActivityGroup; rows: Row[] }[]; render: (r: Row) => preact.JSX.Element; panels?: PackPanel[] }) {
   const usable = (rows: Row[]) => rows.filter((r) => r.ok).length;
   const fallback = groups.find((g) => usable(g.rows) > 0)?.group ?? groups[0]?.group ?? null;
   // playtest round 2 (#26): the last tab is remembered only while it has something to do; in prison it opened on an
@@ -159,6 +160,20 @@ function GroupedList({ groups, render }: { groups: { group: ActivityGroup; rows:
           </button>
         ))}
       </div>
+      {panels.filter((x) => x.group === current.group).map((x) => (
+        <section class="card tight books" key={x.title} aria-label={x.title}>
+          <div class="item-title">{x.title}</div>
+          <dl class="books-rows">
+            {x.rows.map((r) => (
+              <div key={r.label}>
+                <dt>{r.label}</dt>
+                <dd class={`num${r.tone ? ` ${r.tone}` : ''}`}>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {x.note && <div class="item-sub">{x.note}</div>}
+        </section>
+      ))}
       <div class="list">{open.map(render)}</div>
       {open.length === 0 && <div class="card tight muted">{T('Nothing to do here right now.')}</div>}
       {locked.length > 0 && (

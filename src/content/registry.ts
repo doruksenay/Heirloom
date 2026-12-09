@@ -1,4 +1,4 @@
-import type { ActivityDef, ContentPack, EventDef } from './types';
+import type { ActivityDef, ContentPack, EventDef, PackPanel } from './types';
 import type { GameState, Profile } from '../engine/types';
 import type { RibbonDef } from '../engine/ribbons';
 import { BASE_JOBS, type JobDef } from '../engine/careers';
@@ -83,6 +83,10 @@ export function ribbonPack(id: string): ContentPack | undefined {
 
 export function packNetWorth(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.netWorth ? p.netWorth(s) : 0), 0);
+}
+
+export function packPanels(s: GameState): PackPanel[] {
+  return enabled(s.enabledPacks).flatMap((p) => (p.panel ? [p.panel(s)].filter((x): x is PackPanel => !!x) : []));
 }
 
 export function packTiles(s: GameState): { label: string; value: string }[] {

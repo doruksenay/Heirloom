@@ -16,7 +16,7 @@ export const ANNIVERSARY: ((a: { N: string; y: number }) => Pair)[] = [
   ({ N, y }) => [`${y === 1 ? 'One year' : `${y} years`} of marriage. ${N} gave you a card with one line on it. You have read it more times than you will admit.`, `${y} yıllık evlilik. ${N} sana tek satırlık bir kart verdi. Kabul edeceğinden çok daha fazla okudun.`],
   ({ N, y }) => [`A day out for your anniversary: you, ${N}, a road you had never taken and ${y === 1 ? 'a year' : `${y} years`} of stories for the drive.`, `Yıl dönümünüz için günübirlik bir kaçamak: ${N}, sen, hiç gitmediğiniz bir yol ve yol boyu anlatacak ${y} yıllık hikâye.`],
   ({ N, y }) => [`You and ${N} danced in the kitchen to the song from your wedding. ${y === 1 ? 'One year' : `${y} years`}, and you still step on the same toe.`, `${N} ile mutfakta düğün şarkınızla dans ettiniz. ${y} yıl geçti; hâlâ aynı ayağa basıyorsun.`],
-  ({ N, y }) => [`${y === 1 ? 'One year' : `${y} years`}. You and ${N} raised your cups to everyone who said it would not last.`, `${y} yıl. ${N} ile, "uzun sürmez" diyen herkesin şerefine çay bardaklarınızı tokuşturdunuz.`],
+  ({ N, y }) => [`${y === 1 ? 'One year' : `${y} years`}. You and ${N} raised your cups to everyone who said it would not last.`, `${y} yıl. ${N} ile, "uzun sürmez" diyen herkesin şerefine bardaklarınızı tokuşturdunuz.`],
 ];
 
 /**

@@ -253,6 +253,14 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .ledger-item .v { font-family: var(--font-display); font-size: calc(17px * var(--fs, 1)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ledger-item .v.bad { color: var(--bad); }
 .ledger-item .v.accent { color: var(--accent); }
+/* round 5: the company's books on the Business tab */
+.books { display: flex; flex-direction: column; gap: 8px; }
+.books-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin: 0; }
+.books-rows div { display: flex; flex-direction: column; min-width: 0; }
+.books-rows dt { font-size: calc(12px * var(--fs, 1)); color: var(--muted); font-weight: 600; }
+.books-rows dd { margin: 0; font-weight: 800; font-size: calc(16px * var(--fs, 1)); white-space: nowrap; }
+.books-rows dd.bad { color: var(--bad); }
+.books-rows dd.good { color: var(--good); }
 
 /* the story: titles in the display face, the outcome underneath */
 .life .log { min-height: 0; }

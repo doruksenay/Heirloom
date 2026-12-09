@@ -914,6 +914,8 @@ export const DEBT_WARN_MIN = 0.05;
  */
 export function parentsCover(c: Ctx): boolean {
   const { p } = c;
+  // round 5 (P1): a loan taken to found a company (Boss pack, flag 'own_loan') is the founder's own debt to repay
+  if (p.flags.own_loan !== undefined) return false;
   if (c.age <= 18) return true;
   if (ragsFounder(c.s)) return false; // the challenge founder really starts from nothing (playtest round 2, #12)
   if (c.age >= PARENTS_HOME_AGE || p.home.owned || currentTier(p) !== 'parents' || p.retired) return false;
