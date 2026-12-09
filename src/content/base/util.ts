@@ -33,6 +33,18 @@ export const kinWord = (p: Person, kind: string, step = false): string => {
 
 export const wage = (c: Ctx, usd: number) => Math.round(usd * getCountry(c.p.countryId).wageFactor);
 
+/**
+ * Playtest round 2 (P1): a minor's necessities (care, school clothes, a school trip) are the parents' to pay. Under 18
+ * they are always affordable and nothing leaves the child's own money. No RNG.
+ */
+export const parentsPay = (c: Ctx) => c.age < 18;
+/** Can the player (or, for a minor, the parents) pay `amount` (already in local money)? */
+export const affords = (c: Ctx, amount: number) => parentsPay(c) || c.p.money >= amount;
+/** Pays `amount` (local money) from the player's money, or from the parents' when the player is a minor. */
+export const payFor = (c: Ctx, amount: number) => {
+  if (!parentsPay(c)) c.h.money(-amount);
+};
+
 export const single = (c: Ctx) => !c.h.partner();
 
 /** Nobody hires through listings, headhunters or tips past this age. */

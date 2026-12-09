@@ -30,6 +30,13 @@ export interface Person {
   jobId?: string | null;
   /** Field of study (careers.ts MAJOR_IDS) for a graduate or a student who declared one. Older saves: unset. */
   major?: string | null;
+  /**
+   * For a child of the player: the partner named on screen when they got engaged, married or moved in (kid-milestones.ts),
+   * so the same person is their spouse when they carry on the family (playtest round 2, P1). Older saves: unset.
+   */
+  partnerName?: string;
+  /** How they live with that partner: married, or together without the paperwork. */
+  partnerKind?: 'spouse' | 'partner';
 }
 
 export interface Relation {

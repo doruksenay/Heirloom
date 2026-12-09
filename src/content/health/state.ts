@@ -97,7 +97,9 @@ export function healthYear(c: Ctx): void {
     const d = condDef(x.id);
     if (!d) continue;
     const scale = x.managed ? 0.5 : 1;
-    if (d.drain) c.h.stat('health', -Math.max(1, Math.round(d.drain * x.level * scale)));
+    // playtest round 2: a chronic condition under control no longer grinds an already worn body down to 0 for decades
+    const spared = x.managed && d.kind === 'chronic' && p.stats.health < 30;
+    if (d.drain && !spared) c.h.stat('health', -Math.max(1, Math.round(d.drain * x.level * scale)));
     if (d.mood) c.h.stat('happiness', -Math.max(1, Math.round(d.mood * x.level * scale)));
     if (d.kind === 'chronic') continue;
     const heal = (d.heal ?? 0) * (x.managed ? 1.5 : 1);
@@ -107,6 +109,17 @@ export function healthYear(c: Ctx): void {
     }
   }
   if (h.pending || h.conds.length >= MAX_CONDS) return;
+  // playtest round 2 (P1): a long low mood now has a name and a treatment. Happiness at 10 or under may start a
+  // depression (diagnosed next year, treatable like any mind condition), one draw.
+  if (c.age >= 14 && p.stats.happiness <= 10 && !h.conds.some((x) => x.id === 'depression') && condDef('depression')) {
+    if (c.rng.chance(0.35)) {
+      const d = condDef('depression')!;
+      h.conds.push({ id: d.id, level: 1, since: c.s.year });
+      h.pending = d.id;
+      c.h.log(c.t(d.onset[0], d.onset[1]), 'bad');
+      return;
+    }
+  }
   if (!c.rng.chance(onsetChance(c, h))) return;
   const open = CONDITIONS.filter((d) => c.age >= d.ages[0] && c.age <= d.ages[1] && !h.conds.some((x) => x.id === d.id));
   const d = c.rng.weighted(open, (k) => k.w * (smoker(c) && (k.id === 'bronchitis' || k.id === 'asthma' || k.id === 'hypertension' || k.id === 'pneumonia') ? 2 : 1));
@@ -124,7 +137,13 @@ export function healthYear(c: Ctx): void {
 export function healthSchedule(c: Ctx, current: string | null): string | null {
   if (current) return current;
   const h = peekHealth(c.p);
-  return h?.pending && c.p.jailYears === 0 ? 'hl.diagnosis' : current;
+  if (h?.pending && c.p.jailYears === 0) return 'hl.diagnosis';
+  // playtest round 2: a worn-down body gets a wake-up call (events.ts WAKEUP), at most every 4 years
+  if (c.age >= 16 && c.p.stats.health < 25) {
+    const last = c.p.eventLastAge['hl.wakeup'];
+    if (last === undefined || c.age - last >= 4) return 'hl.wakeup';
+  }
+  return current;
 }
 
 /** "Conditions" on the Life screen: up to two names, then "+n". */
