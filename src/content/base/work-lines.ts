@@ -314,6 +314,26 @@ const JOB: Record<string, Pair[]> = {
     ['You scraped a whole canvas back to white and started again. It was the right decision. It felt terrible.', 'Koca bir tuvali kazıyıp bembeyaz yaptın ve baştan başladın. Doğru karardı. Berbat hissettirdi.'],
     ['You found paint in your hair at a family dinner. Blue, this time. Everyone at the table said it suits you.', 'Bir aile yemeğinde saçında boya buldun. Bu sefer mavi. Masadaki herkes yakıştığını söyledi.'],
   ],
+  boxer: [
+    ['You skipped rope until the rhythm got into your sleep. You now hop slightly when you brush your teeth.', 'Ritim uykuna girene kadar ip atladın. Artık dişlerini fırçalarken bile hafifçe zıplıyorsun.'],
+    ['You hit the heavy bag for an hour after everyone left. The bag has a dent with your name on it.', 'Herkes gittikten sonra bir saat kum torbasına vurdun. Torbada artık senin adını taşıyan bir çukur var.'],
+    ['Your coach made you shadow-box in front of the mirror until your jab looked bored of being perfect.', 'Hocan, cebin mükemmel olmaktan sıkılmış gibi görünene kadar seni aynanın karşısında gölge boksu yaptırdı.'],
+  ],
+  kickboxer: [
+    ['You kicked the pads until the holder asked for a break, then a new arm.', 'Lapaları tutan "Mola" diyene, sonra da yeni bir kol isteyene kadar tekme attın.'],
+    ['You checked low kicks all month. Your shins are now technically furniture.', 'Bütün ay alçak tekme blokladın. Kaval kemiklerin artık teknik olarak bir mobilya.'],
+    ['You stretched every morning and every night. You can now kick a light switch off. You do, often.', 'Her sabah ve her akşam esneme yaptın. Artık ışığı tekmeyle kapatabiliyorsun. Sık sık da kapatıyorsun.'],
+  ],
+  mma_fighter: [
+    ['You drilled takedown defence against a wrestler twice your width. You lost most of them and learned all of them.', 'Senin iki katın genişlikte bir güreşçiye karşı düşürme savunması çalıştın. Çoğunu kaybettin, hepsinden bir şey öğrendin.'],
+    ['Grappling class, striking class, then cardio. You fell asleep in the car park with your gloves still on.', 'Önce yer dersi, sonra vuruş dersi, sonra kondisyon. Otoparkta eldivenlerin elinde uyuyakaldın.'],
+    ['You rolled with the new kid and let him think he nearly had you. Then you showed him the choke.', 'Yeni gelen çocukla güreştin ve az kalsın seni yakalayacağını sanmasına izin verdin. Sonra ona boğmayı gösterdin.'],
+  ],
+  fight_coach: [
+    ['You held pads for six fighters in a row. Your shoulders filed a complaint; your fighters got sharper.', 'Arka arkaya altı dövüşçüye lapa tuttun. Omuzların şikâyetçi; dövüşçülerin daha keskin.'],
+    ['You taught a nervous beginner how to make a fist properly. She hit the bag and laughed out loud.', 'Çekingen bir yeni başlayana doğru yumruk yapmayı öğrettin. Torbaya vurdu ve kahkaha attı.'],
+    ['You watched a fight tape four times and found the habit that keeps getting your fighter caught. Monday, you fix it.', 'Bir maç kaydını dört kez izledin ve dövüşçünün hep yakalanmasına yol açan alışkanlığı buldun. Pazartesi düzelteceksiniz.'],
+  ],
   athlete: [
     ['You trained twice a day all month. Stairs have become your enemy and your friend.', 'Bütün ay günde iki antrenman yaptın. Merdivenler hem düşmanın hem dostun oldu.'],
     ['You stayed after training to practise one move a hundred times. On Saturday you needed it once. It worked.', 'Antrenmandan sonra kalıp tek bir hareketi yüz kez çalıştın. Cumartesi bir kere lazım oldu. İşe yaradı.'],
