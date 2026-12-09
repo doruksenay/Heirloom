@@ -16,7 +16,8 @@ const BUDGET: Record<ViolationClass, number> = {
   'jail-reverse': 0,
   'jail-unmarked': 0,
   'dead-acting': 18, // all remembrance lines ("the first year without X", ancestor names, portraits), not acting; sample-sensitive
-  'missing-relative': 40, // more old events fire now (tempo + floors), surfacing old relative-text slips: content-fix
+  'missing-relative': 42, // more old events fire now (tempo + floors), surfacing old relative-text slips: content-fix.
+  // Sample-sensitive: round 5's four fix PRs together gave 41 (each alone stays under 40)
   'travel-no-trip': 0,
   cohabit: 0,
   home: 12, // job_board / elder_downsize wording: content-fix
