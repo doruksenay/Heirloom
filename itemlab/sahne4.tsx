@@ -9,7 +9,7 @@ const F: Record<string, { f: string; ar: number; cm: number; top?: number }> = {
   sofa_linen: { f: 'sofa_linen', ar: 865 / 386, cm: 210 }, sofa_velvet: { f: 'sofa_velvet-on', ar: 894 / 438, cm: 205 },
   console: { f: 'console_wood', ar: 687 / 202, cm: 118, top: 0.08 }, tv: { f: 'tv_tube', ar: 788 / 844, cm: 62 }, pillow: { f: 'pillow_teal', ar: 217 / 189, cm: 44 },
   side: { f: 'table_side', ar: 576 / 390, cm: 62, top: 0.07 }, coffee: { f: 'table_coffee', ar: 853 / 336, cm: 112, top: 0.2 },
-  tulips: { f: 'plant_tulips', ar: 514 / 847, cm: 36 }, teaset: { f: 'h_teaset', ar: 885 / 731, cm: 40 },
+  tulips: { f: 'plant_tulips', ar: 514 / 847, cm: 36 }, teaset: { f: 'h_teaset_scene', ar: 946 / 537, cm: 58 },
   lamp: { f: 'lamp_brass', ar: 272 / 905, cm: 46 }, art: { f: 'art_botanical', ar: 581 / 759, cm: 45 },
   rug: { f: 'rug_kilim', ar: 1007 / 194, cm: 330 }, lantern: { f: 'lamp_mosaic', ar: 463 / 952, cm: 34 },
 };
@@ -47,7 +47,7 @@ function Salon({ sofa = 'sofa_velvet', w = 1024 }: { sofa?: string; w?: number }
   // ÖN PLAN
   const rug = box('rug', so.x - 25, 563, 1.08);
   const cof = box('coffee', so.x - 28, 548);
-  const tea = box('teaset', cof.x - 34, at(cof, 0.19), dz(548) * 0.95);
+  const tea = box('teaset', cof.x - 22, at(cof, 0.215), dz(548));   // sahne varyantı: tepsili, sehpa perspektifinde
   // YASTIK: minderin üst yüzeyine oturur, alt kenarı minderin içine gömülür, sırtı kanepe arkalığına yaslanır
   const pp = pr.pillow;
   const pil = pp ? box('pillow', so.x - so.w / 2 + pp.u * so.w, 0, 1) : null;
@@ -101,8 +101,7 @@ function Salon({ sofa = 'sofa_velvet', w = 1024 }: { sofa?: string; w?: number }
     {pil && <ellipse cx={pil.x + 3} cy={at(so, pr.front) + 1} rx={pil.w * 0.42} ry={3} fill="#12060f" opacity={0.45} filter="url(#tiny)" />}
     {/* 4 ÖN PLAN */}
     <ellipse cx={cof.x + 8} cy={cof.y - 4} rx={cof.w * 0.5} ry={12} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(cof, [0.07, 0.93], 9)}{img(cof)}
-    <ellipse cx={tea.x + 5} cy={tea.y - 2} rx={tea.w * 0.46} ry={3.4} fill="#12060f" opacity={0.5} filter="url(#tiny)" />
-    <g transform={`translate(0 ${tea.y}) scale(1 0.9) translate(0 ${-tea.y})`}>{img(tea)}</g>
+    <ellipse cx={tea.x + 6} cy={tea.y - 4} rx={tea.w * 0.47} ry={5} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(tea)}
     {/* 5 TAVAN */}
     <path d={`M${lan.x} 0v10`} stroke="#8a6a3a" stroke-width="3" />
     <image href={href('lantern')} x={lan.x - lan.w / 2} y={8} width={lan.w} height={lanH} />
