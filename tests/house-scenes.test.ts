@@ -51,4 +51,18 @@ describe('house scenes (P6)', () => {
     expect([c.sofa, c.tv, c.artK, c.rugK, c.lampK, c.shelf]).toEqual([null, null, null, null, null, undefined]);
     for (const r of ROOMS) expect(resolve(r, {}).every((p) => !p.slot)).toBe(true);
   });
+
+  it('pets and room heirlooms are drawn where they live', () => {
+    const c = salonFrom({}, ['clock', 'piano', 'trophy', 'teaset'], ['dog', 'dog', 'dog', 'cat', 'fish', 'bird']);
+    expect([c.clock, c.piano, c.trophy, c.teaset]).toEqual([true, true, true, true]);
+    expect(c.pets).toMatchObject({ dog: 3, cat: 1, fish: 1, bird: 1, rabbit: 0, turtle: 0 });
+    for (const k of ['pet_dog', 'pet_cat', 'pet_rabbit', 'pet_turtle', 'pet_bird', 'pet_fish', 'h_clock', 'h_piano', 'h_trophy']) expect(sceneUrl(k), k).toBeTruthy();
+    const garden = ROOMS.find((r) => r.id === 'bahce')!;
+    expect(resolve(garden, { pet_horse: 'horse' }).some((p) => p.asset === 'pet_horse-sahne')).toBe(true);
+    expect(resolve(garden, {}).some((p) => p.asset === 'pet_horse-sahne')).toBe(false);
+  });
+
+  it('every pet kind has a painted picture for the pet list', () => {
+    for (const k of ['dog', 'cat', 'rabbit', 'turtle', 'bird', 'fish', 'horse']) expect(existsSync(dir(`../src/ui/art/items/pet_${k}.webp`)), k).toBe(true);
+  });
 });

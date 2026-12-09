@@ -11,6 +11,7 @@ import { mortgagePayoff } from '../../engine/economy';
 import { Icon } from '../icons';
 import { FurnitureArt } from '../FurnitureArt';
 import { House } from '../scene/House';
+import { itemPicture } from '../art/itemRaster';
 import { T, Tn } from '../../i18n/ui';
 import { capsName } from '../caps';
 import { cityName } from '../../engine/places';
@@ -137,6 +138,8 @@ function PetShape({ pet }: { pet: Pet }) {
 
 /** Small square icon of a pet for lists. */
 function PetIcon({ pet }: { pet: Pet }) {
+  const pic = itemPicture('pet_' + pet.kind);
+  if (pic) return <img class="item-pic" src={pic} width="40" height="40" loading="lazy" decoding="async" alt="" aria-hidden="true" style={{ flex: 'none', display: 'block' }} />;
   const box: Record<PetKind, string> = {
     dog: '-30 -36 54 40',
     cat: '-18 -28 38 32',
@@ -262,7 +265,7 @@ export function Home({ app }: { app: AppApi }) {
 
       {p.home.owned && p.home.loan && <MortgageCard app={app} />}
 
-      <House items={p.home.furniture} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} garden={garden} />
+      <House items={p.home.furniture} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} pets={pets.map((x) => x.kind)} garden={garden} />
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="section-head">

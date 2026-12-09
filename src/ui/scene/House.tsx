@@ -12,6 +12,7 @@ import yard from './rooms/bahce.json';
 /**
  * The home as painted rooms (scene kit): one tab per room, only the open room is drawn, so only its pictures load.
  * Every room is one fixed camera; owned furniture fills its slot, an empty slot shows nothing, fixed props stay.
+ * Pets and the clock, piano, trophy and tea set heirlooms live in the living room; the horse in the garden.
  */
 type RoomTab = 'salon' | 'bed' | 'kitchen' | 'bath' | 'garden';
 const ROOMS: Record<Exclude<RoomTab, 'salon'>, RoomSpec> = {
@@ -19,13 +20,14 @@ const ROOMS: Record<Exclude<RoomTab, 'salon'>, RoomSpec> = {
 };
 const LABEL: Record<RoomTab, string> = { salon: 'Living room', bed: 'Bedroom', kitchen: 'Kitchen', bath: 'Bathroom', garden: 'Garden' };
 
-export function House({ items, heirlooms, garden }: { items: string[]; heirlooms: string[]; garden: boolean }) {
+export function House({ items, heirlooms, pets = [], garden }: { items: string[]; heirlooms: string[]; pets?: string[]; garden: boolean }) {
   const [tab, setTab] = useState<RoomTab>('salon');
   const owned: Owned = {};
   for (const id of items) {
     const f = furniture(id);
     if (f) owned[f.slot] = id;
   }
+  if (pets.includes('horse')) owned.pet_horse = 'horse';   // the horse looks over the garden fence
   const tabs: RoomTab[] = garden ? ['salon', 'bed', 'kitchen', 'bath', 'garden'] : ['salon', 'bed', 'kitchen', 'bath'];
   const open = tab === 'garden' && !garden ? 'salon' : tab;
   return (
@@ -39,7 +41,7 @@ export function House({ items, heirlooms, garden }: { items: string[]; heirlooms
       </div>
       <div class="room" role="tabpanel">
         {open === 'salon' ? (
-          <Salon {...salonFrom(owned as Record<string, string>, heirlooms)} tag="home" label={T('Your living room')} />
+          <Salon {...salonFrom(owned as Record<string, string>, heirlooms, pets)} tag="home" label={T('Your living room')} />
         ) : (
           <Scene room={ROOMS[open]} owned={owned} tag={'home' + open} />
         )}
