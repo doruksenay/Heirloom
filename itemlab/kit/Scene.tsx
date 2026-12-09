@@ -1,6 +1,6 @@
 import type { CameraProfile } from './camera';
 import { project, squash } from './camera';
-import type { AssetSpec, Placement, RoomSpec } from './types';
+import type { AssetSpec, Owned, Placement, RoomSpec } from './types';
 import MAN from './manifest.json';
 /** Genel oda renderer'ı: oda dosyası (rooms/*.json) + asset manifest'i -> SVG. Oda başına kod yazılmaz. */
 const S = '/itemlab/scene/';
@@ -8,9 +8,22 @@ const M = MAN as unknown as Record<string, AssetSpec & { feet?: [number, number]
 
 type Box = { p: Placement; a: AssetSpec & { feet?: [number, number][] }; L: number; T: number; w: number; h: number; z: number; cx: number };
 /** yerleşimi çöz: temas noktası (anchor) zemindeki (x,z)'ye oturur; ölçek o derinlikten gelir */
-export function layout(room: RoomSpec): Box[] {
-  const c = room.camera; const out: Record<string, Box> = {};
+/** sahip olunan eşyaya göre yerleşimi seç: boş slot -> gizle, alternatif -> kendi asset'i ve konumu.
+ *  Sahne varyantı olmayan bir eşya sahiplenilmişse sessizce gizlenir (fallback); envanterde yine görünür. */
+export function resolve(room: RoomSpec, owned?: Owned): Placement[] {
+  if (!owned) return room.items;
+  const out: Placement[] = [];
   for (const p of room.items) {
+    if (!p.slot) { out.push(p); continue; }
+    const have = owned[p.slot]; if (!have) continue;
+    const alt = p.alts?.[have]; if (!alt) continue;
+    out.push(typeof alt === 'string' ? { ...p, asset: alt } : { ...p, asset: alt.asset, x: alt.x ?? p.x, z: alt.z ?? p.z });
+  }
+  return out;
+}
+export function layout(room: RoomSpec, owned?: Owned): Box[] {
+  const c = room.camera; const out: Record<string, Box> = {};
+  for (const p of resolve(room, owned)) {
     const a = M[p.asset]; if (!a) { console.warn('eksik asset', p.asset); continue; }
     if (p.h != null) { // duvar eşyası: arka duvarda, alt kenarı yerden h cm
       const w = a.cmW * c.s0, h = w * a.px[1] / a.px[0]; const x = c.vpX + (p.x ?? 0) * c.s0; const y = c.backY - p.h * c.s0;
@@ -18,15 +31,17 @@ export function layout(room: RoomSpec): Box[] {
     }
     const z = p.z ?? 0; const pr = project(c, p.x ?? 0, z); const w = a.cmW * pr.s, h = w * a.px[1] / a.px[0];
     let L = pr.x - a.anchor[0] * w; const T = pr.y - a.anchor[1] * h;
-    if (p.beside) { const r = out[p.beside.ref]; const e = r.a.edges![p.beside.edge]; L = r.L + e * r.w + (p.beside.gap ?? 0); }
+    const r = p.beside && out[p.beside.ref]; const e = r && r.a.edges?.[p.beside!.edge];
+    if (r && e != null) L = r.L + e * r.w + (p.beside!.gap ?? 0);
     out[p.id] = { p, a, L, T, w, h, z, cx: (L + w / 2 - c.vpX) / pr.s };
   }
   return Object.values(out);
 }
 const order = (b: Box[]) => [...b].sort((p, q) => p.z - q.z);
 
-export function Scene({ room, w = 1024, debug = false, tag = 's' }: { room: RoomSpec; w?: number; debug?: boolean; tag?: string }) {
-  const c = room.camera; const id = tag + w; const boxes = order(layout(room));
+export function Scene({ room, w = 1024, debug = false, tag = 's', owned }: { room: RoomSpec; w?: number; debug?: boolean; tag?: string; owned?: Owned }) {
+  const c = room.camera; const id = tag + w; const boxes = order(layout(room, owned));
+  const floor = room.floor.filter(f => !owned || !f.slot || owned[f.slot]);
   const vb = c.viewBox ?? [0, 0, 1024, 572];
   const wallItems = boxes.filter(b => b.z < 0), floorItems = boxes.filter(b => b.z >= 0);
   const glows = floorItems.filter(b => b.a.glow);
@@ -47,7 +62,7 @@ export function Scene({ room, w = 1024, debug = false, tag = 's' }: { room: Room
       <rect x={b.L + 4} y={b.T + 6} width={b.w} height={b.h} fill="#1a0b1e" opacity={0.28} filter="url(#tiny4)" />
       <image href={S + b.a.img} x={b.L} y={b.T} width={b.w} height={b.h} /></g>)}
     {/* 2 zemin katmanları (kameraya çarpıtılmış) */}
-    {room.floor.map(f => <image href={S + f.img} width="1024" height="572" opacity={f.opacity ?? 1} />)}
+    {floor.map(f => <image href={S + f.img} width="1024" height="572" opacity={f.opacity ?? 1} />)}
     {/* 3 eşyalar, temas derinliğine göre */}
     {floorItems.map(b => <g>{shadows(c, b)}<image href={S + b.a.img} x={b.L} y={b.T} width={b.w} height={b.h} /></g>)}
     {/* 4 ışık */}

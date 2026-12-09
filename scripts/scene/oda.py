@@ -141,6 +141,10 @@ def cmd_kontrol(o):
             A, B = pos[ids[i]], pos[ids[j]]
             if A[0] < B[1] and B[0] < A[1] and A[2] < B[3] and B[2] < A[3] and tuple(sorted((ids[i], ids[j]))) not in allow:
                 print('ÇAKIŞMA:', ids[i], ids[j]); ok = False
+            else:
+                gap = max(B[0] - A[1], A[0] - B[1], B[2] - A[3], A[2] - B[3])
+                if gap < 8 and tuple(sorted((ids[i], ids[j]))) not in allow:
+                    print(f'DAR GEÇİŞ ({gap:.0f} cm):', ids[i], ids[j])
     print('kontrol', 'GEÇTİ' if ok else 'KALDI'); sys.exit(0 if ok else 1)
 
 p = argparse.ArgumentParser(); sp = p.add_subparsers(dest='c', required=True)

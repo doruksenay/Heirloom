@@ -1,0 +1,19 @@
+import { render } from 'preact';
+import { Scene } from './kit/Scene';
+import type { Owned, RoomSpec } from './kit/types';
+/* Mobilya değişim testi: her oda için boş, kısmi, dolu ve slot değişimleri aynı kamerayla. */
+const rooms = import.meta.glob('./kit/rooms/*.json', { eager: true, import: 'default' }) as Record<string, RoomSpec>;
+const R = (id: string) => Object.values(rooms).find(r => r.id === id)!;
+const cases: [string, string, Owned][] = [
+  ['yatak-iskandinav', 'Dolu (varsayılan)', { bed: 'bed_platform', desk: 'desk_oak', petbed: 'petbed_basket', art: 'art_botanical', rug: 'rug_wool' }],
+  ['yatak-iskandinav', 'Yatak değişimi: yerde şilte', { bed: 'bed_mattress', desk: 'desk_oak', petbed: 'petbed_basket', art: 'art_botanical', rug: 'rug_wool' }],
+  ['yatak-iskandinav', 'Kısmi: masa, halı, tablo yok', { bed: 'bed_platform', petbed: 'petbed_basket' }],
+  ['yatak-iskandinav', 'Boş ev (yalnız oda sabitleri)', {}],
+  ['yatak-iskandinav', 'Sahne varyantı olmayan eşya: su yatağı (fallback)', { bed: 'bed_water', desk: 'desk_oak', rug: 'rug_wool' }],
+  ['mutfak-iskandinav', 'Mutfak: beyaz meşe', { kitchen: 'kitchen_oak' }],
+  ['mutfak-iskandinav', 'Mutfak değişimi: fıstık yeşili', { kitchen: 'kitchen_avocado' }],
+  ['mutfak-iskandinav', 'Mutfak yok (yalnız buzdolabı ve masa)', {}],
+];
+render(<div class="grid">{cases.map(([rid, t, o], i) => <div>
+  <h2>{t}</h2><div class="box"><Scene room={R(rid)} owned={o} w={680} tag={'c' + i} /></div>
+  <p>{rid} · {JSON.stringify(o)}</p></div>)}</div>, document.getElementById('lab')!);

@@ -20,6 +20,9 @@
   "edges": {
    "headL": 0.261,
    "headR": 0.739
+  },
+  "shadow": {
+   "o": 0.78
   }
  },
  "nightstand_lamp-sahne": {
@@ -281,6 +284,44 @@
   "footprint": [
    150.0,
    110.0
+  ]
+ },
+ "bed_mattress-sahne": {
+  "id": "bed_mattress-sahne",
+  "img": "bed_mattress-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   618,
+   338
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 182.0,
+  "feet": [],
+  "footprint": [
+   160.0,
+   200.0
+  ]
+ },
+ "kitchen_avocado-sahne": {
+  "id": "kitchen_avocado-sahne",
+  "img": "kitchen_avocado-sahne-master.png",
+  "view": "room-front",
+  "px": [
+   615,
+   278
+  ],
+  "anchor": [
+   0.5,
+   1.0
+  ],
+  "cmW": 462.0,
+  "feet": [],
+  "footprint": [
+   610.0,
+   62.0
   ]
  }
 }

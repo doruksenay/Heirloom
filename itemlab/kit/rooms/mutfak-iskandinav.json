@@ -20,19 +20,28 @@
  "window": "1024,60 1024,560 760,572 860,330",
  "items": [
   {
-   "id": "kitchen_oak-sahne",
+   "id": "kitchen",
    "asset": "kitchen_oak-sahne",
    "x": 17.9,
-   "z": 95.2
+   "z": 95.2,
+   "slot": "kitchen",
+   "alts": {
+    "kitchen_oak": "kitchen_oak-sahne",
+    "kitchen_avocado": {
+     "asset": "kitchen_avocado-sahne",
+     "x": 17.7,
+     "z": 92.6
+    }
+   }
   },
   {
-   "id": "fridge_cream",
+   "id": "fridge",
    "asset": "fridge_cream",
    "x": -189.6,
    "z": 238.9
   },
   {
-   "id": "dining_round",
+   "id": "dining",
    "asset": "dining_round",
    "x": 156.3,
    "z": 295.7
