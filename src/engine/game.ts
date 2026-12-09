@@ -814,6 +814,13 @@ export const BUDGET_WARN_YEARS = 4;
  * years, the log says so once (at most every BUDGET_WARN_GAP years), with the likely reason and a way out. Also the
  * rent of a home above the baseline, paid after the budget (houseOnYear), counts. No RNG.
  */
+/** A number rounded to `digits` significant figures (for "about" amounts). */
+const roundSig = (x: number, digits: number) => {
+  if (x === 0) return 0;
+  const f = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.abs(x))) - digits + 1));
+  return Math.round(x / f) * f;
+};
+
 function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   const { p, h, age } = c;
   if (age < 23 || p.jailYears > 0 || p.money < 0) return; // a debt already has its own warning (watchDebt)
@@ -823,7 +830,9 @@ function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   const homeExtra = def && !p.home.owned && tier !== 'parents' ? Math.max(0, col * def.rent) : def && p.home.owned ? col * def.upkeep : 0;
   const yearNet = budgetNet - homeExtra;
   if (yearNet >= 0) return;
-  const years = p.money / -yearNet;
+  // round 5: this runs before this year's rent or upkeep is taken (houseOnYear), so take it off first; the warning
+  // said one year too many next to the bank balance on screen
+  const years = Math.max(0, p.money - homeExtra) / -yearNet;
   if (years >= BUDGET_WARN_YEARS) return;
   const last = p.flags.budget_warned;
   if (last !== undefined && c.s.year - last < BUDGET_WARN_GAP) return;
@@ -837,10 +846,11 @@ function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
         ? ['your home costs more than your income covers', 'evin gelirinin karşılayabileceğinden pahalı', 'A cheaper home would help.', 'Daha ucuz bir ev işe yarar.']
         : ['you spend more than you earn', 'kazandığından fazlasını harcıyorsun', 'A better job, a cheaper home or fewer outings would help.', 'Daha iyi bir iş, daha ucuz bir ev ya da daha az gezme işe yarar.'];
   const n = Math.max(1, Math.round(years));
+  const loss = roundSig(-yearNet, 2); // "about ₺200,000", not "about ₺203,484"
   h.log(
     c.t(
-      `Your savings shrink by about ${h.fmt(-yearNet)} a year: ${why}. At this rate they run out in ${n === 1 ? 'about a year' : `about ${n} years`}. ${out}`,
-      `Birikimin yılda yaklaşık ${h.fmt(-yearNet)} eriyor: ${whyTr}. Bu gidişle ${n === 1 ? 'bir yıl' : `${n} yıl`} içinde biter. ${outTr}`,
+      `Your savings shrink by about ${h.fmt(loss)} a year: ${why}. At this rate they run out in ${n === 1 ? 'about a year' : `about ${n} years`}. ${out}`,
+      `Birikimin yılda yaklaşık ${h.fmt(loss)} eriyor: ${whyTr}. Bu gidişle ${n === 1 ? 'bir yıl' : `${n} yıl`} içinde biter. ${outTr}`,
     ),
     'bad',
   );
@@ -931,8 +941,15 @@ export function watchDebt(c: Ctx): void {
   eng.debtWarned = true;
   // the way out depends on the life: a working player is not told to find a job (review 5 §3.7)
   const working = !!p.jobId && p.jailYears === 0;
+  // round 5 (P2): a 73-year-old pensioner was told to find a job
+  const retired = !working && (p.retired || c.age >= PENSION_AGE);
   c.h.log(
-    working
+    retired
+      ? c.t(
+          `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. A cheaper home, selling something or help from family will get you out.`,
+          `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Daha ucuz bir ev, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
+        )
+      : working
       ? c.t(
           `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. Spending less for a while, selling something or help from family will get you out.`,
           `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Bir süre harcamaları kısmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
