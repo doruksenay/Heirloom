@@ -37,6 +37,11 @@ function read<T>(key: string): T | null {
   }
 }
 
+/** The Preferences plugin (phones only). An object so tests can swap in a fake store. */
+export const mirror = {
+  load: async () => (await import('@capacitor/preferences')).Preferences as Pick<typeof import('@capacitor/preferences').Preferences, 'get' | 'set' | 'remove'>,
+};
+
 function write(key: string, value: unknown, isRaw = false) {
   const raw = value === null ? null : isRaw ? (value as string) : JSON.stringify(value);
   try {
@@ -47,20 +52,76 @@ function write(key: string, value: unknown, isRaw = false) {
   }
   if (isNative()) {
     // the OS may clear WebView storage; Preferences survives, so mirror every save there
-    void import('@capacitor/preferences').then(({ Preferences }) =>
-      raw === null ? Preferences.remove({ key }) : Preferences.set({ key, value: raw }),
-    );
+    void mirror
+      .load()
+      .then((Preferences) => (raw === null ? Preferences.remove({ key }) : Preferences.set({ key, value: raw })))
+      .catch(() => {
+        /* no Preferences plugin: localStorage still has it */
+      });
   }
 }
 
-/** On phones, restore saves from Preferences into localStorage before the game reads them. */
+/** How far a save has come: generation, finished lives, game year, log lines. Null when it is not a save. */
+function progress(raw: string): { family: string; rank: number[] } | null {
+  try {
+    const g = JSON.parse(raw) as Partial<GameState>;
+    if (!g?.dynasty || !g.player) return null;
+    return {
+      family: `${g.dynasty.familyName}:${g.dynasty.startYear}`,
+      rank: [g.dynasty.generation ?? 0, g.dynasty.lives?.length ?? 0, g.year ?? 0, g.player.log?.length ?? 0],
+    };
+  } catch {
+    return null;
+  }
+}
+
+const isJson = (raw: string) => {
+  try {
+    JSON.parse(raw);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Launch P0 (Capacitor save compatibility): which copy to keep when localStorage and Preferences disagree.
+ * localStorage is written first and at once; the Preferences mirror follows a moment later, so a copy that differs
+ * is usually the mirror lagging behind an app that was closed mid-write. Before, the mirror always won and an older
+ * copy could replace a newer one at the next launch. Now: a family save that is further along wins (same family);
+ * otherwise the localStorage copy wins when it reads; Preferences fills in when localStorage was cleared or is
+ * damaged. Exported for tests.
+ */
+export function pickCopy(local: string | null, mirror: string | null): string | null {
+  if (local === null) return mirror;
+  if (mirror === null || mirror === local) return local;
+  if (!isJson(local)) return isJson(mirror) ? mirror : local;
+  if (!isJson(mirror)) return local;
+  const a = progress(local);
+  const b = progress(mirror);
+  if (a && b && a.family === b.family) {
+    for (let i = 0; i < a.rank.length; i++) if (a.rank[i] !== b.rank[i]) return a.rank[i] > b.rank[i] ? local : mirror;
+  }
+  return local;
+}
+
+export const STORED_KEYS = [GAME_KEY, PROFILE_KEY, DAILY_KEY, MODE_KEY, BACKUP_KEY, BROKEN_KEY] as const;
+
+/**
+ * On phones, bring localStorage and the Preferences mirror into step before the game reads them. The OS may clear
+ * WebView storage (and a change of the WebView origin starts it empty); Preferences survives both.
+ */
 export async function initStorage(): Promise<void> {
   if (!isNative()) return;
   try {
-    const { Preferences } = await import('@capacitor/preferences');
-    for (const key of [GAME_KEY, PROFILE_KEY, DAILY_KEY, MODE_KEY, BACKUP_KEY, BROKEN_KEY]) {
+    const Preferences = await mirror.load();
+    for (const key of STORED_KEYS) {
       const { value } = await Preferences.get({ key });
-      if (value !== null) localStorage.setItem(key, value);
+      const local = readRaw(key);
+      const keep = pickCopy(local, value);
+      if (keep === null) continue;
+      if (keep !== local) localStorage.setItem(key, keep);
+      if (keep !== value) await Preferences.set({ key, value: keep }); // heal a missing or stale mirror
     }
   } catch {
     /* fall back to whatever localStorage has */
@@ -201,7 +262,7 @@ export async function replaceAll(family: GameState | null, daily: GameState | nu
   }
   if (!isNative()) return;
   try {
-    const { Preferences } = await import('@capacitor/preferences');
+    const Preferences = await mirror.load();
     for (const [key, value] of entries) {
       if (value === null) await Preferences.remove({ key });
       else await Preferences.set({ key, value: JSON.stringify(value) });
