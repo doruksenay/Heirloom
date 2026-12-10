@@ -488,7 +488,9 @@ const SUE: EventDef = {
   minAge: 18,
   scheduled: true, // opened by the activity
   setup: (c) => {
-    const k = SUIT_KINDS[c.rng.int(0, SUIT_KINDS.length - 1)];
+    const drawn = SUIT_KINDS[c.rng.int(0, SUIT_KINDS.length - 1)];
+    // a home owner has no landlord to sue (continuity scan: "owns the flat"); the same draw becomes a repair dispute
+    const k: SuitKind = drawn === 'deposit' && c.p.home.owned ? 'repair' : drawn;
     c.vars.sk = k;
     c.vars.usd = c.rng.int(SUIT[k].usd[0], SUIT[k].usd[1]);
   },
