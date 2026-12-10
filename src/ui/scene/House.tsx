@@ -12,7 +12,7 @@ import yard from './rooms/bahce.json';
 /**
  * The home as painted rooms (scene kit): one tab per room, only the open room is drawn, so only its pictures load.
  * Every room is one fixed camera; owned furniture fills its slot, an empty slot shows nothing, fixed props stay.
- * Pets and the clock, piano, trophy and tea set heirlooms live in the living room; the horse in the garden.
+ * Pets and the clock, trophy and tea set heirlooms live in the living room where they fit; the rest stay in the lists.
  */
 type RoomTab = 'salon' | 'bed' | 'kitchen' | 'bath' | 'garden';
 const ROOMS: Record<Exclude<RoomTab, 'salon'>, RoomSpec> = {
@@ -27,7 +27,6 @@ export function House({ items, heirlooms, pets = [], garden }: { items: string[]
     const f = furniture(id);
     if (f) owned[f.slot] = id;
   }
-  if (pets.includes('horse')) owned.pet_horse = 'horse';   // the horse looks over the garden fence
   const tabs: RoomTab[] = garden ? ['salon', 'bed', 'kitchen', 'bath', 'garden'] : ['salon', 'bed', 'kitchen', 'bath'];
   const open = tab === 'garden' && !garden ? 'salon' : tab;
   return (

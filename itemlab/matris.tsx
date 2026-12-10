@@ -1,0 +1,44 @@
+import { render } from 'preact';
+import { Salon, salonFrom } from '../src/ui/scene/Salon';
+import { Scene } from '../src/ui/scene/Scene';
+import type { RoomSpec } from '../src/ui/scene/types';
+import yard from '../src/ui/scene/rooms/bahce.json';
+/* Doruk'un "son rötuşlar" görsel regresyon matrisi: her senaryo 1024 kaynak (680'de), 342 telefon, debug. ?k=1.2 kedi ölçeği denemesi */
+const BASE = 'sofa_velvet,rug_kilim,lamp_brass,art_botanical,tv_tube,plant_tulips';
+type Case = { n: string; t: string; f: string; h?: string; p: string; garden?: boolean };
+const CASES: Case[] = [
+  { n: '1', t: 'Tek köpek', f: BASE, p: 'dog' },
+  { n: '2', t: 'Yetişkin kedi, kadife kanepe', f: BASE, p: 'cat' },
+  { n: '3a', t: 'Kedi + basic kanepe', f: BASE.replace('sofa_velvet', 'sofa_basic'), p: 'cat' },
+  { n: '3b', t: 'Kedi + keten kanepe', f: BASE.replace('sofa_velvet', 'sofa_linen'), p: 'cat' },
+  { n: '3c', t: 'Kedi + sedir', f: BASE.replace('sofa_velvet', 'sofa_sedir'), p: 'cat' },
+  { n: '4a', t: 'Kedi yatağı var', f: BASE + ',bed_cat', p: 'cat' },
+  { n: '4b', t: 'Kedi yatağı ve kanepe yok', f: 'rug_kilim,lamp_brass,tv_tube', p: 'cat' },
+  { n: '5', t: '2 köpek + 3 kedi', f: BASE, p: 'dog,dog,cat,cat,cat' },
+  { n: '6', t: '6 farklı tür', f: BASE + ',shelf_books', p: 'dog,cat,rabbit,turtle,bird,fish' },
+  { n: '7a', t: 'Kuş + avize (fener)', f: BASE.replace('lamp_brass', 'lamp_mosaic'), p: 'bird' },
+  { n: '7b', t: 'Kuş, avizesiz', f: BASE, p: 'bird' },
+  { n: '8', t: 'TV + kupa + lale + lav lambası', f: BASE + ',lamp_lava', h: 'trophy', p: '' },
+  { n: '9', t: 'TV yok, saat var', f: BASE.replace(',tv_tube', ''), h: 'clock,trophy', p: '' },
+  { n: '10', t: 'Fanus + çay tepsisi', f: BASE, h: 'teaset', p: 'fish' },
+  { n: '11', t: 'Destek yüzeyleri kaldırıldı (boş salon)', f: '', h: 'clock,trophy,teaset', p: 'fish,cat,bird' },
+  { n: '12', t: 'Mobilya varyantı değişti (keten, düz TV, incir, merdiven raf)', f: 'sofa_linen,rug_wool,lamp_paper,art_print,tv_flat,plant_fig,shelf_ladder', h: 'clock,trophy', p: 'cat,fish,dog' },
+  { n: '13', t: 'At + bahçe (at sahnede yok, listede)', f: '', p: 'horse', garden: true },
+];
+const cfg = (c: Case) => {
+  const o: Record<string, string> = {};
+  for (const id of c.f.split(',').filter(Boolean)) o[id === 'bed_cat' ? 'petbed' : id.split('_')[0]] = id;
+  return salonFrom(o, (c.h ?? '').split(','), c.p.split(',').filter(Boolean));
+};
+const only = new URLSearchParams(location.search).get('only');
+render(<div>{CASES.filter(c => !only || only.split(',').includes(c.n)).map(c => <section style="margin-bottom:22px">
+  <h1>{c.n}. {c.t}</h1><p style="margin:0 0 8px">eşya: {c.f || '(yok)'} · yadigâr: {c.h ?? '-'} · hayvan: {c.p || '-'}</p>
+  <div class="row" style="align-items:flex-start">
+    {c.garden ? <>
+      <div class="box"><Scene room={yard as unknown as RoomSpec} owned={{ garden: 'garden_fountain' }} w={680} tag={'g' + c.n} /></div>
+      <div class="box sm"><Scene room={yard as unknown as RoomSpec} owned={{ garden: 'garden_fountain' }} w={342} tag={'gm' + c.n} /></div>
+    </> : <>
+      <div class="box"><Salon {...cfg(c)} w={680} tag={'k' + c.n} /></div>
+      <div class="box sm"><Salon {...cfg(c)} w={342} tag={'m' + c.n} /></div>
+      <div class="box" style="width:640px"><Salon {...cfg(c)} w={640} tag={'d' + c.n} debug /></div></>}
+  </div></section>)}</div>, document.getElementById('lab')!);
