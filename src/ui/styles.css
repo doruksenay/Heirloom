@@ -283,6 +283,15 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .ledger[data-n='4'] .ledger-item { flex-basis: calc(50% - 3px); }
 .ledger-item .k { font-size: calc(11px * var(--fs, 1)); font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ledger-item .v { font-family: var(--font-figures); font-size: calc(17px * var(--fs, 1)); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-bank { border: none; color: inherit; text-align: left; cursor: pointer; }
+.money-rows { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.money-rows > div { display: flex; justify-content: space-between; gap: 12px; }
+.money-rows dt { color: var(--text-soft); }
+.money-rows dd { margin: 0; font-weight: 700; }
+.money-rows dd.bad { color: var(--text-bad); }
+.money-rows dd.good { color: var(--text-accent); }
+.money-total { border-top: 1px solid var(--line); padding-top: 10px; font-size: calc(17px * var(--fs, 1)); }
+.money-total dt { color: var(--text); font-weight: 700; }
 .ledger-more { flex: 0 0 auto; min-width: 0; padding-left: 10px; padding-right: 10px; border: 1px dashed var(--line); color: inherit; text-align: left; cursor: pointer; }
 .ledger-more .v { color: var(--text-accent); }
 .ledger-item .v.bad { color: var(--text-bad); }

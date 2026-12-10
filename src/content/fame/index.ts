@@ -1,3 +1,4 @@
+import { lifestyleOf } from '../../engine/economy';
 import type { ActivityDef, ChoiceDef, ContentPack, Ctx, EventDef } from '../types';
 import type { GameState, Player } from '../../engine/types';
 import { aOrAn, cap, gen, wage } from '../base/util';
@@ -840,6 +841,8 @@ const QUIT_LINES: ((t: { en: string; tr: string }) => Pair)[] = [
 ];
 
 // ------------------------------------------------------------------ yearly tick
+/** Yearly fan growth while living lavishly (on top of the 25 new fans). */
+export const LAVISH_FANS = 0.02;
 function onYear(c: Ctx) {
   const f = peekFame(c.p);
   if (!f || (!f.path && f.fans === 0)) return;
@@ -853,7 +856,10 @@ function onYear(c: Ctx) {
   }
   // fans drift away when you stop working
   const idle = c.s.year - f.lastActiveYear;
-  if (idle >= 1) loseFans(f, Math.min(0.5, 0.06 + idle * 0.04));
+  // a lavish lifestyle (economy.ts) keeps you in the pictures: some new fans, and half the drift when idle
+  const lavish = lifestyleOf(c.p) === 'lavish' && !!f.path;
+  if (idle >= 1) loseFans(f, Math.min(0.5, 0.06 + idle * 0.04) * (lavish ? 0.5 : 1));
+  if (lavish) f.fans = Math.round(f.fans * (1 + LAVISH_FANS)) + 25;
   // fame shows as your title when you have no regular job
   if (!c.p.jobId && f.path && fameLevel(f.fans) >= 20) c.p.jobTitle = fameTitle(f, c.lang);
   f.peakFame = Math.max(f.peakFame, fameLevel(f.fans));

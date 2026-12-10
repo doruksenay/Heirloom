@@ -19,7 +19,8 @@ import { Tip, tipSeen } from '../Tip';
 import { DailyStrip, dateLabel } from './Daily';
 import { resultFor, todayKey } from '../../engine/daily';
 import { CHALLENGE_GENERATIONS, challengeGen, challengeTotal } from '../../engine/challenge';
-import { challengeLiveScore } from '../../engine/game';
+import { challengeLiveScore, lastYearMoney, setLifestyle } from '../../engine/game';
+import { LIFESTYLES, lifestyleOf, type Lifestyle } from '../../engine/economy';
 import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { SceneArt } from '../scenes/SceneArt';
@@ -78,6 +79,8 @@ export function Life({ app }: { app: AppApi }) {
     }
   };
   const [detailsOpen, setDetails] = useState(() => readFlag(DETAILS_KEY));
+  const [moneyOpen, setMoneyOpen] = useState(false);
+  const budget = lastYearMoney(p);
   const setDetailsOpen = (v: boolean) => {
     setDetails(v);
     writeFlag(DETAILS_KEY, v);
@@ -103,7 +106,8 @@ export function Life({ app }: { app: AppApi }) {
 
   const tiles: { k: string; v: string; tone?: 'bad' | 'accent' }[] = [
     { k: T('Bank'), v: fmtShort(p.money, p.countryId, app.lang), tone: p.money < 0 ? 'bad' : undefined },
-    { k: T('Salary / yr'), v: salary ? fmtShort(salary, p.countryId, app.lang) : '—' },
+    // friend playtest: hired this year, a 612k salary next to 1,520 in the bank; the first salary comes with the next year
+    { k: salary && p.jobYears === 0 && p.jailYears === 0 ? T('Salary · from next year') : T('Salary / yr'), v: salary ? fmtShort(salary, p.countryId, app.lang) : '—' },
     { k: T('Heirlooms'), v: String(s.dynasty.heirlooms.length), tone: 'accent' },
     ...packTiles(s).map((t) => ({ k: T(t.label), v: t.value })),
   ];
@@ -196,12 +200,20 @@ export function Life({ app }: { app: AppApi }) {
       )}
 
       <div class="ledger" role="list" data-n={shownTiles.length}>
-        {shownTiles.map((t) => (
-          <div class="ledger-item" role="listitem" key={t.k}>
-            <span class="k">{t.k}</span>
-            <span class={`v num${t.tone ? ` ${t.tone}` : ''}`}>{t.v}</span>
-          </div>
-        ))}
+        {shownTiles.map((t, i) =>
+          i === 0 && budget ? (
+            // the Bank tile: tap for last year's budget (friend playtest: "the salary is 612k but my money does not grow")
+            <button type="button" class="ledger-item ledger-bank" key={t.k} aria-label={T("Bank: see last year's budget")} onClick={() => setMoneyOpen(true)}>
+              <span class="k">{t.k} ⓘ</span>
+              <span class={`v num${t.tone ? ` ${t.tone}` : ''}`}>{t.v}</span>
+            </button>
+          ) : (
+            <div class="ledger-item" role="listitem" key={t.k}>
+              <span class="k">{t.k}</span>
+              <span class={`v num${t.tone ? ` ${t.tone}` : ''}`}>{t.v}</span>
+            </div>
+          ),
+        )}
         {extraTiles > 0 && (
           <button type="button" class="ledger-item ledger-more" aria-expanded={detailsOpen} aria-label={detailsOpen ? T('Less') : T('Details')} onClick={() => setDetailsOpen(!detailsOpen)}>
             <span class="k">{detailsOpen ? T('Less') : T('Details')}</span>
@@ -236,6 +248,7 @@ export function Life({ app }: { app: AppApi }) {
         disabled={!!s.pending}
       />
 
+      {moneyOpen && budget && !pending && <MoneySheet app={app} onClose={() => setMoneyOpen(false)} />}
       {pending && pending.eventId === JOB_BOARD_EVENT && <JobBoard app={app} />}
       {pending && pending.eventId !== JOB_BOARD_EVENT && (
         <div class="sheet-backdrop">
@@ -301,6 +314,65 @@ function useArmed(key: string): boolean {
     return () => clearTimeout(t);
   }, [key]);
   return !key || armedKey === key;
+}
+
+/** Last year's household budget, opened from the Bank tile: where the salary went. */
+const STYLE_NAME: Record<Lifestyle, string> = { frugal: 'Frugal', normal: 'Normal', lavish: 'Lavish' };
+const STYLE_HINT: Record<Lifestyle, string> = {
+  frugal: 'Frugal: you spend under half of what is left and save the rest. Counting every coin costs a little happiness each year.',
+  normal: 'Normal: you save a year of living costs first, then spend most of what is left.',
+  lavish: 'Lavish: you spend nearly everything that is left. Each year: more happiness, friends and partner closer, better luck on dates, now and then better looks, and more fans if you are famous.',
+};
+function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
+  const p = app.game!.player;
+  const level = lifestyleOf(p);
+  const b = lastYearMoney(p)!;
+  const f = (v: number) => fmtShort(Math.abs(v), p.countryId, app.lang);
+  const rows: { k: string; v: string; tone?: 'bad' | 'good' }[] = [];
+  if (b.gross > 0) {
+    rows.push({ k: T('Salary (gross)'), v: f(b.gross) });
+    rows.push({ k: T('Taxes and deductions'), v: `−${f(b.gross - b.pay)}`, tone: 'bad' });
+  }
+  if (b.support > 0) rows.push({ k: T('Pension, benefits and top-ups'), v: `+${f(b.support)}` });
+  const style = b.lifestyle ?? 0;
+  rows.push({ k: T('Living costs'), v: `−${f(b.cost - style)}`, tone: 'bad' });
+  if (style > 0) rows.push({ k: T('Lifestyle spending'), v: `−${f(style)}`, tone: 'bad' });
+  return (
+    <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="money-title">
+        <div class="row between">
+          <h2 id="money-title" class="title-l">{T('Last year, at {n}', { n: b.age })}</h2>
+          <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>
+            ✕
+          </button>
+        </div>
+        <dl class="money-rows">
+          {rows.map((r) => (
+            <div key={r.k}>
+              <dt>{r.k}</dt>
+              <dd class={`num${r.tone ? ` ${r.tone}` : ''}`}>{r.v}</dd>
+            </div>
+          ))}
+          <div class="money-total">
+            <dt>{T('Left for savings')}</dt>
+            <dd class={`num ${b.saved < 0 ? 'bad' : 'good'}`}>{b.saved < 0 ? '−' : '+'}{f(b.saved)}</dd>
+          </div>
+        </dl>
+        <div class="eyebrow">{T('Your lifestyle')}</div>
+        <div class="seg" role="group" aria-label={T('Your lifestyle')}>
+          {LIFESTYLES.map((l) => (
+            <button type="button" key={l} aria-pressed={level === l} onClick={() => app.act((g) => setLifestyle(g, l))}>
+              {T(STYLE_NAME[l])}
+            </button>
+          ))}
+        </div>
+        <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>{T(STYLE_HINT[level])}</p>
+        <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>
+          {T('About a quarter of a salary goes in taxes, then rent, food and bills. Your lifestyle decides how much of the rest you spend. Events, activities and purchases come on top.')}
+        </p>
+      </div>
+    </div>
+  );
 }
 
 /** First-life coaching, one card at a time: how to play → heirlooms → activities; and a welcome for generation 2. */
