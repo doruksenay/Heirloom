@@ -4,7 +4,7 @@ import type { GameState, Player } from '../../engine/types';
 import { MAJOR_IDS, MAJOR_INFO, setMajor, type MajorId } from '../../engine/careers';
 import { houseState } from '../../engine/home';
 import { PART_TIME_JOBS, atAcademy, wage } from '../base/util';
-import type { Pair } from '../base/lines';
+import { pickFrom, type Pair } from '../base/lines';
 import { renameHighSchool } from '../../engine/common-lines';
 import { classYearsFor, hasPrepProgramme, yearsWord } from '../../engine/degree';
 import { closeAll, coastal, hasDad, hasMom, inTR, line, peekTr, trState, WEDDING_MAX_AGE, type Lise } from './common';
@@ -252,7 +252,7 @@ function lgsResult(c: Ctx, bonus: number, clause: Pair): string {
   const dad = hasDad(c);
   const par = dad || hasMom(c);
   const pool = [...LGS_REACT[lise].any, ...(par ? LGS_REACT[lise].parent : [])];
-  const [en, tr] = pool[c.rng.int(0, pool.length - 1)];
+  const [en, tr] = pickFrom(c, `tr.lgs.${lise}.${par ? 'p' : 'a'}`, pool);
   const reactEn = en.replace('{P}', dad ? 'Your dad' : 'Your mom');
   const reactTr = tr.replace('{P}', dad ? 'Baban' : 'Annen');
   const place = LGS_PLACE[lise];
@@ -654,7 +654,7 @@ const askerlik: EventDef = {
         c.h.stat('health', 6);
         c.h.stat('happiness', -4);
         closeAll(c, ['mother', 'father'], 6);
-        const [en, tr] = SERVE[c.rng.int(0, SERVE.length - 1)];
+        const [en, tr] = pickFrom(c, 'tr.askerlik.serve', SERVE);
         return hasMom(c) ? c.t(`${en} Your mother held on to you at the door for a long time.`, `${tr} Döndüğün gün annen kapıda sana sarılıp uzun süre bırakmadı.`) : c.t(en, tr);
       },
     },

@@ -21,7 +21,7 @@ import {
 } from '../../engine/pets';
 import { acc, dat, gen, loc, wage, wth } from './util';
 import { cityName, isCoastal } from '../../engine/places';
-import { pickIndex, say } from './lines';
+import { pickFrom, pickIndex, say } from './lines';
 import { kinNamesTr } from './kin-names';
 
 // ---------------------------------------------------------------- helpers shared with the pet and home events
@@ -51,7 +51,7 @@ export const petCloser = (pet: Pet | undefined, d: number) => {
 
 /** Picks one [English, Turkish] line with a single rng call. */
 const line = (c: Ctx, lines: [string, string][]) => {
-  const [en, tr] = lines[c.rng.int(0, lines.length - 1)];
+  const [en, tr] = pickFrom(c, `home:${lines[0][0].slice(0, 32)}`, lines);
   return c.t(en, tr);
 };
 
