@@ -819,5 +819,15 @@ const THERAPY: Pair[] = [
   ['You noticed you were holding your breath while you talked about work. Now you notice it everywhere.', 'İşten bahsederken nefesini tuttuğunu fark ettin. Artık her yerde fark ediyorsun.'],
   ['Homework this week: one evening with no phone. It was the longest evening of your life, and the calmest.', 'Bu haftanın ödevi: telefonsuz bir akşam. Hayatının en uzun akşamıydı; en sakini de.'],
   ['You talked about a memory you had not thought about in years. It was smaller than you remembered, and that helped.', 'Yıllardır aklına gelmeyen bir anıdan bahsettin. Hatırladığından küçüktü ve bu iyi geldi.'],
+  ['You talked about a small argument with a friend and found it was not small at all.', 'Bir arkadaşınla küçük bir tartışmayı konuştun ve hiç de küçük olmadığını gördün.'],
+  ['The therapist said "that sounds exhausting" and you realised it was. You slept ten hours that night.', 'Terapist "Kulağa çok yorucu geliyor," dedi ve öyle olduğunu fark ettin. O gece on saat uyudun.'],
+  ['A good session. You laughed twice, which surprised you both.', 'İyi bir seanstı. İki kere güldün; ikinizi de şaşırttı.'],
+  ['You spent the hour talking about work and the last five minutes on what really mattered. Next week, earlier.', 'Saatin tamamını işten bahsederek, son beş dakikayı da asıl önemli olana ayırarak geçirdin. Haftaya daha erken.'],
+  ['You drew your family as a map on a piece of paper. Some of the roads surprised you.', 'Aileni bir kâğıda harita gibi çizdin. Bazı yollar seni şaşırttı.'],
+  ['The therapist asked what you do for fun. You could not answer. That became the homework.', 'Terapist eğlenmek için ne yaptığını sordu. Cevap veremedin. Ödev de bu oldu.'],
+  ['You talked about being tired, and then about why. The why took the whole hour.', 'Yorgun olmaktan bahsettin, sonra nedeninden. Nedeni bütün saati aldı.'],
+  ['You admitted something out loud that you had only ever thought. The room did not fall down.', 'Yalnızca aklından geçirdiğin bir şeyi yüksek sesle itiraf ettin. Oda başına yıkılmadı.'],
+  ['A quiet session, mostly about sleep. You left with three small changes and tried all of them.', 'Çoğunlukla uyku üzerine sakin bir seans. Üç küçük değişiklikle çıktın ve hepsini denedin.'],
+  ['You were angry for most of the hour, and the therapist said that was useful. It felt useful.', 'Saatin çoğunda öfkeliydin; terapist bunun faydalı olduğunu söyledi. Faydalı da hissettirdi.'],
 ];
 

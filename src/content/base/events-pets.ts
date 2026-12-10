@@ -810,6 +810,12 @@ export const LISTINGS_STAY: Pair[] = [
   ['You viewed one flat, heard the neighbor through the wall and went home grateful.', 'Bir daireye bakmaya gittin, duvarın öbür yanındaki komşuyu duydun ve evine şükrederek döndün.'],
   ['You saved three listings "for later." Later never comes. Neither does the moving van.', 'Üç ilanı "Sonra bakarım" diye kaydettin. O sonra hiç gelmez. Nakliye kamyonu da.'],
   ['Your neighbor heard you were looking and brought a cake "so you will miss us." It worked.', 'Komşun ev baktığını duyunca "Gidersen bizi özlersin" diye kek getirdi. İşe yaradı.'],
+  ['You went to an open house just to look at other people\'s kitchens. Yours is fine.', 'Sırf başkalarının mutfaklarına bakmak için bir ev gezisine gittin. Seninki gayet iyi.'],
+  ['The best listing was gone by the time you called. You took it as a sign and stayed.', 'Aradığında en iyi ilan gitmişti bile. Bunu bir işaret sayıp kaldın.'],
+  ['You calculated the moving costs and bought a new rug instead. The room looks new.', 'Taşınma masraflarını hesapladın ve onun yerine yeni bir halı aldın. Oda yeni gibi oldu.'],
+  ['You walked past one of the houses at night. The street was loud. You walked home to your quiet one.', 'Gece evlerden birinin önünden geçtin. Sokak gürültülüydü. Sessiz evine yürüyerek döndün.'],
+  ['You liked one place very much, but not enough to leave the view from your window.', 'Bir yeri çok beğendin ama penceredeki manzaranı bırakacak kadar değil.'],
+  ['You decided this is home for now. You hung the picture that had been leaning against the wall for a year.', 'Şimdilik burasının yuva olduğuna karar verdin. Bir yıldır duvara dayalı duran tabloyu astın.'],
 ];
 
 const homeEvents: EventDef[] = [

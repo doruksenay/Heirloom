@@ -57,6 +57,12 @@ export const STAY_PUT: (() => Pair)[] = [
   () => ['You read about visas until midnight and then went to bed right where you are. Not this year.', 'Gece yarısına kadar vizeleri okudun, sonra olduğun yerde yatıp uyudun. Bu sene değil.'],
   () => ['You priced a move, then priced staying. Staying won, for now.', 'Taşınmanın hesabını yaptın, sonra kalmanın. Şimdilik kalmak kazandı.'],
   () => ['You kept the brochures. One day, maybe. Today the neighbours are coming for tea.', 'Broşürleri sakladın. Bir gün, belki. Bugün komşular çaya geliyor.'],
+  () => [`You looked at flats abroad all evening and then noticed how much you like your own window.`, `Bütün akşam yurt dışındaki dairelere baktın, sonra kendi pencereni ne kadar sevdiğini fark ettin.`],
+  () => [`You talked it over at dinner. Everyone had an opinion, and the opinion was: not yet.`, `Akşam yemeğinde konuştunuz. Herkesin bir fikri vardı; fikir de şuydu: henüz değil.`],
+  () => [`You booked a holiday there instead. A week to see if you really like it.`, `Onun yerine oraya bir tatil ayarladın. Gerçekten sevip sevmediğini görmek için bir hafta.`],
+  () => [`Your roots won this round. The world will still be there next year.`, `Bu turu köklerin kazandı. Dünya seneye de orada olacak.`],
+  () => [`You started a language course instead of packing. A small step that felt like a big one.`, `Bavul hazırlamak yerine bir dil kursuna başladın. Büyük gibi hissettiren küçük bir adım.`],
+  () => [`A friend who had moved away called and told you the truth about it. You stayed.`, `Taşınan bir arkadaşın aradı ve işin aslını anlattı. Kaldın.`],
 ];
 
 /** Not going home yet (base.ab_go_home). */
@@ -65,6 +71,10 @@ export const NOT_HOME_YET: (() => Pair)[] = [
   () => ['Not this year. You called home instead and talked for two hours.', 'Bu sene değil. Onun yerine memleketi aradın ve iki saat konuştun.'],
   () => ['You stayed, and cooked the dish from home that never tastes quite right here.', 'Kaldın ve burada bir türlü aynı tadı vermeyen memleket yemeğini pişirdin.'],
   () => ['The life you built here asked you to stay. You listened.', 'Burada kurduğun hayat kalmanı istedi. Dinledin.'],
+  () => [`You looked at the flights, then at your calendar here, which is full of people. Not yet.`, `Uçuşlara baktın, sonra buradaki takvimine; insanlarla dolu. Henüz değil.`],
+  () => [`You sent a parcel home instead: sweets, a scarf and a long letter.`, `Onun yerine memlekete bir koli yolladın: tatlılar, bir atkı ve uzun bir mektup.`],
+  () => [`Home is a feeling you carry now. You stayed, and carried it.`, `Memleket artık taşıdığın bir duygu. Kaldın ve onu taşıdın.`],
+  () => [`You promised the family back home next summer. Someone has already written it on the calendar in pen.`, `Memlekettekilere seneye yaz için söz verdin. Biri takvime tükenmez kalemle yazdı bile.`],
 ];
 
 /** Ignoring a chronic condition, which gets worse (hl.* treatment). */

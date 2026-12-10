@@ -598,6 +598,28 @@ const chronicBehind = (c: Ctx) => conds(c.p).filter((x) => condDef(x.id)?.kind =
  * (an ignored diabetes kept pulling health back to 0 every four years), the text names that condition, and a repeat
  * reads as a repeat. Each choice makes at most one rng draw.
  */
+const WAKE_HABITS: Pair[] = [
+  ['Early nights, real food, a walk after dinner. It is boring, and it is working.', 'Erken yatmak, düzgün yemek, akşam yemeğinden sonra bir yürüyüş. Sıkıcı ama işe yarıyor.'],
+  ['You swapped the lift for the stairs and the sofa for a walk. Hard for a month, then normal.', 'Asansörü merdivenle, kanepeyi yürüyüşle değiştirdin. Bir ay zor geldi, sonra alıştın.'],
+  ['Water instead of the third coffee, vegetables on every plate, bed before midnight. Slowly, you came back.', 'Üçüncü kahve yerine su, her tabakta sebze, gece yarısından önce yatak. Yavaş yavaş kendine geldin.'],
+  ['You wrote the new rules on the fridge and followed most of them. Most was enough.', 'Yeni kuralları buzdolabına yazdın ve çoğuna uydun. Çoğu yetti.'],
+  ['A morning walk with a neighbour turned into a habit, and the habit turned into a friendship. Your body thanked you both.', 'Bir komşuyla sabah yürüyüşü alışkanlığa, alışkanlık da dostluğa dönüştü. Vücudun ikinize de teşekkür etti.'],
+];
+const WAKE_CARE: Pair[] = [
+  ['Tests, a plan and a doctor who checks on you. Within a year you were climbing the stairs again.', 'Tahliller, bir plan ve seni takip eden bir doktor. Bir yıl içinde merdivenleri yeniden çıkıyordun.'],
+  ['A day of tests and a doctor who took the results seriously. A few months later the tiredness lifted.', 'Bir gün süren tahliller ve sonuçları ciddiye alan bir doktor. Birkaç ay sonra yorgunluk geçti.'],
+  ['The check-up found three small problems before they became big ones. You feel years younger.', 'Check-up üç küçük sorunu büyümeden yakaladı. Yıllarca gençleşmiş gibisin.'],
+  ['New pills, a diet sheet and a check-up every three months. By the summer you were walking to work again.', 'Yeni haplar, bir diyet listesi ve üç ayda bir kontrol. Yaz geldiğinde işe yine yürüyerek gidiyordun.'],
+  ['Your doctor drew you a little graph of where you were heading. It scared you into doing everything right.', 'Doktorun gittiğin yönü gösteren küçük bir grafik çizdi. Seni her şeyi doğru yapmaya korkutarak ikna etti.'],
+];
+const WAKE_IGNORE: Pair[] = [
+  ['You ignored it. Your body made a note.', 'Boş verdin. Vücudun bunu bir kenara yazdı.'],
+  ['You said you would start on Monday. Several Mondays have passed.', 'Pazartesi başlayacağını söyledin. Epey pazartesi geçti.'],
+  ['You bought running shoes and that felt like enough for now.', 'Koşu ayakkabısı aldın ve şimdilik bu yeterli gibi geldi.'],
+  ['You decided the doctor was exaggerating. The stairs did not agree.', 'Doktorun abarttığına karar verdin. Merdivenler aynı fikirde değildi.'],
+  ['You were too busy this year. Your body is keeping count.', 'Bu yıl çok meşguldün. Vücudun hesabı tutuyor.'],
+];
+
 const WAKEUP: EventDef = {
   id: 'hl.wakeup',
   category: 'health',
@@ -627,7 +649,7 @@ const WAKEUP: EventDef = {
         c.h.stat('health', 16);
         c.h.stat('happiness', -2);
         const name = manageWorstChronic(c, false);
-        const base = c.t('Early nights, real food, a walk after dinner. It is boring, and it is working.', 'Erken yatmak, düzgün yemek, akşam yemeğinden sonra bir yürüyüş. Sıkıcı ama işe yarıyor.');
+        const base = rotate(c, 'hl.wakeup.habits', WAKE_HABITS, c.s.year);
         return name ? base + c.t(` Even the ${name} is under control now.`, ` ${cap(name)} bile artık kontrol altında.`) : base;
       },
       tone: 'good',
@@ -641,7 +663,7 @@ const WAKEUP: EventDef = {
         c.h.stat('health', 22);
         healthOf(c.p).checkup = c.s.year;
         const name = manageWorstChronic(c, true);
-        const base = c.t('Tests, a plan and a doctor who checks on you. Within a year you were climbing the stairs again.', 'Tahliller, bir plan ve seni takip eden bir doktor. Bir yıl içinde merdivenleri yeniden çıkıyordun.');
+        const base = rotate(c, 'hl.wakeup.care', WAKE_CARE, c.s.year);
         return name ? base + c.t(` The ${name} has a treatment plan now.`, ` ${cap(name)} için artık bir tedavi planı var.`) : base;
       },
       tone: 'good',
@@ -651,7 +673,7 @@ const WAKEUP: EventDef = {
       label: (c) => c.t('Ignore it', 'Boş ver'),
       resolve: (c) => {
         c.h.stat('happiness', 1);
-        return c.t('You ignored it. Your body made a note.', 'Boş verdin. Vücudun bunu bir kenara yazdı.');
+        return rotate(c, 'hl.wakeup.ignore', WAKE_IGNORE, c.s.year);
       },
       tone: 'bad',
     },

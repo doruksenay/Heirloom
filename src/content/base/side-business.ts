@@ -1,7 +1,7 @@
 import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { inYears, wage } from './util';
-import { didBefore, markDone, pickFrom, say, type Pair } from './lines';
+import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
 
@@ -409,6 +409,29 @@ const RESTART_LINES: Record<SideKind, Pair> = {
   plants: ['The windowsills filled up again, pot by pot. The old customers came back with their own cuttings to swap.', 'Pencere önleri saksı saksı yeniden doldu. Eski müşteriler takas için kendi çeliklerini getirdi.'],
 };
 
+const CLOSE_SELL: Pair[] = [
+  ['You handed over the keys and a notebook of everything you know. It felt like sending a child to school.', 'Anahtarları ve bildiğin her şeyin yazılı olduğu bir defteri teslim ettin. Çocuğu okula gönderir gibiydi.'],
+  ['The new owner asked a hundred questions and wrote down every answer. You left feeling it was in good hands.', 'Yeni sahibi yüz soru sordu ve her cevabı not etti. Emin ellerde olduğunu hissederek ayrıldın.'],
+  ['You shook hands on the sale and walked around the block twice before you could go home.', 'Satış için el sıkıştınız ve eve gidebilmek için mahalleyi iki kere dolaştın.'],
+  ['A young couple bought it with all their savings and enormous hope. You gave them your best customers\' names for free.', 'Genç bir çift bütün birikimleri ve kocaman bir umutla satın aldı. En iyi müşterilerinin isimlerini onlara bedavaya verdin.'],
+  ['You sold it to a regular customer who had always said they would love to run it. Now they do.', 'Hep işletmeyi çok isteyeceğini söyleyen müdavim bir müşterine sattın. Artık o işletiyor.'],
+  ['The money was good and the goodbye was hard. You kept one thing from the shelf as a souvenir.', 'Para iyiydi, veda zordu. Raftan bir şeyi hatıra olarak sakladın.'],
+];
+const CLOSE_SHUT: Pair[] = [
+  ['You closed up for the last time and took the sign home. It is in the hall now.', 'Son kez kapattın ve tabelayı eve götürdün. Şimdi koridorda duruyor.'],
+  ['You put a thank-you note in the window and turned the key for the last time.', 'Cama bir teşekkür notu astın ve anahtarı son kez çevirdin.'],
+  ['You gave the last of the stock away to neighbours. It felt better than selling it.', 'Kalan malları komşulara dağıttın. Satmaktan daha iyi hissettirdi.'],
+  ['You closed it quietly, on a Tuesday. A few regulars noticed and sent kind messages.', 'Bir salı günü sessizce kapattın. Birkaç müdavim fark etti ve güzel mesajlar yolladı.'],
+  ['You kept the order book, every page of it. Someday you will read it and smile.', 'Sipariş defterini, her sayfasıyla sakladın. Bir gün okuyup gülümseyeceksin.'],
+];
+const CLOSE_KEEP: Pair[] = [
+  ['Not today. You opened up as usual.', 'Bugün değil. Her zamanki gibi açtın.'],
+  ['You thought about it over coffee and then put the sign out anyway.', 'Kahve içerken düşündün, sonra yine de tabelayı dışarı çıkardın.'],
+  ['A regular came in while you were deciding. You decided.', 'Sen karar verirken bir müdavim içeri girdi. Kararını verdin.'],
+  ['One more season, you said. You have said that before. You meant it then, too.', 'Bir sezon daha, dedin. Bunu daha önce de demiştin. O zaman da ciddiydin.'],
+  ['You looked at the books, looked at the shop and kept going. Some things are not about numbers.', 'Defterlere baktın, dükkâna baktın ve devam ettin. Bazı şeyler rakamlarla ilgili değil.'],
+];
+
 const CLOSE: EventDef = {
   id: 'base.sb_close',
   category: 'business',
@@ -431,7 +454,7 @@ const CLOSE: EventDef = {
         c.h.money(Number(c.vars.price));
         if (c.p.ext) delete c.p.ext.side;
         markSold(c);
-        return c.t('You handed over the keys and a notebook of everything you know. It felt like sending a child to school.', 'Anahtarları ve bildiğin her şeyin yazılı olduğu bir defteri teslim ettin. Çocuğu okula gönderir gibiydi.');
+        return rotate(c, 'sb.close.sell', CLOSE_SELL, c.s.year);
       },
     },
     {
@@ -440,10 +463,10 @@ const CLOSE: EventDef = {
       resolve: (c) => {
         if (c.p.ext) delete c.p.ext.side;
         c.h.stat('happiness', -1);
-        return c.t('You closed up for the last time and took the sign home. It is in the hall now.', 'Son kez kapattın ve tabelayı eve götürdün. Şimdi koridorda duruyor.');
+        return rotate(c, 'sb.close.shut', CLOSE_SHUT, c.s.year);
       },
     },
-    { id: 'keep', label: (c) => c.t('Keep going', 'Devam et'), resolve: (c) => c.t('Not today. You opened up as usual.', 'Bugün değil. Her zamanki gibi açtın.') },
+    { id: 'keep', label: (c) => c.t('Keep going', 'Devam et'), resolve: (c) => rotate(c, 'sb.close.keep', CLOSE_KEEP, c.s.year) },
   ],
 };
 

@@ -37,6 +37,13 @@ const TRIP_NEAR: Pair[] = [
   ['A weekend at a thermal spa. You came home soft, sleepy and smelling faintly of minerals.', 'Bir kaplıcada hafta sonu. Yumuşamış, uykulu ve hafif maden suyu kokarak döndün.'],
   ['Camping by a river: a leaking tent, a perfect sunrise and coffee that tasted of smoke. You would do it again.', 'Nehir kenarında kamp: su alan bir çadır, kusursuz bir gün doğumu ve duman tadında kahve. Yine yaparsın.'],
   ['A village wine and food fair two hours away. You tasted everything and bought a cheese the size of a wheel.', 'İki saat uzaktaki bir köy şenliği. Her şeyin tadına baktın ve araba tekerleği büyüklüğünde bir peynir aldın.'],
+  ['A weekend at a friend\'s cottage. You chopped wood badly and talked by the fire until late.', 'Bir arkadaşının kır evinde hafta sonu. Kötü kötü odun kırdın ve ateşin başında geç saatlere kadar sohbet ettin.'],
+  ['You drove to the coast for one night just to see the sea. It was grey and cold and exactly what you needed.', 'Sırf denizi görmek için bir geceliğine sahile gittin. Gri ve soğuktu; tam ihtiyacın olan şeydi.'],
+  ['Two days in an old town with a castle. You climbed every tower and read every sign.', 'Kalesi olan eski bir kasabada iki gün. Her kuleye tırmandın ve her tabelayı okudun.'],
+  ['A weekend of walking between villages, with lunch in a different one each day.', 'Köyden köye yürüyerek geçen bir hafta sonu; her gün başka bir köyde öğle yemeği.'],
+  ['A cheap hotel, a famous restaurant and a long nap. The perfect weekend has three parts.', 'Ucuz bir otel, ünlü bir restoran ve uzun bir şekerleme. Kusursuz hafta sonu üç parçadan oluşur.'],
+  ['You took a bike on the train and rode back along the river. Sore, sunburnt and pleased with yourself.', 'Bisikleti trene koydun ve nehir boyunca pedal çevirerek döndün. Ağrılı, güneş yanığı ve kendinden memnun.'],
+  ['A weekend at a monastery guesthouse: silence, soup and bells. You slept like a child.', 'Bir manastır konukevinde hafta sonu: sessizlik, çorba ve çanlar. Çocuk gibi uyudun.'],
 ];
 
 export const lifeEvents: EventDef[] = [
@@ -694,6 +701,12 @@ const TRIP_FAR: ((x: [string, string]) => Pair)[] = [
   (x) => [`A week in ${x[0]} with a guidebook you never opened. A taxi driver showed you his favourite places instead.`, `${loc(x[1])}, hiç açmadığın bir rehber kitapla bir hafta. Onun yerine bir taksici sana en sevdiği yerleri gösterdi.`],
   (x) => [`A week in ${x[0]}. You took four hundred photos and the best one is of a cat on a wall.`, `${loc(x[1])} bir hafta. Dört yüz fotoğraf çektin; en güzeli bir duvarın üstündeki kedi.`],
   (x) => [`Ten days in ${x[0]}. On the last night you sat by the water and did not want to leave.`, `${loc(x[1])} on gün. Son gece suyun kenarında oturdun ve gitmek istemedin.`],
+  (x) => [`A week in ${x[0]}. You took a cooking class and burned the bread like a local.`, `${loc(x[1])} bir hafta. Bir yemek kursuna katıldın ve ekmeği tam yerliler gibi yaktın.`],
+  (x) => [`Eight days in ${x[0]}. You learned twenty words and used all of them on one patient waiter.`, `${loc(x[1])} sekiz gün. Yirmi kelime öğrendin ve hepsini sabırlı bir garsonda kullandın.`],
+  (x) => [`A week in ${x[0]} with no plan at all. Every day surprised you.`, `${loc(x[1])} hiç plansız bir hafta. Her gün seni şaşırttı.`],
+  (x) => [`A week in ${x[0]}. The museum was closed, the weather was wrong and you loved every minute of it.`, `${loc(x[1])} bir hafta. Müze kapalıydı, hava yanlıştı ve her dakikasını sevdin.`],
+  (x) => [`Ten days in ${x[0]}. You came home with a suitcase full of food and a head full of new ideas.`, `${loc(x[1])} on gün. Yiyecekle dolu bir bavul ve yeni fikirlerle dolu bir kafayla döndün.`],
+  (x) => [`A week in ${x[0]}. You sat in the same café every morning, and on the last day they had your order ready.`, `${loc(x[1])} bir hafta. Her sabah aynı kafede oturdun; son gün siparişini hazır etmişlerdi.`],
 ];
 
 /** Staying home after all (no RNG call: rotated per family). */
@@ -702,6 +715,10 @@ const TRIP_HOME: Pair[] = [
   ['You packed a bag, looked at it, and unpacked it. A week at home with the phone off was a holiday too.', 'Bir çanta hazırladın, ona baktın ve geri boşalttın. Telefonu kapalı, evde bir hafta da bir tatildi.'],
   ['You spent the trip money on a good chair and a stack of books. You travelled further than most people.', 'Gezi parasını güzel bir koltuğa ve bir yığın kitaba harcadın. Çoğu insandan daha uzağa gittin.'],
   ['You planned the whole trip in detail, then decided the planning had been the fun part.', 'Bütün geziyi en ince ayrıntısına kadar planladın, sonra asıl eğlencenin plan yapmak olduğuna karar verdin.'],
+  ['You stayed home and finally visited the places tourists come to your city for. They were right.', 'Evde kaldın ve sonunda turistlerin şehrine gelme sebebi olan yerleri gezdin. Haklılarmış.'],
+  ['You saved the money for a bigger trip next year. You put a map on the wall to keep you honest.', 'Parayı seneye daha büyük bir gezi için biriktirdin. Sözünü tutmak için duvara bir harita astın.'],
+  ['You cooked a dish from a different country every night that week. Cheaper than flying, nearly as good.', 'O hafta her akşam başka bir ülkenin yemeğini pişirdin. Uçmaktan ucuz, neredeyse o kadar güzel.'],
+  ['A week of long lunches with friends you hardly ever see. The best journey you made all year.', 'Uzun zamandır görmediğin arkadaşlarla uzun öğle yemekleriyle geçen bir hafta. Yılın en güzel yolculuğu.'],
 ];
 
 export const lifeActivities: ActivityDef[] = [
