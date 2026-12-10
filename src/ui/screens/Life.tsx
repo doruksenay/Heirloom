@@ -51,6 +51,8 @@ export function Life({ app }: { app: AppApi }) {
   const [statsOpen, setOpen] = useState(readStatsOpen);
   const setStatsOpen = (v: boolean) => {
     setOpen(v);
+    // on a short screen the opened stats sit below the fold of the scrolling middle: bring them into view
+    if (v) requestAnimationFrame(() => document.querySelector('.life-body')?.scrollTo({ top: 1e6, behavior: 'smooth' }));
     try {
       localStorage.setItem(STATS_KEY, v ? '1' : '0');
     } catch {
@@ -151,6 +153,10 @@ export function Life({ app }: { app: AppApi }) {
         </div>
       </div>
 
+      {/* friend playtest (2026-12-10, Android): with many pack tiles and the stats opened, the story shrank to two lines
+          and Age up was pushed off the screen. Everything between the name and Age up scrolls here instead, the story
+          keeps a readable height, and Age up stays on screen above the tab bar. */}
+      <div class="life-body">
       {s.daily && <DailyStrip app={app} />}
       {dailyOpen && (
         <button type="button" class="daily-resume" onClick={() => app.playDaily()}>
@@ -186,6 +192,7 @@ export function Life({ app }: { app: AppApi }) {
       )}
       <Log log={p.log} currentAge={age} />
       <Stats stats={p.stats} compact={!statsOpen} onToggle={() => setStatsOpen(!statsOpen)} />
+      </div>
       <AgeButton
         onClick={() => {
           app.act(ageUp);
