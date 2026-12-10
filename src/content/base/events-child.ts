@@ -104,7 +104,7 @@ function pickGrandparent(c: Ctx, male?: boolean, sideNamed = false) {
 const HW: Record<string, { en: string; nom: string; acc: string; gen: string }> = {
   clock: { en: 'pocket watch', nom: 'cep saati', acc: 'cep saatini', gen: 'cep saatinin' },
   ring: { en: 'ring', nom: 'yüzük', acc: 'yüzüğü', gen: 'yüzüğün' },
-  piano: { en: 'piano', nom: 'piyano', acc: 'piyanoyu', gen: 'piyanonun' },
+  gramophone: { en: 'gramophone', nom: 'gramofon', acc: 'gramofonu', gen: 'gramofonun' },
   quilt: { en: 'quilt', nom: 'yorgan', acc: 'yorganı', gen: 'yorganın' },
   recipes: { en: 'recipe book', nom: 'tarif defteri', acc: 'tarif defterini', gen: 'tarif defterinin' },
   trophy: { en: 'trophy', nom: 'kupa', acc: 'kupayı', gen: 'kupanın' },
@@ -2176,7 +2176,7 @@ export const childEvents: EventDef[] = [
       const MISHAP: Record<string, [string, string]> = {
         clock: ['You cracked the glass on the family pocket watch.', 'Aile yadigârı cep saatinin camını çatlattın.'],
         ring: ["You tried on the family ring and now it won't come off. Your finger is turning purple.", 'Aile yadigârı yüzüğü parmağına taktın ve çıkmıyor. Parmağın morarmaya başladı.'],
-        piano: ['You stuck a sticker inside the family piano. Now one key goes "clunk".', 'Aile yadigârı piyanonun içine çıkartma yapıştırdın. Şimdi bir tuşu "tonk" diye ses çıkarıyor.'],
+        gramophone: ['You played a record on the family gramophone with a pencil instead of the needle. Now it skips at the chorus.', 'Aile yadigârı gramofonda plağı iğne yerine kurşun kalemle çaldın. Şimdi nakaratta atlıyor.'],
         painting: ['You drew a mustache on someone in the family painting. In pen.', 'Aile yadigârı tablodaki birine bıyık çizdin. Tükenmez kalemle.'],
         trophy: ['You knocked the family trophy off the shelf. A tiny golden arm snapped off.', 'Aile yadigârı kupayı raftan düşürdün. Minicik altın kolu koptu.'],
         quilt: ['You built a fort with the family quilt, and now it has a hole in it.', 'Aile yadigârı yorganla kale yaptın ve şimdi ortasında bir delik var.'],
@@ -3046,12 +3046,12 @@ export const childEvents: EventDef[] = [
           c.h.stat('smarts', 2);
           c.h.stat('happiness', 2);
           c.h.flag('musical');
-          const piano = c.h.hasHeirloom('piano')
-            ? c.t(' Next stop: the family piano.', ' Sıradaki durak: aile yadigârı piyano.')
+          const gram = c.h.hasHeirloom('gramophone')
+            ? c.t(' The family gramophone now plays your song too.', ' Aile yadigârı gramofon artık senin şarkını da çalıyor.')
             : '';
           return c.t(
-            `You practiced daily. By spring you could play an actual song, and the neighbors could even tell which one.${piano}`,
-            `Her gün çalıştın. Bahar geldiğinde gerçek bir şarkı çalabiliyordun, komşular hangisi olduğunu bile anlıyordu.${piano}`,
+            `You practiced daily. By spring you could play an actual song, and the neighbors could even tell which one.${gram}`,
+            `Her gün çalıştın. Bahar geldiğinde gerçek bir şarkı çalabiliyordun, komşular hangisi olduğunu bile anlıyordu.${gram}`,
           );
         },
       },

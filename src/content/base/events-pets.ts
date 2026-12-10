@@ -70,7 +70,7 @@ const ADOPT_LINES: Record<PetKind, [string, string]> = {
   fish: ['You bought {n} and a bowl. {n} has a three-second memory and already loves you.', '{acc} ve bir fanus aldın. Üç saniyelik hafızasıyla seni çoktan sevdi.'],
   rabbit: ['{n} the rabbit hopped out of the box and straight under the sofa. Welcome home.', 'Tavşan {n} kutudan fırladı ve doğruca kanepenin altına girdi. Evine hoş geldin.'],
   turtle: ['You adopted {n}, a tortoise of {x}. With luck, {n} will outlive you and meet the next generation.', '{x} yaşında bir kaplumbağa olan {acc} sahiplendin. Şansın yaver giderse senden sonraki kuşakla da tanışacak.'],
-  horse: ['{n} arrived in a trailer and looked over the field like a landlord.', '{n} bir römorkla geldi ve tarlaya ev sahibi edasıyla baktı.'],
+  hamster: ['{n} the hamster arrived in a cage with a wheel, stuffed both cheeks and went straight to sleep.', 'Hamster {n} tekerlekli bir kafesle geldi, iki yanağını da doldurdu ve hemen uyudu.'],
 };
 
 /** "Just looking" at the shelter. Exported for the playtest scripts. */
@@ -118,7 +118,7 @@ function adoptChoice(i: number) {
       const k = kindOf(c);
       const def = petKind(k);
       c.h.money(-adoptPrice(c, k));
-      const age = k === 'turtle' ? c.rng.int(2, 12) : k === 'horse' ? 4 : 0;
+      const age = k === 'turtle' ? c.rng.int(2, 12) : 0;
       const lifespan = c.rng.int(def.life[0], def.life[1]);
       const flagCat = k === 'cat' && !c.h.has('pet_cat');
       const pet = addPet(c.p, { kind: k, name: String(c.vars[`n${i}`]), year: c.s.year, lifespan, age, closeness: 65, flagCat });
@@ -392,10 +392,10 @@ const petEventsOnly: EventDef[] = [
     minAge: 16,
     cooldown: 6,
     weight: 7,
-    when: (c) => petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse', 'bird'], (p) => petAge(p, c.s.year) >= p.lifespan / 2).length > 0,
+    when: (c) => petsOfKinds(c, ['dog', 'cat', 'rabbit', 'bird'], (p) => petAge(p, c.s.year) >= p.lifespan / 2).length > 0,
     setup: (c) => {
-      const pet = pickFrom(c, petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse', 'bird'], (p) => petAge(p, c.s.year) >= p.lifespan / 2));
-      c.vars.amt = wage(c, c.rng.int(15, 40) * (pet.kind === 'horse' ? 200 : 100));
+      pickFrom(c, petsOfKinds(c, ['dog', 'cat', 'rabbit', 'bird'], (p) => petAge(p, c.s.year) >= p.lifespan / 2));
+      c.vars.amt = wage(c, c.rng.int(15, 40) * 100);
     },
     title: sayP('{n} needs surgery.', '{n} ameliyat olmalı.'),
     text: (c) => c.t(`The vet quotes ${c.h.fmt(amt(c))} and says the odds are good.`, `Veteriner ${c.h.fmt(amt(c))} istiyor ve şansının yüksek olduğunu söylüyor.`),
@@ -431,9 +431,9 @@ const petEventsOnly: EventDef[] = [
     category: 'pets',
     minAge: 8,
     cooldown: 6,
-    when: (c) => hasPet(c, ['dog', 'cat', 'rabbit', 'horse']),
+    when: (c) => hasPet(c, ['dog', 'cat', 'rabbit']),
     setup: (c) => {
-      const pool = petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse']);
+      const pool = petsOfKinds(c, ['dog', 'cat', 'rabbit']);
       const best = [...pool].sort((a, b) => (b.tricks ?? 0) - (a.tricks ?? 0))[0];
       c.vars.pet = best.id;
     },
@@ -574,8 +574,8 @@ const petEventsOnly: EventDef[] = [
     minAge: 5,
     cooldown: 3,
     weight: 25,
-    when: (c) => petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse'], (p) => petAge(p, c.s.year) >= p.lifespan - 1 && p.closeness >= 30).length > 0,
-    setup: (c) => void pickFrom(c, petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse'], (p) => petAge(p, c.s.year) >= p.lifespan - 1 && p.closeness >= 30)),
+    when: (c) => petsOfKinds(c, ['dog', 'cat', 'rabbit', 'hamster'], (p) => petAge(p, c.s.year) >= p.lifespan - 1 && p.closeness >= 30).length > 0,
+    setup: (c) => void pickFrom(c, petsOfKinds(c, ['dog', 'cat', 'rabbit', 'hamster'], (p) => petAge(p, c.s.year) >= p.lifespan - 1 && p.closeness >= 30)),
     title: sayP('{n} is very old now, but today feels different.', '{n} artık çok yaşlı ama bugün bir başka.'),
     text: sayP('{n} is up early, tail high, looking at you like it is the first day all over again.', '{n} sabah erkenden kalkmış, sana ilk günkü gibi bakıyor.'),
     choices: [
@@ -673,46 +673,6 @@ const petEventsOnly: EventDef[] = [
     ],
   },
   {
-    id: 'base.pet_horse_fair',
-    category: 'pets',
-    minAge: 14,
-    cooldown: 5,
-    when: (c) => hasPet(c, 'horse'),
-    setup: (c) => {
-      pickPet(c, 'horse');
-      c.vars.amt = wage(c, 1500);
-    },
-    title: (c) => c.t('There is a horse race at the village fair.', 'Köy panayırında at yarışı var.'),
-    text: sayP('{n} is snorting at the other horses like it knows something.', '{n} öbür atlara bir şey biliyormuş gibi burnundan soluyor.'),
-    choices: [
-      {
-        id: 'ride',
-        label: (c) => c.t('Ride in the race yourself', 'Yarışa kendin bin'),
-        requires: (c) => c.p.stats.health >= 50,
-        requiresLabel: 'Needs Health 50+',
-        badge: 'Risky',
-        resolve: (c) => {
-          const pet = petById(c)!;
-          if (c.rng.chance(0.25 + pet.closeness / 300)) {
-            c.h.money(amt(c));
-            c.h.stat('happiness', 8);
-            return say(c, pet, `You and {n} won by a nose. The prize is ${c.h.fmt(amt(c))} and a very large ribbon.`, `{wth} burun farkıyla kazandınız. Ödül ${c.h.fmt(amt(c))} ve kocaman bir kurdele.`);
-          }
-          c.h.stat('health', -3);
-          return say(c, pet, '{n} stopped mid-race to eat a flower. You did not stop. Your back remembers.', '{n} yarışın ortasında bir çiçek yemek için durdu. Sen durmadın. Belin hâlâ hatırlıyor.');
-        },
-      },
-      {
-        id: 'show',
-        label: (c) => c.t('Just show off in the parade', 'Sadece geçit töreninde hava at'),
-        resolve: (c) => {
-          c.h.stat('happiness', 3);
-          return say(c, petById(c), 'You braided ribbons into the mane of {n}. Every child at the fair wanted a photo.', '{gen} yelesine kurdeleler ördün. Panayırdaki bütün çocuklar fotoğraf çektirmek istedi.');
-        },
-      },
-    ],
-  },
-  {
     id: 'base.pet_keyboard',
     category: 'pets',
     minAge: 18,
@@ -763,10 +723,10 @@ const petEventsOnly: EventDef[] = [
     minAge: 12,
     once: true,
     weight: 4,
-    when: (c) => hasPet(c, ['dog', 'cat', 'bird', 'rabbit', 'turtle', 'horse']),
+    when: (c) => hasPet(c, ['dog', 'cat', 'bird', 'rabbit', 'turtle', 'hamster']),
     text: '',
     apply: (c) => {
-      const pet = pickPet(c, ['dog', 'cat', 'bird', 'rabbit', 'turtle', 'horse'])!;
+      const pet = pickPet(c, ['dog', 'cat', 'bird', 'rabbit', 'turtle', 'hamster'])!;
       const i = c.rng.int(0, 2);
       const money = wage(c, 250);
       c.h.money(money);

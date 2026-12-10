@@ -16,6 +16,7 @@ import { milestoneEvents, trOnInherit, trOnYear, trSchedule } from './milestones
 import { muhtarActivities, muhtarEvents, muhtarRunning, muhtarSchedule } from './muhtar';
 import { bayramLine, FERRY_IST, FERRY_IZMIR, HALISAHA, HALISAHA_HURT, kahveLine, pazarLines, sayBand, TAVLA, teaLine } from './lines';
 import { bandOf } from './common';
+import { baglamaEvents } from './baglama';
 
 // "Türkiye" culture pack: everyday Turkish life moments for characters living in Türkiye.
 // The life milestones (sünnet, LGS, YKS and the tercih, askerlik, the wedding, the tapu) are scheduled: milestones.ts.
@@ -1707,7 +1708,7 @@ const later: EventDef[] = [
   },
 ];
 
-const events: EventDef[] = [...childhood, ...youth, ...love, ...adult, ...later, ...milestoneEvents];
+const events: EventDef[] = [...childhood, ...youth, ...love, ...adult, ...later, ...milestoneEvents, ...baglamaEvents];
 
 // ------------------------------------------------------------------ activities
 

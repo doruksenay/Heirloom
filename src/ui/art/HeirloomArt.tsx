@@ -73,26 +73,39 @@ const ART: Record<string, Art> = {
     </>
   ),
 
-  // upright piano with cream keys and an open sheet
-  piano: (p) => (
+  // wind-up gramophone: wooden box, turntable, brass horn (fallback; the painted raster is used when present)
+  gramophone: (p) => (
     <>
       <defs>
-        <G id={`${p}a`} a="#4A3C9A" b={NIGHT} />
-        <G id={`${p}b`} a={CREAM} b="#E6C8B2" />
+        <G id={`${p}a`} a="#8A5A3A" b="#4A2E22" />
+        <G id={`${p}b`} a="#F2C46B" b={AMBER} />
       </defs>
-      <Shadow rx={32} />
-      <rect x="14" y="16" width="68" height="46" rx="5" fill={`url(#${p}a)`} />
-      <rect x="10" y="12" width="76" height="8" rx="3" fill="#6153B8" />
-      <path d="M18 24h60" stroke="#8A7CD6" stroke-width="1.5" opacity="0.6" />
-      <path d="M28 30h40M28 36h40M28 42h40" stroke={AMBER} stroke-width="1.4" opacity="0.8" />
-      <rect x="22" y="22" width="24" height="18" rx="1.5" fill={`url(#${p}b)`} transform="rotate(-4 34 31)" />
-      <path d="M26 27h16M26 31h16M26 35h12" stroke={NIGHT} stroke-width="1.2" opacity="0.5" transform="rotate(-4 34 31)" />
-      <circle cx="56" cy="31" r="3" fill={AMBER} opacity="0.9" />
-      <rect x="10" y="56" width="76" height="12" rx="3" fill={`url(#${p}b)`} />
-      <path d="M20 56v12M30 56v12M40 56v12M50 56v12M60 56v12M70 56v12M80 56v12" stroke="#CDB09B" stroke-width="1" />
-      <path d="M17 56h5v7h-5zM27 56h5v7h-5zM47 56h5v7h-5zM57 56h5v7h-5zM67 56h5v7h-5z" fill={NIGHT} />
-      <rect x="14" y="68" width="68" height="6" rx="2" fill="#2A2070" />
-      <path d="M20 74v10M76 74v10" stroke="#2A2070" stroke-width="6" stroke-linecap="round" />
+      <Shadow rx={30} />
+      <rect x="22" y="56" width="52" height="26" rx="3" fill={`url(#${p}a)`} />
+      <ellipse cx="48" cy="56" rx="24" ry="5" fill={NIGHT} />
+      <ellipse cx="48" cy="56" rx="7" ry="1.6" fill={AMBER} opacity="0.8" />
+      <path d="M62 54c2-10 0-18-8-24" stroke={`url(#${p}b)`} stroke-width="4" fill="none" stroke-linecap="round" />
+      <path d="M54 30C44 22 30 12 18 14c-6 8-4 22 6 28 10-2 24-6 30-12z" fill={`url(#${p}b)`} />
+      <path d="M22 18c4 6 6 14 4 22M30 15c3 7 4 15 2 23" stroke="#B9822F" stroke-width="1.2" opacity="0.7" fill="none" />
+      <path d="M74 66h6v4" stroke={AMBER} stroke-width="2.4" fill="none" stroke-linecap="round" />
+    </>
+  ),
+
+  // bağlama (Türkiye pack): pear-shaped mulberry bowl, long fretted neck, pegs (fallback; the painted raster is used when present)
+  baglama: (p) => (
+    <>
+      <defs>
+        <G id={`${p}a`} a="#B9783F" b="#6B3E22" />
+      </defs>
+      <Shadow rx={22} />
+      <path d="M46 12h6l-1 46h-4z" fill="#5A3420" />
+      <path d="M45 14h8M45 22h8M45 30h8M45 38h8M45 46h8" stroke={AMBER} stroke-width="0.9" opacity="0.8" />
+      <path d="M44 9h10v5H44z" fill="#4A2E22" />
+      <path d="M42 10h3M42 13h3M53 10h3M53 13h3" stroke="#3A2318" stroke-width="2.2" stroke-linecap="round" />
+      <path d="M49 54c-14 0-22 10-22 20 0 9 10 12 22 12s22-3 22-12c0-10-8-20-22-20z" fill={`url(#${p}a)`} />
+      <path d="M36 62c-3 5-3 12 1 17M62 62c3 5 3 12-1 17" stroke="#4A2E22" stroke-width="1" opacity="0.5" fill="none" />
+      <rect x="42" y="78" width="14" height="3" rx="1" fill="#3A2318" />
+      <path d="M48 12v68M50 12v68" stroke="#F4E6C8" stroke-width="0.5" opacity="0.8" />
     </>
   ),
 

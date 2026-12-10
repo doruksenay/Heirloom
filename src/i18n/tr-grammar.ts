@@ -89,7 +89,7 @@ export const PRONOUNCED: Record<string, string> = {
   Vitor: 'Vitor', Vitória: 'Vitorya', William: 'Vilyım', Willow: 'Vilo', Wyatt: 'Vayıt', Yasmin: 'Yasmin',
   Zoe: 'Zoi',
   // pet names (src/engine/pets.ts) that are not already above
-  Atlas: 'Atlas', Bailey: 'Beyli', Biscuit: 'Biskit', Bubbles: 'Babılz', Buddy: 'Badi', Bunny: 'Bani', Cleo: 'Kliyo',
+  Atlas: 'Atlas', Mochi: 'Moçi', Nugget: 'Nagıt', Peanut: 'Pinat', Waffle: 'Vafıl', Bailey: 'Beyli', Biscuit: 'Biskit', Bubbles: 'Babılz', Buddy: 'Badi', Bunny: 'Bani', Cleo: 'Kliyo',
   Clover: 'Klovır', Coco: 'Koko', Dory: 'Dori', Franklin: 'Frenklin', Goldie: 'Goldi', Kiwi: 'Kivi', Mango: 'Mengo',
   Maple: 'Meypıl', Milo: 'Maylo', Nemo: 'Nimo', Ninja: 'Ninca', Pip: 'Pip', Rocky: 'Roki', Sheldon: 'Şeldın',
   Simba: 'Simba', Snowball: 'Snobol', Spirit: 'Spirit', Storm: 'Storm', Sunny: 'Sani', Thumper: 'Tampır',

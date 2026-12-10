@@ -490,7 +490,7 @@ const MOMENTS: Moment[] = [
   {
     id: 'music_night',
     ages: [15, 90],
-    types: ['piano', 'radio'],
+    types: ['gramophone', 'radio'],
     title: ['The neighbours knock: they can hear {it}.', 'Komşular kapıyı çalıyor: {gen} sesini duyabiliyorlarmış.'],
     text: ['Not a complaint. They want to know if they can come and listen.', 'Şikâyet değil. Gelip dinleyip dinleyemeyeceklerini soruyorlar.'],
     options: [
