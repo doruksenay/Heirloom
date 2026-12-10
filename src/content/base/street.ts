@@ -8,9 +8,10 @@ import { carActivities, carEvents, carOf, carsOnYear, carValue, CAR_TIERS } from
 import { datingEvents } from './dating';
 import { peekCrime } from './street-law';
 import { legalActivities, legalEvents } from './street-legal';
+import { streetEchoEvents } from './street-echo';
 import { fightActivities, fightEvents, fightOnYear, fightTiles } from './fight';
 
-export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents, ...fightEvents];
+export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents, ...fightEvents, ...streetEchoEvents];
 export const streetActivities: ActivityDef[] = [...streetCrimeActivities, ...streetFameActivities, ...carActivities, ...legalActivities, ...fightActivities];
 
 export function streetOnYear(c: Ctx): void {

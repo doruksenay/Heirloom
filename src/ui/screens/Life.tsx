@@ -27,6 +27,7 @@ import { sceneFor } from '../scenes/map';
 import { portraitProps } from '../../engine/looks';
 import { WEB_PUBLIC } from '../../platform/channel';
 import { FamilyFileNudge } from '../WebAlpha';
+import { openStoreOn } from './Store';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
 /** Categories whose label means nothing to a player ("random" is how the engine files odd moments). */
@@ -366,6 +367,31 @@ function LifeTip({ app, age }: { app: AppApi; age: number }) {
     return (
       <Tip app={app} id="heirlooms" icon="clock" action={{ label: T('Show me'), run: () => app.go('home') }}>
         {T('Your family owns an heirloom: {item}. Heirlooms pass from parent to child, and each one has a power.', { item: first.name })}
+      </Tip>
+    );
+  }
+  // Doruk, 2026-12-10: the free street activities lead somewhere. At 18 a player with a street past (three acts, a
+  // record, or a call home) who does not have Crime World hears once where that road goes; Packs on the web alpha.
+  const fl = s.player.flags;
+  const streetPast = (fl.street_acts ?? 0) >= 3 || s.player.criminalRecord > 0 || (fl.juvenile ?? 0) > 0;
+  if (age >= 18 && age < 23 && !s.daily && streetPast && !s.enabledPacks.includes('crime_world') && !seen('crime_teaser')) {
+    return (
+      <Tip
+        app={app}
+        id="crime_teaser"
+        icon="moon"
+        action={{
+          label: T('See Crime World'),
+          run: () => {
+            track('pack_teaser_open', { pack: 'crime_world', age });
+            openStoreOn('packs');
+            app.go('store');
+          },
+        }}
+      >
+        {'street_crowd' in fl
+          ? T('You are eighteen. The man at the corner of the park said to come and see him then. Where that road goes (gangs, heists, big trials, years inside) is the Crime World pack.')
+          : T('You are eighteen, and the street knows your name. Where that road goes (gangs, heists, big trials, years inside) is the Crime World pack.')}
       </Tip>
     );
   }

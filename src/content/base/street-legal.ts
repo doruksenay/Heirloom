@@ -4,7 +4,7 @@ import { currentTier } from '../../engine/home';
 import { inMourning } from '../../engine/context';
 import { inYears, wage } from './util';
 import { say, type Pair } from './lines';
-import { free, juvenile, petty } from './street-law';
+import { free, juvenile, petty, streetAct } from './street-law';
 import { cite } from './street-crime';
 import { hasCar, hasLicence } from './street-cars';
 import { hasPet } from './activities-home';
@@ -693,6 +693,7 @@ export const legalActivities: ActivityDef[] = [
     maxAge: 70,
     available: free,
     run: (c) => {
+      streetAct(c);
       const roll = c.rng.next();
       if (roll < 0.6) {
         c.h.stat('happiness', 1);
@@ -721,6 +722,7 @@ export const legalActivities: ActivityDef[] = [
     maxAge: 17,
     available: (c) => free(c) && !c.h.has('lg_fake_id'),
     run: (c) => {
+      streetAct(c);
       c.h.flag('lg_fake_id');
       if (c.rng.chance(0.55)) {
         c.h.money(-wage(c, 40));
