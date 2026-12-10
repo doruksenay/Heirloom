@@ -1,6 +1,7 @@
 import { lifestyleOf } from '../../engine/economy';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
+import { pickFrom as pickRecent } from './lines';
 import { inMourning } from '../../engine/context';
 import { acc, dat, gen, wth } from '../../i18n/tr-grammar';
 import { wage } from './util';
@@ -86,10 +87,10 @@ const APP: EventDef = {
         const q = c.h.person(String(c.vars.pid));
         if (c.rng.chance(clicks(c, 0.25))) {
           startDating(c, q);
-          return fill(c, APP_YES[c.rng.int(0, APP_YES.length - 1)]);
+          return fill(c, pickRecent(c, 'lv_app.yes', APP_YES));
         }
         c.h.stat('happiness', -2);
-        return fill(c, APP_NO[c.rng.int(0, APP_NO.length - 1)]);
+        return fill(c, pickRecent(c, 'lv_app.no', APP_NO));
       },
     })),
     {
@@ -193,7 +194,7 @@ const NIGHT: EventDef = {
       if (d.usd) c.h.money(-wage(c, d.usd));
       if (c.vars.pid) c.h.closeness(String(c.vars.pid), d.close);
       c.h.stat('happiness', d.hap);
-      return fill(c, d.lines[c.rng.int(0, d.lines.length - 1)]);
+      return fill(c, pickRecent(c, `lv.date.${d.lines[0][0].slice(0, 24)}`, d.lines));
     },
   })),
 };

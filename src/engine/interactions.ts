@@ -8,6 +8,7 @@ import { acc, dat, gen, loc, wth } from '../i18n/tr-grammar';
 import { inTr } from '../content/base/events-flavour';
 import { ABROAD_CITIES } from '../content/base/events-flavour';
 import { pickIndex } from '../content/base/lines';
+import { FAIL_MORE, GROWN_MORE, YOUNG_ANY_MORE, YOUNG_MORE, type PoolId } from '../content/base/people-lines-pool';
 import { cap, kin, kinWord } from '../content/base/util';
 import {
   ADVICE,
@@ -409,6 +410,7 @@ function complimentLines(c: Ctx, p: Person, kind: RelationKind, ok: boolean): { 
     const [kEn, kTr] = siblingWords(c, p);
     lines.push([`You told your ${kEn} ${N} that growing up with ${w.him} was the best part of growing up.`, `${cap(kTr)} ${dat(N)}, onunla birlikte büyümenin çocukluğunun en güzel yanı olduğunu söyledin.`]);
   }
+  if (grown(them) && me !== 'kid') lines.push(...build(GROWN_MORE.compliment, w)); // repetition batch 2
   if (me === 'kid') lines.push([`You drew ${N} a picture with a giant heart on it. It went straight on the fridge.`, `${dat(N)} kocaman kalpli bir resim çizdin. Hemen buzdolabının kapağına asıldı.`]);
   return { pool: `compliment:${rel}:${me === 'kid' ? 'kid' : grown(them) ? 'grown' : 'young'}`, lines };
 }
@@ -696,12 +698,14 @@ function relLine(c: Ctx, p: Person, kind: RelationKind, id: string, grown: Recor
   const y = youngOf(c, p);
   const w = who(p, c);
   if (y && young) {
+    // repetition batch 2: more lines for the young pools (people-lines-pool.ts)
+    const more = Array.isArray(young) ? (YOUNG_ANY_MORE as Record<string, L[] | undefined>)[id] ?? [] : YOUNG_MORE[id as PoolId]?.[y] ?? [];
     const pool = Array.isArray(young) ? young : young[y];
-    if (pool?.length) return pickLine(c, `${id}:${Array.isArray(young) ? 'young' : y}`, build(pool, w));
+    if (pool?.length) return pickLine(c, `${id}:${Array.isArray(young) ? 'young' : y}`, build([...pool, ...more], w));
   }
   const rel = relOf(kind);
   const any = (ANY_GROWN as Record<string, L[] | undefined>)[id] ?? [];
-  return pickLine(c, `${id}:${rel}`, build([...grown[rel], ...any], w));
+  return pickLine(c, `${id}:${rel}`, build([...grown[rel], ...any, ...(GROWN_MORE[id as PoolId] ?? [])], w));
 }
 
 /** The player's living partner or spouse, other than `p`. */
@@ -737,7 +741,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
       const ok = c.rng.chance(0.75);
       if (!ok) {
         c.h.closeness(p.id, -1);
-        return pickLine(c, youngOf(c, p) === 'baby' ? 'joke:flop:baby' : 'joke:flop', build(youngOf(c, p) === 'baby' ? JOKE_FLOP_BABY : JOKE_FLOP, who(p, c)));
+        return pickLine(c, youngOf(c, p) === 'baby' ? 'joke:flop:baby' : 'joke:flop', build(youngOf(c, p) === 'baby' ? JOKE_FLOP_BABY : [...JOKE_FLOP, ...FAIL_MORE['joke:flop']], who(p, c)));
       }
       c.h.closeness(p.id, c.rng.int(3, 6));
       c.h.stat('happiness', 2);
@@ -773,11 +777,11 @@ const MORE_INTERACTIONS: InteractionDef[] = [
       const w = who(p, c);
       const them = stageOf(themAge(c, p));
       const me = stageOf(c.age);
-      if (me === 'kid' || me === 'baby' || them === 'kid') return pickLine(c, 'game:kid', build(GAME_KID, w));
-      if (me === 'teen' || them === 'teen') return pickLine(c, 'game:teen', build(GAME_TEEN, w));
+      if (me === 'kid' || me === 'baby' || them === 'kid') return pickLine(c, 'game:kid', build([...GAME_KID, ...(YOUNG_MORE.game?.kid ?? [])], w));
+      if (me === 'teen' || them === 'teen') return pickLine(c, 'game:teen', build([...GAME_TEEN, ...(YOUNG_MORE.game?.teen ?? [])], w));
       const rel = relOf(r.kind);
       const tr = inTr(c);
-      return pickLine(c, `game:grown:${rel}${tr ? ':tr' : ''}`, build([...GAME_GROWN, ...(tr ? GAME_GROWN_TR : []), ...(GAME_REL[rel] ?? [])], w));
+      return pickLine(c, `game:grown:${rel}${tr ? ':tr' : ''}`, build([...GAME_GROWN, ...(tr ? GAME_GROWN_TR : []), ...(GAME_REL[rel] ?? []), ...GROWN_MORE.game], w));
     },
   },
   {
@@ -790,7 +794,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
     run: (c, p, r) => {
       if (c.rng.chance(0.15)) {
         c.h.closeness(p.id, 1);
-        return pickLine(c, 'cook:fail', build(COOK_FAIL, who(p, c)));
+        return pickLine(c, 'cook:fail', build([...COOK_FAIL, ...FAIL_MORE['cook:fail']], who(p, c)));
       }
       c.h.closeness(p.id, c.rng.int(4, 8));
       c.h.stat('happiness', 2);
@@ -808,7 +812,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
     run: (c, p, r) => {
       if (c.rng.chance(0.25)) {
         c.h.closeness(p.id, -1);
-        return pickLine(c, 'help:no', build(HELP_NO, who(p, c)));
+        return pickLine(c, 'help:no', build([...HELP_NO, ...FAIL_MORE['help:no']], who(p, c)));
       }
       c.h.closeness(p.id, 2);
       c.h.stat(c.rng.chance(0.5) ? 'smarts' : 'happiness', 2);
@@ -827,7 +831,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
       if (c.rng.chance(0.15)) {
         c.h.closeness(p.id, -3);
         c.h.stat('happiness', -2);
-        return pickLine(c, 'gossip:backfire', build(GOSSIP_BACKFIRE, who(p, c)));
+        return pickLine(c, 'gossip:backfire', build([...GOSSIP_BACKFIRE, ...FAIL_MORE['gossip:backfire']], who(p, c)));
       }
       c.h.closeness(p.id, 3);
       c.h.stat('happiness', 2);
@@ -897,7 +901,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
     run: (c, p, r) => {
       if (c.rng.chance(0.15)) {
         c.h.closeness(p.id, 1);
-        return pickLine(c, 'insult:shrug', build(INSULT_SHRUG, who(p, c)));
+        return pickLine(c, 'insult:shrug', build([...INSULT_SHRUG, ...FAIL_MORE['insult:shrug']], who(p, c)));
       }
       c.h.closeness(p.id, -c.rng.int(5, 11));
       c.h.stat('happiness', -1);

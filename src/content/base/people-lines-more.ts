@@ -541,9 +541,9 @@ export const ANY_GROWN: Partial<Record<'call' | 'hug' | 'joke' | 'cook' | 'help'
     ({ N }) => [`You and ${N} were on the phone while both cooking dinner. Two kitchens, one long conversation.`, `${N} ile ikiniz de akşam yemeği yaparken telefonda konuştunuz. İki mutfak, tek bir uzun sohbet.`],
   ],
   hug: [
-    ({ N }) => [`You hugged ${N} a beat longer than usual. Neither of you said anything about it.`, `${acc(N)} her zamankinden biraz daha uzun sarıldın. İkiniz de bir şey demediniz.`],
-    ({ N, He }) => [`A hug at the door with ${N}. ${He} smelled of the same soap as always, which was comforting.`, `Kapıda ${acc(N)} sarıldın. Her zamanki sabunun kokusu vardı; içini rahatlattı.`],
-    ({ N }) => [`You hugged ${N} out of nowhere in the middle of the kitchen. It was the right moment.`, `Mutfağın ortasında birden ${acc(N)} sarıldın. Tam zamanıydı.`],
+    ({ N }) => [`You hugged ${N} a beat longer than usual. Neither of you said anything about it.`, `${dat(N)} her zamankinden biraz daha uzun sarıldın. İkiniz de bir şey demediniz.`],
+    ({ N, He }) => [`A hug at the door with ${N}. ${He} smelled of the same soap as always, which was comforting.`, `Kapıda ${dat(N)} sarıldın. Her zamanki sabunun kokusu vardı; içini rahatlattı.`],
+    ({ N }) => [`You hugged ${N} out of nowhere in the middle of the kitchen. It was the right moment.`, `Mutfağın ortasında birden ${dat(N)} sarıldın. Tam zamanıydı.`],
   ],
   joke: [
     ({ N, He }) => [`You told ${N} a joke you had been saving all week. ${He} laughed at the wrong part, which was funnier.`, `${dat(N)} bütün hafta sakladığın bir fıkrayı anlattın. Yanlış yerde güldü; bu daha komikti.`],
