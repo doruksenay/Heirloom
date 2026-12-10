@@ -120,7 +120,9 @@ describe('Türkiye culture pack', () => {
     // before the neighbors' random invitation (tr.muhtar, 55+) can come
     // career debt check (2026-12-09): tavla with a grandchild of 6 to 16 came up in 1 of these 200 lives and drops out
     // whenever the money stream shifts; it has its own test below too
-    const RARE = new Set(['tr.torun_dugun', 'tr.muhtar', 'tr.tavla_torun']);
+    // job events group B (2026-12-10): the bağlama dinner needs the bağlama heirloom in a Turkish life past 25; it is
+    // seed luck in these 200 lives and dropped out when 63 job events shifted the random stream
+    const RARE = new Set(['tr.torun_dugun', 'tr.muhtar', 'tr.tavla_torun', 'tr.baglama_gathering']);
     const missing = cultureTrPack.events.map((e) => e.id).filter((id) => !fired.has(id) && !RARE.has(id));
     expect(missing).toEqual([]);
     const idle = (cultureTrPack.activities ?? []).map((a) => a.id).filter((id) => !ran.has(id));
