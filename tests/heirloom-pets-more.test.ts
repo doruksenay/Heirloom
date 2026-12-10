@@ -89,7 +89,8 @@ describe('heirloom moments and more pets (content batch 3)', () => {
     let pets = 0;
     const firedH = new Set<string>();
     const firedP = new Set<string>();
-    for (let i = 0; i < 40; i++) {
+    // career audit (2026-12-10): 60 lives, not 40: with ~230 more job events the pet tally in 40 seeded lives sat on the bound
+    for (let i = 0; i < 60; i++) {
       const lang: Lang = i % 2 ? 'tr' : 'en';
       const s = newGame({ firstName: 'Ada', lastName: 'Stone', gender: i % 2 ? 'male' : 'female', countryId: lang === 'tr' ? 'tr' : 'uk', city: lang === 'tr' ? 'İzmir' : 'Leeds', seed: 500 + i }, profile(lang));
       const bot = createRng(i * 131 + 7);
@@ -119,8 +120,7 @@ describe('heirloom moments and more pets (content batch 3)', () => {
     expect(perLife).toBeGreaterThan(0.8);
     expect(perLife).toBeLessThan(5);
     expect(firedH.size).toBeGreaterThanOrEqual(20);
-    // career audit (2026-12-10): ~230 new job events take a little more of the working years' draw (job share 3% -> 6%)
-    expect(pets).toBeGreaterThan(8);
+    expect(pets).toBeGreaterThan(10);
     expect(firedP.size).toBeGreaterThanOrEqual(8);
   }, 120_000);
 });
