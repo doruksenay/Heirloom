@@ -329,7 +329,14 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
     founding.alt = { en: itemEn, tr: itemTr };
     // it came down through the family to the player's father, who keeps it until the player is grown
     founding.holders = [grand, father.firstName];
-    h.log(c.t(`The family's oldest treasure is waiting for you: ${item}. ${line}`, `Ailenin en eski hazinesi seni bekliyor: ${item}. ${line}`));
+    // friend playtest (2026-12-10): "seni bekliyor" read as a prize still to win. It is already the family's (Home ›
+    // Heirlooms); the parent keeps it until the player turns 18 (handover line in ageUp)
+    h.log(
+      c.t(
+        `The family's oldest treasure: ${item}. ${line} Your father keeps it for now; it will be yours when you grow up (Home › Heirlooms).`,
+        `Ailenin en eski hazinesi: ${item}. ${line} Şimdilik baban saklıyor; büyüyünce senin olacak (Ev › Yadigârlar).`,
+      ),
+    );
   }
   assignGoals(s, rng);
   return s;
@@ -522,6 +529,22 @@ function yearlyTick(c: Ctx): string | null {
     p.jailYears--;
     h.stat('happiness', -6);
     if (p.jailYears === 0) h.log(say(c, 'engine.release', RELEASE_LINES), 'big');
+  }
+
+  // friend playtest (2026-12-10): the founding heirloom "waits" for the first heir, so say when it is handed over
+  if (age === 18 && s.dynasty.generation === 1 && !h.has('founding_handed')) {
+    const first = s.dynasty.heirlooms.find((x) => x.holders?.length);
+    if (first) {
+      h.flag('founding_handed');
+      const dad = h.relatives('father')[0]?.person;
+      const ring = first.defId === 'ring' ? c.t(' You will wear it at your wedding.', ' Düğününde takacaksın.') : '';
+      h.log(
+        dad
+          ? c.t(`On your 18th birthday, your father ${dad.firstName} handed you a box: ${first.name}. It is yours now.${ring}`, `On sekizinci yaş gününde baban ${dad.firstName} sana bir kutu uzattı: ${first.name}. Artık senin.${ring}`)
+          : c.t(`On your 18th birthday, ${first.name} became yours.${ring}`, `On sekizinci yaş gününde ${first.name} artık senin oldu.${ring}`),
+        'good',
+      );
+    }
   }
 
   // --- school

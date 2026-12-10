@@ -1,3 +1,4 @@
+import { GARDEN_TABLE } from './leisure';
 import { mortgagePayoff } from '../../engine/economy';
 import type { Ctx, EventDef } from '../types';
 import { MAX_PETS, addPet, displayName, findPet, nextNum, petAge, petDies, petKind, petNames, petState, petsOf, type Pet, type PetKind } from '../../engine/pets';
@@ -1120,6 +1121,7 @@ const homeEvents: EventDef[] = [
     },
     tone: 'good',
   },
+  GARDEN_TABLE,
 ];
 
 /** A pet's reaction to the move, appended to the moving-day line. */

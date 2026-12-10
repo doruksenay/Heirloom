@@ -721,7 +721,11 @@ export const homeActivities: ActivityDef[] = [
   },
   {
     id: 'pet_play',
-    label: (c) => (hasPet(c, 'dog') ? c.t('Walk the dog and play with your pets', 'Köpeği gezdir, hayvanlarınla oyna') : c.t('Play with your pets', 'Hayvanlarınla oyna')),
+    label: (c) => {
+      // friend playtest (2026-12-10): "evcil hayvanların" read wrong with a single pet
+      if (petsAlive(c).length === 1) return hasPet(c, 'dog') ? c.t('Walk your dog and play together', 'Köpeğini gezdir, onunla oyna') : c.t('Play with your pet', 'Evcil hayvanınla oyna');
+      return hasPet(c, 'dog') ? c.t('Walk the dog and play with your pets', 'Köpeği gezdir, hayvanlarınla oyna') : c.t('Play with your pets', 'Hayvanlarınla oyna');
+    },
     description: (c) => c.t('+Happiness, +Pet closeness', '+Mutluluk, +Dostluk'),
     group: 'Pets',
     minAge: 4,

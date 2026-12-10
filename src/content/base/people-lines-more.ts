@@ -522,3 +522,49 @@ export const AGAIN_MORE: Record<string, L[]> = {
   game: [({ N, He }) => [`A rematch with ${N}. ${He} won again and asked for a third.`, `${wth(N)} rövanş maçı. Yine o kazandı ve üçüncüsünü istedi.`]],
   call: [({ N, He }) => [`You called ${N} again. ${He} picked up with "twice in one year? Do you need money?" You did not, this time.`, `${acc(N)} yine aradın. "Bir yılda iki kere mi? Para mı lazım?" diye açtı. Bu sefer lazım değildi.`]],
 };
+
+// ================================================================ lines for anyone grown up (friend playtest, 2026-12-10)
+// "Every time I call my friends it says the same thing": each relationship had two lines per interaction. These fit
+// any grown-up (a parent, a sibling, a friend, a partner) and are mixed into the relationship's own lines.
+
+export const ANY_GROWN: Partial<Record<'call' | 'hug' | 'joke' | 'cook' | 'help' | 'gossip' | 'sorry', L[]>> = {
+  call: [
+    ({ N, he }) => [`You called ${N} on the way home. You were both walking somewhere, and ${he} narrated the whole street.`, `Eve dönerken ${acc(N)} aradın. İkiniz de bir yere yürüyordunuz; o bütün sokağı anlatarak yürüdü.`],
+    ({ N, He }) => [`You called ${N} with a question that took one minute. ${He} kept you for forty.`, `${acc(N)} bir dakikalık bir soru için aradın. Seni kırk dakika tuttu.`],
+    ({ N, He }) => [`${N} picked up on the first ring. "I was just about to call you," ${He.toLowerCase()} said. You both laughed.`, `${N} ilk çalışta açtı. "Tam ben de seni arayacaktım" dedi. İkiniz de güldünüz.`],
+    ({ N, he }) => [`A long late-night call with ${N}. You talked about the old days until ${he} started yawning mid-sentence.`, `${wth(N)} gece geç saatte uzun bir telefon. Eski günleri konuştunuz, ta ki cümlenin ortasında esnemeye başlayana kadar.`],
+    ({ N, He }) => [`You video-called ${N}. The connection froze on ${N}'s funniest face, and ${He.toLowerCase()} refused to believe you.`, `${wth(N)} görüntülü konuştun. Bağlantı en komik suratında dondu; sana inanmadı.`],
+    ({ N, He }) => [`You called ${N} to say happy birthday a day early, on purpose. ${He} said nobody else had remembered yet.`, `Bilerek bir gün erken ${acc(N)} doğum gününü kutlamak için aradın. Henüz kimsenin hatırlamadığını söyledi.`],
+    ({ N }) => [`You and ${N} were on the phone while both cooking dinner. Two kitchens, one long conversation.`, `${N} ile ikiniz de akşam yemeği yaparken telefonda konuştunuz. İki mutfak, tek bir uzun sohbet.`],
+  ],
+  hug: [
+    ({ N }) => [`You hugged ${N} a beat longer than usual. Neither of you said anything about it.`, `${acc(N)} her zamankinden biraz daha uzun sarıldın. İkiniz de bir şey demediniz.`],
+    ({ N, He }) => [`A hug at the door with ${N}. ${He} smelled of the same soap as always, which was comforting.`, `Kapıda ${acc(N)} sarıldın. Her zamanki sabunun kokusu vardı; içini rahatlattı.`],
+    ({ N }) => [`You hugged ${N} out of nowhere in the middle of the kitchen. It was the right moment.`, `Mutfağın ortasında birden ${acc(N)} sarıldın. Tam zamanıydı.`],
+  ],
+  joke: [
+    ({ N, He }) => [`You told ${N} a joke you had been saving all week. ${He} laughed at the wrong part, which was funnier.`, `${dat(N)} bütün hafta sakladığın bir fıkrayı anlattın. Yanlış yerde güldü; bu daha komikti.`],
+    ({ N }) => [`An old private joke with ${N}, two words long. You both cried laughing.`, `${N} ile aranızdaki iki kelimelik eski bir şaka. İkiniz de gülmekten ağladınız.`],
+    ({ N, He }) => [`You tried a new joke on ${N}. ${He} groaned, then repeated it to someone else an hour later.`, `${dat(N)} yeni bir fıkra denedin. İnledi, bir saat sonra da başkasına anlattı.`],
+  ],
+  cook: [
+    ({ N }) => [`You cooked for ${N}, with music on and the window open. The food was good; the evening was better.`, `${N} için yemek yaptın; müzik açık, pencere aralık. Yemek güzeldi, akşam daha da güzel.`],
+    ({ N, He }) => [`You made ${N} the dish your family always makes. ${He} asked for the recipe, and you pretended it was secret.`, `${dat(N)} ailenin hep yaptığı yemeği yaptın. Tarifini istedi, sen de sırmış gibi yaptın.`],
+    ({ N }) => [`You and ${N} cooked together and argued about salt. The salt won.`, `${N} ile birlikte yemek yaptınız ve tuz konusunda tartıştınız. Tuz kazandı.`],
+  ],
+  help: [
+    ({ N, He }) => [`You asked ${N} for help. ${He} came the same day with the right tool and a better idea.`, `${dat(N)} yardım için seslendin. Aynı gün doğru aletle ve daha iyi bir fikirle geldi.`],
+    ({ N }) => [`${N} helped you sort it out over a long afternoon and a pot of tea.`, `${N} uzun bir öğleden sonra ve bir demlik çayla işi çözmene yardım etti.`],
+    ({ N, He }) => [`You were stuck, and ${N} knew someone who knew someone. ${He} made one call and it was done.`, `Tıkanmıştın; ${N} birini tanıyan birini tanıyordu. Bir telefon etti ve iş bitti.`],
+  ],
+  gossip: [
+    ({ N }) => [`You and ${N} caught up on everyone you both know. Nobody came out of it well.`, `${N} ile ortak tanıdıkların hepsini konuştunuz. Kimse temiz çıkmadı.`],
+    ({ N, He }) => [`You told ${N} a small piece of news. ${He} already knew a bigger one.`, `${dat(N)} küçük bir haber verdin. O daha büyüğünü zaten biliyordu.`],
+    ({ N }) => [`A long gossip with ${N}, half whispered even though you were alone.`, `${N} ile uzun bir dedikodu; yalnız olmanıza rağmen yarısı fısıltıyla.`],
+  ],
+  sorry: [
+    ({ N, He }) => [`You said sorry to ${N}, properly, without a "but". ${He} looked surprised, and then relieved.`, `${abl(N)} "ama"sız, düzgünce özür diledin. Önce şaşırdı, sonra rahatladı.`],
+    ({ N }) => [`You apologised to ${N} over coffee. It was awkward for one minute and fine after that.`, `Bir kahve eşliğinde ${abl(N)} özür diledin. Bir dakika tuhaf oldu, sonra her şey yoluna girdi.`],
+    ({ N, He }) => [`You wrote ${N} a short message to say sorry. ${He} answered with a heart, which counts.`, `${dat(N)} özür dileyen kısa bir mesaj yazdın. Bir kalple cevap verdi; bu da sayılır.`],
+  ],
+};

@@ -14,14 +14,24 @@ import yard from './rooms/bahce.json';
  * Every room is one fixed camera; owned furniture fills its slot, an empty slot shows nothing, fixed props stay.
  * Pets and the clock, trophy and tea set heirlooms live in the living room where they fit; the rest stay in the lists.
  */
-type RoomTab = 'salon' | 'bed' | 'kitchen' | 'bath' | 'garden';
+export type RoomTab = 'salon' | 'bed' | 'kitchen' | 'bath' | 'garden';
+/** Friend playtest (2026-12-10): which furniture slots each room tab shows, so the Decorate list can follow the open room. */
+export const ROOM_SLOTS: Record<RoomTab, string[]> = {
+  salon: ['sofa', 'tv', 'art', 'lamp', 'shelf', 'plant', 'rug'],
+  bed: ['bed', 'desk', 'petbed'],
+  kitchen: ['kitchen'],
+  bath: ['bath'],
+  garden: ['garden'],
+};
 const ROOMS: Record<Exclude<RoomTab, 'salon'>, RoomSpec> = {
   bed: bedroom as unknown as RoomSpec, kitchen: kitchen as unknown as RoomSpec, bath: bath as unknown as RoomSpec, garden: yard as unknown as RoomSpec,
 };
 const LABEL: Record<RoomTab, string> = { salon: 'Living room', bed: 'Bedroom', kitchen: 'Kitchen', bath: 'Bathroom', garden: 'Garden' };
 
-export function House({ items, heirlooms, pets = [], garden }: { items: string[]; heirlooms: string[]; pets?: string[]; garden: boolean }) {
-  const [tab, setTab] = useState<RoomTab>('salon');
+export function House({ items, heirlooms, pets = [], garden, tab: tabIn, onTab }: { items: string[]; heirlooms: string[]; pets?: string[]; garden: boolean; tab?: RoomTab; onTab?: (t: RoomTab) => void }) {
+  const [own, setOwn] = useState<RoomTab>('salon');
+  const tab = tabIn ?? own;
+  const setTab = onTab ?? setOwn;
   const owned: Owned = {};
   for (const id of items) {
     const f = furniture(id);

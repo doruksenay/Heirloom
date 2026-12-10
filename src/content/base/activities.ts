@@ -1104,7 +1104,13 @@ export const baseActivities: ActivityDef[] = [
   // ------------------------------------------------ Family
   {
     id: 'call_parents',
-    label: (c) => c.t('Call your parents', 'Anneni babanı ara'),
+    // friend playtest (2026-12-10): one parent, one child, one sibling or one pet is named in the singular
+    label: (c) => {
+      const ps = c.h.relatives(['mother', 'father']);
+      if (ps.length !== 1) return c.t('Call your parents', 'Anneni babanı ara');
+      const mom = ps[0].rel.kind === 'mother';
+      return c.t(mom ? 'Call your mom' : 'Call your dad', mom ? 'Anneni ara' : 'Babanı ara');
+    },
     description: (c) => c.t('+Family closeness', '+Aile bağı'),
     group: 'Family',
     minAge: 8,
@@ -1129,7 +1135,7 @@ export const baseActivities: ActivityDef[] = [
   },
   {
     id: 'siblings',
-    label: (c) => c.t('Hang out with siblings', 'Kardeşlerinle takıl'),
+    label: (c) => (c.h.relatives('sibling').length === 1 ? c.t('Hang out with your sibling', 'Kardeşinle takıl') : c.t('Hang out with siblings', 'Kardeşlerinle takıl')),
     description: (c) => c.t('+Family closeness', '+Aile bağı'),
     group: 'Family',
     minAge: 6,
@@ -1148,7 +1154,7 @@ export const baseActivities: ActivityDef[] = [
   },
   {
     id: 'kids',
-    label: (c) => c.t('Spend time with your kids', 'Çocuklarınla vakit geçir'),
+    label: (c) => (c.h.relatives('child').length === 1 ? c.t('Spend time with your child', 'Çocuğunla vakit geçir') : c.t('Spend time with your kids', 'Çocuklarınla vakit geçir')),
     description: (c) => c.t('+Family closeness', '+Aile bağı'),
     group: 'Family',
     minAge: 18,

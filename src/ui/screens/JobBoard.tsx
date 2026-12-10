@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { choose } from '../../engine/game';
 import { trackChoice } from '../playlog';
-import { applyToJob, jobListingFor, type JobListing } from '../../content/base/job-board';
+import { applyToJob, jobListingFor, kpssNoteFor, type JobListing } from '../../content/base/job-board';
 import { allJobs } from '../../content/registry';
 import type { GameState } from '../../engine/types';
 
@@ -23,6 +23,7 @@ const ODDS: Record<JobListing['odds'], [string, string]> = {
 export function JobBoard({ app }: { app: AppApi }) {
   const s = app.game!;
   const rows = jobListingFor(s);
+  const kpssNote = kpssNoteFor(s);
   const [field, setField] = useState<string>('all');
   const [showLocked, setShowLocked] = useState(false);
   const fields = [...new Map(rows.map((r) => [r.field, r.fieldLabel])).entries()];
@@ -48,6 +49,7 @@ export function JobBoard({ app }: { app: AppApi }) {
               {T('Job listings')}
             </h2>
             <div class="muted small">{Tn(rows.filter((r) => r.qualifies).length, '{n} opening you can apply for. Salaries are per year.', '{n} openings you can apply for. Salaries are per year.')}</div>
+            {kpssNote && <div class="muted small">{kpssNote}</div>}
             {/* round 5: the part-time nudge explains why the board opened; that text never reached the screen */}
             {s.player.jobId && s.pending?.eventId === 'base.job_board' && partTimeNow(s) && <div class="banner small" style={{ marginTop: '6px' }}>{s.pending.body}</div>}
           </div>

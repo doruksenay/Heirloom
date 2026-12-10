@@ -86,3 +86,79 @@ describe('lifestyle (friend playtest: "the salary is 612k but my money does not 
     expect(y.saved).toBeCloseTo(y.pay + y.support - y.cost, 5);
   });
 });
+
+describe('gardening (friend playtest: "same line every third time, progress crawls")', () => {
+  it('no line repeats within four practices, the skill shows, and a gardener is offered the plot', async () => {
+    const { practise } = await import('../src/content/base/leisure');
+    const s = child(25);
+    const lines: string[] = [];
+    for (let i = 0; i < 6; i++) lines.push(practise(makeCtx(s), 'garden').replace(/ \(.*\/100\)$/, ''));
+    for (let i = 0; i < lines.length; i++) for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) expect(lines[j]).not.toBe(lines[i]);
+    expect(practise(makeCtx(s), 'garden')).toMatch(/\d+\/100\)$/);
+    const hobby = findEvent('base.lz_hobby')!.def;
+    s.enabledPacks = [...s.enabledPacks, 'homestead'];
+    const c = makeCtx(s);
+    c.vars.h0 = 'garden';
+    expect(hobby.choices!.find((x) => x.id === 'h0')!.next!(c)).toBe('hs.plot');
+    expect(findEvent('base.garden_table')!.def.when!(makeCtx(s))).toBe(true);
+  });
+});
+
+describe('round 5 (friend playtest): one child, one friend, calls, KPSS, the founding heirloom', () => {
+  it('names a single child or sibling in the singular', () => {
+    const s = child(30);
+    const c = makeCtx(s);
+    for (const r of [...s.player.relations]) if (r.kind === 'sibling' || r.kind === 'child') s.player.relations.splice(s.player.relations.indexOf(r), 1);
+    c.h.addRelation(c.h.newPerson({ gender: 'female', age: 3, lastName: 'Yılmaz' }), 'child', 60);
+    const kids = findActivity(s.enabledPacks, 'kids')!;
+    expect(txt(s, kids.label)).toBe('Spend time with your child');
+    c.h.addRelation(c.h.newPerson({ gender: 'male', age: 1, lastName: 'Yılmaz' }), 'child', 60);
+    expect(txt(s, kids.label)).toBe('Spend time with your kids');
+    c.h.addRelation(c.h.newPerson({ gender: 'male', age: 33, lastName: 'Yılmaz' }), 'sibling', 60);
+    expect(txt(s, findActivity(s.enabledPacks, 'siblings')!.label)).toBe('Hang out with your sibling');
+  });
+
+  it('calling the same friend again and again gives a different line each time for a long while', async () => {
+    const { interact } = await import('../src/engine/interactions');
+    const s = child(30);
+    const c = makeCtx(s);
+    const f = c.h.newPerson({ gender: 'male', age: 30, lastName: 'Kaya' });
+    c.h.addRelation(f, 'friend', 70);
+    const lines: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      s.player.actionsThisYear = {};
+      lines.push(interact(s, f.id, 'call')!);
+    }
+    expect(new Set(lines).size).toBe(6);
+  });
+
+  it('says that a KPSS score has expired instead of hiding the posts without a reason', async () => {
+    const { jobListingFor, kpssNoteFor } = await import('../src/content/base/job-board');
+    const s = newGame({ firstName: 'Can', lastName: 'Yılmaz', gender: 'male', countryId: 'tr', city: 'İzmir', seed: 7 }, { ...profile, settings: { ...profile.settings, language: 'tr' } } as Profile);
+    s.pending = null;
+    s.player.birthYear = s.year - 30;
+    s.player.education = 'highschool';
+    s.player.school = null;
+    s.player.stats.health = 80;
+    (s.player.ext ??= {}).culture_tr = { asker: 'done' };
+    s.player.ext.careers = { kpss: 73, kpssYear: s.year - 1 };
+    const bekci = () => jobListingFor(s).find((r) => r.id === 'bekci')!;
+    expect(bekci().qualifies).toBe(true);
+    expect(kpssNoteFor(s)).toContain('73');
+    s.player.ext.careers = { kpss: 73, kpssYear: s.year - 3 };
+    expect(bekci().qualifies).toBe(false);
+    expect(bekci().reason).toContain('süresi doldu');
+    expect(kpssNoteFor(s)).toContain('süresi doldu');
+  });
+
+  it('hands the founding heirloom to the first heir at 18, once', async () => {
+    const { ageUp } = await import('../src/engine/game');
+    const s = child(17);
+    const first = s.dynasty.heirlooms.find((x) => x.holders?.length)!;
+    expect(first).toBeTruthy();
+    s.pending = null;
+    ageUp(s);
+    expect(s.player.flags.founding_handed).toBeDefined();
+    expect(s.player.log.some((l) => l.text.includes(first.name) && l.text.includes('yours now'))).toBe(true);
+  });
+});

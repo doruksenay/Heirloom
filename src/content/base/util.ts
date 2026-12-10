@@ -100,6 +100,17 @@ export function kpssScore(c: Ctx): number | undefined {
   return undefined;
 }
 
+/**
+ * Friend playtest (2026-12-10, "KPSS 73 but no bekçi post"): the last KPSS score the player sat through the activity,
+ * and whether it still counts. A lapsed score kept every KPSS post off the board without saying why. No rng.
+ */
+export function kpssStatus(c: Ctx): { score: number; year: number; until: number; valid: boolean } | undefined {
+  const ext = peekCareers(c);
+  if (ext?.kpss === undefined || ext.kpssYear === undefined) return undefined;
+  const until = ext.kpssYear + KPSS_VALID_YEARS;
+  return { score: ext.kpss, year: ext.kpssYear, until, valid: c.s.year <= until };
+}
+
 /** At the two-year police school (PMYO): a full-time student. */
 export const atAcademy = (c: Ctx) => peekCareers(c)?.academy !== undefined;
 /** Full-time study (high school, university or the police school): no full-time job alongside it. */
