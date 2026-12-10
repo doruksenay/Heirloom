@@ -12,6 +12,7 @@ import { T } from '../../i18n/ui';
 import { Tip } from '../Tip';
 import type { Txt } from '../../content/types';
 import { WEB_PUBLIC } from '../../platform/channel';
+import { fmtShort } from '../money';
 
 const GROUPS: ActivityGroup[] = ['Mind & Body', 'School', 'Love', 'Family', 'Campus', 'Career', 'Business', 'Fame', 'Money', 'Street', 'Pets', 'After dark'];
 
@@ -30,9 +31,29 @@ export function Activities({ app }: { app: AppApi }) {
 
   const txt = (x: Txt | undefined) => (typeof x === 'function' ? x(probe) : (x ?? ''));
 
+  // friend playtest (2026-12-10): every activity used to jump to the Life screen, so doing three things meant opening
+  // Activities three times. Now a plain result shows here and the player stays; only an activity that opens an event
+  // with choices (or ends the life) goes to the Life screen, where the event sheet lives.
+  const [result, setResult] = useState<{ text: string; change: [string, number][] } | null>(null);
   const run = (id: string) => {
-    app.act((g) => (trackActivity(g, id), doActivity(g, id)));
-    app.go('life'); // the result (or the event it opens) shows on the Life screen
+    let leave = false;
+    let text = '';
+    let change: [string, number][] = [];
+    app.act((g) => {
+      const before = { money: g.player.money, ...g.player.stats } as Record<string, number>;
+      const logLen = g.player.log.length;
+      trackActivity(g, id);
+      doActivity(g, id);
+      leave = !!g.pending || !!g.dead;
+      text = g.player.log.length > logLen ? g.player.log[g.player.log.length - 1].text : '';
+      const after = { money: g.player.money, ...g.player.stats } as Record<string, number>;
+      change = Object.keys(before).map((k) => [k, after[k] - before[k]] as [string, number]).filter(([, d]) => d !== 0);
+    });
+    if (leave) {
+      app.go('life');
+      return;
+    }
+    if (text) setResult({ text, change });
   };
 
   return (
@@ -43,6 +64,24 @@ export function Activities({ app }: { app: AppApi }) {
           {T('{n}/{max} this year', { n: left, max: activityLimit(s) })}
         </span>
       </div>
+      {result && (
+        <div class="card tight act-result" role="status" aria-live="polite">
+          <span class="grow">{result.text}</span>
+          {result.change.length > 0 && (
+            <div class="chip-row">
+              {result.change.map(([k, d]) => (
+                <span key={k} class={`chip ${d < 0 ? 'bad' : 'accent'}`}>
+                  {k === 'money' ? T('Bank') : T(k[0].toUpperCase() + k.slice(1))} {d > 0 ? '+' : '−'}
+                  {k === 'money' ? fmtShort(Math.abs(d), s.player.countryId, app.lang) : Math.abs(d)}
+                </span>
+              ))}
+            </div>
+          )}
+          <button type="button" class="btn small ghost" aria-label={T('Close')} onClick={() => setResult(null)}>
+            ✕
+          </button>
+        </div>
+      )}
       <Tip app={app} id="goals" icon="bolt">
         {T('You get a few activities each year. Every life also has 3 goals; each one you finish adds legacy points to your family.')}
       </Tip>

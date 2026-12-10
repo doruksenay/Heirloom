@@ -902,6 +902,8 @@ const MORE_INTERACTIONS: InteractionDef[] = [
 const ORDER = ['time', 'hug', 'compliment', 'joke', 'gift', 'call', 'game', 'cook', 'story', 'advice', 'help', 'gossip', 'sorry', 'holiday', 'introduce', 'money', 'argue', 'insult', 'breakup', 'divorce'];
 const BY_ID = new Map([...BASE_INTERACTIONS, ...MORE_INTERACTIONS].map((d) => [d.id, d]));
 export const INTERACTIONS: InteractionDef[] = ORDER.map((id) => BY_ID.get(id)!);
+/** Ending a relationship: always on offer (outside an open event), and not counted against the yearly limit. */
+export const ENDINGS = new Set(['breakup', 'divorce']);
 
 export interface InteractionOption {
   id: string;
@@ -947,13 +949,19 @@ export function interactionsFor(s: GameState, personId: string): InteractionOpti
   const person = s.people[personId];
   if (!rel || !person || person.deathYear !== undefined) return [];
   const c = makeCtx(s); // availability checks only read state
-  const limitHit = usesWith(s, personId) >= INTERACTIONS_PER_PERSON || s.player.jailYears > 0 || !!s.pending || !!s.dead;
-  return INTERACTIONS.filter((d) => d.kinds.includes(rel.kind) && c.age >= (d.minAge ?? 0)).map((d) => ({
-    id: d.id,
-    label: s.lang === 'tr' ? d.labelTr : d.label,
-    disabled: limitHit || (d.available ? !d.available(c, person, rel) : false),
-    reason: !limitHit && d.available && !d.available(c, person, rel) ? whyNot(c, d, person, rel) : undefined,
-  }));
+  const blocked = !!s.pending || !!s.dead;
+  const limitHit = usesWith(s, personId) >= INTERACTIONS_PER_PERSON || s.player.jailYears > 0 || blocked;
+  return INTERACTIONS.filter((d) => d.kinds.includes(rel.kind) && c.age >= (d.minAge ?? 0)).map((d) => {
+    // friend playtest (2026-12-10): "I can't break up with my girlfriend". Breaking up sat greyed out at the end of the
+    // list once the year's two interactions were used. Ending a relationship is never rationed by the yearly limit.
+    const lim = ENDINGS.has(d.id) ? blocked : limitHit;
+    return {
+      id: d.id,
+      label: s.lang === 'tr' ? d.labelTr : d.label,
+      disabled: lim || (d.available ? !d.available(c, person, rel) : false),
+      reason: !lim && d.available && !d.available(c, person, rel) ? whyNot(c, d, person, rel) : undefined,
+    };
+  });
 }
 
 /** Runs an interaction, logs it and returns the line (or null if not allowed). */
@@ -964,7 +972,7 @@ export function interact(s: GameState, personId: string, id: string): string | n
   const c = makeCtx(s);
   const person = s.people[personId];
   const rel = s.player.relations.find((r) => r.personId === personId)!;
-  s.player.actionsThisYear[`rel:${personId}`] = usesWith(s, personId) + 1;
+  if (!ENDINGS.has(id)) s.player.actionsThisYear[`rel:${personId}`] = usesWith(s, personId) + 1;
   // per interaction too, so a second "spend time" with the same person this year reads as "again"
   const k = `rel:${personId}:${id}`;
   s.player.actionsThisYear[k] = (s.player.actionsThisYear[k] ?? 0) + 1;
