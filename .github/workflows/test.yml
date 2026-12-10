@@ -1,0 +1,18 @@
+name: test
+on:
+  push:
+  pull_request:
+jobs:
+  vitest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sahne kural kapısı
+        run: npx vitest run tests/scene-rules.test.ts tests/house-scenes.test.ts
+      - name: Tüm testler
+        run: npx vitest run
