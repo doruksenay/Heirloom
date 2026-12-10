@@ -21,7 +21,7 @@ import {
 } from '../../engine/pets';
 import { acc, dat, gen, loc, wage, wth } from './util';
 import { cityName, isCoastal } from '../../engine/places';
-import { pickIndex, rotateIndex, say } from './lines';
+import { pickIndex, say } from './lines';
 import { kinNamesTr } from './kin-names';
 
 // ---------------------------------------------------------------- helpers shared with the pet and home events
@@ -711,6 +711,9 @@ function petLine(c: Ctx, pair: [string, string], pet: Pet): string {
 }
 
 const TRICK_KINDS: PetKind[] = ['dog', 'cat', 'bird', 'rabbit'];
+
+// imported here, away from the import block, so this batch merges cleanly with the memory-pick batch
+import { rotateIndex } from './lines';
 
 /** A learned trick: the frame turns per life (no rng draw). */
 const TRICK_WIN: ((t: [string, string]) => [string, string])[] = [
