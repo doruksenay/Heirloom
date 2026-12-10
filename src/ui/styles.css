@@ -16,6 +16,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
+@supports (height: 100dvh) { html, body, #app { height: 100dvh; } }
 body {
   background: var(--bg-deep);
   color: var(--text);
@@ -205,8 +206,10 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 
 /* onboarding */
 .tip { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--accent); flex-shrink: 0; }
-.intro { gap: 22px; padding-bottom: 28px; }
+.intro { gap: 22px; padding-bottom: 0; }
+.intro-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 10px; margin: 0 calc(-1 * var(--gutter, 20px)); padding: 12px var(--gutter, 20px) calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to bottom, transparent, var(--bg) 14px); }
 .intro-art { min-height: 220px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-l, 24px); background: var(--surface); }
+@media (max-height: 720px) { .intro { gap: 14px; } .intro-art { min-height: 110px; } }
 .dot-step { width: 8px; height: 8px; border-radius: 50%; background: var(--line); transition: width 0.2s; }
 .dot-step.on { width: 22px; border-radius: 4px; background: var(--accent); }
 
