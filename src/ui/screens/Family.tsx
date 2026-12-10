@@ -8,8 +8,8 @@ import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
 import { ribbonPack } from '../../content/registry';
 import { T, Tn, fmtInt } from '../../i18n/ui';
 import { Tip } from '../Tip';
-import { ageOf } from '../../engine/context';
-import { TORCH_AGE, canPassTorch, grandchildren, passTorch, playerAge, torchHeirs } from '../../engine/game';
+import { ageOf, fmtMoney } from '../../engine/context';
+import { TORCH_AGE, canPassTorch, grandchildren, passTorch, playerAge, torchDebt, torchHeirs } from '../../engine/game';
 import type { LifeRecord } from '../../engine/types';
 import { track } from '../../platform/analytics';
 import type { Person, Relation, RelationKind } from '../../engine/types';
@@ -384,6 +384,11 @@ function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
               name: chosen.person.firstName,
             })}
           </p>
+        )}
+        {chosen && torchDebt(s) > 0 && (
+          <div class="banner">
+            {T('You owe {debt}. The debt goes to {name} with the family.', { debt: fmtMoney(torchDebt(s), s.player.countryId, app.lang), name: chosen.person.firstName })}
+          </div>
         )}
         <button type="button" class="btn primary" disabled={!chosen} onClick={confirm} style={{ minHeight: '58px' }}>
           {chosen ? T('Hand over to {name}', { name: chosen.person.firstName }) : T('Pick someone first')}
