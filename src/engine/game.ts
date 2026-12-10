@@ -345,6 +345,7 @@ function perksFor(profile: Profile): string[] {
 export const hasPlus = (s: GameState) => !!s.perks?.includes('plus');
 
 export function refreshPacks(s: GameState, profile: Profile) {
+  healPending(s);
   if (s.daily) {
     // a Daily Challenge plays with the same packs and no perks for everyone; only the language follows settings
     s.lang = profile.settings.language ?? 'en';
@@ -1351,13 +1352,37 @@ export function ageUp(s: GameState): void {
   if (s.player.deathCause) finishLife(s);
 }
 
+/**
+ * Launch P0: an open question whose event no longer exists (removed or renamed in an update) or that offers no
+ * choice the player can still take would block the year forever (ageUp and every activity wait on it). It is
+ * dropped instead: nothing was resolved yet, so dropping it changes no stat, and the year plays on.
+ * Returns true when it dropped the question.
+ */
+export function healPending(s: GameState): boolean {
+  const pend = s.pending;
+  if (!pend) return false;
+  const def = findEvent(pend.eventId)?.def;
+  // a choice an update removed is taken off the card, so no button does nothing
+  const shown = (Array.isArray(pend.choices) ? pend.choices : []).filter((x) => !!def?.choices?.some((d) => d.id === x.id));
+  if (def && shown.some((x) => !x.disabled)) {
+    pend.choices = shown;
+    return false;
+  }
+  s.pending = null;
+  return true;
+}
+
 export function choose(s: GameState, choiceId: string): void {
   const pend = s.pending;
   if (!pend) return;
   const found = findEvent(pend.eventId);
   const ch = found?.def.choices?.find((x) => x.id === choiceId);
   const shown = pend.choices.find((x) => x.id === choiceId);
-  if (!found || !ch || !shown || shown.disabled) return;
+  if (!found || !ch) {
+    healPending(s); // an event or choice an update removed: never leave the player stuck on it
+    return;
+  }
+  if (!shown || shown.disabled) return;
   s.pending = null;
   const c = makeCtx(s, { ...pend.vars });
   const logStart = s.player.log.length;
