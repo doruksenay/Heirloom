@@ -53,16 +53,16 @@ describe('house scenes (P6)', () => {
   });
 
   it('pets and room heirlooms are drawn where they live', () => {
-    const c = salonFrom({}, ['clock', 'piano', 'trophy', 'teaset'], ['dog', 'horse', 'dog', 'cat', 'fish', 'bird']);
-    expect([c.clock, c.trophy, c.teaset]).toEqual([true, true, true]);
-    expect(c.pets).toEqual(['dog', 'dog', 'cat', 'fish', 'bird']);   // the horse has no room that fits it: pet list only
-    for (const k of ['pet_dog', 'pet_cat', 'pet_rabbit', 'pet_turtle', 'pet_bird', 'pet_fish', 'h_clock', 'h_trophy', 'bed_cat-kenar'])
+    const c = salonFrom({}, ['clock', 'gramophone', 'baglama', 'trophy', 'teaset'], ['dog', 'hamster', 'dog', 'cat', 'fish', 'bird']);
+    expect([c.clock, c.trophy, c.teaset, c.gramophone, c.baglama]).toEqual([true, true, true, true, true]);
+    expect(c.pets).toEqual(['dog', 'hamster', 'dog', 'cat', 'fish', 'bird']);
+    for (const k of ['pet_dog', 'pet_cat', 'pet_rabbit', 'pet_turtle', 'pet_bird', 'pet_fish', 'pet_hamster', 'h_clock', 'h_trophy', 'h_gramophone', 'h_baglama', 'bed_cat-kenar'])
       expect(sceneUrl(k), k).toBeTruthy();
-    for (const k of ['pet_dog', 'pet_cat', 'pet_rabbit', 'pet_turtle', 'pet_fish', 'h_clock', 'h_trophy']) expect(sceneUrl(k + '-golge'), k + ' contact shadow').toBeTruthy();
+    for (const k of ['pet_dog', 'pet_cat', 'pet_rabbit', 'pet_turtle', 'pet_fish', 'pet_hamster', 'h_clock', 'h_trophy', 'h_gramophone']) expect(sceneUrl(k + '-golge'), k + ' contact shadow').toBeTruthy();
     expect(ROOMS.every((r) => r.items.every((p) => !p.asset.startsWith('pet_horse')))).toBe(true);
   });
 
   it('every pet kind has a painted picture for the pet list', () => {
-    for (const k of ['dog', 'cat', 'rabbit', 'turtle', 'bird', 'fish', 'horse']) expect(existsSync(dir(`../src/ui/art/items/pet_${k}.webp`)), k).toBe(true);
+    for (const k of ['dog', 'cat', 'rabbit', 'turtle', 'bird', 'fish', 'hamster']) expect(existsSync(dir(`../src/ui/art/items/pet_${k}.webp`)), k).toBe(true);
   });
 });

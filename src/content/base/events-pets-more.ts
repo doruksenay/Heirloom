@@ -194,14 +194,14 @@ const MOMENTS: PetMoment[] = [
     ],
   },
   {
-    id: 'horse_throw',
-    kinds: ['horse'],
-    ages: [10, 75],
-    title: ['{n} spooked at a plastic bag and threw you.', '{n} bir naylon poşetten ürktü ve seni attı.'],
-    text: ['You are on the ground. {n} is looking down at you with something like an apology.', 'Yerdesin. {n} sana özür diler gibi bir bakışla tepeden bakıyor.'],
+    id: 'hamster_escape',
+    kinds: ['hamster'],
+    ages: [5, 90],
+    title: ['The cage door is open and {n} is gone.', 'Kafesin kapısı açık ve {n} ortada yok.'],
+    text: ['Somewhere in the house, something small is very busy.', 'Evin bir yerinde küçük bir şey çok meşgul.'],
     options: [
-      { id: 'back', label: ['Get straight back on', 'Hemen tekrar bin'], stats: { health: -2, happiness: 2 }, close: 5, result: ['Sore, muddy and back in the saddle. {n} walked very carefully all the way home.', 'Ağrılı, çamurlu ve yeniden eyerde. {n} eve kadar çok dikkatli yürüdü.'] },
-      { id: 'walk', label: ['Walk {acc} home', '{Acc} yürüterek eve götür'], stats: { health: -1 }, close: 2, result: ['You walked side by side. The bag, it turned out, was still there the next day. You both stared at it.', 'Yan yana yürüdünüz. Poşet ertesi gün de oradaydı. İkiniz de ona dik dik baktınız.'] },
+      { id: 'trap', label: ['Set a trail of seeds back to the cage', 'Kafese kadar çekirdek dizi'], close: 4, stats: { happiness: 2 }, result: ['At two in the morning {n} followed the seeds home, cheeks full, and went to sleep as if nothing had happened.', 'Gece saat ikide {n} çekirdekleri takip edip eve döndü, yanakları dolu, sanki hiçbir şey olmamış gibi uyudu.'] },
+      { id: 'search', label: ['Take the sofa apart', 'Kanepeyi söküp ara'], stats: { health: -1 }, close: 2, result: ['{n} was inside the sofa, in a nest made of your missing sock. You left the sock.', '{n} kanepenin içindeydi, kayıp çorabından yaptığı bir yuvada. Çorabı orada bıraktın.'] },
     ],
   },
   {
@@ -243,7 +243,7 @@ const MOMENTS: PetMoment[] = [
   },
   {
     id: 'trick',
-    kinds: ['dog', 'bird', 'rabbit', 'horse'],
+    kinds: ['dog', 'bird', 'rabbit'],
     ages: [8, 85],
     title: ['{n} might be able to learn a new trick.', '{n} yeni bir numara öğrenebilir gibi.'],
     text: ['You have treats, a video tutorial and an optimistic face.', 'Elinde ödül mamaları, bir eğitim videosu ve iyimser bir yüz ifadesi var.'],

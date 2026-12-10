@@ -76,7 +76,7 @@ const SNACK: ByCountry<[string, string]> = {
 const EMPTY_PLACE: Record<string, [string, string]> = {
   clock: ['The drawer it lived in looks empty.', 'Durduğu çekmece bomboş kaldı.'],
   ring: ['The little box looks empty.', 'Küçük kutusu bomboş kaldı.'],
-  piano: ['The corner where it stood looks empty.', 'Durduğu köşe bomboş kaldı.'],
+  gramophone: ['The corner where it stood looks empty.', 'Durduğu köşe bomboş kaldı.'],
   quilt: ['The bed looks bare.', 'Yatağın üstü bomboş kaldı.'],
   recipes: ['The kitchen shelf looks empty.', 'Mutfak rafı bomboş kaldı.'],
   trophy: ['The shelf looks empty.', 'Raf bomboş kaldı.'],

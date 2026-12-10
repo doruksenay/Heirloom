@@ -46,7 +46,7 @@ export function Intro({ app }: { app: AppApi }) {
     },
     {
       title: T('Heirlooms carry the story'),
-      body: T('A pocket watch, a ring, a piano. Heirlooms pass down with your home and your money, and each one has a power.'),
+      body: T('A pocket watch, a ring, a gramophone. Heirlooms pass down with your home and your money, and each one has a power.'),
       art: (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
           <div class="icon-box" style={{ width: '88px', height: '88px', borderRadius: '28px' }}>

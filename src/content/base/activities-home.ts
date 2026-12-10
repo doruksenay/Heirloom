@@ -166,7 +166,7 @@ const TIER_ACC: Record<HomeTier, string> = { parents: 'aile evini', room: 'oday�
 
 /**
  * Moves the player. Sells the current home first if owned, then buys (cash or bank loan) or rents.
- * Garden furniture stays behind without a garden; a horse goes to a riding stable without a stable.
+ * Garden furniture stays behind without a garden.
  */
 export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const p = c.p;
@@ -201,14 +201,6 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const st = houseState(p);
   st.tier = tier;
   st.movedYear = c.s.year;
-  if (!def.stable) {
-    for (const horse of petsAlive(c, 'horse')) {
-      horse.alive = false;
-      horse.gone = true;
-      horse.deathYear = c.s.year;
-      parts.push(c.t(`${pn(c, horse)} moved to a riding stable. You visit on Sundays.`, `${pn(c, horse)} bir binicilik çiftliğine taşındı. Pazarları ziyaretine gidiyorsun.`));
-    }
-  }
   c.h.stat('happiness', tier === 'room' ? -2 : 5);
   const where = tierWord(c, tier);
   const main =
@@ -373,10 +365,10 @@ const DEATH_LINES: Record<PetKind, [string, string][]> = {
     ['{n} went into the shell one autumn evening and did not come out in spring. It had been with the family {a} years.', '{n} bir sonbahar akşamı kabuğuna çekildi ve baharda çıkmadı. Tam {a} yıl ailenin bir parçasıydı.'],
     ['{n} the tortoise died slowly and with great dignity, as it had done everything else.', 'Kaplumbağan {n}, her şeyi yaptığı gibi öldü: yavaşça ve büyük bir ağırbaşlılıkla.'],
   ],
-  horse: [
-    ['{n} lay down in the field at sunset and did not get up. You stayed until dark.', '{n} gün batımında tarlaya uzandı ve bir daha kalkmadı. Hava kararana kadar yanından ayrılmadın.'],
-    ['{n} died in the stable at {a}, with the door open to the field. The whole yard came to say goodbye.', '{n}, kapısı tarlaya açık ahırda {a} yaşında öldü. Bütün çiftlik vedaya geldi.'],
-    ['{n} went out to the far fence one last time, looked at the hills for a long while, then lay down for good.', '{n} son bir kez uzaktaki çite kadar yürüdü, tepelere uzun uzun baktı, sonra bir daha kalkmamak üzere uzandı.'],
+  hamster: [
+    ['{n} the hamster died at {a}, curled up in the bedding with both cheeks full. A short life, packed with seeds.', 'Hamsterin {n}, {a} yaşında, iki yanağı dolu, talaşın içinde kıvrılmış hâlde öldü. Kısa ama çekirdek dolu bir ömür.'],
+    ['One morning the wheel was still. {n} had run its last lap in the night.', 'Bir sabah tekerlek durmuştu. {n} son turunu gece atmıştı.'],
+    ['{n} died in its little wooden house. You buried it under the balcony plant, with one sunflower seed.', '{n} küçük tahta evinde öldü. Onu balkondaki saksının dibine, bir çekirdekle birlikte gömdün.'],
   ],
 };
 
@@ -527,9 +519,9 @@ const INHERIT_LINES: Record<PetKind, { died: PetLine[]; handed: PetLine[] }> = {
     died: [(n) => [`${n} has outlived another keeper and is taking it slowly, as always.`, `${n} bir sahibini daha uğurladı ve bunu da her zamanki gibi ağırdan alıyor.`]],
     handed: [(n) => [`${n} has seen a few handovers. It took this one slowly.`, `${n} birkaç devir teslim gördü. Bunu da ağırdan aldı.`]],
   },
-  horse: {
-    died: [(n, p) => [`Every evening ${n} waits at the fence at the hour ${p} used to come.`, `${n} her akşam ${gen(p)} geldiği saatte çitin başında bekliyor.`]],
-    handed: [(n, p) => [`${p} still comes by on Sundays to brush ${n}. ${n} prefers ${p}'s way.`, `${p} pazarları hâlâ ${acc(n)} tımar etmeye geliyor. ${n} onun usulünü daha çok seviyor.`]],
+  hamster: {
+    died: [(n, p) => [`${n} still runs the wheel at the hour ${p} used to come home.`, `${n} hâlâ ${gen(p)} eve geldiği saatte tekerlekte koşuyor.`]],
+    handed: [(n, p) => [`${p} left a bag of seeds and a note for ${n}. ${n} ate the note.`, `${p}, ${dat(n)} bir torba çekirdek ve bir not bıraktı. ${n} notu yedi.`]],
   },
 };
 
@@ -582,10 +574,6 @@ const TRICKS: Partial<Record<PetKind, [string, string][]>> = {
   rabbit: [
     ['jump through a hoop', 'çemberin içinden atlamayı'],
     ['spin on command', 'komutla kendi etrafında dönmeyi'],
-  ],
-  horse: [
-    ['bow', 'reverans yapmayı'],
-    ['open the gate latch', 'bahçe kapısının mandalını açmayı'],
   ],
 };
 
@@ -654,14 +642,11 @@ const PLAY_LINES: Record<PetKind, [string, string][]> = {
     ['{n} recognized your footsteps and came over. It took a while, but {n} came.', '{n} ayak seslerini tanıdı ve yanına geldi. Biraz sürdü ama geldi.'],
     ['You measured {n} against last year: one centimeter bigger. You threw a small party.', '{acc} geçen yılla karşılaştırıp ölçtün: bir santim büyümüş. Küçük bir kutlama yaptın.'],
   ],
-  horse: [
-    ['You rode {n} across the fields at dawn. For an hour you were in a film.', 'Şafak vakti {acc} tarlalarda dörtnala sürdün. Bir saatliğine bir filmin içindeydin.'],
-    ['You brushed {n} until the coat shone. {n} pretended not to enjoy it.', '{acc} tüyleri parlayana kadar fırçaladın. {n} hoşlanmıyormuş gibi yaptı.'],
-    ['You fed {n} apples and {n} nudged you for more. Every pocket was searched.', '{dat} elma yedirdin; {n} daha fazlası için seni dürttü. Bütün ceplerin arandı.'],
-    ['You and {n} took the long path through the woods. Neither of you hurried.', '{wth} ormandan uzun yoldan gittiniz. İkiniz de acele etmediniz.'],
-    ['You cleaned the hooves of {n} and told {n} all your news. {n} listened patiently.', '{gen} toynaklarını temizledin ve ona bütün haberleri anlattın. {n} sabırla dinledi.'],
-    ['{n} rested a head on your shoulder for a long moment. You did not move.', '{n} başını uzun bir süre omzuna yasladı. Kıpırdamadın.'],
-    ['You braided the mane of {n}. {n} looked magnificent and knew it.', '{gen} yelesini ördün. {n} muhteşem görünüyordu ve bunu biliyordu.'],
+  hamster: [
+    ['You built {n} a maze out of toilet-roll tubes. {n} solved it by eating through the wall.', '{dat} tuvalet kâğıdı rulolarından bir labirent yaptın. {n} duvarı kemirerek çözdü.'],
+    ['{n} stuffed seven seeds into one cheek and looked at you as if you had seen nothing.', '{n} yedi çekirdeği tek yanağına doldurdu ve sana hiçbir şey görmemişsin gibi baktı.'],
+    ['You let {n} run in the ball across the living room. The cat watched, deeply offended.', '{acc} topun içinde salonda koşturdun. Kedi derin bir hakarete uğramış gibi izledi.'],
+    ['{n} fell asleep in your palm, warm as a bread roll.', '{n} avucunda uyuyakaldı, sıcacık bir poğaça gibi.'],
   ],
 };
 const DOG_INLAND: [string, string] = ['You walked {n} round the park. Every other dog was greeted personally.', '{acc} parkta gezdirdin. Yoldaki her köpekle tek tek selamlaştı.'];
@@ -674,7 +659,7 @@ function petLine(c: Ctx, pair: [string, string], pet: Pet): string {
   return c.t(fill(pair[0], { n: en, acc: en, dat: en, wth: en, gen: `${en}'s` }), fill(pair[1], { n: tr, acc: acc(tr), dat: dat(tr), wth: wth(tr), gen: gen(tr) }));
 }
 
-const TRICK_KINDS: PetKind[] = ['dog', 'cat', 'bird', 'rabbit', 'horse'];
+const TRICK_KINDS: PetKind[] = ['dog', 'cat', 'bird', 'rabbit'];
 
 const TRICK_FAIL_CAT: [string, string][] = [
   ['You tried to teach {n} a trick. {n} taught you to open the treat cupboard instead.', '{dat} numara öğretmeye çalıştın. O ise sana mama dolabını açmayı öğretti.'],
@@ -752,7 +737,7 @@ export const homeActivities: ActivityDef[] = [
         pet.caredYear = c.s.year;
       }
       c.h.stat('happiness', 3);
-      if (pets.some((x) => x.kind === 'dog' || x.kind === 'horse')) c.h.stat('health', 2);
+      if (pets.some((x) => x.kind === 'dog')) c.h.stat('health', 2);
       const lines = target.kind === 'dog' && !isCoastal(c.p.city) ? [DOG_INLAND, ...PLAY_LINES.dog.slice(1)] : PLAY_LINES[target.kind];
       return petLine(c, lines[pickIndex(c, `pet_play.${target.kind}`, lines.length)], target);
     },
@@ -875,8 +860,7 @@ function renovationCost(c: Ctx): number {
   return Math.max(wage(c, 6000), Math.round(c.p.home.value * 0.06));
 }
 
-/** Kinds offered for adoption (a horse needs a stable). */
-export const adoptableKinds = (c: Ctx): PetKind[] =>
-  PET_KINDS.filter((k) => k.kind !== 'horse' || !!homeTier(currentTier(c.p))?.stable).map((k) => k.kind);
+/** Kinds offered for adoption. */
+export const adoptableKinds = (_c: Ctx): PetKind[] => PET_KINDS.map((k) => k.kind);
 
 export { petState, tierWord };

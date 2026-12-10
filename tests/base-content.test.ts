@@ -171,7 +171,7 @@ describe('base content guards (playtest 2)', () => {
     const NOUN: Record<HeirloomType, RegExp> = {
       clock: /pocket watch|\bwatch\b/i,
       ring: /\bring\b/i,
-      piano: /piano/i,
+      gramophone: /gramophone/i,
       quilt: /quilt/i,
       recipes: /recipe/i,
       trophy: /trophy/i,

@@ -22,8 +22,8 @@ SALON = {
     'lamp_brass': 46, 'lamp_paper': 52, 'lamp_lava': 14, 'art_botanical': 45, 'art_print': 50, 'art_calligraphy': 84,
     'art_sunburst': 62, 'rug_kilim': 330, 'rug_wool': 330, 'rug_shag': 320, 'shelf_books': 92, 'shelf_walnut': 112,
     'shelf_ladder': 80, 'plant_cactus': 15, 'plant_fig': 92, 'bed_cat': 58, 'lamp_mosaic': 34,
-    'pet_dog': 76, 'pet_cat': 24, 'pet_rabbit': 22, 'pet_turtle': 28, 'pet_bird': 32, 'pet_fish': 24,
-    'h_clock': 38, 'h_trophy': 16,
+    'pet_dog': 76, 'pet_cat': 24, 'pet_rabbit': 22, 'pet_turtle': 28, 'pet_bird': 32, 'pet_fish': 24, 'pet_hamster': 36,
+    'h_clock': 38, 'h_trophy': 16, 'h_gramophone': 36, 'h_baglama': 33,
 }
 SALON_PX, SALON_DZ = 1.95, 1.25   # 1 cm = 1.95 px, en öndeki eşya en çok ~1.25x büyür
 
@@ -50,7 +50,7 @@ def save(src, name, width=None, q=Q_ITEM):
 
 # Temas gölgesi (siluetten): her sütunun en alt opak noktası yere (ya da destek yüzeyine) değiyorsa orada yumuşak koyu leke.
 # tol = en alttaki satırdan ne kadar yukarıdaki alt kenar hâlâ temas sayılır (yükseklik oranı; yatan köpek gövdesiyle değer).
-SHADOW = {'pet_dog': 0.42, 'pet_cat': 0.12, 'pet_rabbit': 0.12, 'pet_turtle': 0.16, 'pet_fish': 0.04, 'h_trophy': 0.03, 'h_clock': 0.03}
+SHADOW = {'pet_dog': 0.42, 'pet_cat': 0.12, 'pet_rabbit': 0.12, 'pet_turtle': 0.16, 'pet_fish': 0.04, 'h_trophy': 0.03, 'h_clock': 0.03, 'h_gramophone': 0.03, 'pet_hamster': 0.04}
 PAD_X, PAD_B = 0.10, 0.20
 
 

@@ -54,7 +54,7 @@ describe('heirloom moments and more pets (content batch 3)', () => {
           for (const line of render(s, e, { hid: it.uid })) {
             expect(line, `${e.id} ${it.defId} ${lang}`).not.toMatch(/[{}]|undefined/);
             expect(line.length, e.id).toBeGreaterThan(1);
-            if (lang === 'tr') expect(line, `${e.id} ${it.defId}`).not.toMatch(/\bthe (pocket|ring|piano|quilt|recipe|trophy|painting|camera|bundle|tea|sewing|radio|kilim|typewriter|backgammon|toolbox)/);
+            if (lang === 'tr') expect(line, `${e.id} ${it.defId}`).not.toMatch(/\bthe (pocket|ring|gramophone|quilt|recipe|trophy|painting|camera|bundle|tea|sewing|radio|kilim|typewriter|backgammon|toolbox)/);
           }
         }
       }
