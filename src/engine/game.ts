@@ -513,7 +513,7 @@ function yearlyTick(c: Ctx): string | null {
   if (p.money < 0 && age >= 18) h.stat('happiness', -4);
 
   // --- heirloom effects
-  if (h.hasHeirloom('piano') && age < 18) h.stat('smarts', 1);
+  if (h.hasHeirloom('gramophone') && age < 18) h.stat('smarts', 1);
   if (h.hasHeirloom('quilt') && age >= 60) h.stat('health', 1);
   if (h.hasHeirloom('trophy')) h.stat('happiness', 1);
 
@@ -1564,7 +1564,7 @@ export function furniturePrice(s: GameState, id: string): number {
 const HEIRLOOM_WORDS: Record<string, [string, string]> = {
   clock: ['Wind the clock, {heir}.', 'Saati kurmayı unutma, {heir}.'],
   ring: ['Give the ring to someone who makes you laugh, {heir}.', 'Yüzüğü seni güldüren birine tak, {heir}.'],
-  piano: ['Keep the piano tuned, {heir}. Play it badly, but often.', 'Piyanonun akordunu bozma, {heir}. Kötü çal ama sık çal.'],
+  gramophone: ['Wind the gramophone gently, {heir}. Play the old records, and loudly.', 'Gramofonu nazikçe kur, {heir}. Eski plakları çal, hem de yüksek sesle.'],
   quilt: ['Use the quilt, {heir}. It was made for cold nights, not for cupboards.', 'Yorganı dolapta saklama, {heir}. O soğuk geceler için dikildi.'],
   recipes: ['Page twelve of the recipe book, {heir}. Use less salt than it says.', 'Tarif defterinin on ikinci sayfası, {heir}. Yazandan az tuz koy.'],
   trophy: ['Polish the trophy, {heir}. And tell them I was fast.', 'Kupayı parlat, {heir}. Bir de herkese ne kadar hızlı olduğumu anlat.'],

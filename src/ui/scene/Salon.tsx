@@ -23,7 +23,8 @@ export const F: Record<string, { f: string; ar: number; cm: number; top?: number
   tv_flat: { f: 'tv_flat', ar: 687 / 558, cm: 118 },
   dog: { f: 'pet_dog', ar: 232 / 173, cm: 76 }, cat: { f: 'pet_cat', ar: 115 / 183, cm: 23.75 }, rabbit: { f: 'pet_rabbit', ar: 120 / 142, cm: 22 },
   turtle: { f: 'pet_turtle', ar: 147 / 113, cm: 28 }, bird: { f: 'pet_bird', ar: 139 / 217, cm: 32 }, fish: { f: 'pet_fish', ar: 138 / 134, cm: 24 },
-  clock: { f: 'h_clock', ar: 605 / 829, cm: 38 }, trophy: { f: 'h_trophy', ar: 650 / 812, cm: 16 }, art_print: { f: 'art_print', ar: 517 / 677, cm: 50 },
+  clock: { f: 'h_clock', ar: 605 / 829, cm: 38 }, gramophone: { f: 'h_gramophone', ar: 565 / 833, cm: 36 }, baglama: { f: 'h_baglama', ar: 290 / 889, cm: 33 },
+  hamster: { f: 'pet_hamster', ar: 827 / 703, cm: 36 }, trophy: { f: 'h_trophy', ar: 650 / 812, cm: 16 }, art_print: { f: 'art_print', ar: 517 / 677, cm: 50 },
 };
 export type B = { x: number; y: number; w: number; h: number; k: string };
 const box = (k: string, x: number, y: number, s = dz(y)): B => { const w = F[k].cm * PX * s; return { k, x, y, w, h: w / F[k].ar }; };
@@ -50,16 +51,69 @@ const WALLS: Record<string, string> = {"cream": "0.437 0.623 0.116 0 0.510  0.29
 const FLOORS: Record<string, string> = {"oak": "0.510 0.413 0.077 0 0.329  0.189 0.672 0.069 0 0.231  0.157 0.310 0.358 0 0.105  0 0 0 1 0"};
 /** null = that slot is empty (nothing drawn); the console, side and coffee tables are fixed room props */
 export type SalonCfg = { wall?: string; floor?: string; sofa?: string | null; tv?: 'tv_tube' | 'tv_flat' | null; w?: number; rugK?: string | null; lampK?: string | null; artK?: string | null;
-  shelf?: string; fig?: boolean; lava?: boolean; cat?: boolean; cactus?: boolean; lantern?: boolean; tulips?: boolean; teaset?: boolean; clock?: boolean; trophy?: boolean; debug?: boolean;
+  shelf?: string; fig?: boolean; lava?: boolean; cat?: boolean; cactus?: boolean; lantern?: boolean; tulips?: boolean; teaset?: boolean; clock?: boolean; trophy?: boolean; gramophone?: boolean; baglama?: boolean; debug?: boolean;
   /** living pets' kinds, in the player's list order: at most one of a kind and three in all are drawn (the rest stay in the list) */
   pets?: string[]; tag?: string; label?: string };
+/** Destek yüzeyine konan eşyalar: birincil ve alternatif yüzeyler (Doruk'un tablosu, 2026-12-10), ağırlık (yadigâr/hayvan > dekor).
+ *  'kitaplık' rafın boş bölmeleri demektir. Bir eşya ancak bütün uygun yüzeyler dolu ya da dar olduğunda gizlenir. */
+export const SURFACE_PREFS: Record<string, { on: string[]; weight: number }> = {
+  clock: { on: ['konsol', 'yan-sehpa', 'kitaplık'], weight: 3 },
+  trophy: { on: ['konsol', 'kitaplık', 'yan-sehpa'], weight: 3 },
+  gramophone: { on: ['konsol', 'yan-sehpa', 'orta-sehpa'], weight: 3 },
+  fish: { on: ['konsol', 'yan-sehpa', 'orta-sehpa'], weight: 3 },
+  hamster: { on: ['konsol', 'yan-sehpa', 'orta-sehpa'], weight: 3 },
+  tulips: { on: ['yan-sehpa', 'orta-sehpa', 'konsol'], weight: 2 },
+  lava: { on: ['konsol', 'yan-sehpa', 'kitaplık'], weight: 2 },
+};
+/** yüzey başına en çok kaç eşya (TV ve çay tepsisi hariç): odayı doldurmamak için */
+export const SURFACE_CAP: Record<string, number> = { 'konsol': 2, 'yan-sehpa': 2, 'orta-sehpa': 1, 'kitaplık': 1 };
+/** rafların boş bölmeleri: görselin içindeki raf tahtası yüksekliği (v) ve boş aralık (u0..u1), görsel ölçülerek */
+const SHELF_SLOTS: Record<string, { v: number; u0: number; u1: number }[]> = {
+  shelf_books: [{ v: 0.77, u0: 0.42, u1: 0.67 }, { v: 0.40, u0: 0.40, u1: 0.62 }],
+  shelf_ladder: [{ v: 0.405, u0: 0.47, u1: 0.85 }],
+  shelf_walnut: [],   // camlı vitrin: içine eşya konmaz
+};
+const lexGt = (a: number[], b: number[]) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] > b[i]; return false; };
+export type Surface = { id: string; L: number; R: number; y: number; s: number; tv?: { w: number; x0: number }; fixed?: { L: number; R: number }[] };
+export type Put = B & { on: string };
+
+/** Bir yüzeye verilen eşyaları kenar ve komşu payıyla yerleştirir; sığmazsa null. Tüplü TV konsolda kayabilir (ortaya en yakın). */
+export function pack(S: Surface, ks: string[]): { items: Put[]; tvX?: number } | null {
+  const W = (k: string) => F[k].cm * PX * S.s;
+  const row = (list: string[]) => list.reduce((a, k) => a + W(k), 0) + Math.max(0, list.length - 1) * GAP;
+  const lay = (list: string[], L: number, R: number): Put[] | null => {   // grubu aralığın ortasına diz
+    const need = row(list); if (need > R - L + 0.01) return null;
+    let x = (L + R) / 2 - need / 2; return list.map((k) => { const w = W(k); const b = { ...box(k, x + w / 2, S.y, S.s), on: S.id }; x += w + GAP; return b; });
+  };
+  if (S.tv) {   // eşyaları TV'nin iki yanına böl; TV ortaya en yakın kalan bölüşüm seçilir
+    let best: { items: Put[]; tvX: number; off: number } | null = null;
+    for (let m = 0; m < 1 << ks.length; m++) {
+      const left = ks.filter((_, i) => m & (1 << i)), right = ks.filter((_, i) => !(m & (1 << i)));
+      const lw = left.length ? row(left) + GAP : 0, rw = right.length ? row(right) + GAP : 0;
+      const lo = S.L + lw + S.tv.w / 2, hi = S.R - rw - S.tv.w / 2;
+      if (lo > hi + 0.01) continue;
+      const tvX = Math.min(Math.max(S.tv.x0, lo), hi);
+      const a = lay(left, S.L, tvX - S.tv.w / 2 - GAP), b = lay(right, tvX + S.tv.w / 2 + GAP, S.R);
+      if (!a || !b) continue;
+      const off = Math.abs(tvX - S.tv.x0) + m * 1e-6;   // eşitlikte sabit sıra
+      if (!best || off < best.off) best = { items: [...a, ...b], tvX, off };
+    }
+    return best && { items: best.items, tvX: best.tvX };
+  }
+  // sabit engeller (çay tepsisi) arasındaki en geniş boşluk
+  const gaps: [number, number][] = []; let cur = S.L;
+  for (const f of [...(S.fixed ?? [])].sort((a, c) => a.L - c.L)) { gaps.push([cur, f.L - GAP]); cur = f.R + GAP; }
+  gaps.push([cur, S.R]); gaps.sort((a, c) => (c[1] - c[0]) - (a[1] - a[0]));
+  for (const [L, R] of gaps) { const r = lay(ks, L, R); if (r) return { items: r }; }
+  return null;
+}
+
 /** Salonun tüm yerleşim kararları (ekran koordinatı, ölçek, montaj yüzeyi). Çizim ve kural kapısı testi aynı sonucu kullanır. */
-export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK = 'lamp', artK = 'art', shelf, fig, lava, cat, cactus, lantern = true, tulips = true, clock, trophy, pets = [] }: SalonCfg) {
+export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK = 'lamp', artK = 'art', shelf, fig, lava, cat, cactus, lantern = true, tulips = true, teaset = true, clock, trophy, gramophone, baglama, pets = [] }: SalonCfg) {
   const pr = DECOR[sofa ?? 'sofa_basic'];
   // ORTA PLAN
   const so = box(sofa ?? 'sofa_basic', 615, Y_SOFA);   // kanepe yoksa yerleşim yine onun ölçüsüne göre
   const sideT = box('side', 0, 460); sideT.x = so.x - so.w / 2 - sideT.w / 2 + 16;
-  const vase = box('tulips', sideT.x - 4, at(sideT, 0.11), dz(460));
   const lamp = box(lampK ?? 'lamp', 0, 466); lamp.x = Math.min(so.x + so.w / 2 + lamp.w / 2 + 14, 1024 - lamp.w / 2 - 8);
   const con = box('console', 205, 458);
   const tv = box('tv', con.x - 2, at(con, 0.1), dz(458));
@@ -72,55 +126,59 @@ export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK =
   if (sh) { lamp.x = so.x + so.w / 2 + lamp.w / 2 - 30; sh.x = lamp.x + lamp.w / 2 - 12 + sh.w / 2; }
   // İNCİR: sol köşe, konsolun önünde (derinlik)
   const fg = fig ? box('fig', 52, 478) : null;
-  // LAV LAMBASI: konsolun üst yüzeyinde TV'nin sağında
-  const lv = lava ? box('lava', con.x + con.w * 0.36, at(con, 0.1), dz(458)) : null;
   // KAKTÜS: pencere denizliğinde (sill y=276), kanepe arkalığı alt kenarını örtebilir
   const ca = cactus ? box('cactus', 748, 276, 1) : null;
   // KEDİ YATAĞI: ön plan sağ, lambader ışığının altında
   const cb = cat ? box('catbed', 890, 552) : null;
-  // KUŞ KAFESİ: pencerenin sol yanında tavan kancasından asılı (kuşlar ışığı sever), kanepe arkalığının üstünde kalır
-  const petOrder = [...new Set(pets)];
-  /* DESTEK YÜZEYLERİ: her küçük eşya yalnız sığdığı bir yüzeye, kenarlardan pay bırakılarak konur; sığmayan çizilmez.
-     Konsol: TV'nin iki yanındaki boş uçlar (TV yoksa orta da boş). Yan sehpa: lale yoksa. Duvara asma yok. */
+  const tea = box('teaset', cof.x - 22, at(cof, 0.215), dz(548));   // sahne varyantı: tepsili, sehpa perspektifinde (V4: yeri sabit)
+  const petOrder = [...new Set(pets)].filter((k) => k !== 'horse');
   const cL = con.x - con.w * 0.48, cR = con.x + con.w * 0.48;
-  // GÜVENLİ ALAN: yüzey kenarından EDGE, TV/çay tepsisi gibi komşudan GAP kadar içeride (3 cm / 3 cm)
-  const conTop = at(con, 0.1), tvW = tvK === 'tv_tube' ? tv.w : tvK === 'tv_flat' ? con.w * 0.8 : 0;
+  const conTop = at(con, 0.1);
+
+  /* DESTEK YÜZEYLERİ (güvenli alan: kenardan EDGE, komşudan GAP). Düz TV konsolu kaplar. Orta sehpada çay tepsisi sabit engeldir. */
+  const surfaces: Surface[] = [];
+  if (tvK !== 'tv_flat') surfaces.push({ id: 'konsol', L: cL + EDGE, R: cR - EDGE, y: conTop, s: dz(458), tv: tvK === 'tv_tube' ? { w: tv.w, x0: con.x - 2 } : undefined });
+  surfaces.push({ id: 'yan-sehpa', L: sideT.x - sideT.w * 0.42 + EDGE, R: sideT.x + sideT.w * 0.42 - EDGE, y: at(sideT, 0.11), s: dz(460) });
+  surfaces.push({ id: 'orta-sehpa', L: cof.x - cof.w * 0.44 + EDGE, R: cof.x + cof.w * 0.44 - EDGE, y: at(cof, 0.215), s: dz(548),
+    fixed: teaset ? [{ L: tea.x - tea.w / 2, R: tea.x + tea.w / 2 }] : [] });
+  if (sh) (SHELF_SLOTS[shelf!] ?? []).forEach((q, i) => {
+    const L = sh.x - sh.w / 2 + q.u0 * sh.w + EDGE, R = Math.min(sh.x - sh.w / 2 + q.u1 * sh.w - EDGE, 1024 - EDGE);
+    if (R > L) surfaces.push({ id: `kitaplık-${i + 1}`, L, R, y: at(sh, q.v), s: dz(455) });
+  });
+
   /* KUŞ KAFESİ: tavan kancasından asılı, duvarın önünde. Sırayla denenen kanca yerleri; pencere, tablo, avize, lambader başlığı,
      raf ve incirle kesişen yer atlanır. Hiçbiri uymazsa kafes yalnız listede kalır. */
   const lanBox = { x: 356, w: F.lantern.cm * PX, h: F.lantern.cm * PX / F.lantern.ar, y: 8 + F.lantern.cm * PX / F.lantern.ar };
   const WINDOW = { L: 540, R: 786, T: 0, B: 282 };
   const rect = (q: { x: number; y: number; w: number; h: number }, pad = 10) => ({ L: q.x - q.w / 2 - pad, R: q.x + q.w / 2 + pad, T: q.y - q.h - pad, B: q.y + pad });
-  const cage = () => {
-    const blocks = [WINDOW, ...[artK && art, lantern && lanBox, lampK && { ...lamp, h: lamp.h * 0.3, y: lamp.y - lamp.h * 0.7 }, sh, fg].filter(Boolean).map((q) => rect(q as B))];
-    for (const x of [462, 118, 840]) {
-      const q = box('bird', x, 214, 1), r = rect(q, 0);
-      if (!blocks.some((o) => o.L < r.R && r.L < o.R && o.T < r.B && r.T < o.B)) return q;
+  const hit = (a: { L: number; R: number; T: number; B: number }, b: { L: number; R: number; T: number; B: number }) => a.L < b.R && b.L < a.R && a.T < b.B && b.T < a.B;
+  const wallBlocks = [WINDOW, ...[artK && art, lantern && lanBox, lampK && { ...lamp, h: lamp.h * 0.3, y: lamp.y - lamp.h * 0.7 }, sh, fg].filter(Boolean).map((q) => rect(q as B))];
+  /* BAĞLAMA: duvarda çivide asılı (gerçek montajı bu); sap yukarıda. Alt ucu altındaki en yüksek şeyin 16 px üstünde (asılı okunsun,
+     hiçbir şeyin arkasına girmez) ama 230'un altında: çivi gerçekçi göz hizasında, tavana tırmanmaz. Önce kanepenin üstü (yadigâr
+     kafesten önce gelir); kafes ve tablo ile arasında WALL_GAP nefes payı. */
+  const WALL_GAP = 24;
+  const bagSpot = (xs: number[], under: (B | null | undefined | false)[], blocks: { L: number; R: number; T: number; B: number }[]) => {
+    const us = under.filter(Boolean).map((q) => rect(q as B, 0));
+    for (const x of xs) {
+      const q0 = box('baglama', x, 0, 1), L0 = x - q0.w / 2, R0 = x + q0.w / 2;
+      const y = Math.min(372, ...us.filter((u) => u.L < R0 && L0 < u.R).map((u) => u.T - 16));
+      const q = box('baglama', x, y, 1); const r = rect(q, 0);
+      if (y >= 230 && r.L >= 4 && r.R <= 1020 && r.T >= 14 && !blocks.some((o) => hit(o, r))) return q;
     }
     return null;
   };
-  const run = (tvX: number) => {
-  const spots: Spot[] = [];
-  const tvHalf = tvW / 2;
-  // sol uç TV'nin solunda kalan boşluk (TV sola yaslanınca yok olur)
-  if (!lava) spots.push({ id: 'konsol-sağ', L: tvX + tvHalf + GAP, R: cR - EDGE, y: conTop, s: dz(458) });
-  if (tvX - tvHalf - GAP - (cL + EDGE) > 0) spots.push({ id: 'konsol-sol', L: cL + EDGE, R: tvX - tvHalf - GAP, y: conTop, s: dz(458) });
-  if (!tvK) spots.push({ id: 'konsol-orta', L: con.x - con.w * 0.22, R: con.x + con.w * 0.22, y: conTop, s: dz(458) });
-  if (!tulips) spots.push({ id: 'yan-sehpa', L: sideT.x - sideT.w * 0.42 + EDGE, R: sideT.x + sideT.w * 0.42 - EDGE, y: at(sideT, 0.11), s: dz(460) });
-  const onTop: (B & { on: string })[] = [];
-  const place = (k: string, prefer: string[]) => {
-    for (const sid of prefer) {
-      const i = spots.findIndex((q) => q.id === sid); if (i < 0) continue;
-      const q = spots[i], w = F[k].cm * PX * q.s;
-      if (w > q.R - q.L) continue;   // güvenli alan zaten kenar ve komşu payını içeriyor
-      spots.splice(i, 1); onTop.push({ ...box(k, (q.L + q.R) / 2, q.y, q.s), on: q.id }); return true;
-    }
-    return false;
+  let bag: B | null = null;
+  if (baglama && sofa) {
+    bag = bagSpot([500, 470, 530], [so, lamp, sh], [{ L: WINDOW.L - WALL_GAP, R: WINDOW.R + WALL_GAP, T: WINDOW.T, B: WINDOW.B }, ...[artK && art, lantern && lanBox, lampK && { ...lamp, h: lamp.h * 0.3, y: lamp.y - lamp.h * 0.7 }, sh, fg].filter(Boolean).map((q) => rect(q as B, WALL_GAP))]);
+    if (bag) wallBlocks.push(rect(bag, WALL_GAP));
+  }
+  const cage = () => {
+    for (const x of [462, 380, 118, 840]) { const q = box('bird', x, 214, 1); if (!wallBlocks.some((o) => hit(o, rect(q, 0)))) return q; }
+    return null;
   };
-  // yadigârlar önce (saat geniş yüzey ister, kupa küçük); fanus hayvan sırası gelince kalan yüzeylerden birine
-  if (clock) place('clock', ['konsol-orta', 'yan-sehpa', 'konsol-sol', 'konsol-sağ']);
-  if (trophy) place('trophy', ['konsol-sol', 'konsol-sağ', 'yan-sehpa', 'konsol-orta']);
-  /* YERDEKİ HAYVANLAR: tür başına bir tane (aynı modelin kopyası klon gibi durur), sahnede en çok 3 hayvan; gerisi listede.
-     Her türün sırayla denenen doğal yerleri var; yer dolu ya da başka bir şeyin footprint'iyle çakışıyorsa sıradakine geçer. */
+
+  /* HAYVANLAR: tür başına bir tane, sahnede en çok 3; listedeki sırayla. Fanus ve hamster kafesi destek yüzeyine konar (aşağıdaki
+     yüzey dağıtımına girer); yüzey bulamazlarsa sıradaki hayvana geçilir. */
   const pf: (B & { k: string; inBed?: boolean; onSeat?: boolean })[] = [];
   const taken: { L: number; R: number; y: number }[] = [];
   const foot = (q: B) => ({ L: q.x - q.w * 0.48, R: q.x + q.w * 0.48, y: q.y });
@@ -132,48 +190,96 @@ export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK =
     rabbit: [[318, 532], [800, 512]],  // mobilyalar arasında korunaklı köşe
     turtle: [[742, 512], [330, 538]],  // halının arka kenarı, kadraj kenarından uzak
   };
-  // listedeki sırayla ilk 3 tür; kuş pencere yanındaki kafeste, balık bir destek yüzeyindeki fanusta, kedi önce yatağında, sonra kanepede
+  const SURF_PETS = ['fish', 'hamster'];
+  const decor = [...(lava ? ['lava'] : []), ...(tulips ? ['tulips'] : [])];
+  const heir = [...(clock ? ['clock'] : []), ...(trophy ? ['trophy'] : []), ...(gramophone ? ['gramophone'] : [])];
+
+  /* YÜZEY DAĞITIMI: tüm istekler (yadigâr, yüzey hayvanı, dekor) birlikte değerlendirilir. Her eşya birincil yüzeyinden başlayarak
+     alternatiflerini dener; en iyi düzen = önce en çok yadigâr/hayvan görünen, sonra en çok (ağırlıklı) eşya görünen, sonra en çok birincil yüzey kullanan, sonra TV'yi
+     ortaya en yakın tutan, sonra eşyaları yüzeylere en dengeli dağıtan. Hepsi deterministik. */
+  const allocate = (want: string[]) => {
+    const groups = (id: string) => surfaces.filter((q) => q.id === id || q.id.startsWith(id + '-'));
+    let best: { score: number[]; put: Put[]; tvX?: number; hidden: string[] } | null = null;
+    const assign: (string | null)[] = [];
+    const evalAssign = () => {
+      const by: Record<string, string[]> = {};
+      want.forEach((k, i) => { const s = assign[i]; if (s) (by[s] ??= []).push(k); });
+      const put: Put[] = []; let tvX: number | undefined;
+      for (const [sid, ks] of Object.entries(by)) {
+        const S = surfaces.find((q) => q.id === sid)!;
+        if (ks.length > SURFACE_CAP[sid.split('-')[0] === 'kitaplık' ? 'kitaplık' : sid]) return;
+        const r = pack(S, ks); if (!r) return;
+        put.push(...r.items); if (r.tvX !== undefined) tvX = r.tvX;
+      }
+      if (tvX === undefined && tvK === 'tv_tube') tvX = con.x - 2;
+      const w = want.reduce((a, k, i) => a + (assign[i] ? SURFACE_PREFS[k].weight : 0), 0);
+      const prim = want.reduce((a, k, i) => a - (assign[i] ? SURFACE_PREFS[k].on.indexOf(assign[i]!.replace(/-\d+$/, '')) : 0), 0);
+      const off = tvX !== undefined ? -Math.abs(tvX - (con.x - 2)) : 0;
+      const spread = -Math.max(0, ...Object.values(by).map((v) => v.length));
+      const heavy = want.reduce((a, k, i) => a + (assign[i] && SURFACE_PREFS[k].weight >= 3 ? 1 : 0), 0);   // iki dekor bir yadigârı/hayvanı geçemez
+      const score = [heavy, w, prim, Math.round(off * 100) / 100, spread];
+      const better = !best || lexGt(score, best.score);
+      if (better) best = { score, put, tvX, hidden: want.filter((_, i) => !assign[i]) };
+    };
+    const rec = (i: number) => {
+      if (i === want.length) { evalAssign(); return; }
+      for (const g of SURFACE_PREFS[want[i]].on) for (const S of groups(g)) { assign[i] = S.id; rec(i + 1); }
+      assign[i] = null; rec(i + 1);
+    };
+    rec(0);
+    return best!;
+  };
+
   let shown = 0, brd: B | null = null;
+  const surfPets: string[] = [];
+  let alloc = allocate([...heir, ...decor]);
   for (const k of petOrder) {
     if (shown >= 3) break;
     if (k === 'bird') { brd = cage(); if (brd) shown++; continue; }
-    if (k === 'fish') { if (place('fish', ['konsol-sağ', 'konsol-sol', 'konsol-orta', 'yan-sehpa'])) shown++; continue; }   // orta sehpada tek başına süs gibi duruyordu: oraya konmaz
+    if (SURF_PETS.includes(k)) {   // yüzeyde yer varsa göster: dağıtımı bu hayvanla yeniden çöz, hiçbir şeyi düşürmüyorsa kabul
+      const next = allocate([...heir, ...surfPets, k, ...decor]);
+      // hayvan (ağırlık 3) dekoru (2) yerinden edebilir ama hiçbir yadigârı düşürmez
+      const heavy = (h: string[]) => h.filter((x) => SURFACE_PREFS[x].weight >= 3).length;
+      if (!next.hidden.includes(k) && heavy(next.hidden) <= heavy(alloc.hidden)) { surfPets.push(k); alloc = next; shown++; }
+      continue;
+    }
     if (k === 'cat' && cb) { pf.push({ ...box('cat', cb.x - 2, cb.y - cb.h * 0.2, dz(cb.y)), k, inBed: true }); shown++; continue; }
-    if (k === 'cat' && sofa) {   // minderin üstünde, yastığın olmadığı tarafta
+    if (k === 'cat' && sofa) {   // minderin üstünde, yastığın olmadığı tarafta, patiler minderin üst düzleminde
       pf.push({ ...box('cat', so.x - so.w / 2 + pr.catU * so.w, at(so, pr.seat[0] + 0.4 * (pr.seat[1] - pr.seat[0])), dz(Y_SOFA)), k, onSeat: true }); shown++; continue;
     }
     for (const [x, y] of SPOTS[k] ?? []) { const q = box(k, x, y); if (clash(q)) continue; taken.push(foot(q)); pf.push({ ...q, k }); shown++; break; }
   }
   pf.sort((a, c) => a.y - c.y);
-  const want = (clock ? 1 : 0) + (trophy ? 1 : 0) + (petOrder.slice(0, 3).includes('fish') ? 1 : 0);
-  const got = onTop.length;
-  return { spots, onTop, pf, brd, missing: want - got };
-  };
-  /* TV KAYDIRMA: tüplü TV konsolun ortasındayken iki uç da dar kalır (saat, fanus sığmaz). Yüzeye sığmayan bir yadigâr ya da fanus
-     varsa TV konsolun sol ucuna yaslanır (kenar payıyla) ve sağ uç tek geniş yüzey olur. Daha çok eşya yerleşirse bu düzen seçilir;
-     eşitlikte V4'ün ortalı düzeni kalır. */
-  let lay = run(con.x), tvShift = false;
-  if (lay.missing > 0 && tvK === 'tv_tube' && !lava) {
-    const alt = run(cL + EDGE + tv.w / 2);
-    if (alt.missing < lay.missing) { lay = alt; tvShift = true; }
+  if (alloc.tvX !== undefined) tv.x = alloc.tvX;
+  const tvShift = Math.abs(tv.x - (con.x - 2)) > 0.5;
+  const onTop = alloc.put.filter((t) => t.k !== 'tulips' && t.k !== 'lava');
+  const vase = alloc.put.find((t) => t.k === 'tulips') ?? null;
+  const lv = alloc.put.find((t) => t.k === 'lava') ?? null;
+
+  /* BAĞLAMA (2. aşama): kanepenin üstünde yer yoksa, eşyalar yerleştikten sonra diğer duvar yerleri; kafesten de nefes payı */
+  if (baglama && !bag) {
+    const blocks = [...wallBlocks, ...[vase, tvK === 'tv_tube' ? tv : null, ...onTop].filter(Boolean).map((q) => rect(q as B, 8)), ...(brd ? [rect(brd, WALL_GAP)] : []), ...(artK ? [rect(art, WALL_GAP)] : [])];
+    bag = bagSpot([430, 390, 350, 112, 984], [so, sideT, lamp, con, tvK === 'tv_tube' ? tv : null, sh, vase, lv, ...onTop], blocks);
   }
-  if (tvShift) tv.x = cL + EDGE + tv.w / 2;
-  const { spots, onTop, pf, brd } = lay;
-  return { pr, so, sideT, vase, lamp, con, tv, tvf, art, sh, cof, fg, lv, ca, cb, spots, onTop, pf, brd, tvShift, EDGE, GAP, cL, cR, conTop, WINDOW, lanBox, petOrder };
+  return { pr, so, sideT, vase, lamp, con, tv, tvf, art, sh, cof, fg, lv, ca, cb, tea, surfaces, onTop, put: alloc.put, hidden: alloc.hidden, pf, brd, bag, tvShift, EDGE, GAP, cL, cR, conTop, WINDOW, lanBox, petOrder, surfPets };
 }
 
-export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', w = 1024, rugK = 'rug', lampK = 'lamp', artK = 'art', shelf, fig, lava, cat, cactus, lantern = true, tulips = true, teaset = true, clock, trophy, pets = [], tag = '', label, debug }: SalonCfg) {
+export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', w = 1024, rugK = 'rug', lampK = 'lamp', artK = 'art', shelf, fig, lava, cat, cactus, lantern = true, tulips = true, teaset = true, clock, trophy, gramophone, baglama, pets = [], tag = '', label, debug }: SalonCfg) {
   const id = (sofa ?? 'none') + w + tag;   // filtre/mask id'leri sayfada çakışmasın
-  const L = salonLayout({ sofa, tv: tvK, lampK, artK, shelf, fig, lava, cat, cactus, lantern, tulips, clock, trophy, pets });
-  const { pr, so, sideT, vase, lamp, con, tv, tvf, art, sh, cof, fg, lv, ca, cb, spots, onTop, pf, brd } = L;
+  const L = salonLayout({ sofa, tv: tvK, lampK, artK, shelf, fig, lava, cat, cactus, lantern, tulips, teaset, clock, trophy, gramophone, baglama, pets });
+  const { pr, so, sideT, lamp, con, tv, tvf, art, sh, cof, fg, ca, cb, tea, surfaces, put, pf, brd, bag } = L;
   const shade = (q: B) => <image href={sceneUrl(F[q.k].f + '-golge')} x={q.x - q.w * 0.6} y={q.y - q.h} width={q.w * 1.2} height={q.h * 1.2} />;
+  /** bir yüzeyin (ve rafın bölmelerinin) üstündeki eşyalar; lav lambası kendi ışığıyla, vazo basık gölgesiyle */
+  const surf = (sid: string) => put.filter((t) => t.on === sid || t.on.startsWith(sid + '-')).map((t) =>
+    t.k === 'lava' ? <><ellipse cx={t.x} cy={t.y - t.h * 0.5} rx={70} ry={78} fill="url(#lava)" style="mix-blend-mode:screen" /><ellipse cx={t.x - 6} cy={t.y + 2} rx={44} ry={7} fill="#FF8FC0" opacity={0.3} filter="url(#tiny)" style="mix-blend-mode:screen" /><ellipse cx={t.x + 3} cy={t.y - 1} rx={t.w * 0.5} ry={2.5} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(t)}</>
+    : t.k === 'tulips' ? <><ellipse cx={t.x + 5} cy={t.y - 1.5} rx={t.w * 0.36} ry={3.2} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(t)}</>
+    : <g>{shade(t)}{img(t)}</g>);
   // minderdeki kedinin gölgesi minderin üst yüzeyinde kalır: ön yüze ya da zemine taşmaz
   const seatClip = <clipPath id={`seat${id}`}><rect x={so.x - so.w / 2} y={at(so, pr.seat[0] - 0.06)} width={so.w} height={at(so, pr.seat[1]) - at(so, pr.seat[0] - 0.06)} /></clipPath>;
   const petImg = (q: B & { inBed?: boolean; onSeat?: boolean }) => q.inBed ? img(q)
     : q.onSeat ? <g>{seatClip}<g clip-path={`url(#seat${id})`}>{shade(q)}</g>{img(q)}</g> : <g>{shade(q)}{img(q)}</g>;
   // ÖN PLAN
   const rug = box(rugK ?? 'rug', so.x - 25, 563, 1.08);
-  const tea = box('teaset', cof.x - 22, at(cof, 0.215), dz(548));   // sahne varyantı: tepsili, sehpa perspektifinde
   // YASTIK: minderin üst yüzeyine oturur, alt kenarı minderin içine gömülür, sırtı kanepe arkalığına yaslanır
   const pp = pr.pillow;
   const pil = pp && sofa ? box('pillow', so.x - so.w / 2 + pp.u * so.w, 0, 1) : null;
@@ -212,19 +318,21 @@ export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', 
     {lampK && <ellipse cx={lamp.x} cy={shadeY + 30} rx={150} ry={170} fill="url(#lglow)" style="mix-blend-mode:screen" />}
     {/* 2 DUVAR DEKORU */}
     {artK && <>{dark(art, 5, 7, 0.5)}{img(art)}</>}
+    {/* bağlama duvarda çivide: kısa ip sapın boynundan çiviye, gölge duvara sağ alta */}
+    {bag && <><path d={`M${bag.x - 5} ${bag.y - bag.h * 0.93}L${bag.x} ${bag.y - bag.h - 9}L${bag.x + 5} ${bag.y - bag.h * 0.93}`} stroke="#6b4a2a" stroke-width="1.6" fill="none" />
+      <circle cx={bag.x} cy={bag.y - bag.h - 9} r={2.6} fill="#3a2a1a" />{dark(bag, 6, 6, 0.4)}{img(bag)}</>}
     {ca && <><ellipse cx={ca.x + 4} cy={ca.y - 1} rx={ca.w * 0.42} ry={2.2} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(ca)}</>}
     {sh && <><rect x={sh.x - sh.w * 0.45 + 8} y={sh.y - sh.h + 8} width={sh.w * 0.9} height={sh.h * 0.95} rx={14} fill="#1a0b1e" opacity={0.3} filter="url(#wall)" />
-      <ellipse cx={sh.x + 6} cy={sh.y - 3} rx={sh.w * 0.5} ry={7} fill="#1a0b1e" opacity={0.5} filter="url(#soft)" />{feet(sh, [0.08, 0.92], 8)}{img(sh)}</>}
+      <ellipse cx={sh.x + 6} cy={sh.y - 3} rx={sh.w * 0.5} ry={7} fill="#1a0b1e" opacity={0.5} filter="url(#soft)" />{feet(sh, [0.08, 0.92], 8)}{img(sh)}{surf('kitaplık')}</>}
     {sofa && <rect x={so.x - so.w * 0.44 + 10} y={so.y - so.h * 0.92 + 8} width={so.w * 0.9} height={so.h * 0.7} rx={30} fill="#1a0b1e" opacity={0.28} filter="url(#wall)" />}
     {tvK && <rect x={con.x - con.w * 0.45 + 8} y={tv.y - tv.h + 6} width={con.w * 0.9} height={tv.h + con.h * 0.6} rx={20} fill="#1a0b1e" opacity={0.22} filter="url(#wall)" />}
     {/* 3 ORTA PLAN */}
     <ellipse cx={con.x + 6} cy={con.y - 3} rx={con.w * 0.5} ry={8} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(con, [0.11, 0.89], 9)}{tvK === 'tv_flat' ? img(tvf) : img(con)}
     {tvK === 'tv_tube' && <><ellipse cx={tv.x + 5} cy={tv.y - 1} rx={tv.w * 0.42} ry={3.5} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(tv)}</>}
-    {lv && <><ellipse cx={lv.x} cy={lv.y - lv.h * 0.5} rx={70} ry={78} fill="url(#lava)" style="mix-blend-mode:screen" /><ellipse cx={lv.x - 6} cy={lv.y + 2} rx={44} ry={7} fill="#FF8FC0" opacity={0.3} filter="url(#tiny)" style="mix-blend-mode:screen" /><ellipse cx={lv.x + 3} cy={lv.y - 1} rx={lv.w * 0.5} ry={2.5} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(lv)}</>}
-    {onTop.map(t => <g>{shade(t)}{img(t)}</g>)}
+    {surf('konsol')}
     <ellipse cx={sideT.x + 6} cy={sideT.y - 3} rx={sideT.w * 0.5} ry={7} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(sideT, [0.1, 0.9], 7)}{img(sideT)}
     {/* vaz: üst yüzeyde ağırlık, gölge sağ alta (ışık sol üstten) */}
-    {tulips && <><ellipse cx={vase.x + 5} cy={vase.y - 1.5} rx={vase.w * 0.36} ry={3.2} fill="#12060f" opacity={0.6} filter="url(#tiny)" />{img(vase)}</>}
+    {surf('yan-sehpa')}
     {lampK && <><ellipse cx={lamp.x + 4} cy={lamp.y - 3} rx={lamp.w * 0.42} ry={6} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(lamp)}</>}
     {/* halı kanepenin altına girer */}
     {rugK && <><ellipse cx={rug.x} cy={rug.y - 2} rx={rug.w * 0.47} ry={10} fill="#1a0b1e" opacity={0.2} filter="url(#soft)" />{rugK === 'rug_shag' ? <g transform={`translate(0 ${rug.y}) scale(1 0.8) translate(0 ${-rug.y})`}>{img(rug)}</g> : img(rug)}</>}
@@ -245,12 +353,13 @@ export function Salon({ wall, floor, sofa = 'sofa_velvet', tv: tvK = 'tv_tube', 
     {pf.filter(p => p.y < cof.y && !p.inBed).map(petImg)}
     <ellipse cx={cof.x + 8} cy={cof.y - 4} rx={cof.w * 0.5} ry={12} fill="#1a0b1e" opacity={0.45} filter="url(#soft)" />{feet(cof, [0.07, 0.93], 9)}{img(cof)}
     {teaset && <><ellipse cx={tea.x + 6} cy={tea.y - 4} rx={tea.w * 0.47} ry={5} fill="#12060f" opacity={0.55} filter="url(#tiny)" />{img(tea)}</>}
+    {surf('orta-sehpa')}
     {pf.filter(p => p.y >= cof.y && !p.inBed).map(petImg)}
     {/* 5 TAVAN */}
     {/* tavan kancası + zincir kafesin halkasına kadar iner (kopukluk yok); gölge duvara düşer, zemine değil */}
     {brd && <><path d={`M${brd.x - 8} 2h16`} stroke="#5a4123" stroke-width="5" stroke-linecap="round" /><path d={`M${brd.x} 2V${brd.y - brd.h + 3}`} stroke="#8a6a3a" stroke-width="2.4" stroke-dasharray="3 1.2" />
       {dark(brd, 6, 9, 0.35)}{img(brd)}</>}
-    {debug && <Debug items={[...onTop.map(t => ({ ...t, kind: 'yüzeyde · ' + t.on })), ...pf.map(p => ({ ...p, kind: p.inBed ? 'yatakta' : 'zemin' })), ...[so, sideT, con, cof, lamp, sh, fg, cb].filter(Boolean).map(q => ({ ...q!, kind: 'mobilya' }))]} spots={spots} />}
+    {debug && <Debug items={[...put.map(t => ({ ...t, kind: 'yüzeyde · ' + t.on })), ...pf.map(p => ({ ...p, kind: p.inBed ? 'yatakta' : 'zemin' })), ...[so, sideT, con, cof, lamp, sh, fg, cb].filter(Boolean).map(q => ({ ...q!, kind: 'mobilya' }))]} spots={surfaces.filter((q) => !put.some((t) => t.on === q.id))} />}
     {lantern && <><path d={`M${lan.x} 0v10`} stroke="#8a6a3a" stroke-width="3" />
     <image href={href('lantern')} x={lan.x - lan.w / 2} y={8} width={lan.w} height={lanH} /></>}
     {/* 6 ORTAK IŞIK: aynı ışık, vinyet ve gren bütün katmanların üstünde, sahneyi tek resim gibi bağlar */}
@@ -285,7 +394,8 @@ export function salonFrom(owned: Record<string, string | undefined>, heirlooms: 
     lava: lamp === 'lamp_lava', lantern: lamp === 'lamp_mosaic',
     shelf: owned.shelf, tulips: plant === 'plant_tulips', cactus: plant === 'plant_cactus', fig: plant === 'plant_fig',
     cat: owned.petbed === 'bed_cat', teaset: heirlooms.includes('teaset'),
-    clock: heirlooms.includes('clock'), trophy: heirlooms.includes('trophy'), pets: petKinds.filter((k) => k !== 'horse'),
+    clock: heirlooms.includes('clock'), trophy: heirlooms.includes('trophy'), gramophone: heirlooms.includes('gramophone'),
+    baglama: heirlooms.includes('baglama'), pets: petKinds,
     wall: scandi ? 'cream' : undefined, floor: scandi ? 'oak' : undefined,
   };
 }

@@ -136,8 +136,6 @@ export interface HomeTierDef {
   /** Yearly happiness from living there. */
   happiness: number;
   garden: boolean;
-  /** Room for a horse. */
-  stable: boolean;
 }
 
 // Career debt check (2026-12-09): a rented flat is the home the baseline living costs already pay for (a player who never
@@ -146,13 +144,13 @@ export interface HomeTierDef {
 // and the pension. On a modest wage that alone ran a careful 40-year career into debt. The flat is now the baseline,
 // and the studio is a little cheaper than it.
 export const HOME_TIERS: HomeTierDef[] = [
-  { id: 'parents', name: "Your parents' home", nameTr: 'Ailenin evi', price: null, rent: 0, upkeep: 0, happiness: 0, garden: false, stable: false },
-  { id: 'room', name: 'Rented room', nameTr: 'Kiralık oda', price: null, rent: -0.12, upkeep: 0, happiness: -1, garden: false, stable: false },
-  { id: 'studio', name: 'Studio', nameTr: 'Stüdyo daire', price: 70000, rent: -0.05, upkeep: 0, happiness: 0, garden: false, stable: false },
-  { id: 'flat', name: 'Flat', nameTr: 'Daire', price: 120000, rent: 0, upkeep: 0, happiness: 0, garden: false, stable: false },
-  { id: 'farm', name: 'Farmhouse', nameTr: 'Köy evi', price: 160000, rent: 0.1, upkeep: 0.04, happiness: 1, garden: true, stable: true },
-  { id: 'house', name: 'House with a garden', nameTr: 'Bahçeli ev', price: 260000, rent: 0.25, upkeep: 0.05, happiness: 1, garden: true, stable: false },
-  { id: 'villa', name: 'Villa', nameTr: 'Villa', price: 750000, rent: 0.7, upkeep: 0.15, happiness: 2, garden: true, stable: true },
+  { id: 'parents', name: "Your parents' home", nameTr: 'Ailenin evi', price: null, rent: 0, upkeep: 0, happiness: 0, garden: false },
+  { id: 'room', name: 'Rented room', nameTr: 'Kiralık oda', price: null, rent: -0.12, upkeep: 0, happiness: -1, garden: false },
+  { id: 'studio', name: 'Studio', nameTr: 'Stüdyo daire', price: 70000, rent: -0.05, upkeep: 0, happiness: 0, garden: false },
+  { id: 'flat', name: 'Flat', nameTr: 'Daire', price: 120000, rent: 0, upkeep: 0, happiness: 0, garden: false },
+  { id: 'farm', name: 'Farmhouse', nameTr: 'Köy evi', price: 160000, rent: 0.1, upkeep: 0.04, happiness: 1, garden: true },
+  { id: 'house', name: 'House with a garden', nameTr: 'Bahçeli ev', price: 260000, rent: 0.25, upkeep: 0.05, happiness: 1, garden: true },
+  { id: 'villa', name: 'Villa', nameTr: 'Villa', price: 750000, rent: 0.7, upkeep: 0.15, happiness: 2, garden: true },
 ];
 
 export const homeTier = (id: string | undefined): HomeTierDef | undefined => HOME_TIERS.find((t) => t.id === id);

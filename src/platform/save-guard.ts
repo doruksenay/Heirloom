@@ -6,6 +6,8 @@
  */
 import type { GameState, Profile } from '../engine/types';
 
+const RETIRED_HEIRLOOMS = ['piano'];
+
 /** The save format the game writes now. Bump it when a required field is added, and add a migration for it. */
 export const SAVE_VERSION = 1;
 
@@ -116,6 +118,12 @@ export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
   fill(p, 'eventLastAge', {}, 'player.eventLastAge', isObj);
   fill(p, 'actionsThisYear', {}, 'player.actionsThisYear', isObj);
   fill(d, 'startYear', g.year, 'dynasty.startYear', isNum);
+  // heirloom types that left the game (2026-12-10: the piano became the gramophone; no players had one yet): old dev saves
+  // drop them instead of reaching content tables that no longer know the type
+  if (d.heirlooms.some((h: any) => RETIRED_HEIRLOOMS.includes(h?.defId))) {
+    d.heirlooms = d.heirlooms.filter((h: any) => !RETIRED_HEIRLOOMS.includes(h?.defId));
+    repaired.push('retired heirlooms');
+  }
   return { ok: true, game: g as GameState, repaired };
 }
 

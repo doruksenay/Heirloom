@@ -26,7 +26,12 @@ const CASES: Case[] = [
   { n: '14a', t: 'Tüplü TV + lale + saat (TV sola kayar)', f: BASE, h: 'clock', p: '' },
   { n: '14b', t: 'Tüplü TV + lale + saat + kupa + fanus', f: BASE, h: 'clock,trophy', p: 'fish' },
   { n: '14c', t: 'Tüplü TV + lav + saat (kayma yok: sağ uç lavda)', f: BASE + ',lamp_lava', h: 'clock', p: '' },
-  { n: '13', t: 'At + bahçe (at sahnede yok, listede)', f: '', p: 'horse', garden: true },
+  { n: '15a', t: 'Gramofon + saat + kupa (yadigâr yarışı)', f: BASE, h: 'gramophone,clock,trophy', p: '' },
+  { n: '15b', t: 'Bağlama duvarda + kitaplık + saat', f: BASE + ',shelf_books', h: 'baglama,clock', p: '' },
+  { n: '15c', t: 'Hamster + kedi + köpek', f: BASE, p: 'hamster,cat,dog' },
+  { n: '15d', t: 'Kitaplık alternatifi: lav + saat + kupa + gramofon + fanus', f: BASE + ',shelf_books,lamp_lava', h: 'clock,trophy,gramophone', p: 'fish' },
+  { n: '15e', t: '14b + çay tepsisi (orta sehpa dolu)', f: BASE, h: 'clock,trophy,teaset', p: 'fish' },
+  { n: '15f', t: 'Dolu salon: düz TV, merdiven raf, tüm yeni yadigârlar, hamster + kuş', f: 'sofa_linen,rug_wool,lamp_paper,art_print,tv_flat,plant_fig,shelf_ladder', h: 'gramophone,baglama,clock,trophy,teaset', p: 'hamster,bird' },
 ];
 const cfg = (c: Case) => {
   const o: Record<string, string> = {};

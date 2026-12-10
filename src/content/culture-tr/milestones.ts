@@ -1,4 +1,5 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
+import { baglamaOnYear } from './baglama';
 import type { GameState, Player } from '../../engine/types';
 import { MAJOR_IDS, MAJOR_INFO, setMajor, type MajorId } from '../../engine/careers';
 import { houseState } from '../../engine/home';
@@ -117,6 +118,7 @@ export function trSchedule(c: Ctx, current: string | null): string | null {
 export function trOnYear(c: Ctx) {
   // the muhtar's allowance and the end of the term (playtest round 2, #8), wherever the player lives now
   muhtarOnYear(c);
+  baglamaOnYear(c);
   const st = peekTr(c.p);
   if (!st || !inTR(c)) return;
   if (c.p.school === 'highschool' && (st.lise === 'fen' || (st.lise === 'anadolu' && c.age % 2 === 0))) c.h.stat('smarts', 1);

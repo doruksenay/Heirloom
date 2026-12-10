@@ -36,7 +36,7 @@ const COATS: Record<PetKind, string[]> = {
   fish: ['#F08A3C', '#E8B33C', '#E8573C'],
   rabbit: ['#EDE6DD', '#A88A70', '#6B6260'],
   turtle: ['#6C8C45'],
-  horse: ['#7A4A2A', '#3A2A22', '#C9A27A'],
+  hamster: ['#D9A066', '#F1E4D0', '#B07A48'],
 };
 function coat(pet: Pet): [string, string] {
   const named = NAMED_COATS[pet.name];
@@ -118,19 +118,16 @@ function PetShape({ pet }: { pet: Pet }) {
           <path d="M-7 -20h14" stroke="#CFEAF3" stroke-width="1.5" />
         </g>
       );
-    case 'horse':
+    case 'hamster':
       return (
         <g>
-          {[-11, -6, 7, 12].map((x) => (
-            <rect key={x} x={x - 1.6} y="-14" width="3.2" height="14" fill={body} />
-          ))}
-          <ellipse cx="0" cy="-18" rx="15" ry="7" fill={body} />
-          <path d="M-14 -22l-6 -15 8 -2 6 13z" fill={body} />
-          <ellipse cx="-22" cy="-33" rx="7.5" ry="3.6" fill={body} transform="rotate(35 -22 -33)" />
-          <path d="M-17 -40l1 -5 3 4z" fill={body} />
-          <path d="M-13 -39l6 14" stroke={INK} stroke-width="2.4" opacity="0.55" stroke-linecap="round" />
-          <circle cx="-21" cy="-35" r="0.9" fill={INK} />
-          <path d="M15 -20q5 2 4 10" stroke={INK} stroke-width="2.5" fill="none" opacity="0.6" />
+          <ellipse cx="0" cy="-7" rx="10" ry="7.5" fill={body} />
+          <ellipse cx="0" cy="-4.5" rx="6" ry="4" fill="#F6EBDD" />
+          <circle cx="-6" cy="-13" r="2.6" fill={body} />
+          <circle cx="6" cy="-13" r="2.6" fill={body} />
+          <circle cx="-3" cy="-8.5" r="0.9" fill={INK} />
+          <circle cx="3" cy="-8.5" r="0.9" fill={INK} />
+          <circle cx="0" cy="-6.6" r="0.8" fill="#D77A7A" />
         </g>
       );
   }
@@ -147,7 +144,7 @@ function PetIcon({ pet }: { pet: Pet }) {
     turtle: '-19 -16 32 20',
     bird: '-9 -19 18 22',
     fish: '-13 -24 26 26',
-    horse: '-25 -38 48 42',
+    hamster: '-13 -18 26 20',
   };
   return (
     <svg viewBox={box[pet.kind]} width="34" height="34" aria-hidden="true">
