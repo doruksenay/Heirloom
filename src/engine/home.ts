@@ -188,3 +188,59 @@ export function houseState(p: WithExt): HouseState {
 }
 
 export const hasGarden = (p: WithExt) => !!homeTier(currentTier(p))?.garden;
+
+// ---------------------------------------------------------------- home comfort (Doruk, 2026-12-10: "money has no use")
+// Furniture gave a one-off bit of happiness and nothing else. Now a furnished home counts every year: a comfort score
+// from the rooms that are furnished and how well, a few pieces with a real effect, and a well-kept home that holds its
+// value for the heir. Existing pieces and art only (scene art is locked).
+
+/** The rooms that make a home comfortable (the pet corner and the garden are extras). */
+export const COMFORT_SLOTS: FurnitureSlot[] = ['sofa', 'kitchen', 'bed', 'bath', 'desk', 'lamp', 'art', 'shelf', 'rug', 'plant', 'tv'];
+/** A piece's quality from its price: basic 1, good 2, fine 3 (US-baseline dollars). */
+export const qualityOf = (f: FurnitureDef): 1 | 2 | 3 => (f.price >= 1200 ? 3 : f.price >= 300 ? 2 : 1);
+/** The best score the catalogue allows: the best piece in each comfort slot. */
+export const COMFORT_MAX = COMFORT_SLOTS.reduce((n, slot) => n + Math.max(...FURNITURE.filter((f) => f.slot === slot).map(qualityOf)), 0);
+/** Comfort at or above this: +2 happiness a year and the home keeps its value better. */
+export const COMFORT_COSY = 75;
+/** Comfort at or above this: +1 happiness a year. */
+export const COMFORT_OK = 45;
+/** Below this, in a place of one's own from 25: a bare home, -1 happiness a year. */
+export const COMFORT_BARE = 20;
+/** Extra yearly growth of an owned home's value when it is cosy (on top of economy.ts HOME_GROWTH). */
+export const COSY_HOME_GROWTH = 0.005;
+
+/** Home comfort 0–100 from the pieces placed. No RNG. */
+export function comfortOf(items: string[]): number {
+  let n = 0;
+  for (const slot of COMFORT_SLOTS) {
+    const best = items.map(furniture).filter((f): f is FurnitureDef => !!f && f.slot === slot);
+    if (best.length) n += Math.max(...best.map(qualityOf));
+  }
+  return Math.round((n / COMFORT_MAX) * 100);
+}
+
+const has = (items: string[], pred: (f: FurnitureDef) => boolean) => items.some((id) => {
+  const f = furniture(id);
+  return !!f && pred(f);
+});
+/** A proper bed (not a mattress on the floor): +1 health a year from 35. */
+export const goodBed = (items: string[]) => has(items, (f) => f.slot === 'bed' && qualityOf(f) >= 2);
+/** A real desk: better work (performance) or, without a job, a little study. */
+export const goodDesk = (items: string[]) => has(items, (f) => f.slot === 'desk' && qualityOf(f) >= 2);
+/** A kitchen worth gathering in: the children and parents stay closer. */
+export const goodKitchen = (items: string[]) => has(items, (f) => f.slot === 'kitchen' && qualityOf(f) >= 2);
+/** A living room ready for guests (a good sofa, a rug, a lamp and something on the wall): partner and friends closer. */
+export const salonReady = (items: string[]) =>
+  has(items, (f) => f.slot === 'sofa' && qualityOf(f) >= 2) && has(items, (f) => f.slot === 'rug') && has(items, (f) => f.slot === 'lamp') && has(items, (f) => f.slot === 'art');
+
+/** What a piece does beyond its one-off happiness, for the Decorate list ('' for none). */
+export function furnitureEffect(f: FurnitureDef, lang: 'en' | 'tr' | undefined): string {
+  const tr = lang === 'tr';
+  const q = qualityOf(f);
+  if (f.slot === 'bed' && q >= 2) return tr ? '+Sağlık her yıl (35+)' : '+Health every year (35+)';
+  if (f.slot === 'desk' && q >= 2) return tr ? 'İşte daha başarılı' : 'Better at work';
+  if (f.slot === 'kitchen' && q >= 2) return tr ? 'Aile daha yakın' : 'Family stays closer';
+  if (f.slot === 'sofa' && q >= 2) return tr ? 'Misafir salonu' : 'Room for guests';
+  if (!COMFORT_SLOTS.includes(f.slot)) return '';
+  return tr ? `Konfor +${q}` : `Comfort +${q}`;
+}

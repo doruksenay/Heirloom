@@ -6,7 +6,7 @@ import { createRng, randomSeed, type Rng } from './rng';
 import { getCountry } from './world';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
-import { currentTier, furniture, hasGarden, homeTier } from './home';
+import { COMFORT_COSY, COSY_HOME_GROWTH, comfortOf, currentTier, furniture, hasGarden, homeTier } from './home';
 import { keepSkin, skinTone } from './skin';
 import { keepPortrait, keepPortraits } from './portraits';
 import { ribbonFor } from './ribbons';
@@ -613,7 +613,8 @@ function yearlyTick(c: Ctx): string | null {
       }
     }
     warnBudget(c, b.pay + b.support + net - b.cost, !!job?.partTime);
-    if (p.home.owned) p.home.value = Math.round(p.home.value * (1 + HOME_GROWTH));
+    // a cosy, well-kept home holds its value better (engine/home.ts comfortOf): it sells for more and the heir gets more
+    if (p.home.owned) p.home.value = Math.round(p.home.value * (1 + HOME_GROWTH + (comfortOf(p.home.furniture) >= COMFORT_COSY ? COSY_HOME_GROWTH : 0)));
     // the instalment left with the budget; book it on the loan (paused in prison, like the budget)
     if (p.home.loan && p.jailYears === 0 && payMortgage(p))
       h.log(say(c, 'engine.mortgage_done', MORTGAGE_DONE), 'good');
@@ -2026,8 +2027,9 @@ export function continueAsChild(s: GameState, heirId: string): void {
   np.home = prev.home.owned
     ? { ...prev.home, furniture: [...prev.home.furniture], loan: prev.home.loan ? { ...prev.home.loan } : undefined }
     : ownFlat > 0
-      ? { name: c.t('Flat', 'Daire'), value: ownFlat, owned: true, furniture: [] }
-      : np.home;
+      ? { name: c.t('Flat', 'Daire'), value: ownFlat, owned: true, furniture: prev.home.furniture.filter((id) => furniture(id)?.slot !== 'garden') }
+      : // a renting family's furniture still goes to the heir (garden pieces need a garden to stand in)
+        { ...np.home, furniture: prev.home.furniture.filter((id) => furniture(id)?.slot !== 'garden') };
   if (!prev.home.owned && ownFlat > 0) np.ext = { ...(np.ext ?? {}), house: { tier: 'flat' } };
   delete np.invest;
   if (!np.home.loan) delete np.home.loan;

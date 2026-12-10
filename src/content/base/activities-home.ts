@@ -2,9 +2,9 @@ import type { ActivityDef, Ctx } from '../types';
 import type { GameState, Mortgage, Player, StatKey } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { salaryFor } from '../../engine/careers';
-import { nameClashesWithFamily } from '../../engine/context';
+import { addPerformance, nameClashesWithFamily } from '../../engine/context';
 import { canBorrow, mortgagePayoff, newMortgage, yearBudget, yearlyIncome } from '../../engine/economy';
-import { FURNITURE, STYLE_SETS, currentTier, setProgress, homeTier, houseState, type HomeTier, type HomeTierDef } from '../../engine/home';
+import { COMFORT_BARE, COMFORT_COSY, COMFORT_OK, FURNITURE, STYLE_SETS, comfortOf, currentTier, goodBed, goodDesk, goodKitchen, salonReady, setProgress, homeTier, houseState, type HomeTier, type HomeTierDef } from '../../engine/home';
 import {
   MAX_PETS,
   PET_KINDS,
@@ -452,11 +452,51 @@ function setsOnYear(c: Ctx): void {
   }
 }
 
+/**
+ * Home comfort (Doruk, 2026-12-10: money had no use once the house was bought). Every year: a cosy home lifts the mood,
+ * a bare one of your own wears it down, and a few good pieces do real work: a proper bed keeps you healthier, a desk
+ * makes you better at your job, a kitchen keeps the family close, a living room ready for guests keeps partner and
+ * friends close. No RNG, so a purchase does not change how the rest of the life is drawn.
+ */
+export function comfortOnYear(c: Ctx): void {
+  const { p } = c;
+  if (c.age < 18 || p.jailYears > 0) return;
+  const items = p.home.furniture;
+  const comfort = comfortOf(items);
+  const ownPlace = currentTier(p) !== 'parents';
+  if (comfort >= COMFORT_COSY) {
+    c.h.stat('happiness', 2);
+    if (!c.h.has('home_cosy')) {
+      c.h.flag('home_cosy');
+      c.h.log(c.t('Your home is properly comfortable now. Coming back to it is the best part of most days.', 'Evin artık gerçekten konforlu. Çoğu gün, eve dönmek günün en güzel anı.'), 'good');
+    }
+  } else if (comfort >= COMFORT_OK) c.h.stat('happiness', 1);
+  else if (comfort < COMFORT_BARE && ownPlace && c.age >= 25) {
+    c.h.stat('happiness', -1);
+    if (!c.h.has('home_bare')) {
+      c.h.flag('home_bare');
+      c.h.log(c.t('Your place still feels half moved-into: bare walls, a chair or two. A few pieces of furniture would make it a home (Home tab).', 'Evin hâlâ yeni taşınılmış gibi: çıplak duvarlar, bir iki sandalye. Birkaç eşya burayı yuvaya çevirir (Ev sekmesi).'));
+    }
+  }
+  if (goodBed(items) && c.age >= 35) c.h.stat('health', 1);
+  if (goodDesk(items)) {
+    if (p.jobId) addPerformance(p, 3);
+    else if (c.age < 65 && c.age % 2 === 0) c.h.stat('smarts', 1);
+  }
+  if (goodKitchen(items)) for (const r of p.relations) if (r.kind === 'child' || r.kind === 'mother' || r.kind === 'father') r.closeness = Math.min(100, r.closeness + 1);
+  if (salonReady(items)) {
+    for (const r of p.relations) if (r.kind === 'partner' || r.kind === 'spouse') r.closeness = Math.min(100, r.closeness + 1);
+    const friends = p.relations.filter((r) => r.kind === 'friend').sort((a, b) => b.closeness - a.closeness).slice(0, 3);
+    for (const r of friends) r.closeness = Math.min(100, r.closeness + 1);
+  }
+}
+
 /** Yearly pet and home logic. Called from the base pack's onYear. */
 export function homeOnYear(c: Ctx): void {
   petsOnYear(c);
   houseOnYear(c);
   setsOnYear(c);
+  comfortOnYear(c);
 }
 
 /** Moves pets (and the home tier) to the next generation. Called from the base pack's onInherit. */
@@ -551,7 +591,10 @@ export function inheritPetLine(pets: Pet[], prevName: string, tr: boolean, hande
 /** Extra Life-screen tiles from the home side. */
 export function homeTiles(s: GameState): { label: string; value: string }[] {
   const n = alivePets(s.player).length;
-  return n ? [{ label: 'Pets', value: String(n) }] : [];
+  const out = n ? [{ label: 'Pets', value: String(n) }] : [];
+  // home comfort, once there is something to furnish (comfortOnYear)
+  if (s.year - s.player.birthYear >= 18 && s.player.home.furniture.length) out.push({ label: s.lang === 'tr' ? 'Ev konforu' : 'Home comfort', value: `${comfortOf(s.player.home.furniture)}/100` });
+  return out;
 }
 
 // ---------------------------------------------------------------- activities
