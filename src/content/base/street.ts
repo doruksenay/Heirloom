@@ -50,7 +50,10 @@ export function streetTiles(s: GameState): { label: string; value: string }[] {
   if (car) {
     const t = CAR_TIERS[car.tier];
     const name = (tr ? t.tr.replace(/ bir /, ' ').replace(/^bir /, '') : t.en.replace(/^an? /, ''));
-    out.push({ label: tr ? 'Araba' : 'Car', value: name.charAt(0).toLocaleUpperCase(tr ? 'tr' : 'en') + name.slice(1) });
+    const label = name.charAt(0).toLocaleUpperCase(tr ? 'tr' : 'en') + name.slice(1);
+    // cars age (street-cars.ts): a classic says so, a scrap car too
+    const note = car.classic ? (tr ? ' · klasik' : ' · classic') : car.scrap ? (tr ? ' · hurda' : ' · scrap') : '';
+    out.push({ label: tr ? 'Araba' : 'Car', value: label + note });
   }
   return out;
 }
