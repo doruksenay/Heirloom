@@ -1,9 +1,9 @@
-name: test
+name: sahne-kapisi
 on:
   push:
   pull_request:
 jobs:
-  vitest:
+  scene-gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,7 +12,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # tüm test paketi PR 46'nın ci.yml'inde koşar; burada yalnız sahne kural kapısı
       - name: Sahne kural kapısı
         run: npx vitest run tests/scene-rules.test.ts tests/house-scenes.test.ts
-      - name: Tüm testler
-        run: npx vitest run
