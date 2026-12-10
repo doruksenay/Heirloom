@@ -23,6 +23,9 @@ const CASES: Case[] = [
   { n: '10', t: 'Fanus + çay tepsisi', f: BASE, h: 'teaset', p: 'fish' },
   { n: '11', t: 'Destek yüzeyleri kaldırıldı (boş salon)', f: '', h: 'clock,trophy,teaset', p: 'fish,cat,bird' },
   { n: '12', t: 'Mobilya varyantı değişti (keten, düz TV, incir, merdiven raf)', f: 'sofa_linen,rug_wool,lamp_paper,art_print,tv_flat,plant_fig,shelf_ladder', h: 'clock,trophy', p: 'cat,fish,dog' },
+  { n: '14a', t: 'Tüplü TV + lale + saat (TV sola kayar)', f: BASE, h: 'clock', p: '' },
+  { n: '14b', t: 'Tüplü TV + lale + saat + kupa + fanus', f: BASE, h: 'clock,trophy', p: 'fish' },
+  { n: '14c', t: 'Tüplü TV + lav + saat (kayma yok: sağ uç lavda)', f: BASE + ',lamp_lava', h: 'clock', p: '' },
   { n: '13', t: 'At + bahçe (at sahnede yok, listede)', f: '', p: 'horse', garden: true },
 ];
 const cfg = (c: Case) => {
