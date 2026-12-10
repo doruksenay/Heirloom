@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { abl, acc, cap, da, dat, gen, loc, wage, who, wth, quietInMourning } from './util';
 import { getCountry } from '../../engine/world';
+import { hadLemonade } from './lemonade';
 import { byCountry, cityOf, he, He, him, his, inTr, type ByCountry } from './events-flavour';
 
 // Childhood, ages 1–12: toddler chaos, kindergarten, primary school and the last years before the teens.
@@ -2251,6 +2252,7 @@ export const childEvents: EventDef[] = [
     minAge: 7,
     maxAge: 9,
     once: true,
+    when: (c) => !hadLemonade(c),
     weight: 7,
     title: (c) => c.t('You want to open a lemonade stand.', 'Kapının önünde limonata tezgâhı açmak istiyorsun.'),
     text: (c) =>

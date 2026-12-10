@@ -1,7 +1,7 @@
 import type { AppApi } from '../app-state';
 import { uniYearLabel } from '../../engine/degree';
 import { TORCH_AGE, ageUp, canPassTorch, canRewind, choose, lifeStage, playerAge, rewind, rewindsLeft, salaryOf } from '../../engine/game';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { JOB_BOARD_EVENT } from '../../content/base/job-board';
 import { JobBoard } from './JobBoard';
 import { DilemmaCard, isDilemma } from '../EventCards';
@@ -91,6 +91,10 @@ export function Life({ app }: { app: AppApi }) {
   const cardMode = !!pending && app.profile.settings.cardEvents !== false && isDilemma(pending.eventId) && pending.choices.length >= 2;
   const watch = s.dynasty.heirlooms.find((h) => h.defId === 'clock');
   const tip = LifeTip({ app, age }); // plain function (no hooks): null when no tip is due
+  const armed = useArmed(pending ? `${pending.eventId}:${s.year}:${p.log.length}` : '');
+  // friend playtest (2026-12-10): a tester left today's challenge for the family and could not find the way back;
+  // the calendar icon alone did not say a life was waiting there
+  const dailyOpen = !s.daily && !!app.daily?.daily && app.daily.daily.date === todayKey() && !app.daily.dead ? app.daily : null;
 
   return (
     <div class="screen fill life">
@@ -148,6 +152,15 @@ export function Life({ app }: { app: AppApi }) {
       </div>
 
       {s.daily && <DailyStrip app={app} />}
+      {dailyOpen && (
+        <button type="button" class="daily-resume" onClick={() => app.playDaily()}>
+          <Icon name="calendar" size={18} />
+          <span class="grow">
+            {T("Today's challenge is waiting: {name}, age {n}", { name: dailyOpen.player.firstName, n: playerAge(dailyOpen) })}
+          </span>
+          <b>{T('Continue')}</b>
+        </button>
+      )}
 
       <div class="ledger" role="list" data-n={tiles.length}>
         {tiles.map((t) => (
@@ -186,7 +199,7 @@ export function Life({ app }: { app: AppApi }) {
       {pending && pending.eventId === JOB_BOARD_EVENT && <JobBoard app={app} />}
       {pending && pending.eventId !== JOB_BOARD_EVENT && (
         <div class="sheet-backdrop">
-          <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ev-title">
+          <div class={`sheet${armed ? '' : ' arming'}`} role="dialog" aria-modal="true" aria-labelledby="ev-title">
             <div class="row" style={{ gap: '10px' }}>
               <div class="icon-box" style={{ width: '40px', height: '40px' }}>
                 <Icon name={pending.category === 'work' ? 'briefcase' : pending.category === 'love' ? 'life' : pending.category === 'crime' ? 'moon' : pending.category === 'family' ? 'family' : 'bolt'} />
@@ -232,6 +245,22 @@ export function Life({ app }: { app: AppApi }) {
       )}
     </div>
   );
+}
+
+/**
+ * Friend playtest (2026-12-10): a fast second tap on Age up landed on a choice of the event that had just opened in
+ * the same spot. The choices ignore taps for a moment after an event opens (CSS `.sheet.arming`), so only a deliberate
+ * tap answers. `key` changes with every new event; '' means no event.
+ */
+export const ARM_MS = 450;
+function useArmed(key: string): boolean {
+  const [armedKey, setArmedKey] = useState('');
+  useEffect(() => {
+    if (!key) return;
+    const t = setTimeout(() => setArmedKey(key), ARM_MS);
+    return () => clearTimeout(t);
+  }, [key]);
+  return !key || armedKey === key;
 }
 
 /** First-life coaching, one card at a time: how to play → heirlooms → activities; and a welcome for generation 2. */

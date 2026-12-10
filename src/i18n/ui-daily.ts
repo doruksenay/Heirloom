@@ -29,4 +29,6 @@ export const TR_DAILY: Record<string, string> = {
   "Begin a family": "Bir aile kur",
   "My family": "Ailem",
   "Exit": "Çık",
+  "Continue": "Devam et",
+  "Today's challenge is waiting: {name}, age {n}": "Günün Hayatı seni bekliyor: {name}, {n} yaş",
 };
