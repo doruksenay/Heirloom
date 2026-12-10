@@ -134,8 +134,11 @@ function SurveySheet({ app, trigger, onClose }: { app: AppApi; trigger: string; 
   const send = async () => {
     if (!props || busy) return;
     setBusy(true);
-    await sendSurvey(props, { lang: app.lang, gens: app.family?.dynasty.generation ?? 0, playedMin: Math.round(playedMs() / 60000), trigger });
-    app.toast(T('Thank you! We read every one.'));
+    const extra = { gens: app.family?.dynasty.generation ?? 0, played_min: Math.round(playedMs() / 60000), trigger };
+    const ok = await sendSurvey(props, { lang: app.lang, gens: extra.gens, playedMin: extra.played_min, trigger });
+    // not delivered (offline, or an ad blocker): kept on the phone and sent again on a later launch
+    if (!ok) app.updateProfile((p) => ({ ...p, survey: { asks: p.survey?.asks ?? 0, ...p.survey, pending: { ...props, ...extra } } }));
+    app.toast(ok ? T('Thank you! We read every one.') : T('Thanks! Saved on this device; we will send it when we can.'));
     onClose(true);
   };
   const text = (k: 'liked' | 'disliked' | 'idea', label: string) => (

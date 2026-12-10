@@ -45,7 +45,7 @@ function FeedbackSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     setBusy(true);
     const sent = await deliverFeedback(entry, app.lang, app.family?.dynasty.generation ?? 0);
     app.updateProfile((p) => ({ ...p, feedback: withEntry(p.feedback, { ...entry, sent }) }));
-    app.toast(T('Thank you! We read every one.'));
+    app.toast(sent ? T('Thank you! We read every one.') : T('Thanks! Saved on this device; we will send it when we can.'));
     onClose();
   };
 

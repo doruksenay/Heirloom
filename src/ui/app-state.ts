@@ -11,6 +11,7 @@ import { isNative, syncStatusBar } from '../platform/native';
 import { setUiLang } from '../i18n/ui';
 import { configureAnalytics, setAnalyticsContext, track } from '../platform/analytics';
 import { playContext } from './playlog';
+import { resendPending } from '../platform/survey';
 import { bindCloudHost, cloudTick, startCloudSync, type CloudHost } from '../platform/cloud';
 import { purchases, setStoreUser, syncStoreEntitlements, STAGING_GRANTS, STAGING_OWNS_ALL } from '../platform/purchases';
 import { newRecoveryCode } from '../platform/recovery';
@@ -128,6 +129,10 @@ export function useApp(): AppApi {
   const lang: Lang = profile.settings.language ?? deviceLang();
   setUiLang(lang); // before any screen renders this frame
   useEffect(() => configureAnalytics({ consent: profile.settings.analytics, lang }), [profile.settings.analytics, lang]);
+  // survey answers and wishes that could not be sent last time (offline, blocked): one more try per launch
+  useEffect(() => {
+    void resendPending(profile, lang).then((fix) => fix && cloudHost.current?.updateProfile(fix));
+  }, []);
   // opt-in cloud save (platform/cloud.ts): reads the newest render through this ref; inert while CLOUD_URL is empty
   const cloudHost = useRef<CloudHost | null>(null);
   bindCloudHost(() => cloudHost.current);

@@ -296,7 +296,7 @@ export interface Profile {
   /** The one-time "keep your code" card after the first purchase was shown. */
   purchaseCodeShown?: boolean;
   /** Playtest mini survey (platform/survey.ts): sent, or how many times the player said "not now". */
-  survey?: { sent?: boolean; asks: number };
+  survey?: { sent?: boolean; asks: number; /** answers not delivered yet (offline, blocked): sent again on a later launch */ pending?: Record<string, string | number> };
   /** Web alpha: packs (and 'mobile') the player said they are interested in, so each is counted once. */
   webInterest?: string[];
   /** Web alpha: the last time the family was saved to a file (platform/web-alpha.ts reminds from it). */
