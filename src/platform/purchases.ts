@@ -213,7 +213,8 @@ export interface PurchaseProvider {
  * bundle altogether: a production build cannot unlock anything for free, whatever its keys. scripts/release-guard.mjs
  * checks the built files for TEST_STORE_MARK.
  */
-export const TEST_STORE_ALLOWED: boolean = import.meta.env.MODE !== 'production';
+// The public web alpha (mode "web") counts as a release: no test store there either.
+export const TEST_STORE_ALLOWED: boolean = import.meta.env.MODE !== 'production' && import.meta.env.MODE !== 'web';
 export const TEST_STORE_MARK = 'heirloom-test-store-unlocks-everything';
 
 const TestPurchaseProvider: PurchaseProvider | null = TEST_STORE_ALLOWED
