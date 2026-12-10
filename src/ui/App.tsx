@@ -22,6 +22,7 @@ import { LateConsent, SurveyGate } from './PlayData';
 import { surveyOn } from '../platform/survey';
 import { loadBackup, setBrokenAside, restoreBackup } from '../platform/storage';
 import { WEB_PUBLIC } from '../platform/channel';
+import { AlphaWelcome } from './WebAlpha';
 
 interface BoundaryProps {
   children: ComponentChildren;
@@ -153,6 +154,8 @@ export function App() {
       {/* anonymous play data: players who got past the intro before it asked are asked once; the playtest survey */}
       {surveyOn() && app.profile.introSeen && app.profile.settings.analytics === undefined && !app.rescue && !app.ad && <LateConsent app={app} />}
       {app.profile.introSeen && !app.rescue && <SurveyGate app={app} />}
+      {/* web alpha welcome, after the data question so the two never stack */}
+      {WEB_PUBLIC && !app.rescue && !(surveyOn() && app.profile.settings.analytics === undefined) && <AlphaWelcome app={app} />}
       {app.toastMsg && (
         <div class="toast" role="status">
           {app.toastMsg}
