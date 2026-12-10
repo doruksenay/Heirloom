@@ -8,7 +8,7 @@ Checks each runtime picture against the technical standard (scripts/careers/READ
   weight    alpha coverage 30-55% (approved heirlooms: 41-46%)
   fringe    edge pixels left over from the grey generation background (light neutral grey) <= 6%
   remnant   opaque flat-grey background pixels <= 0.5%
-  contrast  object vs the night theme (#1B1446) and the light theme (#FFF4EC): WCAG ratio, warn below 1.6
+  contrast  object vs the night theme (#1B1446) and the light theme (#FFF4EC): WCAG ratio, fail below 1.7, warn below 2.0
   read32    silhouette at 32 px still covers >= 20% of the square (it does not shrink to a few specks)
 What it cannot judge (recognisability, style match) is left to the art review and said so in the report.
 """
@@ -73,7 +73,10 @@ def check(path):
     mean = tuple(sum(px[x, y][i] for x, y in opaque) / n for i in range(3))
     cn, cc = ratio(mean, NIGHT), ratio(mean, CREAM)
     out['contrast'] = f'{cn:.1f} / {cc:.1f}'
-    if min(cn, cc) < 1.6:
+    # Doruk 2026-12-10: the navy safety cap (1.5) got lost on the night theme -> below 1.7 is a fail, below 2.0 a warn.
+    if min(cn, cc) < 1.7:
+        fails.append(f'contrast {min(cn, cc):.1f} on {"night" if cn < cc else "light"} theme < 1.7 (lift darks from the master)')
+    elif min(cn, cc) < 2.0:
         warns.append(f'low mean contrast on {"night" if cn < cc else "light"} theme ({min(cn, cc):.1f}); relies on rim light/edges')
     s32 = im.resize((32, 32), Image.LANCZOS).getchannel('A')
     r32 = sum(1 for v in s32.tobytes() if v > 128) / (32 * 32)
