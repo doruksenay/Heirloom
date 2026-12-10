@@ -2,7 +2,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
@@ -23,7 +24,7 @@ export default defineConfig(({ mode }) => ({
         ? [{ find: /^\.\/paid-packs$/, replacement: fileURLToPath(new URL('./src/content/paid-packs.web.ts', import.meta.url)) }]
         : [],
   },
-  plugins: mode === 'preview' ? [preact(), viteSingleFile()] : mode === 'web' ? [preact(), webExtras()] : [preact()],
+  plugins: mode === 'preview' ? [preact(), viteSingleFile()] : mode === 'web' ? [preact(), webExtras()] : mode === 'staging' ? [preact(), stagingPrivacyNote()] : [preact()],
   build: {
     outDir: mode === 'preview' ? 'dist-preview' : 'dist',
     target: 'es2020',
@@ -59,6 +60,34 @@ function webExtras(): Plugin {
     <meta name="apple-mobile-web-app-title" content="Heirloom" />
   </head>`,
       );
+    },
+  };
+}
+
+/**
+ * Friends' test build only (--mode staging): the privacy page says, above everything else, that this test version always
+ * collects anonymous play data (src/platform/playtest-data.ts), so it does not contradict the in-game notice. The store
+ * and web alpha builds copy public/privacy.html unchanged.
+ */
+function stagingPrivacyNote(): Plugin {
+  let outDir = 'dist';
+  const note = `
+  <div data-notice="heirloom-playtest-always-collects" style="border:2px solid currentColor;border-radius:10px;padding:12px 16px;margin:0 0 20px">
+    <p><strong>Friends' test version:</strong> this test link always collects anonymous play data (the events described under "The web version" below), from the first launch, with no off switch. Everything else on this page still holds: no name, no email, no IP address, no location, no save file, no person profiles. The store apps and the public web alpha ask first.</p>
+    <p lang="tr"><strong>Arkadaş test sürümü:</strong> bu test linki, ilk açılıştan itibaren her zaman anonim oyun verisi toplar (aşağıda "Web sürümü" bölümünde anlatılan olaylar); kapatma seçeneği yoktur. Bu sayfadaki diğer her şey geçerlidir: isim, e-posta, IP adresi, konum, kayıt dosyası ve kişi profili yok. Mağaza uygulamaları ve herkese açık web alfa önce izin ister.</p>
+  </div>`;
+  return {
+    name: 'heirloom-staging-privacy-note',
+    apply: 'build',
+    configResolved(c) {
+      outDir = c.build.outDir;
+    },
+    closeBundle() {
+      const file = join(outDir, 'privacy.html');
+      if (!existsSync(file)) return;
+      const html = readFileSync(file, 'utf8');
+      if (!html.includes('<main>')) throw new Error('staging privacy note: <main> not found in privacy.html');
+      writeFileSync(file, html.replace('<main>', `<main>${note}`));
     },
   };
 }

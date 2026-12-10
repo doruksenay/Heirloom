@@ -18,12 +18,17 @@ const walk = (d) => {
   }
 };
 walk(dir);
-if (expect && !hits.length) {
+if (expect && !hits.some((p) => p.endsWith('.js'))) {
   console.error(`data-guard: ${dir} should be the friends' test build, but it has no always-collect notice.`);
+  process.exit(1);
+}
+// the friends' build must also say so on its privacy page (vite.config.ts stagingPrivacyNote)
+if (expect && !hits.some((p) => p.endsWith('privacy.html'))) {
+  console.error(`data-guard: ${dir}/privacy.html still reads as opt-in only; the friends' test note is missing.`);
   process.exit(1);
 }
 if (!expect && hits.length) {
   console.error(`data-guard: ${dir} collects play data without asking (${hits.join(', ')}). Only --mode staging may.`);
   process.exit(1);
 }
-console.log(expect ? `data-guard: ${dir} is the friends' test build (always collects, with a notice).` : `data-guard: ${dir} keeps the opt-in question.`);
+console.log(expect ? `data-guard: ${dir} is the friends' test build (always collects, with a notice in the game and on the privacy page).` : `data-guard: ${dir} keeps the opt-in question.`);
