@@ -4,7 +4,7 @@ import type { RibbonDef } from '../../engine/ribbons';
 import { promoteAnyway } from '../../engine/context';
 import { cityName } from '../../engine/places';
 import { acc, atAcademy, cap, dat, kin, loc, wage } from './util';
-import { say, type Pair } from './lines';
+import { didBefore, markDone, say, type Pair } from './lines';
 import { demote, inCareer } from './activities-careers';
 import { compact } from './fame-state';
 import { healthOf } from '../health/state';
@@ -713,6 +713,9 @@ const pickChoice = (d: Disc): ChoiceDef => ({
     st.skill = Math.max(st.skill, 5);
     st.gym = c.s.year;
     c.h.stat('health', 2);
+    if (didBefore(c, `fx_${d}`))
+      return c.t('Back in a gym after a long break. Your hands remembered the wraps before you did.', 'Uzun bir aradan sonra yine salondasın. Bandajları sen hatırlamadan ellerin hatırladı.');
+    markDone(c, `fx_${d}`);
     return d === 'boxing'
       ? c.t('You wrapped your hands for the first time. It took twenty minutes and a coach laughing kindly.', 'Ellerini ilk kez sardın. Yirmi dakika sürdü; hoca da tatlı tatlı güldü.')
       : d === 'kickboxing'
@@ -1552,6 +1555,12 @@ const GYM_LINES: Pair[] = [
   ['The coach made the whole class do burpees because someone laughed. It was you. Everybody knows.', 'Biri güldüğü için hoca bütün sınıfa şınav-sıçrama yaptırdı. Gülen sendin. Herkes biliyor.'],
   ['You did five rounds on the bag and your shoulders now belong to someone else.', 'Torbada beş raunt çalıştın ve omuzların artık başkasına ait.'],
   ['You drilled the same move for an hour. In the shower, your body was still drilling it.', 'Aynı hareketi bir saat çalıştın. Duşta bile vücudun hâlâ çalışıyordu.'],
+  ['Footwork drills for an hour. No punching at all. You have never been so tired from moving your feet.', 'Bir saat ayak çalışması. Hiç yumruk yok. Ayaklarını oynatmaktan hiç bu kadar yorulmamıştın.'],
+  ['You held the pads for a beginner. Watching them get better in one hour reminded you how far you have come.', 'Yeni başlayan birine lapa tuttun. Onun bir saatte gelişmesini izlemek, senin ne kadar yol aldığını hatırlattı.'],
+  ['The old fighter in the corner gave you one piece of advice about your elbow. It changed everything.', 'Köşedeki eski dövüşçü dirseğinle ilgili tek bir tavsiye verdi. Her şeyi değiştirdi.'],
+  ['A shadowboxing round in front of the mirror. You look more like a fighter than you did last year.', 'Aynanın karşısında bir raunt gölge boksu. Geçen yıla göre daha çok dövüşçüye benziyorsun.'],
+  ['Ten minutes of skipping without tripping once. The coach nodded. A nod from that coach is a medal.', 'On dakika boyunca bir kez bile takılmadan ip atladın. Hoca başını salladı. O hocadan bir baş selamı madalya demek.'],
+  ['You sparred with someone left-handed and everything you knew went backwards. Good lesson. Sore lesson.', 'Solak biriyle sparing yaptın ve bildiğin her şey tersine döndü. İyi bir ders. Acıtan bir ders.'],
 ];
 
 const CAMP_LINES: Pair[] = [
@@ -1559,6 +1568,9 @@ const CAMP_LINES: Pair[] = [
   ['Hard sparring every Tuesday and Friday. You know every one of your teammates by the shape of their fists.', 'Her salı ve cuma sert sparing. Takım arkadaşlarının hepsini yumruklarının şeklinden tanıyorsun.'],
   ['Your coach brought in a sparring partner who fights exactly like your next opponent. You hate him now.', 'Hocan sıradaki rakibinle aynı stilde dövüşen bir sparing partneri getirdi. Artık ondan nefret ediyorsun.'],
   ['Hill sprints at dawn, film study at night. You dream in rounds.', 'Şafakta yokuş koşusu, gece maç analizi. Rüyalarını bile raunt raunt görüyorsun.'],
+  ['You cut sugar, bread and joy for eight weeks. You made weight with a kilo to spare and dreamed about cake.', 'Sekiz hafta şekeri, ekmeği ve keyfi kestin. Kiloya bir kilo payla girdin ve rüyanda pasta gördün.'],
+  ['The camp was in a small town with one gym and no distractions. You came back sharper than you have ever been.', 'Kamp tek salonu olan, oyalanacak hiçbir şeyi olmayan küçük bir kasabadaydı. Hiç olmadığın kadar keskin döndün.'],
+  ['Your coach changed your whole game plan two weeks out. You argued, then you drilled it until it felt like yours.', 'Hocan maça iki hafta kala bütün oyun planını değiştirdi. Tartıştın; sonra seninmiş gibi gelene kadar çalıştın.'],
 ];
 
 const activities: ActivityDef[] = [
@@ -1581,7 +1593,7 @@ const activities: ActivityDef[] = [
       c.h.stat('happiness', 2);
       if (c.rng.chance(0.05)) {
         c.h.stat('health', -4);
-        return c.t('You rolled your ankle skipping rope, which the coach says has never happened before in human history.', 'İp atlarken bileğini burktun; hocaya göre bu insanlık tarihinde ilk kez oluyormuş.');
+        return c.t('You rolled your ankle skipping rope, which the coach says has never happened before in human history.', 'İp atlarken bileğini burktun; hocaya göre insanlık tarihinde bu daha önce hiç olmamış.');
       }
       const base = say(c, 'fx_gym', GYM_LINES);
       // a talent the coach notices: the invitation to compete opens (base.fx_go_am)

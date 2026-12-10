@@ -1,7 +1,7 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { GameState } from '../../engine/types';
 import { wage, wth } from './util';
-import { pickIndex, say, sayWith, type Pair } from './lines';
+import { pickIndex, say, sayWith, type Pair, didBefore, markDone } from './lines';
 import { inTr } from './events-flavour';
 import { bandNames, compact as compactN, fameLevel, fameState, fameTitle, gainFans, loseFans, peekFame, type FameState } from './fame-state';
 
@@ -102,7 +102,7 @@ export const streetFameActivities: ActivityDef[] = [
   {
     id: 'street_busk',
     label: (c) => c.t('Busk in the street', 'Sokakta müzik yap'),
-    description: (c) => c.t('Coins, practice and a first few fans', 'Bozuk para, pratik ve ilk birkaç hayran'),
+    description: (c) => (didBefore(c, 'street_busk') ? c.t('Coins, practice and a few more fans', 'Bozuk para, pratik ve birkaç hayran daha') : c.t('Coins, practice and a first few fans', 'Bozuk para, pratik ve ilk birkaç hayran')),
     group: 'Fame',
     minAge: 12,
     maxAge: 80,
@@ -110,6 +110,7 @@ export const streetFameActivities: ActivityDef[] = [
     available: (c) => free(c) && pathIs(c, null, 'music'),
     run: (c) => {
       const lead = start(c, 'music');
+      markDone(c, 'street_busk');
       const f = fameState(c.p);
       f.skill = Math.min(100, f.skill + c.rng.int(1, 3));
       const g = freeFans(c, f, 10 + f.skill * 0.6 + c.p.stats.looks * 0.2 + c.rng.int(0, 30));

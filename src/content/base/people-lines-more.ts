@@ -207,8 +207,11 @@ export const HOLIDAY: Record<Rel, L[]> = {
     ({ N, He, his }) => [`You and ${N} took a slow train through the mountains. ${He} slept through the best views and called it the trip of ${his} life.`, `${wth(N)} dağların arasından ağır ağır giden bir trene bindiniz. En güzel manzaraları uyuyarak geçirdi ve hayatının yolculuğu olduğunu söyledi.`],
   ],
   sibling: [
-    ({ N }) => [`You and ${N} went on holiday together for the first time since you were kids. You fought over the window seat. Some things never change.`, `${wth(N)} çocukluğunuzdan beri ilk kez birlikte tatile çıktınız. Cam kenarı için kavga ettiniz. Bazı şeyler hiç değişmiyor.`],
+    ({ N }) => [`You and ${N} went on holiday together like when you were kids. You fought over the window seat. Some things never change.`, `${wth(N)} çocukluğunuzdaki gibi birlikte tatile çıktınız. Cam kenarı için kavga ettiniz. Bazı şeyler hiç değişmiyor.`],
     ({ N }) => [`You and ${N} rented a little house by the sea and stayed up talking every night.`, `${wth(N)} deniz kenarında küçük bir ev kiraladınız ve her gece sabaha kadar konuştunuz.`],
+    ({ N }) => [`You and ${N} drove to the town your grandparents came from. You both remembered the same bakery differently.`, `${wth(N)} büyükanne ve büyükbabanızın memleketine gittiniz. İkiniz de aynı fırını başka türlü hatırlıyordunuz.`],
+    ({ N }) => [`A long weekend with ${N} in the mountains. You walked a lot, said little, and came back closer.`, `${wth(N)} dağlarda uzun bir hafta sonu geçirdiniz. Çok yürüdünüz, az konuştunuz ve daha yakın döndünüz.`],
+    ({ N }) => [`You and ${N} took a cheap flight somewhere neither of you could pronounce. You split every bill to the cent and laughed about it.`, `${wth(N)} ikinizin de adını söyleyemediği bir yere ucuz bir uçuşla gittiniz. Her hesabı kuruşuna kadar böldünüz ve buna güldünüz.`],
   ],
   love: [
     ({ N }) => [`You and ${N} went to a small island and lost track of the days.`, `${wth(N)} küçük bir adaya gittiniz ve günlerin hesabını kaybettiniz.`],

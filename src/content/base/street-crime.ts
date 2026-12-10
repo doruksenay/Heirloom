@@ -1,7 +1,7 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { RelationKind } from '../../engine/types';
 import { acc, cap, dat, inYears, kin, nm, wage } from './util';
-import { say, sayWith, type Pair } from './lines';
+import { didBefore, markDone, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, streetAct, type CrimeKey } from './street-law';
 
@@ -359,6 +359,14 @@ const FIRST_NIGHT: Pair[] = [
   ['The first night, your cellmate offered you half a biscuit and the top bunk. You accepted both.', 'İlk gece koğuş arkadaşın sana yarım bisküvi ve üst ranzayı teklif etti. İkisini de kabul ettin.'],
 ];
 
+/** A night inside for someone who has been inside before. */
+const NIGHT_AGAIN: Pair[] = [
+  ['The door closed with the same sound as last time. You had hoped never to hear it again.', 'Kapı geçen seferki sesle kapandı. Onu bir daha hiç duymamayı ummuştun.'],
+  ['A guard recognised you. "Back again?" You did not answer, and he did not wait for one.', 'Gardiyanlardan biri seni tanıdı. "Yine mi?" Cevap vermedin, o da beklemedi.'],
+  ['You knew which bunk squeaks and which tap drips. Knowing it did not help.', 'Hangi ranzanın gıcırdadığını, hangi musluğun damlattığını biliyordun. Bilmek işe yaramadı.'],
+  ['Same ceiling tiles. Forty-one. You did not need to count them this time.', 'Aynı tavan karoları. Kırk bir tane. Bu sefer saymana gerek yoktu.'],
+];
+
 // ------------------------------------------------------------------ the court date
 
 const chargeKey = (c: Ctx): CrimeKey => (isCrimeKey(c.vars.crime) ? c.vars.crime : 'theft');
@@ -382,7 +390,10 @@ function jailed(c: Ctx, lead: Pair): string {
   crimeState(c.p).charge = null;
   const years = c.p.criminalRecord >= 3 ? 2 : 1;
   const line = convictFor(c, chargeKey(c), years);
-  return `${c.t(lead[0], lead[1])} ${line} ${say(c, 'street.first_night', FIRST_NIGHT)}`;
+  // a second sentence is not "your first night inside" again (Doruk, 2026-12-10); one rng call either way
+  const night = didBefore(c, 'prison') ? say(c, 'street.night_again', NIGHT_AGAIN) : say(c, 'street.first_night', FIRST_NIGHT);
+  markDone(c, 'prison');
+  return `${c.t(lead[0], lead[1])} ${line} ${night}`;
 }
 
 function dismissed(c: Ctx): void {
@@ -866,7 +877,7 @@ export const streetCrimeEvents: EventDef[] = [
     cooldown: 1,
     maxPerLife: 4, // once per release
     when: (c) => free(c) && (peekCrime(c.p)?.releasedYear ?? 0) === c.s.year,
-    title: (c) => c.t('Your first day out', 'Dışarıdaki ilk günün'),
+    title: (c) => ((c.p.eventCount?.['base.jail_out'] ?? 0) > 1 ? c.t('Out again', 'Yine dışarıdasın') : c.t('Your first day out', 'Dışarıdaki ilk günün')),
     text: (c) => c.t('A plastic bag with your old things, a little money and a whole city that kept going without you.', 'Eski eşyalarının olduğu bir naylon poşet, biraz para ve sensiz de dönmeye devam etmiş koca bir şehir.'),
     choices: [
       {

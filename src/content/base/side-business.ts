@@ -1,7 +1,7 @@
 import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { inYears, wage } from './util';
-import { say, type Pair } from './lines';
+import { didBefore, markDone, pickFrom, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
 
@@ -378,7 +378,11 @@ const START: EventDef = {
           c.h.money(-wage(c, SIDE[k].start));
           (c.p.ext ??= {}).side = { kind: k, since: c.s.year, level: 0, rep: 40, last: 0 } satisfies SideExt;
           c.h.stat('happiness', 5);
-          return say(c, `sb.start.${k}`, START_LINES[k]);
+          // a second business of the same kind in one life is not "your first order" again (Doruk, 2026-12-10)
+          // one rng call either way, as before
+          const again = didBefore(c, `sb.start.${k}`);
+          markDone(c, `sb.start.${k}`);
+          return again ? say(c, `sb.restart.${k}`, [RESTART_LINES[k]]) : say(c, `sb.start.${k}`, START_LINES[k]);
         },
       }),
     ),
@@ -393,6 +397,16 @@ const START_LINES: Record<SideKind, Pair[]> = {
   bakery: [['The first order was for a birthday. You stayed up till two decorating it. They cried when they saw it.', 'İlk sipariş bir doğum günü içindi. Süslemek için gece ikiye kadar uyumadın. Görünce ağladılar.']],
   repair: [['A workbench in the garage, a box of tools and a sign: "If it is broken, bring it." They brought everything.', 'Garajda bir tezgâh, bir kutu alet ve bir tabela: "Bozuksa getir." Her şeyi getirdiler.']],
   plants: [['A hundred seedlings in yoghurt pots along every windowsill. Your home is a jungle, and it is open for business.', 'Bütün pencere önlerinde yoğurt kaplarında yüz fide. Evin bir orman ve artık müşteri kabul ediyor.']],
+};
+
+/** Opening the same kind of business again later in the same life. */
+const RESTART_LINES: Record<SideKind, Pair> = {
+  stall: ['The folding table came out of the cellar, still sticky in one corner. By noon the regulars had found you again.', 'Katlanır masa bodrumdan çıktı; bir köşesi hâlâ yapış yapış. Öğlene kadar eski müdavimler seni yeniden buldu.'],
+  crafts: ['You cleared the kitchen table again and laid out a new batch. Your hands were slower, and the pieces were better.', 'Mutfak masasını yine boşalttın ve yeni bir parti dizdin. Ellerin biraz yavaşlamıştı; parçalar daha güzeldi.'],
+  tutor: ['You put the old notice back in the shop window. A parent called within the hour: their older child had been your student.', 'Eski ilanı yine bakkalın camına astın. Bir saat içinde bir veli aradı: büyük çocuğu bir zamanlar senin öğrencinmiş.'],
+  bakery: ['You fired up the oven again. The smell went down the street before the sign did, and the orders followed.', 'Fırını yeniden yaktın. Koku tabeladan önce sokağa yayıldı, siparişler de arkasından geldi.'],
+  repair: ['You dusted off the workbench and hung the sign back up. The first thing someone brought was the radio you had fixed years ago.', 'Tezgâhın tozunu aldın ve tabelayı yeniden astın. Biri hemen yıllar önce tamir ettiğin radyoyu getirdi.'],
+  plants: ['The windowsills filled up again, pot by pot. The old customers came back with their own cuttings to swap.', 'Pencere önleri saksı saksı yeniden doldu. Eski müşteriler takas için kendi çeliklerini getirdi.'],
 };
 
 const CLOSE: EventDef = {
@@ -439,6 +453,12 @@ const PUSH: Pair[] = [
   ['A whole weekend on {x}: new stock, a fresh coat of paint, a sign that people can actually read.', 'Koca bir hafta sonu {x} için: yeni mal, taze bir kat boya ve sonunda okunabilen bir tabela.'],
   ['You stayed late every night this week. The numbers noticed. So did your back.', 'Bu hafta her gece geç saate kadar kaldın. Rakamlar fark etti. Belin de.'],
   ['You handed out flyers in the rain and gave away samples until your arm hurt. Worth it.', 'Yağmurda el ilanı dağıttın ve kolun ağrıyana kadar numune verdin. Değdi.'],
+  ['You asked every happy customer for a review. Twelve said yes. Three actually wrote one, and one of them was a poem.', 'Memnun kalan her müşteriden yorum istedin. On ikisi tamam dedi. Üçü gerçekten yazdı; biri şiirdi.'],
+  ['You rearranged everything so the best things are seen first. Sales went up, and you could not stop rearranging.', 'En iyi şeyler önce görünsün diye her şeyi yeniden düzenledin. Satışlar arttı; sen de düzenlemeyi bırakamadın.'],
+  ['You did a deal with the shop next door: they send you customers, you send them customers. Everybody wins.', 'Yan dükkânla anlaştınız: onlar sana müşteri yollayacak, sen onlara. Herkes kazanıyor.'],
+  ['You opened on Sundays for a month. Tired, yes. But the regulars started to bring their friends.', 'Bir ay boyunca pazar günleri de açtın. Yorgundun, evet. Ama müdavimler arkadaşlarını getirmeye başladı.'],
+  ['You took a hundred photos of {x} and posted the best ten. Someone you went to school with shared them all.', '{x} için yüz fotoğraf çekip en iyi onunu paylaştın. Okuldan bir tanıdık hepsini paylaştı.'],
+  ['A stall at the weekend fair: long hours, cold tea and forty new people who now know your name.', 'Hafta sonu panayırında bir tezgâh: uzun saatler, soğuk çay ve artık adını bilen kırk yeni insan.'],
 ];
 const LEMONADE: Pair[] = [
   ['A lemonade stand on the corner: you made a small fortune in coins and drank half the stock.', 'Köşede bir limonata tezgâhı: bozuk para olarak küçük bir servet kazandın, malın yarısını da kendin içtin.'],
@@ -495,7 +515,7 @@ export const sideActivities: ActivityDef[] = [
       b.rep = clampRep(b.rep + 4);
       c.h.stat('health', -1);
       c.h.stat('happiness', 1);
-      const [en, tr] = PUSH[c.rng.int(0, PUSH.length - 1)];
+      const [en, tr] = pickFrom(c, 'sb_push', PUSH);
       return c.t(en, tr).replace(/\{x\}/g, bizName(c));
     },
   },

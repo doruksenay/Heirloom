@@ -4,7 +4,7 @@ import type { Person } from '../../engine/types';
 import { inMourning } from '../../engine/context';
 import { acc, dat, gen, wth } from '../../i18n/tr-grammar';
 import { wage } from './util';
-import { say, type Pair } from './lines';
+import { pickFrom, say, type Pair } from './lines';
 import { dateGender } from './events-scheduled';
 
 // Love and nightlife (content plan batch 6, free). The Love tab had four actions (date, partner time, propose,
@@ -246,57 +246,104 @@ const GIFT: EventDef = {
 const FLIRT_YES: Pair[] = [
   ['You made eye contact across the café, smiled, and they smiled back. Then they came over. You have a date on Friday.', 'Kafede göz göze geldiniz, gülümsedin, o da gülümsedi. Sonra masana geldi. Cuma günü bir randevun var.'],
   ['You complimented their book. They complimented your terrible joke. Numbers were exchanged.', 'Kitabını övdün. O da berbat şakanı övdü. Numaralar alındı verildi.'],
+  ['You both reached for the last pastry. You let them have it. They split it in two and asked your name.', 'İkiniz de son poğaçaya uzandınız. Sen bıraktın. O ikiye böldü ve adını sordu.'],
+  ['You helped them carry a ridiculous plant onto the bus. By the third stop you had a coffee date.', 'Saçma büyüklükte bir saksıyı otobüse taşımasına yardım ettin. Üçüncü durakta bir kahve randevunuz vardı.'],
+  ['You laughed at the same moment at something nobody else noticed. That was enough. You meet again on Sunday.', 'Kimsenin fark etmediği bir şeye aynı anda güldünüz. Bu yetti. Pazar günü yeniden buluşuyorsunuz.'],
 ];
 const FLIRT_MEH: Pair[] = [
   ['You tried a line you had rehearsed. It came out in the wrong order. They were kind about it.', 'Prova ettiğin bir cümleyi denedin. Kelimeler yanlış sırayla çıktı. Kibar davrandı.'],
   ['You flirted. They were wearing headphones. You flirted with nobody, very charmingly.', 'Flört ettin. Kulaklık takıyormuş. Kimseyle, çok çekici bir şekilde flört ettin.'],
   ['A smile, a laugh, and then their partner arrived with two coffees. You admired the coffees.', 'Bir gülümseme, bir kahkaha, sonra sevgilisi elinde iki kahveyle geldi. Sen de kahveleri övdün.'],
+  ['You said something clever about the weather. It was not clever. It was about the weather.', 'Hava hakkında zekice bir şey söyledin. Zekice değildi. Havayla ilgiliydi.'],
+  ['They laughed at your joke, then explained it to their friend, who did not laugh. The moment passed.', 'Şakana güldü, sonra arkadaşına anlattı; arkadaşı gülmedi. An geçti gitti.'],
+  ['You waited too long to say hello, and then their stop came. You waved at the window like an idiot. They waved back, at least.', 'Merhaba demek için fazla bekledin ve onun durağı geldi. Cama aptal gibi el salladın. En azından o da salladı.'],
 ];
 const GETAWAY: Pair[] = [
   ['A cabin, no signal, rain on the roof and {n} beside you. You came back looking five years younger.', 'Bir dağ evi, çekmeyen telefonlar, çatıda yağmur ve yanında {n}. Beş yaş gençleşmiş döndün.'],
   ['A seaside town out of season: empty beach, open bakery, nobody else. Just the two of you and the gulls.', 'Mevsim dışı bir sahil kasabası: boş plaj, açık bir fırın ve başka kimse. Sadece ikiniz ve martılar.'],
   ['You got lost twice on the way and found a village festival by accident. {n} says it was the best weekend of your lives.', 'Yolda iki kere kayboldunuz ve tesadüfen bir köy şenliğine denk geldiniz. {n} bunun hayatınızın en güzel hafta sonu olduğunu söylüyor.'],
+  ['A tiny hotel above a bakery. You woke up to the smell of bread both mornings and did not leave the street once.', 'Bir fırının üstünde minicik bir otel. İki sabah da ekmek kokusuyla uyandınız ve sokaktan bir kez bile çıkmadınız.'],
+  ['You rented bikes, got a flat tyre and pushed them the last five kilometres. {n} sang the whole way.', 'Bisiklet kiraladınız, lastik patladı ve son beş kilometreyi iterek gittiniz. {n} yol boyu şarkı söyledi.'],
+  ['A lake, two folding chairs and a flask of tea. You talked about nothing important for two days and felt rich.', 'Bir göl, iki katlanır sandalye ve bir termos çay. İki gün boyunca önemsiz şeyler konuştunuz ve kendinizi zengin hissettiniz.'],
+  ['The weather was awful, so you stayed in and played every board game the guesthouse owned. {n} cheats at all of them.', 'Hava berbattı; siz de pansiyondaki bütün kutu oyunlarını oynadınız. {n} hepsinde hile yapıyor.'],
+  ['A mountain village with one restaurant and no menu. You ate whatever came and planned a life there, half joking.', 'Tek lokantası olan, menüsü olmayan bir dağ köyü. Ne geldiyse yediniz ve yarı şaka orada bir hayat planladınız.'],
+  ['You drove to the coast to watch the sun come up. It was cloudy. You laughed, ate breakfast in the car and called it perfect.', 'Güneşin doğuşunu izlemek için sahile gittiniz. Hava bulutluydu. Güldünüz, arabada kahvaltı ettiniz ve buna mükemmel dediniz.'],
+  ['An old spa hotel with creaky floors and a pool from another century. {n} fell asleep in the sauna. You let them.', 'Gıcırdayan döşemeli, havuzu başka bir yüzyıldan kalma eski bir kaplıca oteli. {n} saunada uyuyakaldı. Uyandırmadın.'],
 ];
 const COUNSEL_OK: Pair[] = [
   ['Six sessions. Hard ones. You learned how to argue without winning, which turns out to be the point.', 'Altı seans. Zor seanslar. Kazanmadan tartışmayı öğrendiniz; meğer mesele buymuş.'],
   ['The counsellor asked one question that neither of you could answer. You answered it together, on the drive home.', 'Danışman ikinizin de cevaplayamadığı bir soru sordu. Eve dönerken arabada birlikte cevapladınız.'],
+  ['You both brought a list of complaints. By the fourth session the lists were shorter and you were holding hands in the waiting room.', 'İkiniz de bir şikâyet listesiyle geldiniz. Dördüncü seansta listeler kısalmıştı ve bekleme salonunda el ele tutuşuyordunuz.'],
+  ['The counsellor made you each say one thing you admire about the other. It took you a minute. It took them no time at all.', 'Danışman ikinizden de diğerinde hayran olduğu bir şeyi söylemenizi istedi. Sana bir dakika gerekti. Ona hiç gerekmedi.'],
+  ['You learned to say \'I feel\' instead of \'you always\'. It sounds silly. It works.', '"Sen hep" yerine "Ben hissediyorum" demeyi öğrendiniz. Kulağa saçma geliyor. İşe yarıyor.'],
 ];
 const COUNSEL_MEH: Pair[] = [
   ['The sessions were awkward and expensive. Something shifted a little. It is a start.', 'Seanslar tuhaf ve pahalıydı. Bir şeyler biraz kıpırdadı. Bir başlangıç.'],
+  ['You spent most of a session arguing about who was late. The counsellor wrote something down. Progress, maybe.', 'Bir seansın çoğunu kimin geç kaldığını tartışarak geçirdiniz. Danışman bir şey not etti. Belki bir ilerlemedir.'],
+  ['You agreed on homework: one walk together a week. You managed two out of six. It is more than before.', 'Bir ödevde anlaştınız: haftada bir birlikte yürüyüş. Altı haftada iki kez yapabildiniz. Öncekinden fazla.'],
 ];
 
 const CLUB_GOOD: Pair[] = [
   ['The music was loud, the floor was sticky and you danced until three. Your ears are still ringing, happily.', 'Müzik yüksekti, zemin yapış yapıştı ve sabahın üçüne kadar dans ettin. Kulakların hâlâ çınlıyor; mutlu mutlu.'],
   ['The DJ played your song, the one from years ago. Everyone on the floor knew the words. Pure joy.', 'DJ senin şarkını çaldı, yıllar öncekini. Pistteki herkes sözleri biliyordu. Saf mutluluk.'],
   ['You went out "for one hour" and came home with the sunrise and a new best friend whose name you cannot remember.', '"Bir saatliğine" çıktın; güneşin doğuşuyla ve adını hatırlayamadığın yeni bir can dostuyla eve döndün.'],
+  ['You found the small room at the back where the music was better and the people were kinder. You stayed there all night.', 'Arkada müziğin daha iyi, insanların daha nazik olduğu küçük bir oda buldun. Bütün gece orada kaldın.'],
+  ['A stranger taught you a dance step. You taught it to three other strangers. By two o\'clock the whole floor was doing it.', 'Bir yabancı sana bir dans figürü öğretti. Sen de üç yabancıya daha öğrettin. Saat ikide bütün pist onu yapıyordu.'],
+  ['You danced so much you forgot to drink anything but water. You woke up feeling like an athlete.', 'O kadar çok dans ettin ki sudan başka bir şey içmeyi unuttun. Sabah kendini sporcu gibi hissederek uyandın.'],
 ];
 const CLUB_BAD: Pair[] = [
   ['A queue for forty minutes, a cover charge, and a song you hate on repeat. You went home early with sore feet.', 'Kırk dakika kuyruk, bir giriş ücreti ve tekrar tekrar çalan nefret ettiğin bir şarkı. Ayakların ağrıyarak erkenden eve döndün.'],
   ['You lost your phone somewhere between the bar and the dance floor. It is having a better night than you.', 'Telefonunu bar ile dans pisti arasında bir yerde kaybettin. Şu an senden daha iyi bir gece geçiriyor.'],
   ['The next morning was very, very long.', 'Ertesi sabah çok ama çok uzundu.'],
+  ['The bouncer looked at your shoes for a long time and said no. You had a kebab instead. The kebab was great.', 'Kapıdaki görevli ayakkabılarına uzun uzun baktı ve hayır dedi. Onun yerine dürüm yedin. Dürüm harikaydı.'],
+  ['Your friends left one by one, and you found yourself dancing next to strangers at four in the morning. Time to go.', 'Arkadaşların birer birer gitti ve sabahın dördünde kendini yabancıların yanında dans ederken buldun. Gitme vakti.'],
 ];
 const CONCERT: Pair[] = [
   ['Ten thousand people singing the same chorus. You felt it in your chest for days.', 'Aynı nakaratı söyleyen on bin kişi. Günlerce göğsünde hissettin.'],
   ['A small band in a small bar, eleven people in the audience. You bought the T-shirt to support them.', 'Küçük bir barda küçük bir grup, salonda on bir kişi. Destek olmak için tişörtlerini aldın.'],
   ['You were so far back that the band were the size of ants. Ants with excellent sound. Worth it.', 'O kadar arkadaydın ki grup karınca boyundaydı. Ses sistemi harika olan karıncalar. Değdi.'],
   ['The encore was the song you came for. You cried a little. So did the man next to you.', 'Bis, tam da gelmene sebep olan şarkıydı. Biraz ağladın. Yanındaki adam da.'],
+  ['It rained through the whole set. Nobody left. You were soaked, hoarse and very happy.', 'Konser boyunca yağmur yağdı. Kimse gitmedi. Sırılsıklam, sesin kısılmış ve çok mutluydun.'],
+  ['The singer forgot the words to their biggest hit. The crowd sang it for them. You will remember that more than the song.', 'Şarkıcı en büyük hitinin sözlerini unuttu. Seyirci onun yerine söyledi. Bunu şarkının kendisinden daha çok hatırlayacaksın.'],
+  ['An orchestra in an old hall. You did not know the piece, and for an hour you did not think about anything else.', 'Eski bir salonda bir orkestra. Eseri bilmiyordun ve bir saat boyunca başka hiçbir şey düşünmedin.'],
+  ['You queued for hours to be at the front. The drummer threw a stick and it hit the person next to you. They gave it to you anyway.', 'En önde olmak için saatlerce sıra bekledin. Davulcu bir baget fırlattı, yanındakinin kafasına geldi. O da bageti sana verdi.'],
+  ['A festival in a field: mud to the ankles, three bands you loved and one you will now never forgive.', 'Bir tarlada festival: ayak bileğine kadar çamur, sevdiğin üç grup ve artık asla affetmeyeceğin bir grup.'],
 ];
 const KARAOKE: Pair[] = [
   ['You sang a power ballad and hit the high note. Nobody believes you, but you were there.', 'Güçlü bir aşk şarkısı söyledin ve tiz notaya çıktın. Kimse inanmıyor ama sen oradaydın.'],
   ['You sang a duet with a stranger. You were terrible together. The room loved it.', 'Bir yabancıyla düet yaptın. Birlikte berbattınız. Salon bayıldı.'],
   ['You chose a song with a three-minute rap in the middle. You did not know the rap. You hummed it.', 'Ortasında üç dakikalık rap olan bir şarkı seçtin. Rap kısmını bilmiyordun. Mırıldandın.'],
+  ['You picked a slow song by mistake. You committed anyway. Two people slow-danced to it, so it was not wasted.', 'Yanlışlıkla yavaş bir şarkı seçtin. Yine de sonuna kadar gittin. İki kişi dans etti; yani boşa gitmedi.'],
+  ['Your friends dared you to sing something from your childhood. You knew every word, which was worse.', 'Arkadaşların çocukluğundan bir şarkı söylemen için iddiaya girdi. Bütün sözleri biliyordun; asıl kötüsü buydu.'],
+  ['The machine gave you a score of 98. You will never be this good at anything again, and you know it.', 'Makine sana 98 puan verdi. Hiçbir şeyde bir daha bu kadar iyi olamayacaksın ve bunu biliyorsun.'],
+  ['You sang in a language you do not speak. A table of tourists stood up and cheered. Apparently your accent was perfect.', 'Konuşmadığın bir dilde şarkı söyledin. Turistlerden oluşan bir masa ayağa kalkıp alkışladı. Görünüşe göre aksanın kusursuzmuş.'],
+  ['You waited two hours for your turn. The bar closed one song before it. You sang it on the walk home instead.', 'Sıra sana gelsin diye iki saat bekledin. Bar senden bir şarkı önce kapandı. Sen de eve yürürken söyledin.'],
 ];
 const QUIZ_WIN: Pair[] = [
   ['Your team won the pub quiz by one point, on a question about capital cities. You knew it. You will mention it forever.', 'Takımın bilgi yarışmasını başkentlerle ilgili bir soruyla tek puan farkla kazandı. Cevabı sen bildin. Bunu sonsuza kadar anlatacaksın.'],
   ['First place! The prize was a voucher for the same pub. The circle of life.', 'Birincilik! Ödül, aynı mekânda geçerli bir hediye çekiydi. Hayatın döngüsü.'],
+  ['You won on the tiebreaker: how many steps up the town hall tower. You had counted them as a child. Finally it paid off.', 'Eşitlik sorusunda kazandınız: belediye kulesinin kaç basamağı var? Çocukken saymıştın. Sonunda işe yaradı.'],
+  ['Your team\'s name got more laughs than any answer, and then you won anyway. A perfect night.', 'Takımınızın adı bütün cevaplardan daha çok güldürdü; sonra bir de kazandınız. Kusursuz bir gece.'],
+  ['A clean sweep in the picture round. Nobody else knew what a floppy disk was. Age has its uses.', 'Resim turunu süpürdünüz. Disketin ne olduğunu başka kimse bilmiyordu. Yaşın da faydası var.'],
+  ['You won a bottle of something nobody wanted and a lot of glory. The glory is still on the shelf at home.', 'Kimsenin istemediği bir şişe ve bolca şan kazandınız. Şan hâlâ evde rafta duruyor.'],
 ];
 const QUIZ_LOSE: Pair[] = [
   ['Second to last, beaten by a team of retired teachers who did not even confer.', 'Sondan ikinci; birbirine danışmaya bile gerek duymayan emekli öğretmenlerden oluşan bir takıma yenildiniz.'],
   ['You knew the music round. You did not know anything else. Respectable middle.', 'Müzik turunu bildiniz. Başka hiçbir şeyi bilmediniz. Saygın bir orta sıra.'],
+  ['You changed a right answer to a wrong one at the last second. Your team has forgiven you. Mostly.', 'Son saniyede doğru bir cevabı yanlışla değiştirdin. Takım seni affetti. Çoğunlukla.'],
+  ['Last place, but you won the prize for the best team name. You are taking that.', 'Sonuncu oldunuz ama en iyi takım adı ödülünü aldınız. Bunu da sayıyorsun.'],
+  ['Every sports question went to a man at the next table who answered them out loud. Unfair, and also wrong.', 'Bütün spor sorularını yan masadaki bir adam yüksek sesle cevapladı. Haksızlıktı; üstelik yanlıştı.'],
+  ['You argued for ten minutes about a capital city and lost the argument, the point and the round.', 'Bir başkent için on dakika tartıştınız; tartışmayı, puanı ve turu kaybettiniz.'],
+  ['Your team was distracted by the chips. Excellent chips. Terrible score.', 'Takımın aklı patates kızartmasındaydı. Harika kızartma. Berbat puan.'],
 ];
 const PARTY_GOOD: Pair[] = [
   ['Thirty people in your home, a playlist that worked, and someone you do not know asleep in the bath at the end. A success.', 'Evinde otuz kişi, tutan bir çalma listesi ve sonunda küvette uyuyan, tanımadığın biri. Başarı.'],
   ['The kitchen was the best room, as always. You talked until three with people you will remember for years.', 'Her zamanki gibi en güzel oda mutfaktı. Yıllarca hatırlayacağın insanlarla sabaha karşı üçe kadar konuştun.'],
+  ['Somebody brought a guitar and nobody stopped them. By midnight it was the best thing that had happened all year.', 'Biri gitar getirdi ve kimse durdurmadı. Gece yarısı olduğunda yılın en güzel olayına dönüşmüştü.'],
+  ['Your friends from three different parts of your life finally met and got on far too well. They have a group chat without you now.', 'Hayatının üç ayrı döneminden arkadaşların sonunda tanıştı ve fazlasıyla iyi anlaştı. Artık sensiz bir mesaj grupları var.'],
+  ['The food ran out at ten. Someone ordered pizza for everyone and refused to take your money. Good people.', 'Yemek saat onda bitti. Biri herkese pizza söyledi ve senden para almayı reddetti. İyi insanlar.'],
+  ['You fell asleep on your own sofa at one while the party went on around you. People tucked a blanket over you. A classic.', 'Parti etrafında sürerken saat birde kendi kanepende uyuyakaldın. Birileri üstüne battaniye örttü. Klasik.'],
+  ['A slow, warm evening: good music, a balcony and conversations that went somewhere. Nobody wanted to go home.', 'Ağır ağır akan sıcak bir akşam: güzel müzik, bir balkon ve bir yere varan sohbetler. Kimse eve gitmek istemedi.'],
 ];
 
 // ------------------------------------------------------------------ activities
@@ -379,7 +426,7 @@ export const loveNightActivities: ActivityDef[] = [
       c.h.closeness(p.person.id, 10);
       c.h.stat('happiness', 6);
       c.h.stat('health', 1);
-      return fill(c, GETAWAY[c.rng.int(0, GETAWAY.length - 1)]);
+      return fill(c, pickFrom(c, 'lv_getaway', GETAWAY));
     },
   },
   {

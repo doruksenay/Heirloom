@@ -574,6 +574,12 @@ const ANTIQUE_BROWSE: Pair[] = [
   ['You haggled over a lamp for twenty minutes and walked away. The lamp will be there next time. So will you.', 'Bir lamba için yirmi dakika pazarlık edip vazgeçtin. Lamba bir dahaki sefere de orada olacak. Sen de.'],
   ['Everything smelled of dust and polish. You came home with a small brass bell nobody needed.', 'Her şey toz ve cila kokuyordu. Eve kimsenin ihtiyacı olmayan küçük, pirinç bir zille döndün.'],
   ['You recognised a vase exactly like the one your family broke years ago. You did not buy it. You did take a photo.', 'Yıllar önce ailecek kırdığınız vazonun aynısını gördün. Almadın ama fotoğrafını çektin.'],
+  ['A box of old postcards, all written by the same woman to the same man over forty years. You read three and had to stop.', 'Aynı kadının kırk yıl boyunca aynı adama yazdığı bir kutu eski kartpostal. Üçünü okudun, devam edemedin.'],
+  ['The shop cat followed you round every aisle as if it were checking you would not steal. You did not. You bought a thimble.', 'Dükkânın kedisi çalmayacağından emin olmak ister gibi seni her rafta takip etti. Çalmadın. Bir yüksük aldın.'],
+  ['An old radio that the dealer swore still works. He plugged it in. It played a song you know. You did not buy it, but you thought about it all week.', 'Antikacının hâlâ çalıştığına yemin ettiği eski bir radyo. Fişe taktı. Bildiğin bir şarkı çaldı. Almadın ama bütün hafta düşündün.'],
+  ['You found a school photograph of a class of forty children, sixty years ago. One of them looked exactly like your cousin.', 'Altmış yıl önceki kırk kişilik bir sınıfın okul fotoğrafını buldun. İçlerinden biri tıpkı kuzenine benziyordu.'],
+  ['A flea market at dawn: coffee in a paper cup, a lot of bad paintings and one very good chair you could not carry home.', 'Şafakta bit pazarı: karton bardakta kahve, bir sürü kötü tablo ve eve taşıyamayacağın çok güzel bir sandalye.'],
+  ['The dealer wanted a fortune for a teapot. You offered a little. He laughed, and then said yes. Now you own a teapot.', 'Antikacı bir demlik için servet istedi. Sen biraz teklif ettin. Güldü, sonra tamam dedi. Artık bir demliğin var.'],
 ];
 
 export const heirloomFindActivities: ActivityDef[] = [
