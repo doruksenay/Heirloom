@@ -11,6 +11,7 @@ import { Icon } from '../icons';
 import { T } from '../../i18n/ui';
 import { Tip } from '../Tip';
 import type { Txt } from '../../content/types';
+import { WEB_PUBLIC } from '../../platform/channel';
 
 const GROUPS: ActivityGroup[] = ['Mind & Body', 'School', 'Love', 'Family', 'Campus', 'Career', 'Business', 'Fame', 'Money', 'Street', 'Pets', 'After dark'];
 
@@ -85,7 +86,7 @@ export function Activities({ app }: { app: AppApi }) {
         )}
       />
       {/* an optional bonus under the list, never a gate above it (review 5 §3.11) */}
-      {!s.player.bonusActions && !hasPlus(s) && !s.pending && s.player.jailYears === 0 && (
+      {!WEB_PUBLIC && !s.player.bonusActions && !hasPlus(s) && !s.pending && s.player.jailYears === 0 && (
         <div class="row between muted" style={{ fontSize: 'calc(13px * var(--fs, 1))', gap: '10px', padding: '2px 4px' }}>
           <span class="grow">{T('Bonus: a short ad gives you 2 more activities this year.')}</span>
           <button
