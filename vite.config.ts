@@ -19,6 +19,7 @@ export default defineConfig(({ mode }) => ({
     environment: 'node',
     // long simulation suites block a worker thread; separate processes keep vitest's RPC from timing out
     pool: 'forks',
+    setupFiles: ['tests/_setup.ts'],
     testTimeout: 120_000,
   },
 }));
