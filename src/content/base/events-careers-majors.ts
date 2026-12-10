@@ -1,5 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { MAJOR_IDS, MAJOR_INFO, majorOf, setMajor, type MajorId } from '../../engine/careers';
+import { jobBridgeEvents } from './job-bridges';
 
 /**
  * Round 5: a field of study for every graduate, free game included (review 5 §3.3: a law graduate became a
@@ -70,4 +71,6 @@ export const majorEvents: EventDef[] = [
       ),
     choices: majorChoices(),
   },
+  // career bridges: one job leading into another (job-bridges.ts)
+  ...jobBridgeEvents,
 ];
