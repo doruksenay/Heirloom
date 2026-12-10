@@ -3,8 +3,9 @@
  *
  * Fallback order (Career Visual Expansion brief, 2026-12-10):
  *   1. the job's own picture        ui/art/careers/<jobId>.webp
- *   2. its family's picture         ui/art/career-families/<family>.webp
- *   3. the generic career picture   ui/art/career-families/generic.webp, else the SVG briefcase (CareerArt.tsx)
+ *   2. its sub-family's picture     ui/art/career-families/<subfamily>.webp (only a few jobs have one, e.g. combat sports)
+ *   3. its family's picture         ui/art/career-families/<family>.webp
+ *   4. the generic career picture   ui/art/career-families/generic.webp, else the SVG briefcase (CareerArt.tsx)
  * A job with no file simply falls through, so pictures can be added one batch at a time with no code change.
  * This file never touches job ids or career mechanics; it only reads ids.
  */
@@ -80,13 +81,23 @@ export const JOB_FAMILY: Record<string, CareerFamily> = {
   hotel: 'service', seasonal_hotel: 'service', tour_guide: 'service',
 };
 
-export type CareerPicture = { url: string; source: 'own' | 'family' | 'generic' };
+/**
+ * A narrower group inside a family, for jobs that share a look the family picture would not give them
+ * (Doruk 2026-12-10: boxing, kickboxing and MMA share a combat-sports picture before the sport family's).
+ */
+export const JOB_SUBFAMILY: Record<string, string> = {
+  boxer: 'combat', kickboxer: 'combat', mma_fighter: 'combat', fight_coach: 'combat',
+};
+
+export type CareerPicture = { url: string; source: 'own' | 'subfamily' | 'family' | 'generic' };
 
 /** The picture for a job, following the fallback order; undefined means "draw the SVG briefcase". */
 export function careerPicture(jobId: string | null | undefined): CareerPicture | undefined {
   if (!jobId) return undefined;
   const own = OWN_PIC[jobId];
   if (own) return { url: own, source: 'own' };
+  const sub = JOB_SUBFAMILY[jobId];
+  if (sub && FAM_PIC[sub]) return { url: FAM_PIC[sub], source: 'subfamily' };
   const fam = JOB_FAMILY[jobId];
   if (fam && FAM_PIC[fam]) return { url: FAM_PIC[fam], source: 'family' };
   if (FAM_PIC.generic) return { url: FAM_PIC.generic, source: 'generic' };

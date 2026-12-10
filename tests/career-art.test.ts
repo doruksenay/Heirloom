@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { allJobs, PACKS } from '../src/content/registry';
-import { careerPicture, JOB_FAMILY } from '../src/ui/art/careerArt';
+import { careerPicture, JOB_FAMILY, JOB_SUBFAMILY } from '../src/ui/art/careerArt';
 
 /**
  * Career Visual Expansion (2026-12-10): one central job -> picture map with a fallback chain.
@@ -11,8 +11,11 @@ import { careerPicture, JOB_FAMILY } from '../src/ui/art/careerArt';
  */
 const ALL_JOBS = allJobs(PACKS.map((p) => p.id)).map((j) => j.id);
 const FAMILIES = [...new Set(Object.values(JOB_FAMILY))];
+const SUBFAMILIES = [...new Set(Object.values(JOB_SUBFAMILY))];
 const ART = join(__dirname, '../src/ui/art');
 const files = (dir: string) => readdirSync(join(ART, dir)).filter((f) => f.endsWith('.webp'));
+// every job must have at least a family picture once the families are shipped (no briefcase in the live game)
+const familiesShipped = () => files('career-families').length > 0;
 
 /** Width and height from a WebP header (VP8X, VP8L or VP8), and whether it carries alpha. */
 function webpInfo(buf: Buffer): { w: number; h: number; alpha: boolean } {
@@ -43,17 +46,30 @@ describe('career art map', () => {
     expect(FAMILIES.length).toBeLessThanOrEqual(15);
   });
 
-  it('falls back own -> family -> generic -> SVG and never throws on unknown or empty ids', () => {
+  it('gives sub-families only to real jobs, with names that are not families', () => {
+    expect(Object.keys(JOB_SUBFAMILY).filter((id) => !ALL_JOBS.includes(id))).toEqual([]);
+    expect(SUBFAMILIES.filter((f) => (FAMILIES as string[]).includes(f))).toEqual([]);
+  });
+
+  it('falls back own -> sub-family -> family -> generic -> SVG and never throws on unknown or empty ids', () => {
     expect(careerPicture(null)).toBeUndefined();
     expect(careerPicture(undefined)).toBeUndefined();
     expect(() => careerPicture('no_such_job')).not.toThrow();
     for (const id of ALL_JOBS) {
       const pic = careerPicture(id);
       const own = files('careers').includes(`${id}.webp`);
+      const sub = !!JOB_SUBFAMILY[id] && files('career-families').includes(`${JOB_SUBFAMILY[id]}.webp`);
       const fam = files('career-families').includes(`${JOB_FAMILY[id]}.webp`);
       const gen = files('career-families').includes('generic.webp');
-      expect(pic?.source).toBe(own ? 'own' : fam ? 'family' : gen ? 'generic' : undefined);
+      expect(pic?.source).toBe(own ? 'own' : sub ? 'subfamily' : fam ? 'family' : gen ? 'generic' : undefined);
     }
+  });
+});
+
+describe('career art coverage', () => {
+  it('leaves no job on the SVG briefcase once family pictures ship', () => {
+    if (!familiesShipped()) return;
+    expect(ALL_JOBS.filter((id) => careerPicture(id) === undefined)).toEqual([]);
   });
 });
 
@@ -64,7 +80,7 @@ describe('career art files', () => {
     for (const [dir, f] of all) {
       const name = f.slice(0, -5);
       if (dir === 'careers') expect(ALL_JOBS, f).toContain(name);
-      else expect([...FAMILIES, 'generic'], f).toContain(name);
+      else expect([...FAMILIES, ...SUBFAMILIES, 'generic'], f).toContain(name);
     }
   });
 
