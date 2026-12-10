@@ -73,6 +73,11 @@ function newSession(now: number) {
   counters = {};
 }
 
+/** Milliseconds played in this session so far (visible time only). */
+export function playedMs(now = Date.now()): number {
+  return activeMs + (visibleSince ? Math.max(0, now - visibleSince) : 0);
+}
+
 /** Counts something in the current session (years played, choices made); sent with session_end. */
 export function bump(name: string, by = 1) {
   counters[name] = (counters[name] ?? 0) + by;

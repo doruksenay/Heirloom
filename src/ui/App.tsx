@@ -16,6 +16,8 @@ import { Daily, DailyEnd } from './screens/Daily';
 import { Component, type ComponentChildren } from 'preact';
 import { reportError } from '../platform/analytics';
 import { Rescue } from './screens/Rescue';
+import { LateConsent, SurveyGate } from './PlayData';
+import { surveyOn } from '../platform/survey';
 import { loadBackup, setBrokenAside, restoreBackup } from '../platform/storage';
 
 interface BoundaryProps {
@@ -142,6 +144,9 @@ export function App() {
         </nav>
       )}
       {app.ad && <AdOverlay app={app} />}
+      {/* anonymous play data: players who got past the intro before it asked are asked once; the playtest survey */}
+      {surveyOn() && app.profile.introSeen && app.profile.settings.analytics === undefined && !app.rescue && !app.ad && <LateConsent app={app} />}
+      {app.profile.introSeen && !app.rescue && <SurveyGate app={app} />}
       {app.toastMsg && (
         <div class="toast" role="status">
           {app.toastMsg}

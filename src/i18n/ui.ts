@@ -3,6 +3,7 @@ import { TR_DAILY } from './ui-daily';
 import { TR_UI4 } from '../ui/tr-strings';
 import { TR_CLOUD } from '../ui/tr-cloud';
 import { TR_CHALLENGE } from './ui-challenge';
+import { TR_PLAYDATA } from './ui-playdata';
 
 /**
  * Interface strings. Keys are the English text, so screens stay readable:
@@ -517,7 +518,7 @@ export const TR: Record<string, string> = {
   Men: 'Erkekler',
 };
 
-Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE);
+Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE, TR_PLAYDATA);
 const DICTS: Partial<Record<Lang, Record<string, string>>> = { tr: TR };
 
 /** Translate an interface string into the current language, filling {placeholders}. */

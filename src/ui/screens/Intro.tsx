@@ -6,6 +6,7 @@ import { Scene, Wordmark } from '../brand/Brand';
 import { T } from '../../i18n/ui';
 import { configureAnalytics, track } from '../../platform/analytics';
 import type { Lang } from '../../engine/types';
+import { DataNotice } from '../PlayData';
 
 /** First-launch pages: what makes Heirloom different, in three swipes, then the data question. */
 export function Intro({ app }: { app: AppApi }) {
@@ -107,8 +108,9 @@ export function Intro({ app }: { app: AppApi }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <h1 class="title-xl">{T('One question before you start')}</h1>
             <p class="muted" style={{ margin: 0, lineHeight: 1.55, fontSize: 'calc(17px * var(--fs, 1))' }}>
-              {T('Can we collect anonymous usage data and crash reports? It shows us where players get stuck and what breaks. No names, no saves, nothing that identifies you. You can change this any time in Settings.')}
+              {T('Can we collect anonymous play data to improve the game?')}
             </p>
+            <DataNotice />
           </div>
           <div class="grow" />
           <button type="button" class="btn primary" onClick={() => finish(true)}>
