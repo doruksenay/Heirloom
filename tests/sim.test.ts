@@ -7,6 +7,7 @@ import { createRng } from '../src/engine/rng';
 import { interact, interactionsFor } from '../src/engine/interactions';
 import { fmtMoney } from '../src/engine/context';
 import { allRibbons } from '../src/engine/ribbons';
+import { breathe } from './_breathe';
 
 const freeProfile: Profile = { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true } };
 const fullProfile: Profile = {
@@ -50,7 +51,9 @@ function playLife(s: GameState, seed: number, maxYears = 130) {
 }
 
 describe('life simulation', () => {
-  it('plays 1000 lives without errors and with sane numbers', { timeout: 150_000 }, () => {
+  // 1000 lives take ~110 s on a 4-core machine when run alone; with the other suites in parallel they can take longer.
+  // The timeout is generous on purpose, and the loop yields so vitest's worker RPC heartbeat is never starved.
+  it('plays 1000 lives without errors and with sane numbers', { timeout: 400_000 }, async () => {
     const ages: number[] = [];
     let married = 0;
     let kids = 0;
@@ -58,6 +61,7 @@ describe('life simulation', () => {
     let jailed = 0;
     const ribbons = new Set<string>();
     for (let i = 0; i < 1000; i++) {
+      if (i % 20 === 0) await breathe();
       const profile = i % 2 ? fullProfile : freeProfile;
       const s = newGame(
         { firstName: 'Sano', lastName: 'Baba', gender: 'female', countryId: i % 3 ? 'tr' : 'us', city: 'Zonguldak', seed: i + 1, scenario: 'sano' },
