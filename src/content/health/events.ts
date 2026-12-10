@@ -2,6 +2,7 @@ import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { fixedWeight, quickEvent, type QuickEvent } from '../base/quick-event';
 import { rotate, rotateWith, type Pair } from '../base/lines';
 import { IGNORED_GREW, REMEDY_NOTHING } from '../base/repeat-lines';
+import * as TL from './treat-lines';
 import { affords, payFor, wage } from '../base/util';
 import { CONDITIONS, condDef, type CondDef } from './conditions';
 import { careUsd, conds, hasAny, hasCond, hasKind, healthOf, peekHealth, publicCare, shiftCond, worst, condName } from './state';
@@ -75,14 +76,12 @@ function treatmentChoices(): ChoiceDef[] {
       resolve: (c) => {
         payFor(c, wage(c, GP(c)));
         const d = condOf(c)!;
-        if (!c.rng.chance(d.cure)) return c.t(`The doctor tried something for ${d.name[0]}. Not yet.`, `Doktor ${d.name[1]} için bir şey denedi. Henüz olmadı.`);
+        if (!c.rng.chance(d.cure)) return rotateWith(c, 'hl.treat.gp_no', TL.GP_NOT_YET, { n: d.name[0], T: cap(d.name[1]) }, c.s.year);
         const cleared = improve(c);
         c.h.stat('health', 4);
-        if (cleared) return c.t(`The treatment worked. No more ${d.name[0].replace(/^(a|an) /, '')}.`, `Tedavi işe yaradı. ${cap(d.name[1])} geride kaldı.`);
-        return c.t(
-          'It is chronic and will not go away, but it is under control now: it costs you half as much each year.',
-          `${cap(d.name[1])} kronik, tamamen geçmez; ama artık kontrol altında ve her yıl eskisinin yarısı kadar yıpratıyor.`,
-        );
+        const nm = { n: d.name[0].replace(/^(a|an) /, ''), T: cap(d.name[1]) };
+        if (cleared) return rotateWith(c, 'hl.treat.gp_ok', TL.GP_CLEARED, nm, c.s.year);
+        return rotateWith(c, 'hl.treat.gp_chronic', TL.GP_CHRONIC, nm, c.s.year);
       },
       tone: 'good',
     },
@@ -94,7 +93,7 @@ function treatmentChoices(): ChoiceDef[] {
       resolve: (c) => {
         payFor(c, wage(c, SPECIALIST(c)));
         const d = condOf(c)!;
-        if (!c.rng.chance(Math.min(0.97, d.cure + 0.15))) return c.t('An expensive appointment and a careful "let us watch it".', 'Pahalı bir randevu ve dikkatli bir "takip edelim".');
+        if (!c.rng.chance(Math.min(0.97, d.cure + 0.15))) return rotate(c, 'hl.treat.spec_no', TL.SPEC_FAIL, c.s.year);
         const cleared = improve(c);
         if (!cleared && d.kind === 'chronic') {
           const x = conds(c.p).find((k) => k.id === d.id);
@@ -102,11 +101,8 @@ function treatmentChoices(): ChoiceDef[] {
         }
         c.h.stat('health', 6);
         return cleared
-          ? c.t('The specialist knew exactly what to do. You are better.', 'Uzman tam olarak ne yapacağını biliyordu. İyileştin.')
-          : c.t(
-              'The specialist found the right treatment. It is chronic and stays, but it is well under control now.',
-              `Uzman doğru tedaviyi buldu. ${cap(d.name[1])} kronik, geçmez; ama artık iyice kontrol altında.`,
-            );
+          ? rotate(c, 'hl.treat.spec_ok', TL.SPEC_CLEARED, c.s.year)
+          : rotateWith(c, 'hl.treat.spec_chronic', TL.SPEC_CHRONIC, { n: d.name[0], T: cap(d.name[1]) }, c.s.year);
       },
       tone: 'good',
     },
@@ -120,9 +116,9 @@ function treatmentChoices(): ChoiceDef[] {
         if (d.kind === 'acute') {
           if (c.rng.chance(0.3)) {
             improve(c);
-            return c.t('Rest, tea and a hot-water bottle. It passed.', 'Dinlenme, çay ve sıcak su torbası. Geçti.');
+            return rotate(c, 'hl.treat.home_ok', TL.HOME_OK, c.s.year);
           }
-          return c.t('Your grandmother\'s methods were comforting and nothing else.', 'Büyükannenin yöntemleri iç ısıttı ama o kadar.');
+          return rotate(c, 'hl.treat.home_no', TL.HOME_NO, c.s.year);
         }
         c.h.stat('happiness', 1);
         return rotateWith(c, 'hl_remedy', REMEDY_NOTHING, { C: [cap(d.name[0], 'en'), cap(d.name[1])] }, c.s.year);
@@ -140,7 +136,7 @@ function treatmentChoices(): ChoiceDef[] {
           return rotateWith(c, 'hl_ignored', IGNORED_GREW, undefined, c.s.year);
         }
         c.h.stat('happiness', 1);
-        return c.t('Out of sight, out of mind. Mostly out of mind.', 'Gözden ırak, gönülden ırak. Daha çok gönülden.');
+        return rotate(c, 'hl.treat.ignore', TL.IGNORE_ACUTE, c.s.year);
       },
       tone: 'bad',
     },
@@ -154,11 +150,11 @@ function treatmentChoices(): ChoiceDef[] {
         payFor(c, wage(c, THERAPY(c)));
         c.h.stat('happiness', 4);
         const d = condOf(c)!;
-        if (!c.rng.chance(d.cure)) return c.t('The first sessions were hard work. You are going back.', 'İlk seanslar zorlu geçti. Gitmeye devam ediyorsun.');
+        if (!c.rng.chance(d.cure)) return rotate(c, 'hl.treat.therapy_no', TL.THERAPY_SLOW, c.s.year);
         const cleared = improve(c);
         return cleared
-          ? c.t('Week by week the weight lifted. You feel like yourself again.', 'Hafta hafta yük hafifledi. Yeniden kendin gibi hissediyorsun.')
-          : c.t('You have tools now, and someone in your corner.', 'Artık elinde araçlar ve yanında biri var.');
+          ? rotate(c, 'hl.treat.therapy_ok', TL.THERAPY_CLEARED, c.s.year)
+          : rotate(c, 'hl.treat.therapy_part', TL.THERAPY_PART, c.s.year);
       },
       tone: 'good',
     },
@@ -170,10 +166,10 @@ function treatmentChoices(): ChoiceDef[] {
       resolve: (c) => {
         payFor(c, wage(c, GP(c)));
         const d = condOf(c)!;
-        if (!c.rng.chance(Math.max(0.3, d.cure - 0.1))) return c.t('This prescription did not suit you. The doctor wants to try another.', 'Bu reçete sana uymadı. Doktor başka bir şey denemek istiyor.');
+        if (!c.rng.chance(Math.max(0.3, d.cure - 0.1))) return rotate(c, 'hl.treat.meds_no', TL.MEDS_FAIL, c.s.year);
         improve(c);
         c.h.stat('happiness', 3);
-        return c.t('It took a few weeks to work, and then the floor was solid again.', 'Etki etmesi birkaç hafta sürdü, sonra ayağının altındaki zemin yeniden sağlamlaştı.');
+        return rotate(c, 'hl.treat.meds_ok', TL.MEDS_OK, c.s.year);
       },
     },
     {
@@ -185,9 +181,9 @@ function treatmentChoices(): ChoiceDef[] {
         c.h.stat('happiness', 3);
         if (c.rng.chance(0.25)) {
           improve(c);
-          return c.t('Saying it out loud made it smaller. Much smaller.', 'Yüksek sesle söylemek onu küçülttü. Hem de çok.');
+          return rotate(c, 'hl.treat.talk_ok', TL.TALK_OK, c.s.year);
         }
-        return c.t('They listened. It did not fix it, but you were less alone with it.', 'Dinledi. Bir şeyi çözmedi ama onunla daha az yalnızdın.');
+        return rotate(c, 'hl.treat.talk', TL.TALK_SOFT, c.s.year);
       },
       tone: 'good',
     },
@@ -198,7 +194,7 @@ function treatmentChoices(): ChoiceDef[] {
       resolve: (c) => {
         worsen(c);
         c.h.stat('happiness', -2);
-        return c.t('You carried on. It came with you.', 'Devam ettin. O da seninle geldi.');
+        return rotate(c, 'hl.treat.push', TL.PUSH_ON, c.s.year);
       },
       tone: 'bad',
     },

@@ -53,9 +53,19 @@ const BUSK: ((v: { fans: string; money: string }) => Pair)[] = [
   ({ fans, money }) => [`A man asked for a song you did not know, so you made one up. He paid double. ${money} and ${fans} new fans.`, `Bir adam bilmediğin bir şarkı istedi, sen de uydurdun. İki katını ödedi. ${money} ve ${fans} yeni hayran.`],
   ({ fans, money }) => [`It rained halfway through. The ones who stayed are now your most loyal fans: ${fans} of them, and ${money} in the case.`, `Yarısında yağmur başladı. Kalanlar artık en sadık hayranların: ${fans} kişi. Kılıfta da ${money} var.`],
   ({ fans, money }) => [`You busked on the busiest street in town and someone filmed you. ${fans} new fans and ${money} in coins.`, `Şehrin en kalabalık caddesinde çaldın ve biri seni videoya çekti. ${fans} yeni hayran, bir de ${money} bozuk para.`],
+  ({ fans, money }) => [`You played outside the bakery at opening time. The smell of bread kept people standing. ${money} and ${fans} new fans.`, `Açılış saatinde fırının önünde çaldın. Ekmek kokusu insanları orada tuttu. ${money} ve ${fans} yeni hayran.`],
+  ({ fans, money }) => [`An old man stood through your whole set with his eyes shut, then left a note instead of a coin. ${money} anyway, and ${fans} new fans.`, `Yaşlı bir adam bütün setini gözleri kapalı dinledi, sonra para yerine bir not bıraktı. Yine de ${money} ve ${fans} yeni hayran.`],
+  ({ fans, money }) => [`A policeman asked you to move along, then asked for one more song first. ${money} and ${fans} new fans.`, `Bir polis yerini değiştirmeni istedi, ama önce bir şarkı daha istedi. ${money} ve ${fans} yeni hayran.`],
+  ({ fans, money }) => [`Two tourists asked for a photo with you, then a video, then your name. ${fans} new fans and ${money} in the case.`, `İki turist seninle fotoğraf, sonra video, sonra da adını istedi. ${fans} yeni hayran, kılıfta ${money}.`],
+  ({ fans, money }) => [`A busker from the next corner came over and played along. You split the case: ${money} each, and ${fans} new fans.`, `Yandaki köşede çalan biri gelip sana eşlik etti. Kılıfı paylaştınız: kişi başı ${money}, bir de ${fans} yeni hayran.`],
+  ({ fans, money }) => [`Cold fingers, warm crowd. You played until the street lights came on. ${money} and ${fans} new fans.`, `Parmaklar soğuk, kalabalık sıcak. Sokak lambaları yanana kadar çaldın. ${money} ve ${fans} yeni hayran.`],
+  ({ fans, money }) => [`A school trip stopped to listen and thirty children clapped out of time. ${fans} new fans, mostly short, and ${money}.`, `Bir okul gezisi durup dinledi ve otuz çocuk ritimsiz alkışladı. ${fans} yeni hayran, çoğu kısa boylu, bir de ${money}.`],
+  ({ fans, money }) => [`You played the same four songs on a loop and nobody minded, because nobody stayed for more than one. ${money} and ${fans} new fans.`, `Aynı dört şarkıyı döngüde çaldın, kimse aldırmadı, çünkü kimse birden fazlası için durmadı. ${money} ve ${fans} yeni hayran.`],
 ];
 const BUSK_TR_EXTRA: ((v: { fans: string; money: string }) => Pair)[] = [
   ({ fans, money }) => [`You played on the ferry pier. A simit seller kept time with his tray. ${money} and ${fans} new fans.`, `Vapur iskelesinde çaldın. Simitçi tablasıyla tempo tuttu. ${money} ve ${fans} yeni hayran.`],
+  ({ fans, money }) => [`You played by the tea garden on the hill. Someone sent over a glass of tea between songs. ${money} and ${fans} new fans.`, `Tepedeki çay bahçesinin yanında çaldın. Biri şarkıların arasında bir bardak çay yolladı. ${money} ve ${fans} yeni hayran.`],
+  ({ fans, money }) => [`You played in the bazaar passage, and a shopkeeper turned his radio off for you. ${money} and ${fans} new fans.`, `Çarşı pasajında çaldın; bir esnaf senin için radyosunu kapattı. ${money} ve ${fans} yeni hayran.`],
 ];
 
 const OPEN_MIC_GOOD: ((n: string) => Pair)[] = [
@@ -63,11 +73,23 @@ const OPEN_MIC_GOOD: ((n: string) => Pair)[] = [
   (n) => [`You were on after a poet and before a man with a ukulele. You were the best of the three. ${n} new fans.`, `Bir şairden sonra, ukulelesi olan bir adamdan önce çıktın. Üçünüzün en iyisi sendin. ${n} yeni hayran.`],
   (n) => [`The café owner asked you to come back every month. ${n} new fans and a free tea.`, `Kafenin sahibi her ay gelmeni istedi. ${n} yeni hayran ve bedava bir çay.`],
   (n) => [`Someone at the back sang your chorus back to you, and you nearly forgot the next line. ${n} new fans.`, `Arkalardan biri nakaratını sana geri söyledi; sen de az kalsın sonraki dizeyi unutuyordun. ${n} yeni hayran.`],
+  (n) => [`You told a short story before your song and the room laughed in the right place. ${n} new fans.`, `Şarkından önce kısa bir hikâye anlattın ve salon tam yerinde güldü. ${n} yeni hayran.`],
+  (n) => [`Your string broke in the second verse and you finished without it. The applause was louder for it. ${n} new fans.`, `İkinci kıtada telin koptu ve şarkıyı onsuz bitirdin. Alkış bu yüzden daha gürdü. ${n} yeni hayran.`],
+  (n) => [`A woman at the bar asked where she could hear you next. You had no answer, but you liked the question. ${n} new fans.`, `Bardaki bir kadın seni bir dahaki sefere nerede dinleyebileceğini sordu. Cevabın yoktu ama soruyu sevdin. ${n} yeni hayran.`],
+  (n) => [`You played a slow one and someone in the front row cried. Afterwards they bought you a drink. ${n} new fans.`, `Yavaş bir şarkı çaldın ve ön sıradaki biri ağladı. Sonra sana bir içki ısmarladı. ${n} yeni hayran.`],
+  (n) => [`The host forgot your name and called you "the one with the hat". It might stick. ${n} new fans.`, `Sunucu adını unuttu ve sana "şapkalı olan" dedi. Bu lakap tutabilir. ${n} yeni hayran.`],
+  (n) => [`You played last, when half the room had left. The half that stayed stamped their feet for more. ${n} new fans.`, `Salonun yarısı gitmişken en son sen çıktın. Kalan yarısı ayaklarını yere vurup bir şarkı daha istedi. ${n} yeni hayran.`],
+  (n) => [`Three people asked for the name of your song. It did not have one yet. Now it does. ${n} new fans.`, `Üç kişi şarkının adını sordu. Henüz adı yoktu. Artık var. ${n} yeni hayran.`],
 ];
 const OPEN_MIC_BAD: Pair[] = [
   ['Your hands shook so much that the microphone stand applauded on its own. Next time.', 'Ellerin o kadar titredi ki mikrofon sehpası kendi kendine alkışladı. Bir dahaki sefere.'],
   ['You started the song in the wrong key and bravely stayed there. Two people clapped, one of them out of pity.', 'Şarkıya yanlış tondan girdin ve cesurca orada kaldın. İki kişi alkışladı; biri acıdığından.'],
   ['The coffee machine was louder than you. The coffee machine won.', 'Kahve makinesi senden daha yüksek sesliydi. Kahve makinesi kazandı.'],
+  ['You forgot the second verse and sang the first one twice. Nobody noticed except you, all night.', 'İkinci kıtayı unuttun ve birinciyi iki kere söyledin. Senden başka kimse fark etmedi; sen bütün gece düşündün.'],
+  ['A loud birthday party at the next table sang over your whole set. You got a slice of cake, at least.', 'Yan masadaki gürültülü bir doğum günü partisi bütün setini bastırdı. En azından bir dilim pasta aldın.'],
+  ['The sound man turned you up too late and down too early. In between, it was not bad.', 'Sesçi seni çok geç açtı, çok erken kıstı. Arada fena değildi.'],
+  ['You played well to an empty room. The barman said it was the rain. You decided to believe him.', 'Boş bir salona güzel çaldın. Barmen yağmurdan dolayı olduğunu söyledi. Ona inanmaya karar verdin.'],
+  ['Your capo slipped and the whole song slid half a step down. You laughed, and so did they, kindly.', 'Kapodasterin kaydı ve bütün şarkı yarım ton aşağı indi. Güldün, onlar da güldü, iyi niyetle.'],
 ];
 
 /** Video subjects: [English noun phrase, Turkish object of "paylaştın"] (moved from the Fame pack). */
@@ -94,6 +116,14 @@ const REHEARSE: ((band: string) => Pair)[] = [
   (b) => [`${b} finally finished a song together. Everybody claims the best line.`, `${b} sonunda birlikte bir şarkıyı bitirdi. En güzel dizeyi herkes kendinin sanıyor.`],
   (b) => [`${b} rehearsed by candlelight because of a power cut. It was the best you ever sounded.`, `${b} elektrik kesintisi yüzünden mum ışığında prova yaptı. Hiç bu kadar iyi çalmamıştınız.`],
   (b) => [`The drummer of ${b} brought pastries to rehearsal. Morale is at an all-time high.`, `${b} grubunun davulcusu provaya poğaça getirdi. Moraller tavan.`],
+  (b) => [`${b} played the new song so many times that nobody can hear it properly any more. A good sign, probably.`, `${b} yeni şarkıyı o kadar çok çaldı ki artık kimse onu doğru düzgün duyamıyor. Muhtemelen iyi bir işaret.`],
+  (b) => [`${b} recorded rehearsal on a phone. Listening back was painful and very useful.`, `${b} provayı telefonla kaydetti. Geri dinlemek acı vericiydi ve çok faydalıydı.`],
+  (b) => [`${b} argued about the tempo for an hour and then played it exactly as before. Everyone felt better.`, `${b} bir saat tempo tartıştı ve sonra şarkıyı tam eskisi gibi çaldı. Herkes rahatladı.`],
+  (b) => [`${b} wrote a set list for a gig that does not exist yet. It looks very professional.`, `${b} henüz var olmayan bir konser için şarkı listesi yazdı. Çok profesyonel görünüyor.`],
+  (b) => [`${b} tried a cover in a completely different style. It was a mess, and the best mess of the year.`, `${b} bir şarkıyı bambaşka bir tarzda çalmayı denedi. Felaketti; yılın en güzel felaketi.`],
+  (b) => [`${b} rehearsed in a rented room that smelled of somebody else's band. You took the good luck with you.`, `${b} başka bir grubun kokusu sinmiş kiralık bir odada prova yaptı. O odanın şansını yanınızda götürdünüz.`],
+  (b) => [`${b} spent rehearsal fixing a cable, tuning and talking. You played for twenty minutes. They were good minutes.`, `${b} provanın çoğunu kablo tamir ederek, akort yaparak ve sohbet ederek geçirdi. Yirmi dakika çaldınız. İyi yirmi dakikaydı.`],
+  (b) => [`A neighbour of ${b}'s practice room started leaving requests under the door.`, `${b} grubunun prova odasının komşusu kapının altından şarkı istekleri bırakmaya başladı.`],
 ];
 
 // ------------------------------------------------------------------ activities
