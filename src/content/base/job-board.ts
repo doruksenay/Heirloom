@@ -4,7 +4,7 @@ import { EDUCATION_RANK, KPSS_JOBS, MAJOR_INFO, jobMajors, majorOf, majorReason,
 import { lastJobOf, makeCtx } from '../../engine/context';
 import { getCountry } from '../../engine/world';
 import { allJobs } from '../registry';
-import { aOrAn, careersExt, jobGaps, jobKind, jobShown, kpssScore, MAX_HIRE_AGE, PART_TIME_JOBS, trRules, type JobGap } from './util';
+import { aOrAn, careersExt, jobGaps, jobKind, jobShown, kpssScore, kpssStatus, MAX_HIRE_AGE, PART_TIME_JOBS, trRules, type JobGap } from './util';
 import { sayWith, type Pair } from './lines';
 
 // Round 4 job board (review item 9: "the listing shows 3 random jobs, no salary, no requirements").
@@ -126,6 +126,12 @@ export function gapReason(c: Ctx, j: JobDef, gap: JobGap): string {
           : c.t('Not while you are still at school.', 'Okul sürerken olmaz.');
     case 'kpss': {
       const have = kpssScore(c);
+      const old = kpssStatus(c);
+      if (have === undefined && old && !old.valid)
+        return c.t(
+          `Needs a KPSS score of ${KPSS_JOBS[j.id]}+. Your ${old.score} from ${old.year} has expired (a score counts for two years); sit the KPSS again.`,
+          `En az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor. ${old.year} yılında aldığın ${old.score} puanın süresi doldu (puan iki yıl geçerli); KPSS'ye yeniden gir.`,
+        );
       return have === undefined
         ? c.t(`Needs a KPSS score of ${KPSS_JOBS[j.id]}+ from the last two years.`, `Son iki yılda alınmış en az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor.`)
         : c.t(`Your KPSS score (${have}) is below the ${KPSS_JOBS[j.id]} this post takes.`, `Bu kadro için en az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor; seninki ${have}.`);
@@ -257,6 +263,17 @@ export function jobListing(c: Ctx): JobListing[] {
 
 /** jobListing for a game state (for the UI). */
 export const jobListingFor = (s: GameState): JobListing[] => jobListing(makeCtx(s, s.pending ? { ...s.pending.vars } : {}));
+
+/** Friend playtest (2026-12-10): the KPSS score on the job board, so a lapsed score is visible. Undefined outside Türkiye's rules. */
+export function kpssNoteFor(s: GameState): string | undefined {
+  const c = makeCtx(s, s.pending ? { ...s.pending.vars } : {});
+  if (!trRules(c)) return undefined;
+  const k = kpssStatus(c);
+  if (!k) return undefined;
+  return k.valid
+    ? c.t(`Your KPSS score: ${k.score}, valid until ${k.until}.`, `KPSS puanın: ${k.score}, ${k.until} sonuna kadar geçerli.`)
+    : c.t(`Your KPSS score (${k.score}, ${k.year}) has expired. KPSS posts need a new score.`, `KPSS puanının (${k.score}, ${k.year}) süresi doldu. KPSS kadroları için yeniden girmen gerekiyor.`);
+}
 
 /**
  * Applies for `jobId` on the open job board. Returns the choice id to pass to `choose(s, id)`, or null when

@@ -55,6 +55,7 @@ import {
   JOKE_FLOP,
   JOKE_FLOP_BABY,
   JOKE_YOUNG,
+  ANY_GROWN,
   SORRY,
   SORRY_YOUNG,
   type Young,
@@ -699,7 +700,8 @@ function relLine(c: Ctx, p: Person, kind: RelationKind, id: string, grown: Recor
     if (pool?.length) return pickLine(c, `${id}:${Array.isArray(young) ? 'young' : y}`, build(pool, w));
   }
   const rel = relOf(kind);
-  return pickLine(c, `${id}:${rel}`, build(grown[rel], w));
+  const any = (ANY_GROWN as Record<string, L[] | undefined>)[id] ?? [];
+  return pickLine(c, `${id}:${rel}`, build([...grown[rel], ...any], w));
 }
 
 /** The player's living partner or spouse, other than `p`. */

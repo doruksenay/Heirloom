@@ -10,7 +10,7 @@ import { fmtMoney } from '../../engine/context';
 import { mortgagePayoff } from '../../engine/economy';
 import { Icon } from '../icons';
 import { FurnitureArt } from '../FurnitureArt';
-import { House } from '../scene/House';
+import { House, ROOM_SLOTS, type RoomTab } from '../scene/House';
 import { itemPicture } from '../art/itemRaster';
 import { T, Tn } from '../../i18n/ui';
 import { capsName } from '../caps';
@@ -223,6 +223,7 @@ export function Home({ app }: { app: AppApi }) {
   const s = app.game!;
   const p = s.player;
   const [view, setView] = useState<'room' | 'style'>('room');
+  const [room, setRoom] = useState<RoomTab>('salon');
   const tierId = currentTier(p);
   const tier = homeTier(tierId);
   const garden = !!tier?.garden;
@@ -232,7 +233,11 @@ export function Home({ app }: { app: AppApi }) {
 
   const groups =
     view === 'room'
-      ? SLOTS.map((sl) => ({ key: sl.id, label: app.lang === 'tr' ? sl.nameTr : sl.name, items: FURNITURE.filter((f) => f.slot === sl.id), note: '' }))
+      ? // friend playtest (2026-12-10): "I want to do up the bathroom, but the list starts at the bedroom". The open room's
+        // furniture comes first; the other rooms follow in their usual order.
+        [...SLOTS]
+          .sort((a, b) => Number(ROOM_SLOTS[room].includes(b.id)) - Number(ROOM_SLOTS[room].includes(a.id)))
+          .map((sl) => ({ key: sl.id, label: app.lang === 'tr' ? sl.nameTr : sl.name, items: FURNITURE.filter((f) => f.slot === sl.id), note: '' }))
       : [
           ...STYLE_SETS.map((st) => {
             const prog = setProgress(p.home.furniture, st.id, garden);
@@ -263,7 +268,7 @@ export function Home({ app }: { app: AppApi }) {
 
       {p.home.owned && p.home.loan && <MortgageCard app={app} />}
 
-      <House items={p.home.furniture} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} pets={pets.map((x) => x.kind)} garden={garden} />
+      <House items={p.home.furniture} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} pets={pets.map((x) => x.kind)} garden={garden} tab={room} onTab={setRoom} />
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="section-head">

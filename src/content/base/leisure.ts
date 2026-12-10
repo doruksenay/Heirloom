@@ -217,22 +217,64 @@ const LEVEL_LINES: [number, Pair][] = [
   [30, ['You are getting decent at {n}. People have stopped wincing.', '{n} konusunda fena değilsin artık. İnsanlar yüzünü buruşturmayı bıraktı.']],
 ];
 
-/** Practise one hobby: the skill grows by 5–9 (more when sharp), with a line when it crosses 30, 60 or 90. */
+/**
+ * Lines for every hobby by how far along you are (friend playtest, 2026-12-10: gardening said the same thing every
+ * third time, because each hobby had two lines). A beginner gets the hobby's own two lines and four more; each later
+ * stage has four of its own. No line comes back within a stage, and the words move on as the skill grows. {n} is the
+ * hobby's name.
+ */
+const STAGE_LINES: Pair[][] = [
+  [
+    ['You are still at the stage of {n} where every small thing is a discovery. You discovered several.', '{n} işinde hâlâ her küçük şeyin bir keşif olduğu aşamadasın. Birkaç tane keşfettin.'],
+    ['A beginner\'s year of {n}: more mistakes than results, and you enjoyed both.', '{n} için bir acemi yılı: sonuçtan çok hata, ikisinden de keyif aldın.'],
+    ['You watched people who are good at {n} and stole one trick from each of them.', '{n} konusunda iyi olanları izledin ve her birinden bir numara aşırdın.'],
+    ['{N} took up most of your Sundays. Your hands are learning faster than your head.', '{N} pazarlarının çoğunu aldı. Ellerin kafandan hızlı öğreniyor.'],
+  ],
+  [
+    ['You can now do things in {n} that you could not do last year. You checked, twice.', 'Artık {n} işinde geçen yıl yapamadığın şeyleri yapabiliyorsun. İki kez kontrol ettin.'],
+    ['Somebody asked you a question about {n} and you knew the answer. You enjoyed that far too much.', 'Biri sana {n} hakkında bir şey sordu ve cevabı biliyordun. Bundan fazlasıyla keyif aldın.'],
+    ['You set yourself a harder goal in {n} this year, and only half failed.', 'Bu yıl {n} işinde kendine daha zor bir hedef koydun ve sadece yarısında çuvalladın.'],
+    ['{N} has become the quiet part of your week that keeps the rest in place.', '{N} haftanın geri kalanını yerinde tutan sessiz kısmı oldu.'],
+  ],
+  [
+    ['People who know about {n} have started to take you seriously. You pretend not to notice.', '{n} işinden anlayanlar seni ciddiye almaya başladı. Fark etmemiş gibi yapıyorsun.'],
+    ['You taught a beginner the basics of {n} and saw yourself ten years ago.', 'Bir acemiye {n} işinin temellerini gösterdin ve on yıl önceki kendini gördün.'],
+    ['This year in {n} you made something you are proud of. It is in a place where you can see it.', 'Bu yıl {n} işinde gurur duyduğun bir şey yaptın. Görebileceğin bir yerde duruyor.'],
+    ['{N} no longer feels like effort. It feels like coming home.', '{N} artık çaba gibi gelmiyor. Eve dönmek gibi geliyor.'],
+  ],
+  [
+    ['At this point, {n} is part of who you are. Strangers can tell.', 'Bu noktada {n} kim olduğunun bir parçası. Yabancılar bile anlıyor.'],
+    ['You no longer practise {n} to get better. You do it because the day is wrong without it.', '{n} işini artık daha iyi olmak için yapmıyorsun. Onsuz gün eksik kalıyor diye yapıyorsun.'],
+    ['Someone called you a master of {n}. You laughed, and then kept thinking about it all evening.', 'Biri sana {n} ustası dedi. Güldün, sonra bütün akşam bunu düşündün.'],
+    ['You found a new corner of {n} you had never explored. After all these years, it is still surprising you.', '{n} içinde hiç keşfetmediğin yeni bir köşe buldun. Bunca yıldan sonra hâlâ seni şaşırtıyor.'],
+  ],
+];
+const stageOf = (skillNow: number) => (skillNow >= 90 ? 3 : skillNow >= 60 ? 2 : skillNow >= 30 ? 1 : 0);
+
+/** Practise one hobby: the skill grows by 7–11 (more when sharp), with a line when it crosses 30, 60 or 90. */
 export function practise(c: Ctx, id: HobbyId): string {
   const h = HOBBIES[id];
   const all = ((c.p.ext ??= {}).hobby ??= {}) as Partial<Record<HobbyId, number>>;
   const before = all[id] ?? 0;
-  const gain = 5 + c.rng.int(0, 4) + Math.floor(c.p.stats.smarts / 40);
+  // friend playtest: "gıdım gıdım ilerliyorum"; a hobby practised once a year now reaches "decent" in about three
+  // years and the top in about ten (was 5–9 a year)
+  const gain = 7 + c.rng.int(0, 4) + Math.floor(c.p.stats.smarts / 40);
   const now = Math.min(100, before + gain);
   all[id] = now;
   c.h.stat(h.stat, 2);
   if (h.stat !== 'happiness') c.h.stat('happiness', 1);
-  const line = say(c, `lz_hobby.${id}`, h.did);
-  const lvl = LEVEL_LINES.find(([n]) => before < n && now >= n);
-  if (!lvl) return line;
   const name = c.t(h.name[0], h.name[1]);
+  const capName = name.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + name.slice(1);
+  const stage = stageOf(before);
+  // the hobby's own lines belong to the first stage; each later stage has its own four, never repeated within the stage
+  const pool: Pair[] = [...(stage === 0 ? h.did : []), ...STAGE_LINES[stage].map(([en, tr]): Pair => [en.replace('{n}', h.name[0]).replace('{N}', cap(c, h.name[0])), tr.replace('{n}', h.name[1]).replace('{N}', h.name[1].charAt(0).toLocaleUpperCase('tr') + h.name[1].slice(1))])];
+  const line = say(c, `lz_hobby.${id}.${stage}`, pool, pool.length - 1);
+  const lvl = LEVEL_LINES.find(([n]) => before < n && now >= n);
+  // the skill is shown after every practice, so the progress is visible
+  const tag = ` (${capName} ${now}/100)`;
+  if (!lvl) return line + tag;
   const extra = c.t(...lvl[1]).replace('{n}', name);
-  return `${line} ${extra.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en')}${extra.slice(1)}`;
+  return `${line} ${extra.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en')}${extra.slice(1)}${tag}`;
 }
 
 const HOBBY: EventDef = {
@@ -263,6 +305,12 @@ const HOBBY: EventDef = {
           return s > 0 ? `${cap} (${s}/100)` : c.t(`Try ${en.replace(/^the /, '')}`, `${cap} dene`);
         },
         resolve: (c) => practise(c, (c.vars[`h${i}`] as HobbyId) ?? 'running'),
+        // a keen gardener with the Homestead pack hears of a plot (the "take on a vegetable plot" goal had no way in
+        // but a rare random event; a friend gardened for years waiting for it)
+        next: (c) =>
+          c.vars[`h${i}`] === 'garden' && c.s.enabledPacks.includes('homestead') && skill(c, 'garden') >= 20 && c.age >= 20 && !('home_plot' in c.p.flags) && c.p.eventLastAge['hs.plot'] === undefined
+            ? 'hs.plot'
+            : undefined,
       }),
     ),
     { id: 'rest', label: (c) => c.t('Not this year', 'Bu yıl değil'), resolve: (c) => c.t('You meant to start something. You started a series on the sofa instead.', 'Bir şeye başlamayı düşünüyordun. Onun yerine koltukta bir diziye başladın.') },
@@ -917,5 +965,33 @@ export const leisureActivities: ActivityDef[] = [
     run: () => ({ event: 'base.lz_sell' }),
   },
 ];
+
+/**
+ * Doruk (friend playtest, 2026-12-10): vegetables from your own garden now and then do you good. A gardener
+ * (gardening 20+), a home with a garden, or a Homestead plot: a small health and happiness lift, every few years.
+ */
+const GARDEN_TABLE_LINES: Pair[] = [
+  ['A whole summer of eating from your own garden. Your doctor asked what you had changed.', 'Bütün bir yaz kendi bahçenden yedin. Doktorun neyi değiştirdiğini sordu.'],
+  ['Tomatoes still warm from the sun, straight from the plant. You have not been ill all year.', 'Güneşten hâlâ ılık domatesler, doğrudan dalından. Bütün yıl hasta olmadın.'],
+  ['Salads from the garden every evening. You feel lighter, and you sleep better.', 'Her akşam bahçeden salata. Daha hafif hissediyorsun, daha iyi uyuyorsun.'],
+  ['You made a big pot of soup from things you grew yourself. It tasted of the whole year.', 'Kendi yetiştirdiklerinden kocaman bir tencere çorba yaptın. Bütün yılın tadı vardı.'],
+  ['Beans, peppers, courgettes: the kitchen smells of the garden. Your body seems to have noticed.', 'Fasulye, biber, kabak: mutfak bahçe kokuyor. Vücudun bunu fark etmiş gibi.'],
+  ['You pickled, dried and froze the harvest. All winter you ate summer.', 'Hasadı turşu yaptın, kuruttun, dondurdun. Bütün kış yazı yedin.'],
+];
+export const GARDEN_TABLE: EventDef = {
+  id: 'base.garden_table',
+  category: 'random',
+  minAge: 14,
+  cooldown: 4,
+  weight: 6,
+  when: (c) => out(c) && (skill(c, 'garden') >= 20 || 'home_plot' in c.p.flags),
+  text: '',
+  apply: (c) => {
+    c.h.stat('health', 3);
+    c.h.stat('happiness', 2);
+    return say(c, 'garden_table', GARDEN_TABLE_LINES);
+  },
+  tone: 'good',
+};
 
 export const leisureEvents: EventDef[] = [HOLIDAY, HOBBY, SHOP, SELL, ...HOBBY_EVENTS, ...ASSET_EVENTS];

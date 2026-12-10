@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx } from '../types';
 import { rankPromote } from '../../engine/context';
-import { PART_TIME_JOBS, atAcademy, careersExt, inYears, trRules, wage, workKind, wth } from './util';
+import { PART_TIME_JOBS, atAcademy, careersExt, inYears, kpssStatus, trRules, wage, workKind, wth } from './util';
 import { RANK_RULES, majorOf } from '../../engine/careers';
 import { say, sayWith } from './lines';
 import { addPerformance, promoteAnyway, yearsAtLevel } from '../../engine/context';
@@ -832,7 +832,12 @@ const trCareerActivities: ActivityDef[] = [
   {
     id: 'career_kpss',
     label: (c) => c.t('Sit the civil service exam (KPSS)', "KPSS'ye gir"),
-    description: (c) => c.t('Memur and state teaching posts need it; a score counts for two years', 'Memurluk ve öğretmenlik kadroları için; puan iki yıl geçerli'),
+    description: (c) => {
+      const k = kpssStatus(c);
+      if (k?.valid) return c.t(`Your score: ${k.score}, valid until ${k.until}. Sit it again to improve it`, `Puanın ${k.score}, ${k.until} sonuna kadar geçerli. Yükseltmek için yeniden girebilirsin`);
+      if (k) return c.t(`Your ${k.score} from ${k.year} has expired; memur, bekçi and teaching posts need a new score`, `${k.year} yılındaki ${k.score} puanının süresi doldu; memurluk, bekçilik ve öğretmenlik için yeni puan gerekir`);
+      return c.t('Memur and state teaching posts need it; a score counts for two years', 'Memurluk, bekçilik ve öğretmenlik kadroları için; puan iki yıl geçerli');
+    },
     group: 'Career',
     minAge: 18,
     maxAge: 50,

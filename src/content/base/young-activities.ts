@@ -153,7 +153,7 @@ export const youngActivities: ActivityDef[] = [
   },
   {
     id: 'young_hangout',
-    label: (c) => c.t('Hang out with friends', 'Arkadaşlarınla takıl'),
+    label: (c) => (c.h.relatives('friend').length === 1 ? c.t('Hang out with your friend', 'Arkadaşınla takıl') : c.t('Hang out with friends', 'Arkadaşlarınla takıl')),
     description: (c) => c.t('+Happiness, closer friends', '+Mutluluk, arkadaşlık güçlenir'),
     group: 'Family',
     minAge: 12,
