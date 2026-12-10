@@ -265,8 +265,8 @@ const LEVEL_LINES: [number, Pair][] = [
 
 /**
  * Lines for every hobby by how far along you are (friend playtest, 2026-12-10: gardening said the same thing every
- * third time, because each hobby had two lines). A beginner gets the hobby's own two lines and four more; each later
- * stage has four of its own. No line comes back within a stage, and the words move on as the skill grows. {n} is the
+ * third time, because each hobby had two lines). A beginner gets the hobby's own two lines and eight more; each later
+ * stage has eight of its own (repetition batch 5). No line comes back within a stage, and the words move on as the skill grows. {n} is the
  * hobby's name.
  */
 const STAGE_LINES: Pair[][] = [
@@ -275,24 +275,40 @@ const STAGE_LINES: Pair[][] = [
     ['A beginner\'s year of {n}: more mistakes than results, and you enjoyed both.', '{n} için bir acemi yılı: sonuçtan çok hata, ikisinden de keyif aldın.'],
     ['You watched people who are good at {n} and stole one trick from each of them.', '{n} konusunda iyi olanları izledin ve her birinden bir numara aşırdın.'],
     ['{N} took up most of your Sundays. Your hands are learning faster than your head.', '{N} pazarlarının çoğunu aldı. Ellerin kafandan hızlı öğreniyor.'],
+    ['You spent more on {n} this year than you will admit. Some of it was even useful.', 'Bu yıl {n} için itiraf edeceğinden fazlasını harcadın. Bir kısmı işe bile yaradı.'],
+    ['Every week of {n} brought one small win and two small disasters. The wins are growing.', 'Her hafta {n} konusunda bir küçük başarı ve iki küçük felaket getirdi. Başarılar büyüyor.'],
+    ['You found a group of other beginners at {n}. Being bad together is much more fun.', '{n} konusunda başka acemilerden oluşan bir grup buldun. Birlikte kötü olmak çok daha eğlenceli.'],
+    ['You nearly gave up on {n} in March. By April you were glad you had not.', 'Martta neredeyse {n} işini bırakıyordun. Nisanda bırakmadığına sevindin.'],
   ],
   [
     ['You can now do things in {n} that you could not do last year. You checked, twice.', 'Artık {n} işinde geçen yıl yapamadığın şeyleri yapabiliyorsun. İki kez kontrol ettin.'],
     ['Somebody asked you a question about {n} and you knew the answer. You enjoyed that far too much.', 'Biri sana {n} hakkında bir şey sordu ve cevabı biliyordun. Bundan fazlasıyla keyif aldın.'],
     ['You set yourself a harder goal in {n} this year, and only half failed.', 'Bu yıl {n} işinde kendine daha zor bir hedef koydun ve sadece yarısında çuvalladın.'],
     ['{N} has become the quiet part of your week that keeps the rest in place.', '{N} haftanın geri kalanını yerinde tutan sessiz kısmı oldu.'],
+    ['You had a bad month at {n} and then, suddenly, a very good week.', '{n} konusunda kötü bir ay geçirdin, sonra birden çok iyi bir hafta.'],
+    ['You bought better equipment for {n}. It made less difference than you hoped and more than you admit.', '{n} için daha iyi malzeme aldın. Umduğundan az, itiraf ettiğinden fazla fark yarattı.'],
+    ['A friend watched you at {n} and asked when you got good. You did not know either.', 'Bir arkadaşın {n} konusunda seni izledi ve ne zaman bu kadar iyi olduğunu sordu. Sen de bilmiyordun.'],
+    ['{N} filled the long winter evenings. By spring you were better at it, and calmer.', '{N} kışın uzun akşamlarını doldurdu. Bahar geldiğinde hem daha ustaydın hem daha sakin.'],
   ],
   [
     ['People who know about {n} have started to take you seriously. You pretend not to notice.', '{n} işinden anlayanlar seni ciddiye almaya başladı. Fark etmemiş gibi yapıyorsun.'],
     ['You taught a beginner the basics of {n} and saw yourself ten years ago.', 'Bir acemiye {n} işinin temellerini gösterdin ve on yıl önceki kendini gördün.'],
     ['This year in {n} you made something you are proud of. It is in a place where you can see it.', 'Bu yıl {n} işinde gurur duyduğun bir şey yaptın. Görebileceğin bir yerde duruyor.'],
     ['{N} no longer feels like effort. It feels like coming home.', '{N} artık çaba gibi gelmiyor. Eve dönmek gibi geliyor.'],
+    ['Someone offered to pay you for {n}. You said no, and felt ten feet tall.', 'Biri {n} için sana para teklif etti. Hayır dedin ve kendini dev gibi hissettin.'],
+    ['You spent a whole weekend on {n} and did not once notice the time passing.', 'Bütün bir hafta sonunu {n} ile geçirdin ve zamanın geçtiğini bir kez bile fark etmedin.'],
+    ['Other people\'s mistakes at {n} jump out at you now. Yours too, which is the useful part.', 'Başkalarının {n} konusundaki hataları artık gözüne batıyor. Seninkiler de; işin faydalı kısmı da bu.'],
+    ['You made a plan for the next level of {n} and stuck to it. Mostly.', '{n} konusunda bir sonraki seviye için plan yaptın ve ona uydun. Çoğunlukla.'],
   ],
   [
     ['At this point, {n} is part of who you are. Strangers can tell.', 'Bu noktada {n} kim olduğunun bir parçası. Yabancılar bile anlıyor.'],
     ['You no longer practise {n} to get better. You do it because the day is wrong without it.', '{n} işini artık daha iyi olmak için yapmıyorsun. Onsuz gün eksik kalıyor diye yapıyorsun.'],
     ['Someone called you a master of {n}. You laughed, and then kept thinking about it all evening.', 'Biri sana {n} ustası dedi. Güldün, sonra bütün akşam bunu düşündün.'],
     ['You found a new corner of {n} you had never explored. After all these years, it is still surprising you.', '{n} içinde hiç keşfetmediğin yeni bir köşe buldun. Bunca yıldan sonra hâlâ seni şaşırtıyor.'],
+    ['You were asked to teach {n} to a small group. Nervous at the start, happy for the rest.', 'Küçük bir gruba {n} öğretmen istendi. Başta heyecanlıydın, sonrası hep keyifti.'],
+    ['Young people who take up {n} come to you for advice now. You try very hard not to say "in my day".', '{n} ile uğraşan gençler artık sana akıl danışmaya geliyor. "Bizim zamanımızda" dememek için çok uğraşıyorsun.'],
+    ['Some days, even now, {n} goes wrong. You have learned to enjoy those days too.', 'Bazı günler {n} hâlâ ters gidiyor. O günlerden de keyif almayı öğrendin.'],
+    ['You looked back at what you did at {n} years ago and smiled at how far you have come.', 'Yıllar önce {n} konusunda yaptıklarına baktın ve ne kadar yol aldığına gülümsedin.'],
   ],
 ];
 const stageOf = (skillNow: number) => (skillNow >= 90 ? 3 : skillNow >= 60 ? 2 : skillNow >= 30 ? 1 : 0);
@@ -312,7 +328,7 @@ export function practise(c: Ctx, id: HobbyId): string {
   const name = c.t(h.name[0], h.name[1]);
   const capName = name.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + name.slice(1);
   const stage = stageOf(before);
-  // the hobby's own lines belong to the first stage; each later stage has its own four, never repeated within the stage
+  // the hobby's own lines belong to the first stage; each later stage has its own eight, never repeated within the stage
   const pool: Pair[] = [...(stage === 0 ? h.did : []), ...STAGE_LINES[stage].map(([en, tr]): Pair => [en.replace('{n}', h.name[0]).replace('{N}', cap(c, h.name[0])), tr.replace('{n}', h.name[1]).replace('{N}', h.name[1].charAt(0).toLocaleUpperCase('tr') + h.name[1].slice(1))])];
   const line = say(c, `lz_hobby.${id}.${stage}`, pool, pool.length - 1);
   const lvl = LEVEL_LINES.find(([n]) => before < n && now >= n);
