@@ -106,11 +106,16 @@ describe('repeat policy (round 4, dynasty repetition)', () => {
     expect(old.dynasty.eventLives?.['base.sched']).toBeUndefined();
   });
 
+  // a function boundary keeps TS from narrowing s.pending to null after the first drain
+  const drain = (g: GameState) => {
+    while (g.pending) choose(g, g.pending.choices.find((c) => !c.disabled)!.id);
+  };
+
   it('keeps the history through a save and through an heir', () => {
     const s = game(11);
     const def = findEvent('base.anniversary')!.def;
     openEvent(s, findEvent('hl.diagnosis')!.def);
-    while (s.pending) choose(s, s.pending.choices.find((c) => !c.disabled)!.id);
+    drain(s);
     void def;
     const saved = JSON.parse(JSON.stringify(s)) as GameState;
     expect(saved.dynasty.eventLives?.['hl.diagnosis']).toBe(1);
@@ -118,7 +123,7 @@ describe('repeat policy (round 4, dynasty repetition)', () => {
     let guard = 0;
     while (!s.dead && guard++ < 140) {
       ageUp(s);
-      while (s.pending) choose(s, s.pending.choices.find((c) => !c.disabled)!.id);
+      drain(s);
     }
     if (!s.dead) finishLife(s);
     const heir = heirOptions(s)[0];

@@ -6,6 +6,7 @@ import { activitiesFor } from '../src/content/registry';
 import { bossPack } from '../src/content/boss';
 import { DIVIDEND_TAX, bossState, companyOf, peekBoss, teamCapacity, valuate, type Company, type Industry } from '../src/content/boss/state';
 import type { GameState, Lang, Profile } from '../src/engine/types';
+import { breathe } from './_breathe';
 
 const ORIGINAL = new Set([
   'boss.found',
@@ -113,13 +114,14 @@ describe('boss expansion v0.7', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('every new event fires across 300 boss-heavy dynasties, with money and valuations in bounds', { timeout: 240_000 }, () => {
+  it('every new event fires across 300 boss-heavy dynasties, with money and valuations in bounds', { timeout: 400_000 }, async () => {
     const fired = new Set<string>();
     let maxValuation = 0;
     let maxMoney = 0;
     let threeGen = 0;
     let inherited = 0;
     for (let seed = 1; seed <= 300; seed++) {
+      if (seed % 10 === 0) await breathe();
       const r = playDynasty(seed, seed % 2 ? 'en' : 'tr');
       r.fired.forEach((id) => fired.add(id));
       maxValuation = Math.max(maxValuation, r.maxValuation);

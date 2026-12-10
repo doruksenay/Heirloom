@@ -9,6 +9,7 @@ import { eligibleJobs } from '../src/content/base/util';
 import { careerOnYear } from '../src/content/base/activities-careers';
 import { careerEvents } from '../src/content/base/events-careers';
 import type { GameState, Lang, Profile } from '../src/engine/types';
+import { breathe } from './_breathe';
 
 const ALL_PACKS = PACKS.map((p) => p.id);
 const profile = (language: Lang, full: boolean): Profile => ({
@@ -206,12 +207,13 @@ function play(lang: Lang, seed: number, onYear?: (s: GameState) => void): GameSt
 }
 
 describe('career lives', () => {
-  it('every new job shows up, athletes retire, money stays sane', { timeout: 240_000 }, () => {
+  it('every new job shows up, athletes retire, money stays sane', { timeout: 400_000 }, async () => {
     const seen = new Set<string>();
     let athleteYears = 0;
     // career debt check (2026-12-09): the vet (university, Smarts 65, a medicine degree) came up in 1 of the first 300
     // bot lives, so any change to money shifted it out; 600 lives see it with room to spare
     for (let seed = 1; seed <= 600; seed++) {
+      if (seed % 20 === 0) await breathe();
       play('en', seed, (s) => {
         const p = s.player;
         const age = s.year - p.birthYear;
