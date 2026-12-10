@@ -80,7 +80,7 @@ export function Life({ app }: { app: AppApi }) {
     ...packTiles(s).map((t) => ({ k: T(t.label), v: t.value })),
   ];
   const pending = s.pending;
-  // the pocket watch is for choices that change a life, not for which crayon to eat
+  // the mantel clock is for choices that change a life, not for which crayon to eat
   const matters =
     !!pending &&
     (pending.choices.some((c) => !!c.badge) || (age >= 16 && !QUIET_CATEGORIES.includes(pending.category)));

@@ -482,10 +482,10 @@ export const TR: Record<string, string> = {
   'When you die, the story does not end. Pick one of your children and keep the family going: generation after generation.':
     'Öldüğünde hikâye bitmez. Çocuklarından birini seç ve aileyi sürdür: kuşaktan kuşağa.',
   'Heirlooms carry the story': 'Yadigârlar hikâyeyi taşır',
-  'A pocket watch, a ring, a gramophone. Heirlooms pass down with your home and your money, and each one has a power.':
-    'Bir cep saati, bir yüzük, bir gramofon. Yadigârlar evin ve paranla birlikte sonraki kuşağa geçer ve her birinin bir gücü vardır.',
+  'A mantel clock, a ring, a gramophone. Heirlooms pass down with your home and your money, and each one has a power.':
+    'Bir masa saati, bir yüzük, bir gramofon. Yadigârlar evin ve paranla birlikte sonraki kuşağa geçer ve her birinin bir gücü vardır.',
   'Once per life, rewind one event': 'Her hayatta bir olayı geri al',
-  'Pocket watch: rewind one moment in each life': 'Cep saati: her hayatta bir anı geri sarar',
+  'Mantel clock: rewind one moment in each life': 'Masa saati: her hayatta bir anı geri sarar',
   'One question before you start': 'Başlamadan önce bir soru',
   'Can we collect anonymous usage data and crash reports? It shows us where players get stuck and what breaks. No names, no saves, nothing that identifies you. You can change this any time in Settings.':
     'Anonim kullanım verisi ve çökme raporu toplayabilir miyiz? Oyuncuların nerede takıldığını ve neyin bozulduğunu görmemizi sağlar. İsim yok, kayıt yok, seni tanıtan hiçbir şey yok. Bunu istediğin zaman Ayarlar’dan değiştirebilirsin.',
