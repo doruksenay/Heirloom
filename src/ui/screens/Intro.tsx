@@ -64,7 +64,7 @@ export function Intro({ app }: { app: AppApi }) {
   const cur = pages[page];
 
   return (
-    <div class="screen fill intro">
+    <div class="screen intro">
       <div class="row between">
         <Wordmark size={24} />
         <div class="row" style={{ gap: '4px' }}>
@@ -79,7 +79,7 @@ export function Intro({ app }: { app: AppApi }) {
 
       {!last ? (
         <>
-          <Scene height={250} id={`in${page}`}>
+          <Scene height={typeof window !== 'undefined' && window.innerHeight < 700 ? 170 : 250} id={`in${page}`}>
             {cur.art}
           </Scene>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -94,9 +94,11 @@ export function Intro({ app }: { app: AppApi }) {
               <span key={i} class={`dot-step ${i === page ? 'on' : ''}`} />
             ))}
           </div>
-          <button type="button" class="btn primary" onClick={() => setPage(page + 1)}>
-            {T('Next')}
-          </button>
+          <div class="intro-actions">
+            <button type="button" class="btn primary" onClick={() => setPage(page + 1)}>
+              {T('Next')}
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -113,12 +115,16 @@ export function Intro({ app }: { app: AppApi }) {
             <DataNotice />
           </div>
           <div class="grow" />
-          <button type="button" class="btn primary" onClick={() => finish(true)}>
-            {T('Yes, share anonymous data')}
-          </button>
-          <button type="button" class="btn ghost" onClick={() => finish(false)}>
-            {T('No thanks')}
-          </button>
+          {/* hotfix 2026-12-10: on a short phone screen (iPhone Safari with toolbars) the notice pushed these off-screen
+              and the page could not scroll; now the page scrolls and the two answers stay pinned at the bottom */}
+          <div class="intro-actions">
+            <button type="button" class="btn primary" onClick={() => finish(true)}>
+              {T('Yes, share anonymous data')}
+            </button>
+            <button type="button" class="btn ghost" onClick={() => finish(false)}>
+              {T('No thanks')}
+            </button>
+          </div>
         </>
       )}
     </div>
