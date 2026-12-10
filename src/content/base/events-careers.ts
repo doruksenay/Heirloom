@@ -5,6 +5,7 @@ import { byCountry, cityOf, coastal, inTr, type ByCountry } from './events-flavo
 import { canEnlist, canTryOut, isJob, ladderPromote } from './activities-careers';
 import { jobBoardEvents } from './job-board';
 import { careerEventsR4 } from './events-careers-r4';
+import { jobEventsD } from './job-events-d';
 import { majorEvents } from './events-careers-majors';
 import { careerEventsR5 } from './events-careers-r5';
 
@@ -2814,6 +2815,7 @@ export const careerEvents: EventDef[] = [
   // round 4: the job board and events for the new jobs
   ...jobBoardEvents,
   ...careerEventsR4,
+  ...jobEventsD,
   ...majorEvents,
   ...careerEventsR5,
 ];
