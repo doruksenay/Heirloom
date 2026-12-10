@@ -1,3 +1,4 @@
+import { RESTORE_LEGACY, bestJob, giftsToHeir, heirOwnFlat, rungBonus } from './family-invest';
 import type { Ctx, EventDef, ChoiceDef, ActivityDef } from '../content/types';
 import type { GameState, LifeRecord, Person, Player, Profile, Gender, Education } from './types';
 import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
@@ -1075,8 +1076,10 @@ export function heirOwnSavings(s: GameState, q: Person): number {
   if (age < 20) return 0;
   const country = getCountry(s.player.countryId);
   const job = q.jobId ? allJobs(s.enabledPacks).find((j) => j.id === q.jobId) : undefined;
-  if (job) return Math.round(salaryFor(job, heirLevel(job.titles.length, age), country.wageFactor) * 0.08 * Math.min(12, Math.max(1, age - 21)));
-  return Math.round(country.costOfLiving * 0.25);
+  // plus what the family gave them: starting capital, and their own flat sold when the family home comes with it
+  const gifts = giftsToHeir(s, q);
+  if (job) return Math.round(salaryFor(job, heirRung(q, job, age), country.wageFactor) * 0.08 * Math.min(12, Math.max(1, age - 21))) + gifts;
+  return Math.round(country.costOfLiving * 0.25) + gifts;
 }
 
 /**
@@ -1101,8 +1104,8 @@ export function heirCards(s: GameState): HeirCard[] {
         student: age >= 6 && age < 18,
         closeness: rel?.closeness,
         money,
-        home: s.player.home.owned,
-        homeValue: homeEquity(s.player.home),
+        home: s.player.home.owned || heirOwnFlat(s, q) > 0,
+        homeValue: s.player.home.owned ? homeEquity(s.player.home) : heirOwnFlat(s, q),
         estate: Math.max(0, Math.round(packNetWorth(s) - Math.max(0, estateDebt(s).carried - homeEquity(s.player.home)))),
         heirlooms,
         kids: Math.max(q.childIds?.length ?? 0, q.kids ?? 0),
@@ -1807,8 +1810,10 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
   const named = aliveKids.find((k) => `heir:${k.person.id}` in p.flags)?.person; // chosen in the will
   const heir = handover?.heir ?? named ?? [...aliveKids].sort((a, b) => b.rel.closeness - a.rel.closeness)[0]?.person ?? heirOptions(s)[0]?.person;
   const age = s.year - p.birthYear;
+  // heirlooms this life had restored count again (engine/family-invest.ts RESTORE_LEGACY)
+  const restored = s.dynasty.heirlooms.filter((x) => x.restoredGen === s.dynasty.generation).length;
   const legacy = Math.round(
-    age * 10 + Math.max(0, netWorth) / 1000 + children.length * 80 + grandkids * 40 + p.achievements.length * 150 + s.dynasty.heirlooms.length * 50,
+    age * 10 + Math.max(0, netWorth) / 1000 + children.length * 80 + grandkids * 40 + p.achievements.length * 150 + s.dynasty.heirlooms.length * 50 + restored * RESTORE_LEGACY,
   );
   const career = careerLine(s, c);
   // heirloom words only for the types the family really owns, and only with someone to say them to
@@ -1904,6 +1909,8 @@ function heirJobPool(s: GameState, education: Education, smarts: number, gender?
 
 /** The rung an heir of this age has reached in their job. */
 const heirLevel = (titles: number, age: number) => Math.min(titles - 1, Math.floor(Math.max(0, age - 22) / 8));
+/** The same, one rung up for a relative the family sent to study abroad (engine/family-invest.ts). */
+const heirRung = (q: Person, job: { titles: string[] }, age: number) => rungBonus(q, job.titles.length, heirLevel(job.titles.length, age));
 
 /**
  * Relatives settle their education and a job when they reach 22, so the heir picker and the family screen show
@@ -1934,8 +1941,9 @@ function growUpHeirs(c: Ctx): void {
     if (q.jobId === undefined || retry) {
       if (q.jobId === undefined) q.education = q.education ?? educationForAge(age, q.stats.smarts, rng.chance);
       const pool = heirJobPool(s, q.education ?? 'highschool', q.stats.smarts, q.gender);
-      if (pool.length && rng.chance(retry ? 0.5 : 0.9)) {
-        const job = rng.pick(pool);
+      if (pool.length && (rng.chance(retry ? 0.5 : 0.9) || !!q.invest?.abroad)) {
+        // a degree from abroad opens the best-paid door the relative qualifies for (engine/family-invest.ts)
+        const job = bestJob(q, pool, rng.pick(pool));
         q.jobId = job.id;
         if (q.education === 'university') q.major = majorForJob(job.id);
       } else q.jobId = null;
@@ -1949,7 +1957,7 @@ export function heirJobTitle(s: GameState, q: Person): string | undefined {
   if (!q.jobId) return q.jobId === null ? undefined : q.jobTitle;
   const job = allJobs(s.enabledPacks).find((j) => j.id === q.jobId);
   if (!job) return q.jobTitle;
-  const t = titleFor(job, heirLevel(job.titles.length, ageOf(s, q)), s.lang);
+  const t = titleFor(job, heirRung(q, job, ageOf(s, q)), s.lang);
   return ageOf(s, q) > 65 ? (s.lang === 'tr' ? `Emekli ${t}` : `Retired ${t}`) : t;
 }
 
@@ -2008,19 +2016,27 @@ export function continueAsChild(s: GameState, heirId: string): void {
   delete np.kids;
   delete np.estate;
   np.money = Math.round(share);
+  // a flat the family bought the heir becomes the family's home when the parents rented (engine/family-invest.ts)
+  const ownFlat = heirOwnFlat(s, child);
   // the heir's own savings come on top (computed before the job below, from the record the heir card read)
   const own = heirOwnSavings(s, child);
   np.education = child.education ?? educationForAge(age, child.stats.smarts, rng.chance);
   np.school = age >= 6 && age < 14 ? 'primary' : age >= 14 && age < 18 ? 'highschool' : null;
   // the home comes with whatever is still owed on it
-  np.home = prev.home.owned ? { ...prev.home, furniture: [...prev.home.furniture], loan: prev.home.loan ? { ...prev.home.loan } : undefined } : np.home;
+  np.home = prev.home.owned
+    ? { ...prev.home, furniture: [...prev.home.furniture], loan: prev.home.loan ? { ...prev.home.loan } : undefined }
+    : ownFlat > 0
+      ? { name: c.t('Flat', 'Daire'), value: ownFlat, owned: true, furniture: [] }
+      : np.home;
+  if (!prev.home.owned && ownFlat > 0) np.ext = { ...(np.ext ?? {}), house: { tier: 'flat' } };
+  delete np.invest;
   if (!np.home.loan) delete np.home.loan;
   // the job the heir already had (growUpHeirs, shown on the heir card); older saves and heirs under 22 draw one
   const known = child.jobId ? allJobs(s.enabledPacks).find((j) => j.id === child.jobId) : undefined;
   delete np.jobTitle;
   if (known) {
     np.jobId = known.id;
-    np.jobLevel = heirLevel(known.titles.length, age);
+    np.jobLevel = heirRung(child, known, age);
     np.jobTitle = titleFor(known, np.jobLevel, s.lang);
   } else if (child.jobId === undefined && age >= 20 && rng.chance(0.75)) {
     // a graduate works in a graduate job when there is one (no doctors down the mine)
