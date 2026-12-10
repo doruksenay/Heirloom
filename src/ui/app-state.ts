@@ -12,7 +12,7 @@ import { setUiLang } from '../i18n/ui';
 import { configureAnalytics, setAnalyticsContext, track } from '../platform/analytics';
 import { playContext } from './playlog';
 import { bindCloudHost, cloudTick, startCloudSync, type CloudHost } from '../platform/cloud';
-import { purchases, setStoreUser, syncStoreEntitlements } from '../platform/purchases';
+import { purchases, setStoreUser, syncStoreEntitlements, STAGING_GRANTS, STAGING_OWNS_ALL } from '../platform/purchases';
 import { newRecoveryCode } from '../platform/recovery';
 import type { Lang } from '../engine/types';
 
@@ -79,6 +79,11 @@ function loadOwned(): Profile {
     saveProfile(p);
   }
   setStoreUser(p.purchaseCode);
+  // the friends' test link (staging) owns everything from the start; saved once so it also survives a reload
+  if (STAGING_OWNS_ALL && STAGING_GRANTS.some((id) => !p.entitlements.includes(id))) {
+    p = { ...p, entitlements: [...new Set([...p.entitlements, ...STAGING_GRANTS])] };
+    saveProfile(p);
+  }
   return { ...p, entitlements: expandEntitlements(p.entitlements) };
 }
 
