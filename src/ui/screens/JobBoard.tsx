@@ -8,6 +8,7 @@ import type { GameState } from '../../engine/types';
 
 const partTimeNow = (s: GameState) => !!allJobs(s.enabledPacks).find((j) => j.id === s.player.jobId)?.partTime;
 import { Icon } from '../icons';
+import { CareerArt } from '../art/CareerArt';
 import { T, Tn } from '../../i18n/ui';
 
 const ODDS: Record<JobListing['odds'], [string, string]> = {
@@ -86,6 +87,7 @@ function JobRow({ r, onApply }: { r: JobListing; onApply?: () => void }) {
   const [odds, oddsCls] = ODDS[r.odds];
   const body = (
     <>
+      <CareerArt jobId={r.id} size={40} />
       <div class="job-main">
         <div class="job-title">{r.title}</div>
         <div class="job-sub">
@@ -94,25 +96,25 @@ function JobRow({ r, onApply }: { r: JobListing; onApply?: () => void }) {
           {r.freelance ? ` · ${T('Freelance')}` : ''}
           {r.levels > 1 && ` · ${T('up to {title}', { title: r.topTitle })}`}
         </div>
-        {r.requirements.length > 0 && (
-          <div class="job-reqs">
-            {r.requirements.map((q) => (
-              <span key={q} class="req">
-                {q}
-              </span>
-            ))}
-          </div>
-        )}
-        {!r.qualifies && r.reason && (
-          <div class="job-why">
-            <Icon name="lock" size={13} /> {r.reason}
-          </div>
-        )}
       </div>
       <div class="job-pay">
         <span class="num">{r.salaryText}</span>
         {r.qualifies && <span class={`odds ${oddsCls}`}>{T(odds)}</span>}
       </div>
+      {r.requirements.length > 0 && (
+        <div class="job-reqs">
+          {r.requirements.map((q) => (
+            <span key={q} class="req">
+              {q}
+            </span>
+          ))}
+        </div>
+      )}
+      {!r.qualifies && r.reason && (
+        <div class="job-why">
+          <Icon name="lock" size={13} /> {r.reason}
+        </div>
+      )}
     </>
   );
   return onApply ? (

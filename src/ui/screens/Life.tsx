@@ -29,6 +29,7 @@ import { portraitProps } from '../../engine/looks';
 import { WEB_PUBLIC } from '../../platform/channel';
 import { FamilyFileNudge } from '../WebAlpha';
 import { openStoreOn } from './Store';
+import { CareerArt } from '../art/CareerArt';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
 /** Categories whose label means nothing to a player ("random" is how the engine files odd moments). */
@@ -182,6 +183,8 @@ export function Life({ app }: { app: AppApi }) {
             {cityName(p.city, app.lang)}, {app.lang === 'tr' ? country.nameTr : country.name}
           </div>
         </div>
+        {/* career art (Career Visual Expansion pilot): the current job's painted picture, family/briefcase fallback */}
+        {p.jobId && p.jailYears === 0 && <CareerArt jobId={p.jobId} size={52} />}
       </div>
 
       {/* friend playtest (2026-12-10, Android): with many pack tiles and the stats opened, the story shrank to two lines

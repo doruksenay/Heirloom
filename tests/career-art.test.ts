@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { allJobs, PACKS } from '../src/content/registry';
+import { careerPicture, JOB_FAMILY } from '../src/ui/art/careerArt';
+
+/**
+ * Career Visual Expansion (2026-12-10): one central job -> picture map with a fallback chain.
+ * These checks keep the map complete and every shipped picture inside the technical standard
+ * (scripts/careers/README.md): 192x192 WebP with alpha, at most 16 KB, named after a real job id or family.
+ */
+const ALL_JOBS = allJobs(PACKS.map((p) => p.id)).map((j) => j.id);
+const FAMILIES = [...new Set(Object.values(JOB_FAMILY))];
+const ART = join(__dirname, '../src/ui/art');
+const files = (dir: string) => readdirSync(join(ART, dir)).filter((f) => f.endsWith('.webp'));
+
+/** Width and height from a WebP header (VP8X, VP8L or VP8), and whether it carries alpha. */
+function webpInfo(buf: Buffer): { w: number; h: number; alpha: boolean } {
+  expect(buf.toString('ascii', 0, 4)).toBe('RIFF');
+  expect(buf.toString('ascii', 8, 12)).toBe('WEBP');
+  const kind = buf.toString('ascii', 12, 16);
+  if (kind === 'VP8X') return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3), alpha: (buf[20] & 0x10) !== 0 };
+  if (kind === 'VP8L') {
+    const b = buf.readUInt32LE(21);
+    return { w: 1 + (b & 0x3fff), h: 1 + ((b >> 14) & 0x3fff), alpha: ((b >> 28) & 1) === 1 };
+  }
+  return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff, alpha: false };
+}
+
+describe('career art map', () => {
+  it('puts every job of every pack in exactly one family', () => {
+    expect(ALL_JOBS.length).toBeGreaterThanOrEqual(119);
+    const missing = ALL_JOBS.filter((id) => !JOB_FAMILY[id]);
+    expect(missing).toEqual([]);
+  });
+
+  it('names no job that does not exist (ids are never renamed for art)', () => {
+    expect(Object.keys(JOB_FAMILY).filter((id) => !ALL_JOBS.includes(id))).toEqual([]);
+  });
+
+  it('has 12 to 15 families, none empty', () => {
+    expect(FAMILIES.length).toBeGreaterThanOrEqual(12);
+    expect(FAMILIES.length).toBeLessThanOrEqual(15);
+  });
+
+  it('falls back own -> family -> generic -> SVG and never throws on unknown or empty ids', () => {
+    expect(careerPicture(null)).toBeUndefined();
+    expect(careerPicture(undefined)).toBeUndefined();
+    expect(() => careerPicture('no_such_job')).not.toThrow();
+    for (const id of ALL_JOBS) {
+      const pic = careerPicture(id);
+      const own = files('careers').includes(`${id}.webp`);
+      const fam = files('career-families').includes(`${JOB_FAMILY[id]}.webp`);
+      const gen = files('career-families').includes('generic.webp');
+      expect(pic?.source).toBe(own ? 'own' : fam ? 'family' : gen ? 'generic' : undefined);
+    }
+  });
+});
+
+describe('career art files', () => {
+  const all = [...files('careers').map((f) => ['careers', f]), ...files('career-families').map((f) => ['career-families', f])];
+
+  it('are named after a real job id, family or generic', () => {
+    for (const [dir, f] of all) {
+      const name = f.slice(0, -5);
+      if (dir === 'careers') expect(ALL_JOBS, f).toContain(name);
+      else expect([...FAMILIES, 'generic'], f).toContain(name);
+    }
+  });
+
+  it('are 192x192 WebP with transparency and at most 16 KB', () => {
+    for (const [dir, f] of all) {
+      const p = join(ART, dir, f);
+      const info = webpInfo(readFileSync(p));
+      expect({ f, w: info.w, h: info.h, alpha: info.alpha }).toEqual({ f, w: 192, h: 192, alpha: true });
+      expect(statSync(p).size, f).toBeLessThanOrEqual(16 * 1024);
+    }
+  });
+});
