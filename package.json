@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "build:preview": "vite build --mode preview && node scripts/make-artifact.mjs",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:scene": "vitest run tests/scene-rules.test.ts tests/house-scenes.test.ts",
+    "check": "tsc --noEmit && vite build && node scripts/release-guard.mjs dist && vitest run"
   },
   "dependencies": {
     "@capacitor-community/admob": "8.2.1",
