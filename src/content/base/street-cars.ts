@@ -4,6 +4,7 @@ import { cap, gen, nm, wage, wth } from './util';
 import { say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { getCountry } from '../../engine/world';
+import { addPerformance } from '../../engine/context';
 
 // Cars (round 4): a driving test, buying a car by budget, selling it, and the car's life: the first car, breakdowns,
 // a small accident, a road trip, a teenager who wants the keys. The car lives in p.ext.car (one car at a time) and
@@ -18,7 +19,37 @@ export interface Car {
   value: number;
   /** 0..100; low condition means breakdowns. */
   condition: number;
+  /** Year the car was built (a used car is older than its purchase). Older saves: derived (carBuilt). */
+  madeYear?: number;
+  /** An ordinary car past its years: worth only scrap, gives nothing (carsOnYear). */
+  scrap?: boolean;
+  /** The scrapyard question was asked (carSchedule). */
+  scrapAsked?: boolean;
+  /** A sports car that reached CLASSIC_AGE: an icon now, it gains value instead of losing it. */
+  classic?: boolean;
 }
+
+// Cars age (Doruk, 2026-12-10): an ordinary car becomes scrap somewhere between 20 and 30 years old; a sports car
+// that makes it to 30 becomes a classic that gains value and turns heads, a family car worth handing down. While a
+// car is in good shape it pays off every year: a nicer car lifts the mood, and getting to work is easier.
+/** The sports car tier: the only one that can become a classic. */
+export const SPORTS_TIER = 4;
+/** Age (years since it was built) at which a sports car becomes a classic. */
+export const CLASSIC_AGE = 30;
+/** A classic gains this share of its value every year. */
+export const CLASSIC_GROWTH = 0.04;
+/** At the switch, a classic is worth at least this share of its first price. */
+export const CLASSIC_FLOOR = 0.5;
+/** Below this condition a car gives nothing (it spends the year at the mechanic's). */
+export const CAR_GOOD = 50;
+/** How old a used car is when it is bought, by tier (only the cheapest two are used). */
+const USED_AGE = [10, 5, 0, 0, 0];
+
+/** Year the car was built (older saves: purchase year minus the tier's used age). */
+export const carBuilt = (car: Car) => car.madeYear ?? car.boughtYear - (USED_AGE[car.tier] ?? 0);
+export const carAge = (car: Car, year: number) => year - carBuilt(car);
+/** The age at which an ordinary car is done: 20–30, fixed per car (no RNG, from the year it was built and its tier). */
+export const scrapAge = (car: Car) => 20 + ((carBuilt(car) * 7 + car.tier * 3) % 11);
 
 /** Budget tiers: price in US dollars (scaled by the country's wage factor), English and Turkish names. */
 export const CAR_TIERS: { usd: number; en: string; tr: string; trAcc: string }[] = [
@@ -186,7 +217,7 @@ function buyTier(tier: number): ChoiceDef {
       c.h.money(-price);
       const used = tier <= 1;
       c.p.ext = c.p.ext ?? {};
-      c.p.ext[KEY] = { tier, boughtYear: c.s.year, price, value: price, condition: used ? 70 : 100 } satisfies Car;
+      c.p.ext[KEY] = { tier, boughtYear: c.s.year, madeYear: c.s.year - USED_AGE[tier], price, value: price, condition: used ? 70 : 100 } satisfies Car;
       c.h.stat('happiness', 4 + tier);
       c.h.flag('car_owner');
       const t = CAR_TIERS[tier];
@@ -505,16 +536,107 @@ export const carEvents: EventDef[] = [
       },
     ],
   },
+  {
+    id: 'base.car_scrap',
+    category: 'money',
+    scheduled: true, // opened by carSchedule once the car is past its years
+    minAge: 18,
+    title: (c) => {
+      const car = carOf(c.p);
+      const age = car ? carAge(car, c.s.year) : 20;
+      return c.t(`Your car is ${age} years old and done`, `Araban ${age} yaşında ve artık hurda`);
+    },
+    text: (c) =>
+      c.t(
+        'The mechanic shook his head: parts are not made any more, and the rust has opinions. It is worth only what the scrapyard pays. Kept, it gives you nothing but breakdowns.',
+        'Tamirci başını salladı: parçası artık üretilmiyor, pas da kendi bildiğini okuyor. Değeri sadece hurdacının vereceği kadar. Tutarsan arızadan başka bir şey vermez.',
+      ),
+    choices: [
+      {
+        id: 'scrap',
+        label: (c) => c.t(`Take it to the scrapyard (${c.h.fmt(carOf(c.p)?.value ?? 0)})`, `Hurdacıya ver (${c.h.fmt(carOf(c.p)?.value ?? 0)})`),
+        tone: 'good',
+        resolve: (c) => {
+          const got = carOf(c.p)?.value ?? 0;
+          c.h.money(got);
+          removeCar(c.p);
+          c.h.stat('happiness', -1);
+          return c.t(`The scrapyard paid ${c.h.fmt(got)}. You took the air freshener and one last photo.`, `Hurdacı ${c.h.fmt(got)} verdi. Koku ağacını ve son bir fotoğrafı yanına aldın.`);
+        },
+      },
+      {
+        id: 'keep',
+        label: (c) => c.t('Keep it anyway', 'Yine de tut'),
+        resolve: (c) => {
+          c.h.stat('happiness', 1);
+          return c.t('You kept it. It is less a car now than a member of the family that does not start in the cold.', 'Tuttun. Artık bir arabadan çok, soğukta çalışmayan bir aile üyesi.');
+        },
+      },
+    ],
+  },
 ];
 
 // ------------------------------------------------------------------ yearly tick
 
-/** Cars lose value and wear a little every year. */
+/**
+ * Every year: the car ages, wears and loses value, except a classic, which gains it. A car in good shape pays off: a
+ * nicer car lifts the mood (sedan or electric +1, sports car or classic +2), a sports car or a classic turns heads
+ * (looks every third year, the closest friends love a ride), and any working car makes getting to work easier (job
+ * performance). A scrap car gives nothing. No RNG.
+ */
 export function carsOnYear(c: Ctx): void {
   const car = carOf(c.p);
   if (!car) return;
-  car.value = Math.max(Math.round(car.price * 0.1), Math.round(car.value * 0.86));
+  const age = carAge(car, c.s.year);
+  if (car.tier === SPORTS_TIER && !car.classic && age >= CLASSIC_AGE) {
+    car.classic = true;
+    car.value = Math.max(car.value, Math.round(car.price * CLASSIC_FLOOR));
+    c.h.log(
+      c.t(
+        `Your sports car turned ${age}. It is not an old car any more, it is a classic: people stop on the pavement to look, and collectors leave notes under the wiper.`,
+        `Spor araban ${age} yaşına girdi. Artık eski bir araba değil, bir klasik: kaldırımda durup bakıyorlar, koleksiyoncular silecek altına not bırakıyor.`,
+      ),
+      'good',
+    );
+  } else if (car.tier !== SPORTS_TIER && !car.scrap && age >= scrapAge(car)) {
+    car.scrap = true;
+    car.value = Math.round(car.price * 0.03);
+  }
+  if (car.classic) car.value = Math.round(car.value * (1 + CLASSIC_GROWTH));
+  else if (!car.scrap) car.value = Math.max(Math.round(car.price * 0.1), Math.round(car.value * 0.86));
   car.condition = Math.max(0, car.condition - 6);
+  if (car.scrap || car.condition < CAR_GOOD || c.age < 18 || c.p.jailYears > 0) return;
+  const showy = car.classic || car.tier === SPORTS_TIER;
+  const mood = showy ? 2 : car.tier >= 2 ? 1 : 0;
+  if (mood) c.h.stat('happiness', mood);
+  if (c.p.jobId) addPerformance(c.p, 2);
+  if (showy) {
+    if (c.age % 3 === 0) c.h.stat('looks', 1);
+    const friends = c.p.relations.filter((r) => r.kind === 'friend').sort((a, b) => b.closeness - a.closeness).slice(0, 3);
+    for (const r of friends) r.closeness = Math.min(100, r.closeness + 1);
+  }
+}
+
+/** The scrapyard question, once, the year after an ordinary car became scrap. For the base pack's schedule. */
+export function carSchedule(c: Ctx, current: string | null): string | null {
+  const car = carOf(c.p);
+  if (current || !car || !car.scrap || car.scrapAsked || !free(c) || c.age < 18) return current;
+  car.scrapAsked = true;
+  return 'base.car_scrap';
+}
+
+/** The family car goes with the family: the heir drives it now (a scrap car stays behind). */
+export function carOnInherit(prev: Player, next: Player, s: GameState): string | void {
+  const car = carOf(prev);
+  if (!car || car.scrap || carOf(next)) return;
+  next.ext = next.ext ?? {};
+  next.ext[KEY] = { ...car };
+  removeCar(prev);
+  const t = CAR_TIERS[car.tier];
+  const tr = s.lang === 'tr';
+  const name = tr ? t.tr.replace(/ bir /, ' ').replace(/^bir /, '') : t.en.replace(/^an? /, '');
+  if (car.classic) return tr ? `${gen(prev.firstName)} klasik spor arabası artık senin. Anahtarı eline alırken ellerin titredi.` : `${prev.firstName}'s classic sports car is yours now. Your hands shook a little as you took the keys.`;
+  return tr ? `${gen(prev.firstName)} arabası (${name}) artık senin.` : `${prev.firstName}'s car (${name}) is yours now.`;
 }
 
 /** A local-money car price without a Ctx (tests and UI). */

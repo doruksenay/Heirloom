@@ -43,6 +43,7 @@ import { lifeEvents } from './events-life';
 import { lifestageEvents } from './events-lifestage';
 import { loveNightActivities, loveNightEvents } from './love-nightlife';
 import { fightPanel, fightRibbons, fightSchedule } from './fight';
+import { carOnInherit, carSchedule } from './street-cars';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -132,7 +133,7 @@ export const basePack: ContentPack = {
     ...loveNightEvents,
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
-  schedule: (c, current) => fightSchedule(c, legalSchedule(c, current)),
+  schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
   panel: fightPanel,
   ribbons: fightRibbons,
   onYear: (c) => {
@@ -145,7 +146,7 @@ export const basePack: ContentPack = {
     kidMilestonesOnYear(c);
   },
   onInherit: (prev, next, s) => {
-    const lines = [homeOnInherit(prev, next, s), estateOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
+    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
     return lines.length ? lines.join(' ') : undefined;
   },
   lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
