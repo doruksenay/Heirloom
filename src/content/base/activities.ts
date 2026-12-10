@@ -59,7 +59,7 @@ const GYM_ADULT: Pair[] = [
   ['You went for a run at dawn. The city looked different at that hour: kinder, and mostly closed.', 'Şafakta koşuya çıktın. O saatte şehir bambaşkaydı: daha yumuşak ve çoğu yeri kapalı.'],
   ['A personal trainer gave you a free session and a look of deep concern.', 'Bir kişisel antrenör sana bir ücretsiz ders ve derin bir endişe bakışı verdi.'],
   ['You played five-a-side with strangers. Nobody passed to you. You scored anyway.', 'Yabancılarla halı saha maçı yaptın. Kimse sana pas vermedi. Yine de gol attın.'],
-  ['You stretched for the first time in years. Several joints made sounds you had never heard before.', 'Yıllar sonra ilk kez esneme yaptın. Bazı eklemlerinden daha önce hiç duymadığın sesler geldi.'],
+  ['You stretched properly. Several joints creaked like an old staircase.', 'Güzelce esneme yaptın. Bazı eklemlerin eski bir merdiven gibi gıcırdadı.'],
   ['You swam thirty lengths. A child in the next lane lapped you twice. You are at peace with it.', 'Otuz boy yüzdün. Yan kulvardaki bir çocuk seni iki kez turladı. Bununla barıştın.'],
   ['You found a class at six in the morning full of people who seem to enjoy it. You are studying them.', 'Sabah altıda, bundan zevk alıyormuş gibi görünen insanlarla dolu bir derse girdin. Onları inceliyorsun.'],
   ['You did your first proper push-up in years. You told three people, which was two too many.', 'Yıllar sonra ilk kez düzgün bir şınav çektin. Üç kişiye anlattın; ikisi fazlaydı.'],

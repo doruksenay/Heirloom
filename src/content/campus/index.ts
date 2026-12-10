@@ -6,7 +6,7 @@ import { isCareerUpgrade, majorOf, titleFor } from '../../engine/careers';
 import { allJobs } from '../registry';
 import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage } from '../base/util';
 import { isCoastal } from '../../engine/places';
-import { say, sayWith, type Pair } from '../base/lines';
+import { pickFrom, say, sayWith, type Pair } from '../base/lines';
 import { grandmaAlive, motherAlive } from '../fame/util';
 import { uniYearLabel } from '../../engine/degree';
 import { campusLaterActivities, campusLaterEvents, campusLaterGoals, campusLaterYear, campusSchedule } from './later';
@@ -81,7 +81,8 @@ const PARTY: Pair[] = [
 ];
 
 const pickLine = (c: Ctx, lines: [string, string][]) => {
-  const [en, tr] = c.rng.pick(lines);
+  // one rng call, skipping lines this family read recently (repetition batch 2)
+  const [en, tr] = pickFrom(c, `campus:${lines[0][0].slice(0, 32)}`, lines);
   return c.t(en, tr);
 };
 

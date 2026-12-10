@@ -1,7 +1,7 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { wage } from './util';
-import { say, type Pair } from './lines';
+import { rotateIndex, say, type Pair } from './lines';
 
 // Holidays, hobbies and nice things (content plan batch 9, free).
 // - Holidays: a beach, the snow, a cruise, a trek, a tent, or the whole family to a resort. One roll for a twist.
@@ -43,6 +43,12 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['A week of sun, salt and nothing to do. You read three books and remember none of them, in the best way.', 'Bir hafta güneş, tuz ve yapacak hiçbir şey. Üç kitap okudun ve hiçbirini hatırlamıyorsun; en güzel anlamda.'],
       ['Turquoise water, a hammock and grilled fish every night. You came home browner and slower.', 'Turkuaz deniz, bir hamak ve her akşam ızgara balık. Daha esmer ve daha yavaş döndün.'],
+      ['Seven days of swimming before breakfast. By the end you had a favourite rock and a nodding friendship with a fisherman.', 'Yedi gün boyunca kahvaltıdan önce yüzdün. Sonunda en sevdiğin bir kaya ve bir balıkçıyla selamlaşacak kadar bir dostluğun vardı.'],
+      ['The hotel was nothing special, the sea was everything. You came back with sand in places sand should not be.', 'Otel sıradandı, deniz her şeydi. Kumun olmaması gereken yerlerde kumla döndün.'],
+      ['You took a boat to a beach with no road. Three hours there, a picnic and the long blue way back.', 'Yolu olmayan bir plaja tekneyle gittiniz. Orada üç saat, bir piknik ve uzun, masmavi bir dönüş yolu.'],
+      ['Afternoon naps, evening walks along the harbour, ice cream twice a day. Your phone stayed in the drawer.', 'Öğleden sonra şekerlemeleri, akşamları limanda yürüyüşler, günde iki dondurma. Telefonun çekmecede kaldı.'],
+      ['A storm rolled in on the third day and you watched it from the balcony with a blanket. It was the best night of the week.', 'Üçüncü gün bir fırtına geldi ve battaniyeye sarınıp balkondan izledin. Haftanın en güzel gecesiydi.'],
+      ['You learned to snorkel and saw a fish the colour of a highlighter. You told everyone about it, at length.', 'Şnorkelle yüzmeyi öğrendin ve fosforlu kalem renginde bir balık gördün. Herkese uzun uzun anlattın.'],
     ],
   },
   {
@@ -56,6 +62,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['You fell over forty times on the first day and twice on the last. That is progress.', 'İlk gün kırk kere, son gün iki kere düştün. Buna ilerleme denir.'],
       ['Fresh snow, blue sky and hot chocolate at the top. Your legs complained for a week afterwards.', 'Taze kar, masmavi gökyüzü ve tepede sıcak çikolata. Bacakların bir hafta boyunca şikâyet etti.'],
+      ['You took a lesson with a group of six-year-olds. They were better than you and kind about it.', 'Altı yaşındaki çocuklardan oluşan bir grupla ders aldın. Senden iyiydiler ve buna rağmen nazik davrandılar.'],
+      ['Fog all week, except one perfect morning when the whole valley shone. That morning paid for everything.', 'Bütün hafta sis, yalnızca bir sabah hariç; o sabah bütün vadi parlıyordu. O sabah her şeye değdi.'],
+      ['You spent more time in the mountain café than on the slopes. The soup there was famous for a reason.', 'Pistten çok dağdaki kafede vakit geçirdin. Oranın çorbası boşuna ünlü değildi.'],
+      ['You finally made it down a red run without stopping. Nobody saw, so you did it again for witnesses.', 'Sonunda kırmızı pisti durmadan inebildin. Kimse görmedi; sen de şahitler için bir kez daha indin.'],
+      ['A week of cold cheeks, warm socks and a chalet that smelled of wood smoke. You slept ten hours every night.', 'Bir hafta soğuk yanaklar, sıcak çoraplar ve odun dumanı kokan bir dağ evi. Her gece on saat uyudun.'],
     ],
   },
   {
@@ -68,6 +79,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['Six ports in ten days and a buffet that never closed. You waved at the shore every morning like royalty.', 'On günde altı liman ve hiç kapanmayan bir açık büfe. Her sabah kıyıya bir kral gibi el salladın.'],
       ['A ship the size of a town. You got lost on it twice, and found a quiet deck that became yours.', 'Bir kasaba büyüklüğünde bir gemi. İki kere kayboldun ve sonunda sana ait olan sessiz bir güverte buldun.'],
+      ['You ate dinner at the captain\'s table once, by mistake. The captain was very nice about it.', 'Bir kere yanlışlıkla kaptanın masasında akşam yemeği yedin. Kaptan buna çok nazik davrandı.'],
+      ['The sea was rough for two days and calm for eight. You remember the two days better.', 'Deniz iki gün dalgalı, sekiz gün sakindi. O iki günü daha iyi hatırlıyorsun.'],
+      ['Every evening there was a show, and every evening you said you would skip it. You went to all of them.', 'Her akşam bir gösteri vardı ve her akşam gitmeyeceğini söyledin. Hepsine gittin.'],
+      ['You woke up in a new city every morning. By the end they blurred together into one long, sunny street.', 'Her sabah yeni bir şehirde uyandın. Sonunda hepsi uzun, güneşli tek bir sokakta birbirine karıştı.'],
+      ['You made friends with a retired couple from the next cabin. You still send each other postcards.', 'Yan kamaradaki emekli bir çiftle arkadaş oldun. Hâlâ birbirinize kartpostal yolluyorsunuz.'],
     ],
   },
   {
@@ -81,6 +97,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['Ten days on foot through valleys you had only seen on screens. Your boots did not survive. You did.', 'Sadece ekranlarda gördüğün vadilerde on gün yürüdün. Botların dayanmadı. Sen dayandın.'],
       ['Mountain huts, strangers who became friends and a view at the top you will describe for the rest of your life.', 'Dağ evleri, dosta dönüşen yabancılar ve hayatın boyunca anlatacağın bir zirve manzarası.'],
+      ['A guide who never stopped singing, a mule called Captain and a sunrise from a pass so high your ears popped.', 'Hiç susmadan şarkı söyleyen bir rehber, Kaptan adında bir katır ve kulaklarını tıkayacak kadar yüksek bir geçitte gün doğumu.'],
+      ['You carried too much and threw half of it away by day three. You have never felt lighter.', 'Fazla yük taşıdın ve üçüncü gün yarısını bıraktın. Hiç bu kadar hafif hissetmemiştin.'],
+      ['Rain, mud and a blister the size of a coin. On the last day the clouds opened and you forgot all of it.', 'Yağmur, çamur ve madeni para büyüklüğünde bir su toplaması. Son gün bulutlar açıldı ve hepsini unuttun.'],
+      ['You slept in a village house where the family cooked for you like a son or daughter come home.', 'Bir köy evinde kaldın; aile sana, eve dönen bir evladı gibi yemek pişirdi.'],
+      ['Twelve days without a mirror. You came back thinner, browner and much quieter inside.', 'On iki gün aynasız. Daha zayıf, daha esmer ve içinde çok daha sessiz döndün.'],
     ],
   },
   {
@@ -93,6 +114,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['A tent, a fire, burnt sausages and more stars than you knew existed.', 'Bir çadır, bir ateş, yanmış sosisler ve var olduğunu bilmediğin kadar çok yıldız.'],
       ['It rained on the second night and the tent leaked. You will tell this story for years and laugh every time.', 'İkinci gece yağmur yağdı ve çadır su aldı. Bunu yıllarca anlatıp her seferinde güleceksin.'],
+      ['You forgot the tent pegs and used spoons. It held. You are now an expert.', 'Çadır kazıklarını unuttun ve kaşık kullandın. Dayandı. Artık uzmansın.'],
+      ['A lake, a fishing rod and nothing biting. You did not mind at all.', 'Bir göl, bir olta ve hiç vurmayan balıklar. Hiç dert etmedin.'],
+      ['You heard something big outside the tent at night. In the morning there were hoofprints and no sleep behind you.', 'Gece çadırın dışında büyük bir şey duydun. Sabah ortada toynak izleri, arkanda da uykusuz bir gece vardı.'],
+      ['Coffee on a little stove at dawn, mist on the water and not a sound. You stood still for a long time.', 'Şafakta küçük bir ocakta kahve, suyun üstünde sis ve tek bir ses yok. Uzun süre kıpırdamadan durdun.'],
+      ['You cooked everything on the fire and burnt everything a little. It was the best food of the year.', 'Her şeyi ateşte pişirdin ve her şeyi biraz yaktın. Yılın en güzel yemekleriydi.'],
     ],
   },
   {
@@ -105,6 +131,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['Kids club, a waterslide and ice cream at every hour. The children say it was the best week of their lives. They may be right.', 'Çocuk kulübü, bir su kaydırağı ve her saat dondurma. Çocuklar hayatlarının en güzel haftası olduğunu söylüyor. Haklı olabilirler.'],
       ['You spent the week counting heads at the pool. They spent it in the pool. Everyone came home happy and sunburnt.', 'Haftayı havuz başında kafa sayarak geçirdin. Onlar havuzda geçirdi. Herkes mutlu ve güneşten kızarmış döndü.'],
+      ['The kids made friends with half the hotel by the second day. You made friends with a sunbed.', 'Çocuklar ikinci gün otelin yarısıyla arkadaş olmuştu. Sen de bir şezlongla arkadaş oldun.'],
+      ['A week of buffets. Everyone ate pudding for breakfast at least once, including you.', 'Bir hafta açık büfe. Herkes en az bir kere kahvaltıda puding yedi; sen de dahil.'],
+      ['The evening disco was terrible and the kids loved it. You were made to dance every night.', 'Akşam diskosu berbattı ve çocuklar bayıldı. Her gece dans etmek zorunda bırakıldın.'],
+      ['Someone lost a shoe in the pool, someone lost a tooth at dinner, and everyone came home happy.', 'Biri havuzda ayakkabısını, biri akşam yemeğinde dişini kaybetti; herkes mutlu döndü.'],
+      ['You read one whole book while the children were at the kids club. It felt like a miracle.', 'Çocuklar çocuk kulübündeyken koca bir kitap okudun. Mucize gibi geldi.'],
     ],
   },
 ];
@@ -172,11 +203,26 @@ const HOLIDAY: EventDef = {
       label: (c) => c.t('A week off at home instead', 'Onun yerine evde bir hafta izin'),
       resolve: (c) => {
         c.h.stat('happiness', 2);
-        return c.t('You took the week off and went nowhere. You slept, cooked, walked, and felt like a tourist in your own street.', 'Bir hafta izin aldın ve hiçbir yere gitmedin. Uyudun, yemek yaptın, yürüdün; kendi sokağında turist gibi hissettin.');
+        return rotLine(c, 'lz.home', HOME_WEEK);
       },
     },
   ],
 };
+
+const rotLine = (c: Ctx, key: string, lines: Pair[]): string => {
+  const [en, tr] = lines[rotateIndex(c, key, lines.length, c.s.year)];
+  return c.t(en, tr);
+};
+const HOME_WEEK: Pair[] = [
+  ['You took the week off and went nowhere. You slept, cooked, walked, and felt like a tourist in your own street.', 'Bir hafta izin aldın ve hiçbir yere gitmedin. Uyudun, yemek yaptın, yürüdün; kendi sokağında turist gibi hissettin.'],
+  ['You stayed home and fixed the squeaky door, the dripping tap and the drawer that never closed. Oddly restful.', 'Evde kalıp gıcırdayan kapıyı, damlayan musluğu ve hiç kapanmayan çekmeceyi tamir ettin. Garip bir şekilde dinlendirici.'],
+  ['A week at home with the curtains open and no alarm. You read on the sofa until the light went orange.', 'Perdeler açık, alarm yok, evde bir hafta. Işık turuncuya dönene kadar kanepede kitap okudun.'],
+  ['You visited the museum in your own town that you had walked past for years. It was better than you expected.', 'Yıllardır önünden geçtiğin, kendi şehrindeki müzeye gittin. Beklediğinden güzeldi.'],
+  ['You spent the week cooking things that take all day. The house smelled wonderful and nobody complained.', 'Haftayı bütün gün süren yemekler pişirerek geçirdin. Ev mis gibi koktu ve kimse şikâyet etmedi.'],
+  ['Long walks, short naps and an afternoon in the park with a newspaper. Cheaper than a plane and almost as good.', 'Uzun yürüyüşler, kısa şekerlemeler ve parkta gazeteyle bir öğleden sonra. Uçaktan ucuz, neredeyse onun kadar iyi.'],
+  ['You turned your phone off on Monday and back on on Friday. Nothing important had happened. You felt new.', 'Telefonunu pazartesi kapattın, cuma açtın. Önemli hiçbir şey olmamıştı. Yenilenmiş hissettin.'],
+  ['You took day trips to places an hour away and came home every night to your own bed. A good compromise.', 'Bir saat uzaklıktaki yerlere günübirlik gittin ve her gece kendi yatağına döndün. İyi bir orta yol.'],
+];
 
 // ------------------------------------------------------------------ hobbies
 
@@ -196,10 +242,10 @@ export const HOBBIES: Record<HobbyId, HobbyDef> = {
   piano: { name: ['the piano', 'piyano'], stat: 'smarts', minAge: 6, did: [['Scales every morning on the piano. Boring, then less boring, then something like music.', 'Her sabah piyanoda gamlar. Önce sıkıcı, sonra daha az sıkıcı, sonra müziğe benzer bir şey.'], ['You learned a whole piece on the piano by heart and played it for anyone who sat still.', 'Piyanoda koca bir parçayı ezberledin ve yerinde duran herkese çaldın.']] },
   painting: { name: ['painting', 'resim'], stat: 'happiness', minAge: 6, did: [['You painted the same bowl of fruit eleven times. The eleventh was good.', 'Aynı meyve tabağını on bir kere çizdin. On birincisi güzeldi.'], ['Weekends with watercolours by the window. The kitchen table is permanently a little blue.', 'Hafta sonları pencere kenarında suluboya. Mutfak masası artık hep biraz mavi.']] },
   chess: { name: ['chess', 'satranç'], stat: 'smarts', minAge: 7, did: [['Chess puzzles every night. You now see knights moving when you close your eyes.', 'Her gece satranç problemleri. Gözlerini kapatınca atların hareket ettiğini görüyorsun.'], ['You played chess in the park against the old men. You lost to all of them and learned from each.', 'Parkta yaşlı amcalarla satranç oynadın. Hepsine yenildin ve her birinden bir şey öğrendin.']] },
-  running: { name: ['running', 'koşu'], stat: 'health', minAge: 10, did: [['You ran three mornings a week, even in the rain. Especially in the rain, by the end.', 'Haftada üç sabah koştun, yağmurda bile. Sonlara doğru özellikle yağmurda.'], ['A little further every week. Your first long run ended with you lying on the grass, grinning.', 'Her hafta biraz daha uzağa. İlk uzun koşun çimlere uzanıp sırıtmanla bitti.']] },
+  running: { name: ['running', 'koşu'], stat: 'health', minAge: 10, did: [['You ran three mornings a week, even in the rain. Especially in the rain, by the end.', 'Haftada üç sabah koştun, yağmurda bile. Sonlara doğru özellikle yağmurda.'], ['A little further every week. Your longest run yet ended with you lying on the grass, grinning.', 'Her hafta biraz daha uzağa. Şimdiye kadarki en uzun koşun çimlere uzanıp sırıtmanla bitti.']] },
   cooking: { name: ['cooking', 'yemek'], stat: 'happiness', minAge: 10, did: [['You cooked your way through half a cookbook. The other half is stuck together with sauce.', 'Bir yemek kitabının yarısını pişirdin. Diğer yarısının sayfaları sosla yapışmış.'], ['A new dish every Sunday. Most were a triumph; one is not spoken of.', 'Her pazar yeni bir yemek. Çoğu zaferdi; biri hakkında konuşulmuyor.']] },
   photo: { name: ['photography', 'fotoğrafçılık'], stat: 'smarts', minAge: 10, did: [['You took two thousand photos this year and kept forty. The forty are good.', 'Bu yıl iki bin fotoğraf çektin ve kırkını sakladın. O kırkı güzel.'], ['Early mornings chasing the light. You now notice shadows everywhere.', 'Işığın peşinde sabahın köründe kalkmalar. Artık her yerde gölgeleri fark ediyorsun.']] },
-  garden: { name: ['gardening', 'bahçecilik'], stat: 'health', minAge: 10, did: [['Tomatoes, beans and one stubborn lemon tree in a pot. You talk to all of them.', 'Domates, fasulye ve saksıda inatçı bir limon ağacı. Hepsiyle konuşuyorsun.'], ['Your hands smelled of soil all summer. The first ripe strawberry was a small ceremony.', 'Bütün yaz ellerin toprak koktu. İlk olgun çilek küçük bir törendi.']] },
+  garden: { name: ['gardening', 'bahçecilik'], stat: 'health', minAge: 10, did: [['Tomatoes, beans and one stubborn lemon tree in a pot. You talk to all of them.', 'Domates, fasulye ve saksıda inatçı bir limon ağacı. Hepsiyle konuşuyorsun.'], ['Your hands smelled of soil all summer. Every ripe strawberry was a small ceremony.', 'Bütün yaz ellerin toprak koktu. Olgunlaşan her çilek küçük bir törendi.']] },
   knitting: { name: ['knitting', 'örgü'], stat: 'happiness', minAge: 8, did: [['A scarf, then a hat, then a jumper with one arm slightly longer. Everyone got one anyway.', 'Önce bir atkı, sonra bir bere, sonra bir kolu biraz uzun bir kazak. Yine de herkese bir tane düştü.'], ['You knitted on the bus, in queues and during films. Your bag is mostly wool now.', 'Otobüste, kuyruklarda ve film izlerken ördün. Çantan artık çoğunlukla yün.']] },
   fishing: { name: ['fishing', 'balıkçılık'], stat: 'happiness', minAge: 8, did: [['Dawns by the water with a rod and a flask. You caught little and minded less.', 'Elinde bir olta ve termosla su kenarında şafaklar. Az tuttun, hiç dert etmedin.'], ['You learned knots, tides and patience. Mostly patience.', 'Düğümleri, gelgitleri ve sabrı öğrendin. Çoğunlukla sabrı.']] },
   dance: { name: ['dancing', 'dans'], stat: 'looks', minAge: 6, did: [['Two evenings a week at a dance class. You stopped counting the steps out loud in spring.', 'Haftada iki akşam dans dersi. Baharda adımları sesli saymayı bıraktın.'], ['You danced in the kitchen, in the hall and once, unwisely, in a supermarket.', 'Mutfakta, koridorda ve bir kere de, pek akıllıca olmasa da, markette dans ettin.']] },
@@ -413,7 +459,7 @@ const SHOP: EventDef = {
         },
       }),
     ),
-    { id: 'none', label: (c) => c.t('Keep the money', 'Para cepte kalsın'), resolve: (c) => c.t('You looked, you touched, you walked away. Your bank account sent a silent thank-you.', 'Baktın, dokundun, çekip gittin. Banka hesabın sessizce teşekkür etti.') },
+    { id: 'none', label: (c) => c.t('Keep the money', 'Para cepte kalsın'), resolve: (c) => rotLine(c, 'lz.shopnone', SHOP_NONE) },
   ],
 };
 
@@ -421,25 +467,52 @@ const BUY_LINES: Record<AssetDef['group'], Pair[]> = {
   wear: [
     ['You bought {x}. You checked it in every shop window on the way home.', '{x} aldın. Eve dönerken her vitrinde ona baktın.'],
     ['You bought {x}, and wore it to dinner the same night.', '{x} aldın ve aynı akşam onunla yemeğe çıktın.'],
+    ['You bought {x}. Someone at work asked where it came from, and you pretended not to remember.', '{x} aldın. İşte biri nereden aldığını sordu; hatırlamıyormuş gibi yaptın.'],
+    ['You bought {x} and kept the box, just in case. The box is in a cupboard, being admired.', '{x} aldın ve kutusunu da sakladın, ne olur ne olmaz. Kutu bir dolapta takdir edilmeyi bekliyor.'],
+    ['You bought {x}. It felt like a reward for a year nobody else saw.', '{x} aldın. Başka kimsenin görmediği bir yılın ödülü gibi geldi.'],
+    ['You bought {x} on the way home from a hard day. It fixed nothing and helped anyway.', 'Zor bir günün sonunda eve dönerken {x} aldın. Hiçbir şeyi düzeltmedi ama yine de iyi geldi.'],
   ],
   art: [
     ['You bought {x} and spent a whole evening choosing the right wall.', '{x} aldın ve doğru duvarı seçmek için koca bir akşam harcadın.'],
     ['You bought {x}. Guests now stand in front of it and nod.', '{x} aldın. Misafirler artık önünde durup başını sallıyor.'],
+    ['You bought {x}. Every morning it looks slightly different, depending on the light.', '{x} aldın. Her sabah ışığa göre biraz farklı görünüyor.'],
+    ['You bought {x} and moved it to four rooms before it found its home.', '{x} aldın ve yerini bulana kadar dört odada gezdirdin.'],
+    ['You bought {x}. The artist wrote a short thank-you note on the back. You read it more than you look at the front.', '{x} aldın. Sanatçı arkasına kısa bir teşekkür notu yazmış. Önüne baktığından çok o notu okuyorsun.'],
   ],
   collect: [
     ['You bought {x} and catalogued it the same night, with gloves on.', '{x} aldın ve aynı gece eldivenle tek tek kayda geçirdin.'],
     ['You bought {x}. It is the start of something, you can feel it.', '{x} aldın. Bir şeyin başlangıcı bu, hissediyorsun.'],
+    ['You bought {x} from a dealer who talked about it for an hour. You would have paid for the talk alone.', '{x} bir saat boyunca ondan bahseden bir satıcıdan aldın. Sırf o sohbet için bile öderdin.'],
+    ['You bought {x} and found a shelf for it that was clearly waiting.', '{x} aldın ve belli ki onu bekleyen bir raf buldun.'],
+    ['You bought {x}. Your family does not understand, and that is part of the pleasure.', '{x} aldın. Ailen anlamıyor; zevkin bir kısmı da bu.'],
   ],
   boat: [
     ['You bought {x}. You named it after someone you love, and painted the name on yourself, a little crooked.', '{x} aldın. Ona sevdiğin birinin adını verdin ve adı kendin, biraz yamuk yazdın.'],
-    ['You bought {x}. The first time you took it out, you laughed out loud at nothing.', '{x} aldın. İlk kez denize açıldığında, hiçbir şeye yüksek sesle güldün.'],
+    ['You bought {x}. The day you took it out, you laughed out loud at nothing.', '{x} aldın. Denize açıldığın gün hiçbir şeye yüksek sesle güldün.'],
   ],
 };
 
+const SHOP_NONE: Pair[] = [
+  ['You looked, you touched, you walked away. Your bank account sent a silent thank-you.', 'Baktın, dokundun, çekip gittin. Banka hesabın sessizce teşekkür etti.'],
+  ['You tried everything on and bought nothing. The shop assistant was not surprised.', 'Her şeyi denedin ve hiçbir şey almadın. Tezgâhtar hiç şaşırmadı.'],
+  ['You put it in the basket, walked around the shop twice and put it back. Willpower, this year.', 'Sepete koydun, dükkânı iki kere dolaştın ve geri bıraktın. Bu yıl irade kazandı.'],
+  ['You decided to wait for the sales. By the sales you had forgotten what you wanted.', 'İndirimleri beklemeye karar verdin. İndirimler geldiğinde ne istediğini unutmuştun.'],
+  ['You walked out with nothing but a coffee. It was a very good coffee.', 'Elinde yalnızca bir kahveyle çıktın. Çok güzel bir kahveydi.'],
+  ['You asked yourself if you really needed it. The honest answer saved you a lot of money.', 'Gerçekten ihtiyacın var mı diye kendine sordun. Dürüst cevap sana epey para kazandırdı.'],
+  ['Window shopping only. You picked out a whole new life and left it behind the glass.', 'Yalnızca vitrin gezdin. Koca bir yeni hayat seçtin ve camın arkasında bıraktın.'],
+];
+const KEEP_LINES: Pair[] = [
+  ['You thanked the dealer and kept it all. Some things are not for sale, at least not this year.', 'Alım satımcıya teşekkür edip hepsini sakladın. Bazı şeyler satılık değil; en azından bu yıl.'],
+  ['The dealer named a price and you heard yourself say no before you had thought about it.', 'Alım satımcı bir fiyat söyledi ve daha düşünmeden hayır dediğini duydun.'],
+  ['You kept everything. Each thing came with a memory, and the memories were not on the price list.', 'Hepsini sakladın. Her eşyanın bir anısı vardı ve anılar fiyat listesinde yoktu.'],
+  ['You said you would think about it. You both knew you would not sell.', 'Düşüneceğini söyledin. İkiniz de satmayacağını biliyordunuz.'],
+  ['You put everything back where it was and dusted it while you were there.', 'Her şeyi yerine koydun ve hazır elin değmişken tozunu da aldın.'],
+  ['The offer was fair. You kept it all anyway. Money is easier to find than these things.', 'Teklif adildi. Yine de hepsini sakladın. Para bulmak bu eşyaları bulmaktan kolay.'],
+];
 const KEEP_ALL: ChoiceDef = {
   id: 'keep',
   label: (c) => c.t('Keep everything', 'Hepsi kalsın'),
-  resolve: (c) => c.t('You thanked the dealer and kept it all. Some things are not for sale, at least not this year.', 'Alım satımcıya teşekkür edip hepsini sakladın. Bazı şeyler satılık değil; en azından bu yıl.'),
+  resolve: (c) => rotLine(c, 'lz.keepall', KEEP_LINES),
 };
 const SELL: EventDef = {
   id: 'base.lz_sell',

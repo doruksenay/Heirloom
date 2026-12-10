@@ -2,11 +2,12 @@ import { HEIRLOOMS } from '../../engine/heirlooms';
 import { getCountry } from '../../engine/world';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { registerHeirlooms, type HeirloomDef } from '../../engine/heirlooms';
-import { inPrison, say, type Pair } from './lines';
+import { inPrison, rotateWith, say, type Pair } from './lines';
 import { dat, gen, wage } from './util';
 import { inTr } from './events-flavour';
 import { T, ch, deadParents, friends, noMourn, all, afford, num, nmv } from './adult-kit';
 import { MORE_HEIRLOOM_TYPES, type MoreHeirloomType } from './heirloom-words';
+import { rotateIndex } from './lines';
 
 // Round 4: nine more heirloom types (7 → 16). This file registers them with the engine's heirloom table,
 // gives each a small yearly effect, and adds the ways a family comes by one: a flea-market camera, a parent's
@@ -63,6 +64,28 @@ const elderTr = (c: Ctx, key: string) => {
   return `${p?.firstName ?? ''} ${p?.gender === 'female' ? 'Teyze' : 'Amca'}`;
 };
 
+const ANTIQUE_BUY: Pair[] = [
+  ['You carried it home like something rescued. By dinner it already looked as if it had always been there.', 'Kurtarılmış bir şey gibi kucağında eve taşıdın. Akşam yemeğine kadar sanki hep oradaymış gibi görünmeye başlamıştı.'],
+  ['The dealer wrapped it in old newspaper and told you where it came from. You repeated the story at dinner, word for word.', 'Antikacı onu eski gazeteye sardı ve nereden geldiğini anlattı. Akşam yemeğinde hikâyeyi kelimesi kelimesine tekrarladın.'],
+  ['You paid without haggling, which the dealer clearly thought was a little sad. You did not care.', 'Pazarlık etmeden ödedin; antikacı bunu belli ki biraz hüzünlü buldu. Umursamadın.'],
+  ['It took two people and a borrowed car to get it home. Now nobody can imagine the room without it.', 'Eve getirmek için iki kişi ve ödünç bir araba gerekti. Şimdi kimse odayı onsuz düşünemiyor.'],
+  ['You cleaned it at the kitchen table that night and found a date scratched underneath. It felt like a greeting.', 'O gece mutfak masasında temizledin ve altına kazınmış bir tarih buldun. Bir selam gibi geldi.'],
+  ['You walked home slowly, holding it carefully, as if it might change its mind.', 'Fikrini değiştirebilirmiş gibi dikkatle tutarak eve yavaş yavaş yürüdün.'],
+  ['The family gathered round when you unwrapped it. Somebody said it looked like it was waiting for you.', 'Paketi açtığında aile etrafına toplandı. Biri onun seni bekliyormuş gibi göründüğünü söyledi.'],
+  ['You set it in its place and stood back. Some things are worth more than they cost, and this was one.', 'Onu yerine koyup geri çekildin. Bazı şeyler fiyatından değerlidir; bu da onlardan biriydi.'],
+];
+const ANTIQUE_LEAVE: Pair[] = [
+  ['You left it. Someone else will give it a story.', 'Bıraktın. Ona başka biri bir hikâye verecek.'],
+  ['You put it down gently and thanked the dealer. Not every beautiful thing has to come home.', 'Onu nazikçe yerine bıraktın ve antikacıya teşekkür ettin. Her güzel şeyin eve gelmesi gerekmiyor.'],
+  ['You thought about it all the way home, and then less, and then not at all.', 'Eve kadar onu düşündün, sonra daha az, sonra hiç.'],
+  ['Too dear, and the room is full anyway. You walked out with a postcard of the shop instead.', 'Çok pahalıydı, hem oda zaten dolu. Onun yerine dükkânın bir kartpostalıyla çıktın.'],
+  ['You asked the dealer to hold it for a week. You never went back, and the dealer knew you would not.', 'Antikacıdan onu bir hafta ayırmasını istedin. Hiç dönmedin; antikacı da döneceğini düşünmemişti.'],
+  ['You left it on the shelf. It looked quite happy there, among its old neighbours.', 'Rafta bıraktın. Eski komşularının arasında oldukça mutlu görünüyordu.'],
+];
+const rotAntique = (c: Ctx, key: string, lines: Pair[]): string => {
+  const [en, tr] = lines[rotateIndex(c, key, lines.length, c.s.year)];
+  return c.t(en, tr);
+};
 export const heirloomFindEvents: EventDef[] = [
   // ------------------------------------------------ a camera at the flea market
   {
@@ -520,10 +543,10 @@ export const heirloomFindEvents: EventDef[] = [
           c.h.stat('happiness', 3);
           const w = ANTIQUE_NAME[t] ?? ANTIQUE_NAME.camera;
           c.h.addHeirloom(t, named(c, me(c), w[0], w[1]), c.t(`${me(c)} found it in the back of an antique shop in ${yr(c)} and knew at once it belonged in the family.`, `${me(c)} onu ${yr(c)} yılında bir antikacının arka tarafında buldu ve ailenin olduğunu hemen anladı.`));
-          return c.t('You carried it home like something rescued. By dinner it already looked as if it had always been there.', 'Kurtarılmış bir şey gibi kucağında eve taşıdın. Akşam yemeğine kadar sanki hep oradaymış gibi görünmeye başlamıştı.');
+          return rotAntique(c, 'hlf.antique.buy', ANTIQUE_BUY);
         },
       },
-      ch('leave', 'Leave it for someone else', 'Başkasına kalsın', (c) => c.t('You left it. Someone else will give it a story.', 'Bıraktın. Ona başka biri bir hikâye verecek.')),
+      ch('leave', 'Leave it for someone else', 'Başkasına kalsın', (c) => rotAntique(c, 'hlf.antique.leave', ANTIQUE_LEAVE)),
     ],
   },
 ];
@@ -574,6 +597,20 @@ const ANTIQUE_BROWSE: Pair[] = [
   ['You haggled over a lamp for twenty minutes and walked away. The lamp will be there next time. So will you.', 'Bir lamba için yirmi dakika pazarlık edip vazgeçtin. Lamba bir dahaki sefere de orada olacak. Sen de.'],
   ['Everything smelled of dust and polish. You came home with a small brass bell nobody needed.', 'Her şey toz ve cila kokuyordu. Eve kimsenin ihtiyacı olmayan küçük, pirinç bir zille döndün.'],
   ['You recognised a vase exactly like the one your family broke years ago. You did not buy it. You did take a photo.', 'Yıllar önce ailecek kırdığınız vazonun aynısını gördün. Almadın ama fotoğrafını çektin.'],
+  ['A box of old postcards, all written by the same woman to the same man over forty years. You read three and had to stop.', 'Aynı kadının kırk yıl boyunca aynı adama yazdığı bir kutu eski kartpostal. Üçünü okudun, devam edemedin.'],
+  ['The shop cat followed you round every aisle as if it were checking you would not steal. You did not. You bought a thimble.', 'Dükkânın kedisi çalmayacağından emin olmak ister gibi seni her rafta takip etti. Çalmadın. Bir yüksük aldın.'],
+  ['An old radio that the dealer swore still works. He plugged it in. It played a song you know. You did not buy it, but you thought about it all week.', 'Antikacının hâlâ çalıştığına yemin ettiği eski bir radyo. Fişe taktı. Bildiğin bir şarkı çaldı. Almadın ama bütün hafta düşündün.'],
+  ['You found a school photograph of a class of forty children, sixty years ago. One of them looked exactly like your cousin.', 'Altmış yıl önceki kırk kişilik bir sınıfın okul fotoğrafını buldun. İçlerinden biri tıpkı kuzenine benziyordu.'],
+  ['A flea market at dawn: coffee in a paper cup, a lot of bad paintings and one very good chair you could not carry home.', 'Şafakta bit pazarı: karton bardakta kahve, bir sürü kötü tablo ve eve taşıyamayacağın çok güzel bir sandalye.'],
+  ['The dealer wanted a fortune for a teapot. You offered a little. He laughed, and then said yes. Now you own a teapot.', 'Antikacı bir demlik için servet istedi. Sen biraz teklif ettin. Güldü, sonra tamam dedi. Artık bir demliğin var.'],
+];
+
+/** An heirloom back from the restorer (no RNG call: rotated per family). x: the heirloom, m: what it cost. */
+const RESTORED: ((a: { x: string; m: string }) => Pair)[] = [
+  ({ x, m }) => [`You paid ${m} to have ${x} restored by a master. It came back looking the way it must have looked the day it entered the family.`, `${x} için bir ustaya ${m} ödedin. Aileye girdiği günkü hâline kavuşmuş olarak geri geldi.`],
+  ({ x, m }) => [`${x} spent three months in a workshop that smelled of glue and varnish. ${m} later it is ready for another hundred years.`, `${x} tutkal ve vernik kokan bir atölyede üç ay kaldı. ${m} sonra yüz yıl daha dayanmaya hazır.`],
+  ({ x, m }) => [`The restorer handled ${x} as if it were alive and charged ${m} as if it were a car. Worth it: the family's name is safe on it for another century.`, `Usta ${x} için canlıymış gibi özen gösterdi, araba fiyatı gibi de ${m} istedi. Değdi: ailenin adı bir yüzyıl daha onun üstünde güvende.`],
+  ({ x, m }) => [`You collected ${x} from the restorer and carried it home on your lap. ${m}, and every scratch that mattered is still there.`, `${x} ustadan geri döndü; eve kucağında taşıdın. ${m} tuttu; önemli olan her çizik hâlâ yerinde.`],
 ];
 
 export const heirloomFindActivities: ActivityDef[] = [
@@ -630,10 +667,7 @@ export const heirloomFindActivities: ActivityDef[] = [
       c.h.stat('happiness', 3);
       h.restoredGen = c.s.dynasty.generation;
       h.story.push(c.t(`${c.p.firstName} had it restored in ${c.s.year}, so it would last another hundred years.`, `${c.p.firstName} onu ${c.s.year} yılında restore ettirdi; yüz yıl daha dayansın diye.`));
-      return c.t(
-        `You paid ${c.h.fmt(cost)} to have ${h.name} restored by a master. It came back looking the way it must have looked the day it entered the family.`,
-        `${h.name} için bir ustaya ${c.h.fmt(cost)} ödedin. Aileye girdiği ilk günkü haline kavuşmuş olarak geri geldi.`,
-      );
+      return rotateWith(c, 'heirloom_restore', RESTORED, { x: h.name, m: c.h.fmt(cost) }, c.s.year);
     },
   },
 ];

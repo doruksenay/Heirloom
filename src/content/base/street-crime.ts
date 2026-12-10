@@ -1,7 +1,7 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { RelationKind } from '../../engine/types';
 import { acc, cap, dat, inYears, kin, nm, wage } from './util';
-import { say, sayWith, type Pair } from './lines';
+import { didBefore, markDone, rotateIndex, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, streetAct, type CrimeKey } from './street-law';
 
@@ -90,11 +90,49 @@ const FARE_OK: Pair[] = [
   ['No ticket, no inspector, no problem. Your heart rate disagreed.', 'Bilet yok, kontrolör yok, sorun yok. Nabzın aynı fikirde değildi.'],
   ['You slipped in behind a man with a pram. Nobody noticed except the pram.', 'Bebek arabalı bir adamın arkasından içeri süzüldün. Bebek arabasından başka kimse fark etmedi.'],
   ['You rode without a ticket and spent the money on a pastry. Crime does pay, in pastries.', 'Biletsiz bindin ve o parayla bir poğaça aldın. Suç kazandırıyor; poğaça cinsinden.'],
+  ['You stood by the door the whole way, ready to jump off. Nobody came. Your legs were shaking anyway.', 'Yol boyunca kaçmaya hazır, kapının yanında durdun. Kimse gelmedi. Bacakların yine de titriyordu.'],
+  ['The machine was broken, so technically you were innocent. You told yourself that four times.', 'Makine bozuktu, yani teknik olarak suçsuzdun. Bunu kendine dört kez söyledin.'],
+  ['You sat next to a woman reading a book about honesty. You got off two stops early.', 'Dürüstlük üzerine bir kitap okuyan bir kadının yanına oturdun. İki durak erken indin.'],
+  ['A free ride, a window seat and a song in your headphones. You felt like a film character, a slightly guilty one.', 'Bedava bir yolculuk, cam kenarı ve kulaklığında bir şarkı. Kendini bir film karakteri gibi hissettin; biraz suçlu bir karakter.'],
+  ['You saw an inspector at the far end and got off just in time. You walked the last kilometre, which cost more than a ticket in effort.', 'Öbür uçta bir kontrolör gördün ve tam zamanında indin. Son kilometreyi yürüdün; emek olarak biletten pahalıya geldi.'],
+  ['You rode the whole line without paying. The driver saw you in the mirror and decided it was not his problem.', 'Bütün hattı ödemeden gittin. Şoför seni aynada gördü ve bunun kendi sorunu olmadığına karar verdi.'],
 ];
 const FARE_FINED: ((x: string) => Pair)[] = [
   (x) => [`An inspector got on at the next stop. The fine was ${x}, and the whole carriage watched.`, `Bir sonraki durakta kontrolör bindi. Ceza ${x}; bütün vagon da izledi.`],
   (x) => [`You pretended to search for a ticket you never bought. The inspector waited. Fined ${x}.`, `Hiç almadığın bileti arıyormuş gibi yaptın. Kontrolör bekledi. Ceza: ${x}.`],
   (x) => [`The inspector was in plain clothes and very bored. You made his day. Fined ${x}.`, `Kontrolör sivil giyimliydi ve çok sıkılmıştı. Gününü güzelleştirdin. Ceza: ${x}.`],
+  (x) => [`Two inspectors, one at each door. There was nowhere to go. Fined ${x}, and a long lecture.`, `İki kontrolör, her kapıda bir tane. Kaçacak yer yoktu. Ceza ${x}, üstüne de uzun bir nutuk.`],
+  (x) => [`You tried to tell the inspector your card was at home. He had heard it every day for twenty years. Fined ${x}.`, `Kontrolöre kartının evde kaldığını anlatmaya çalıştın. Yirmi yıldır her gün aynısını duyuyormuş. Ceza: ${x}.`],
+  (x) => [`Caught at the very last stop, one minute from home. Fined ${x}. The ticket would have been cheaper, as it always is.`, `Son durakta, eve bir dakika kala yakalandın. Ceza ${x}. Bilet daha ucuza gelirdi; her zaman olduğu gibi.`],
+];
+
+/** Repetition batch 3: a pool for each way a bar fight ends, rotated per family with no RNG call. n: the other one. */
+const rot = (c: Ctx, key: string, lines: ((n: string) => Pair)[], n: string): string => {
+  const [en, tr] = lines[rotateIndex(c, key, lines.length, c.s.year)](n);
+  return c.t(en, tr);
+};
+const FIGHT_WIN: ((n: string) => Pair)[] = [
+  (n) => [`One punch, one wobble, and ${n} sat down on the floor to think about things. You left a tip.`, `Bir yumruk, bir sendeleme; ${n} yere oturup biraz düşünmeye karar verdi. Çıkarken bahşiş bıraktın.`],
+  (n) => [`It was over in five seconds. ${n} apologised to the furniture on the way out.`, `Beş saniyede bitti. ${n} çıkarken mobilyalardan özür diledi.`],
+  (n) => [`You ducked, ${n} swung at nothing and fell over a chair. The room applauded. You did not feel proud, much.`, `Eğildin, ${n} boşluğa savurdu ve bir sandalyeye takılıp düştü. Salon alkışladı. Pek gururlanmadın.`],
+  (n) => [`${n} went down and stayed down. Your knuckles hurt for a week and your reputation grew a little.`, `${n} yere düştü ve kalkmadı. Parmak eklemlerin bir hafta ağrıdı; ünün biraz büyüdü.`],
+];
+const FIGHT_LOSE: ((n: string) => Pair)[] = [
+  (n) => [`${n} had done this before. You woke up outside with a black eye and someone else's scarf.`, `${n} bu işi daha önce de yapmış. Dışarıda, morarmış bir göz ve başkasının atkısıyla kendine geldin.`],
+  (n) => [`You swung first and missed. ${n} did not miss. You saw the ceiling for a while.`, `İlk sen savurdun ve ıskaladın. ${n} ıskalamadı. Bir süre tavanı seyrettin.`],
+  (n) => [`${n} was smaller than you and much faster. You went home with a split lip and a lesson.`, `${n} senden ufaktı ve çok daha hızlıydı. Eve patlamış bir dudak ve bir dersle döndün.`],
+  (n) => [`It went badly from the start. Your friends carried you out, and ${n} bought the next round for everyone else.`, `Baştan kötü gitti. Arkadaşların seni dışarı taşıdı; ${n} de herkese bir sonraki turu ısmarladı.`],
+];
+const WORDS_BAD: ((n: string) => Pair)[] = [
+  (n) => [`You chose your words carefully. ${n} chose a fist. You went home early.`, `Kelimelerini özenle seçtin. ${n} ise yumruğunu seçti. Eve erken döndün.`],
+  (n) => [`You tried to calm ${n} down. It made things worse. You left before it got much worse.`, `${acc(n)} sakinleştirmeye çalıştın. İşleri daha da kötüleştirdi. Daha kötü olmadan çıktın.`],
+  (n) => [`You made a reasonable point. ${n} was not in a reasonable mood. You both got thrown out.`, `Mantıklı bir şey söyledin. ${n} mantıklı bir ruh hâlinde değildi. İkiniz de dışarı atıldınız.`],
+];
+const WALK_AWAY: ((n: string) => Pair)[] = [
+  () => ['You put your coat on and left. You thought of the perfect comeback on the bus home.', 'Montunu giyip çıktın. Eve dönerken otobüste aklına en güzel cevap geldi.'],
+  (n) => [`You finished your drink slowly, looked at ${n}, and left without a word. It felt better than winning.`, `İçeceğini ağır ağır bitirdin, ${dat(n)} baktın ve tek kelime etmeden çıktın. Kazanmaktan daha iyi hissettirdi.`],
+  () => ['You walked away. Your friends called you sensible, which is the worst thing to be called at midnight.', 'Çekip gittin. Arkadaşların sana akıllı dedi; gece yarısı bundan kötü bir laf olamaz.'],
+  () => ['You left and went for a long walk. By the end you could not remember what the argument was about.', 'Çıktın ve uzun bir yürüyüşe çıktın. Sonunda tartışmanın ne hakkında olduğunu hatırlayamadın.'],
 ];
 
 // ------------------------------------------------------------------ activities
@@ -359,6 +397,14 @@ const FIRST_NIGHT: Pair[] = [
   ['The first night, your cellmate offered you half a biscuit and the top bunk. You accepted both.', 'İlk gece koğuş arkadaşın sana yarım bisküvi ve üst ranzayı teklif etti. İkisini de kabul ettin.'],
 ];
 
+/** A night inside for someone who has been inside before. */
+const NIGHT_AGAIN: Pair[] = [
+  ['The door closed with the same sound as last time. You had hoped never to hear it again.', 'Kapı geçen seferki sesle kapandı. Onu bir daha hiç duymamayı ummuştun.'],
+  ['A guard recognised you. "Back again?" You did not answer, and he did not wait for one.', 'Gardiyanlardan biri seni tanıdı. "Yine mi?" Cevap vermedin, o da beklemedi.'],
+  ['You knew which bunk squeaks and which tap drips. Knowing it did not help.', 'Hangi ranzanın gıcırdadığını, hangi musluğun damlattığını biliyordun. Bilmek işe yaramadı.'],
+  ['Same ceiling tiles. Forty-one. You did not need to count them this time.', 'Aynı tavan karoları. Kırk bir tane. Bu sefer saymana gerek yoktu.'],
+];
+
 // ------------------------------------------------------------------ the court date
 
 const chargeKey = (c: Ctx): CrimeKey => (isCrimeKey(c.vars.crime) ? c.vars.crime : 'theft');
@@ -382,7 +428,10 @@ function jailed(c: Ctx, lead: Pair): string {
   crimeState(c.p).charge = null;
   const years = c.p.criminalRecord >= 3 ? 2 : 1;
   const line = convictFor(c, chargeKey(c), years);
-  return `${c.t(lead[0], lead[1])} ${line} ${say(c, 'street.first_night', FIRST_NIGHT)}`;
+  // a second sentence is not "your first night inside" again (Doruk, 2026-12-10); one rng call either way
+  const night = didBefore(c, 'prison') ? say(c, 'street.night_again', NIGHT_AGAIN) : say(c, 'street.first_night', FIRST_NIGHT);
+  markDone(c, 'prison');
+  return `${c.t(lead[0], lead[1])} ${line} ${night}`;
 }
 
 function dismissed(c: Ctx): void {
@@ -593,7 +642,7 @@ export const streetCrimeEvents: EventDef[] = [
     scheduled: true, // opened by the activity
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ age: Math.max(18, c.age + c.rng.int(-8, 8)) }).id;
-      c.vars.why = c.rng.int(0, 2);
+      c.vars.why = c.rng.int(0, 5); // one call, as before; six reasons since repetition batch 3
     },
     title: (c) => c.t(`${nm(c)} wants trouble`, `${nm(c)} dalaşmak istiyor`),
     text: (c) => {
@@ -601,12 +650,12 @@ export const streetCrimeEvents: EventDef[] = [
       const n = nm(c);
       return inTr(c)
         ? c.t(
-            [`${n} knocked over your tea and called it your fault.`, `${n} says you cheated at okey. You did not. This time.`, `${n} has been insulting your football team for an hour.`][i],
-            [`${n} çayını devirdi, üstüne bir de suçu sana attı.`, `${n} okeyde hile yaptığını söylüyor. Yapmadın. Bu sefer.`, `${n} bir saattir tuttuğun takıma laf ediyor.`][i],
+            [`${n} knocked over your tea and called it your fault.`, `${n} says you cheated at okey. You did not. This time.`, `${n} has been insulting your football team for an hour.`, `${n} took the chair you were saving and will not give it back.`, `${n} has been staring at you since you sat down.`, `${n} says you owe money from a game years ago. You do not remember the game.`][i],
+            [`${n} çayını devirdi, üstüne bir de suçu sana attı.`, `${n} okeyde hile yaptığını söylüyor. Yapmadın. Bu sefer.`, `${n} bir saattir tuttuğun takıma laf ediyor.`, `${n} yer tuttuğun sandalyeyi aldı ve geri vermiyor.`, `${n} oturduğundan beri sana dik dik bakıyor.`, `${n} yıllar önceki bir oyundan sana borcun olduğunu söylüyor. O oyunu hatırlamıyorsun bile.`][i],
           )
         : c.t(
-            [`${n} spilled your drink and called it your fault.`, `${n} says you cheated at darts. You did not. This time.`, `${n} has been insulting your football team for an hour.`][i],
-            [`${n} içkini devirdi, üstüne bir de suçu sana attı.`, `${n} dartta hile yaptığını söylüyor. Yapmadın. Bu sefer.`, `${n} bir saattir tuttuğun takıma laf ediyor.`][i],
+            [`${n} spilled your drink and called it your fault.`, `${n} says you cheated at darts. You did not. This time.`, `${n} has been insulting your football team for an hour.`, `${n} took the stool you were saving and will not give it back.`, `${n} has been staring at you since you walked in.`, `${n} says you owe a drink from years ago. You do not remember ever meeting.`][i],
+            [`${n} içkini devirdi, üstüne bir de suçu sana attı.`, `${n} dartta hile yaptığını söylüyor. Yapmadın. Bu sefer.`, `${n} bir saattir tuttuğun takıma laf ediyor.`, `${n} yer tuttuğun tabureyi aldı ve geri vermiyor.`, `${n} içeri girdiğinden beri sana dik dik bakıyor.`, `${n} yıllar öncesinden sana bir içki borcun olduğunu söylüyor. Onu hatırlamıyorsun bile.`][i],
           );
     },
     choices: [
@@ -619,12 +668,12 @@ export const streetCrimeEvents: EventDef[] = [
           if (roll < 0.4) {
             c.h.stat('happiness', 4);
             c.h.stat('health', -3);
-            return c.t(`One punch, one wobble, and ${nm(c)} sat down on the floor to think about things. You left a tip.`, `Bir yumruk, bir sendeleme; ${nm(c)} yere oturup biraz düşünmeye karar verdi. Çıkarken bahşiş bıraktın.`);
+            return rot(c, 'street_fight.win', FIGHT_WIN, nm(c));
           }
           if (roll < 0.7) {
             c.h.stat('health', -10);
             c.h.stat('happiness', -4);
-            return c.t(`${nm(c)} had done this before. You woke up outside with a black eye and someone else's scarf.`, `${nm(c)} bu işi daha önce de yapmış. Dışarıda, morarmış bir göz ve başkasının atkısıyla kendine geldin.`);
+            return rot(c, 'street_fight.lose', FIGHT_LOSE, nm(c));
           }
           c.h.stat('health', -4);
           return c.t('Someone called the police before the second punch. ', 'İkinci yumruktan önce biri polisi aradı. ') + cite(c, 'assault');
@@ -641,7 +690,7 @@ export const streetCrimeEvents: EventDef[] = [
             return c.t(`You talked ${nm(c)} down, then into a long argument about football, then into friendship. Nobody saw it coming.`, `${acc(nm(c))} önce sakinleştirdin, sonra uzun bir futbol tartışmasına, en sonunda da arkadaşlığa vardınız. Kimse bunu beklemiyordu.`);
           }
           c.h.stat('health', -5);
-          return c.t(`You chose your words carefully. ${nm(c)} chose a fist. You went home early.`, `Kelimelerini özenle seçtin. ${nm(c)} ise yumruğunu seçti. Eve erken döndün.`);
+          return rot(c, 'street_fight.words_bad', WORDS_BAD, nm(c));
         },
       },
       {
@@ -650,7 +699,7 @@ export const streetCrimeEvents: EventDef[] = [
         badge: 'Safe',
         resolve: (c) => {
           c.h.stat('happiness', -1);
-          return c.t('You put your coat on and left. You thought of the perfect comeback on the bus home.', 'Montunu giyip çıktın. Eve dönerken otobüste aklına en güzel cevap geldi.');
+          return rot(c, 'street_fight.walk', WALK_AWAY, nm(c));
         },
       },
     ],
@@ -866,7 +915,7 @@ export const streetCrimeEvents: EventDef[] = [
     cooldown: 1,
     maxPerLife: 4, // once per release
     when: (c) => free(c) && (peekCrime(c.p)?.releasedYear ?? 0) === c.s.year,
-    title: (c) => c.t('Your first day out', 'Dışarıdaki ilk günün'),
+    title: (c) => ((c.p.eventCount?.['base.jail_out'] ?? 0) > 1 ? c.t('Out again', 'Yine dışarıdasın') : c.t('Your first day out', 'Dışarıdaki ilk günün')),
     text: (c) => c.t('A plastic bag with your old things, a little money and a whole city that kept going without you.', 'Eski eşyalarının olduğu bir naylon poşet, biraz para ve sensiz de dönmeye devam etmiş koca bir şehir.'),
     choices: [
       {

@@ -1,5 +1,5 @@
 import type { ActivityDef, ContentPack, Ctx } from '../types';
-import { say, type Pair } from '../base/lines';
+import { rotate, say, type Pair } from '../base/lines';
 import { wage } from '../base/util';
 import { dietYear, healthEvents } from './events';
 import { careUsd, conds, hasAny, hasKind, healthOf, healthSchedule, healthTiles, healthYear, shiftCond } from './state';
@@ -21,17 +21,29 @@ const MARTIAL: Pair[] = [
   ['Forty push-ups, a lot of shouting, and a strange kind of calm afterwards.', 'Kırk şınav, bolca bağırış ve ardından tuhaf bir sükûnet.'],
   ['You practised a kata in the kitchen and broke nothing. Growth.', 'Mutfakta kata çalıştın ve hiçbir şey kırmadın. Gelişme bu.'],
   ['Your instructor bowed to you first. You bowed back far too low.', 'Hocan önce sana selam verdi. Sen de fazlasıyla eğilerek karşılık verdin.'],
+  ['You finally tied your belt the right way without looking. It took longer than any kick.', 'Sonunda kuşağını bakmadan doğru bağladın. Bu, herhangi bir tekmeden uzun sürdü.'],
+  ['A child in the class corrected your stance, politely. They were right.', 'Sınıftaki bir çocuk duruşunu kibarca düzeltti. Haklıydı.'],
+  ['You blocked a punch you did not see coming. Your arm saw it. Training works.', 'Geldiğini görmediğin bir yumruğu blokladın. Kolun gördü. Antrenman işe yarıyor.'],
+  ['Cold mats, a quiet hall, and an hour where your head was empty of everything but breathing.', 'Soğuk minderler, sessiz bir salon ve kafanda nefesten başka hiçbir şeyin olmadığı bir saat.'],
+  ['You practised the same throw forty times. On the forty-first, it felt like nothing at all. That was the point.', 'Aynı atışı kırk kez çalıştın. Kırk birincide hiçbir şey hissetmedin. Mesele de buydu.'],
+  ['The instructor paired you with the strongest person in the room. You lasted longer than you expected, which was not long.', 'Hoca seni salondaki en güçlü kişiyle eşleştirdi. Beklediğinden uzun dayandın; yani pek uzun değil.'],
 ];
 
 const YOGA: Pair[] = [
   ['You held a pose called "tree" and wobbled like one in a storm.', '"Ağaç" denen bir duruşu tuttun ve fırtınadaki bir ağaç gibi sallandın.'],
   ['The last ten minutes were lying down. Best ten minutes of the week.', 'Son on dakika yerde uzanmaktı. Haftanın en iyi on dakikası.'],
-  ['You touched your toes for the first time since school.', 'Okuldan beri ilk kez ayak parmaklarına dokundun.'],
+  ['You touched your toes and held it for a whole breath. Your old PE teacher would be proud.', 'Ayak parmaklarına dokundun ve bir nefes boyunca öyle kaldın. Okuldaki beden öğretmenin seninle gurur duyardı.'],
   ['Someone fell asleep in the final pose and snored gently. Nobody minded.', 'Biri son duruşta uyuyakaldı ve hafifçe horladı. Kimse aldırmadı.'],
   ['You breathed in, breathed out, and for an hour nothing was urgent.', 'Nefes aldın, nefes verdin ve bir saat boyunca hiçbir şey acil değildi.'],
   ['Your back said thank you, quietly, the next morning.', 'Ertesi sabah belin sessizce teşekkür etti.'],
   ['You did yoga in the park. A dog joined in and was better at it.', 'Parkta yoga yaptın. Bir köpek de katıldı ve senden iyiydi.'],
   ['The teacher said "listen to your body". Your body said "lunch".', 'Hoca "bedenini dinle" dedi. Bedenin "öğle yemeği" dedi.'],
+  ['You fell out of a balance pose and took the person next to you with you. You both laughed through the rest of the class.', 'Bir denge duruşundan düştün ve yanındakini de götürdün. Dersin geri kalanında ikiniz de güldünüz.'],
+  ['Sunrise yoga on a rooftop. You were half asleep for the first half and wide awake for the rest.', 'Bir çatıda gün doğumu yogası. İlk yarısında yarı uykuluydun, kalanında tamamen uyanık.'],
+  ['Your mind wandered to your shopping list seven times. The teacher said that is normal. You still bought the milk.', 'Aklın yedi kez alışveriş listesine kaydı. Hoca bunun normal olduğunu söyledi. Sütü yine de aldın.'],
+  ['You did a short session at home with a video. The cat lay on your mat for most of it.', 'Evde bir videoyla kısa bir seans yaptın. Kedi çoğu zaman matının üstünde yattı.'],
+  ['For a whole hour your shoulders came down from your ears. You noticed only when they went back up.', 'Omuzların koca bir saat boyunca kulaklarından aşağıda durdu. Ancak geri çıkınca fark ettin.'],
+  ['A slow class for stiff people. You were the stiffest. You were also the happiest leaving.', 'Tutuk insanlar için yavaş bir ders. En tutuk olan sendin. Çıkarken en mutlu olan da sendin.'],
 ];
 
 const CHECKUP_CLEAR: Pair[] = [
@@ -39,6 +51,23 @@ const CHECKUP_CLEAR: Pair[] = [
   ['The doctor said "very good" four times. You counted.', 'Doktor dört kez "çok iyi" dedi. Saydın.'],
   ['You ran on a treadmill with wires on your chest. Your heart is boringly healthy.', 'Göğsünde kablolarla koşu bandında koştun. Kalbin sıkıcı derecede sağlıklı.'],
   ['Everything normal, except your vitamin D. Go outside, the doctor said.', 'Her şey normal, D vitamini hariç. Biraz dışarı çık, dedi doktor.'],
+  ['The nurse found your vein on the first go and said you have \'excellent veins\'. You will take any compliment.', 'Hemşire damarını tek seferde buldu ve \'harika damarların var\' dedi. Her iltifatı kabul ediyorsun.'],
+  ['Your cholesterol is fine, your blood pressure is fine, and the doctor told you to keep doing whatever you are doing. You are not sure what that is.', 'Kolesterolün iyi, tansiyonun iyi; doktor ne yapıyorsan yapmaya devam et dedi. Ne yaptığından emin değilsin.'],
+  ['An hour in a paper gown and three waiting rooms. All clear. You celebrated with a pastry, which felt like cheating.', 'Kâğıt bir önlükle bir saat ve üç bekleme salonu. Her şey temiz. Bir poğaçayla kutladın; kopya çekmek gibi geldi.'],
+  ['The eye test showed your glasses need updating. Everything else is in good order.', 'Göz testi gözlüklerinin yenilenmesi gerektiğini gösterdi. Gerisi yolunda.'],
+  ['The doctor asked about your sleep, your stress and your family history. You answered honestly. All clear, and a lot to think about.', 'Doktor uykunu, stresini ve aile geçmişini sordu. Dürüstçe cevapladın. Her şey temiz; düşünecek de çok şey var.'],
+  ['The results came back so normal that the doctor seemed slightly disappointed. You were not.', 'Sonuçlar o kadar normal çıktı ki doktor biraz hayal kırıklığına uğramış gibiydi. Sen uğramadın.'],
+  ['You were nervous all week for nothing. Clean results, a firm handshake and a reminder to drink more water.', 'Bütün hafta boşuna gerildin. Temiz sonuçlar, sıkı bir el sıkışma ve daha çok su içmen gerektiğini hatırlatan bir not.'],
+  ['They weighed you, measured you and listened to your chest for a long time. \'Nothing to worry about,\' said the doctor. You finally breathed out.', 'Tarttılar, ölçtüler, göğsünü uzun uzun dinlediler. \'Endişelenecek bir şey yok\' dedi doktor. O gün nihayet rahat bir nefes aldın.'],
+];
+
+/** A check-up for someone living with a long-term condition (no RNG call: rotated per family). */
+const CHECKUP_MANAGED: Pair[] = [
+  ['The check-up was thorough. Your doctor fine-tuned your treatment.', 'Check-up çok kapsamlıydı. Doktorun tedavine ince ayar yaptı.'],
+  ['The numbers were better than last time. The doctor changed one dose and told you to keep walking.', 'Değerler geçen seferkinden iyiydi. Doktor bir dozu değiştirdi ve yürümeye devam etmeni söyledi.'],
+  ['A long appointment with a doctor who actually listened. You left with a new plan and fewer pills.', 'Gerçekten dinleyen bir doktorla uzun bir randevu. Yeni bir planla ve daha az ilaçla çıktın.'],
+  ['Blood tests, a scan and a long chat. Nothing new, which is the best news there is with this.', 'Kan tahlili, bir tarama ve uzun bir sohbet. Yeni bir şey yok; bu durumda alınabilecek en iyi haber bu.'],
+  ['The specialist and your doctor finally talked to each other. Your treatment makes more sense now.', 'Uzman ile doktorun sonunda birbiriyle konuştu. Tedavin artık daha mantıklı.'],
 ];
 
 const activities: ActivityDef[] = [
@@ -67,7 +96,7 @@ const activities: ActivityDef[] = [
       const list = conds(c.p).filter((x) => condDef(x.id)?.kind === 'chronic');
       if (list.length) {
         for (const x of list) x.managed = true;
-        return c.t('The check-up was thorough. Your doctor fine-tuned your treatment.', 'Check-up çok kapsamlıydı. Doktorun tedavine ince ayar yaptı.');
+        return rotate(c, 'hl_checkup.chronic', CHECKUP_MANAGED, c.s.year);
       }
       c.h.stat('happiness', 2);
       return say(c, 'hl_checkup', CHECKUP_CLEAR);

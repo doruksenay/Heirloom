@@ -158,7 +158,7 @@ const announce: EventDef = {
         start(c, c.p.stats.looks >= 60 ? 3 : 1);
         return c.p.stats.looks >= 60
           ? c.t('Your posters went up on every lamppost. People stop to look, and most of them like what they see.', 'Afişlerin her direğe asıldı. Önünden geçen durup bakıyor; beğenenler çoğunlukta.')
-          : c.t('Your posters went up on every lamppost. The neighbor upstairs says the photo makes you look "tired but honest".', 'Afişlerin her direğe asıldı. Üst kattaki komşun fotoğrafta "yorgun ama dürüst" göründüğünü söylüyor.');
+          : c.t('Your posters went up on every lamppost. The grocer says the photo makes you look "tired but honest".', 'Afişlerin her direğe asıldı. Bakkal fotoğrafta "yorgun ama dürüst" göründüğünü söylüyor.');
       },
     },
   ],
