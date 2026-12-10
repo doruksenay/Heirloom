@@ -12,6 +12,11 @@ export const TR_PLAYDATA: Record<string, string> = {
   'Fully anonymous. You can turn it off any time in Settings.': 'Tamamen anonim. İstediğin zaman Ayarlar’dan kapatabilirsin.',
   'Can we collect anonymous play data to improve the game?': 'Oyunu geliştirmek için anonim oyun verisi toplayabilir miyiz?',
   'Help us improve Heirloom': 'Heirloom’u geliştirmemize yardım et',
+  'About this test version': 'Bu test sürümü hakkında',
+  'This is a test version for friends. It always collects anonymous play data, so we can see what works and fix what does not.':
+    'Bu, arkadaşlar için bir test sürümü. Neyin işe yarayıp neyin yaramadığını görüp düzeltebilmek için her zaman anonim oyun verisi toplar.',
+  'Fully anonymous. This test version always collects it and it cannot be turned off.': 'Tamamen anonim. Bu test sürümü veriyi her zaman toplar, kapatılamaz.',
+  'Anonymous play data': 'Anonim oyun verisi',
   'How is it going?': 'Nasıl gidiyor?',
   'A one-minute survey. Answer only what you like.': 'Bir dakikalık anket. Yalnızca istediğin soruları yanıtla.',
   Visuals: 'Görseller',

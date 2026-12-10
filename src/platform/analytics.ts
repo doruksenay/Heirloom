@@ -1,10 +1,12 @@
 import { KEYS } from './config';
 import { platform } from './native';
+import { analyticsAllowed } from './playtest-data';
 
 /**
  * Anonymous usage analytics (PostHog) and crash reports (Sentry), sent over plain HTTPS.
  *
  * - Nothing is sent until the player says yes (Settings.analytics === true) AND a key is set in config.ts.
+ *   Exception: the friends' test build (vite --mode staging) always sends, after telling the player (playtest-data.ts).
  * - No names, no save contents, no device ids: a random install id is the only identifier.
  * - Events are queued and sent in small batches; failures are dropped silently (offline is fine).
  * - In development the events are printed to the console instead.
@@ -112,7 +114,7 @@ const isDev = () => {
 
 /** Called on start and whenever settings change. */
 export function configureAnalytics(opts: { consent: boolean | undefined; lang: string }) {
-  enabled = opts.consent === true;
+  enabled = analyticsAllowed(opts.consent);
   base = { platform: platform(), app_version: __APP_VERSION__, lang: opts.lang, build: import.meta.env?.MODE ?? '' };
   if (!sessionId) newSession(Date.now());
   if (!enabled) queue = [];

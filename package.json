@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:web": "tsc --noEmit && vite build --mode web && node scripts/web-guard.mjs dist && node scripts/release-guard.mjs dist",
+    "build:web": "tsc --noEmit && vite build --mode web && node scripts/web-guard.mjs dist && node scripts/release-guard.mjs dist && node scripts/data-guard.mjs dist",
     "build:preview": "vite build --mode preview && node scripts/make-artifact.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "check:scene": "vitest run tests/scene-rules.test.ts tests/house-scenes.test.ts",
-    "check": "tsc --noEmit && vite build && node scripts/release-guard.mjs dist && node scripts/web-guard.mjs dist --expect && vite build --mode web --outDir dist-web && node scripts/web-guard.mjs dist-web && node scripts/release-guard.mjs dist-web && vitest run"
+    "check": "tsc --noEmit && vite build && node scripts/release-guard.mjs dist && node scripts/web-guard.mjs dist --expect && node scripts/data-guard.mjs dist && vite build --mode web --outDir dist-web && node scripts/web-guard.mjs dist-web && node scripts/release-guard.mjs dist-web && node scripts/data-guard.mjs dist-web && vite build --mode staging --outDir dist-staging && node scripts/data-guard.mjs dist-staging --expect && vitest run"
   },
   "dependencies": {
     "@capacitor-community/admob": "8.2.1",

@@ -6,7 +6,8 @@ import { Scene, Wordmark } from '../brand/Brand';
 import { T } from '../../i18n/ui';
 import { configureAnalytics, track } from '../../platform/analytics';
 import type { Lang } from '../../engine/types';
-import { DataNotice } from '../PlayData';
+import { DataNotice, PlaytestLead } from '../PlayData';
+import { ALWAYS_COLLECT } from '../../platform/playtest-data';
 
 /** First-launch pages: what makes Heirloom different, in three swipes, then the data question. */
 export function Intro({ app }: { app: AppApi }) {
@@ -15,7 +16,11 @@ export function Intro({ app }: { app: AppApi }) {
     app.updateProfile((p) => ({ ...p, introSeen: true, settings: { ...p.settings, analytics: consent } }));
     configureAnalytics({ consent, lang: app.lang });
     track('intro_done'); // only sent when the player said yes
-
+  };
+  // friends' test build: no question, the data is always collected; the player only reads the notice
+  const gotIt = () => {
+    app.updateProfile((p) => ({ ...p, introSeen: true, playtestNoticeSeen: true }));
+    track('intro_done');
   };
 
   // round 5 (P2): the painted portraits of the game, not the old drawn avatars (falls back to them if portraits are off)
@@ -108,23 +113,40 @@ export function Intro({ app }: { app: AppApi }) {
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <h1 class="title-xl">{T('One question before you start')}</h1>
-            <p class="muted" style={{ margin: 0, lineHeight: 1.55, fontSize: 'calc(17px * var(--fs, 1))' }}>
-              {T('Can we collect anonymous play data to improve the game?')}
-            </p>
+            {ALWAYS_COLLECT ? (
+              <>
+                <h1 class="title-xl">{T('About this test version')}</h1>
+                <PlaytestLead />
+              </>
+            ) : (
+              <>
+                <h1 class="title-xl">{T('One question before you start')}</h1>
+                <p class="muted" style={{ margin: 0, lineHeight: 1.55, fontSize: 'calc(17px * var(--fs, 1))' }}>
+                  {T('Can we collect anonymous play data to improve the game?')}
+                </p>
+              </>
+            )}
             <DataNotice />
           </div>
           <div class="grow" />
           {/* hotfix 2026-12-10: on a short phone screen (iPhone Safari with toolbars) the notice pushed these off-screen
               and the page could not scroll; now the page scrolls and the two answers stay pinned at the bottom */}
-          <div class="intro-actions">
-            <button type="button" class="btn primary" onClick={() => finish(true)}>
-              {T('Yes, share anonymous data')}
-            </button>
-            <button type="button" class="btn ghost" onClick={() => finish(false)}>
-              {T('No thanks')}
-            </button>
-          </div>
+          {ALWAYS_COLLECT ? (
+            <div class="intro-actions">
+              <button type="button" class="btn primary" onClick={gotIt}>
+                {T('Got it')}
+              </button>
+            </div>
+          ) : (
+            <div class="intro-actions">
+              <button type="button" class="btn primary" onClick={() => finish(true)}>
+                {T('Yes, share anonymous data')}
+              </button>
+              <button type="button" class="btn ghost" onClick={() => finish(false)}>
+                {T('No thanks')}
+              </button>
+            </div>
+          )}
         </>
       )}
     </div>
