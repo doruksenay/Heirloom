@@ -72,6 +72,20 @@ export interface Person {
   partnerName?: string;
   /** How they live with that partner: married, or together without the paperwork. */
   partnerKind?: 'spouse' | 'partner';
+  /** For a child of the player: what the family put into them (engine/family-invest.ts). Older saves: unset. */
+  invest?: ChildInvest;
+}
+
+/** What a parent has put into a child (engine/family-invest.ts): lessons, study abroad, starting capital, a flat. */
+export interface ChildInvest {
+  /** Years of private lessons paid for. */
+  tutor?: number;
+  /** University abroad, paid by the family: a degree, the best-paid job it opens and one rung up. */
+  abroad?: boolean;
+  /** Starting capital given, game dollars. The heir starts with it on top of their own savings. */
+  capital?: number;
+  /** A flat bought for them: what it cost (game dollars). */
+  home?: number;
 }
 
 export interface Relation {
@@ -174,6 +188,8 @@ export interface HeirloomInstance {
   alt?: { en: string; tr: string };
   /** First names of everyone who held it, in order (the founder or finder first). Older saves lack it. */
   holders?: string[];
+  /** The generation that last had it restored (content/base/heirloom-finds.ts): it counts for that life's legacy. */
+  restoredGen?: number;
 }
 
 export interface LifeRecord {

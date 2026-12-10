@@ -1,4 +1,5 @@
 import { HEIRLOOMS } from '../../engine/heirlooms';
+import { getCountry } from '../../engine/world';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { registerHeirlooms, type HeirloomDef } from '../../engine/heirlooms';
 import { inPrison, say, type Pair } from './lines';
@@ -490,7 +491,9 @@ export const heirloomFindEvents: EventDef[] = [
       const missing = MORE_HEIRLOOM_TYPES.filter((t) => !c.h.hasHeirloom(t));
       const i = c.rng.int(0, Math.max(0, missing.length - 1));
       c.vars.ht = missing[i] ?? 'camera';
-      c.vars.amt = wage(c, 150 + i * 20);
+      // money for the next generation (2026-12-10): an heirloom is a real purchase now, not pocket money
+      // (was wage(150): ₺2,700 in Türkiye; now about ₺110K–200K, a third to two thirds of a year's living costs)
+      c.vars.amt = wage(c, ANTIQUE_USD + i * 600);
     },
     // playtest round 3: the body was empty, and the heirloom's power was said only after the purchase
     text: (c) => {
@@ -524,6 +527,19 @@ export const heirloomFindEvents: EventDef[] = [
     ],
   },
 ];
+
+/** What a piece from the antique dealer costs, US-baseline dollars before the wage factor (plus 600 per type down the list). */
+export const ANTIQUE_USD = 6000;
+/** Restoring an heirloom: half a year of living costs (Türkiye ₺150K). */
+export const RESTORE_COL = 0.5;
+/** Asking a dealer to hunt for a piece: a sixth of a year of living costs (Türkiye ₺50K), whether or not you buy. */
+export const COMMISSION_COL = 0.15;
+const col = (c: Ctx) => getCountry(c.p.countryId).costOfLiving;
+export const restoreCost = (c: Ctx) => Math.round(col(c) * RESTORE_COL);
+export const commissionCost = (c: Ctx) => Math.round(col(c) * COMMISSION_COL);
+/** The heirloom a restorer would take next: the oldest one not restored in this generation. */
+export const toRestore = (c: Ctx) =>
+  [...c.s.dynasty.heirlooms].sort((a, b) => a.sinceYear - b.sinceYear).find((x) => x.restoredGen !== c.s.dynasty.generation);
 
 /** What the antique dealer has, per type: [English, Turkish] for the title. */
 const ANTIQUE: Record<MoreHeirloomType, Pair> = {
@@ -576,6 +592,48 @@ export const heirloomFindActivities: ActivityDef[] = [
       if (c.rng.chance(0.2) && missing.length && c.s.dynasty.heirlooms.length < 8) return { event: 'base.hlf_antique' };
       c.h.money(-wage(c, 10));
       return say(c, 'antique_browse', ANTIQUE_BROWSE);
+    },
+  },
+  {
+    id: 'antique_commission',
+    label: (c) => c.t(`Ask a dealer to find an heirloom (${c.h.fmt(commissionCost(c))})`, `Antikacıya yadigâr arat (${c.h.fmt(commissionCost(c))})`),
+    description: (c) => c.t('A piece for the family is found for sure; buying it costs extra.', 'Aileye bir parça mutlaka bulunur; satın almak ayrıca ücretli.'),
+    group: 'Money',
+    minAge: 30,
+    jailOk: false,
+    available: (c) => c.p.money >= commissionCost(c) && c.s.dynasty.heirlooms.length < 8 && MORE_HEIRLOOM_TYPES.some((t) => !c.h.hasHeirloom(t)),
+    lockReason: (c) =>
+      c.p.money < commissionCost(c) ? c.t('Not enough money', 'Para yetmiyor') : c.t('The family has all the heirlooms it can keep', 'Ailenin saklayabileceği kadar yadigârı var'),
+    run: (c) => {
+      c.h.money(-commissionCost(c));
+      return { event: 'base.hlf_antique' };
+    },
+  },
+  {
+    id: 'heirloom_restore',
+    label: (c) => c.t(`Restore a family heirloom (${c.h.fmt(restoreCost(c))})`, `Bir yadigârı restore ettir (${c.h.fmt(restoreCost(c))})`),
+    description: (c) => c.t('+Legacy for this life. Each heirloom once per generation.', 'Bu hayatın mirasına +puan. Her yadigâr kuşakta bir kez.'),
+    group: 'Money',
+    minAge: 25,
+    jailOk: false,
+    available: (c) => c.p.money >= restoreCost(c) && !!toRestore(c),
+    lockReason: (c) =>
+      !toRestore(c)
+        ? c.s.dynasty.heirlooms.length
+          ? c.t('Every heirloom was restored this generation', 'Bu kuşakta her yadigâr restore edildi')
+          : c.t('The family has no heirlooms yet', 'Ailenin henüz yadigârı yok')
+        : c.t('Not enough money', 'Para yetmiyor'),
+    run: (c) => {
+      const h = toRestore(c)!;
+      const cost = restoreCost(c);
+      c.h.money(-cost);
+      c.h.stat('happiness', 3);
+      h.restoredGen = c.s.dynasty.generation;
+      h.story.push(c.t(`${c.p.firstName} had it restored in ${c.s.year}, so it would last another hundred years.`, `${c.p.firstName} onu ${c.s.year} yılında restore ettirdi; yüz yıl daha dayansın diye.`));
+      return c.t(
+        `You paid ${c.h.fmt(cost)} to have ${h.name} restored by a master. It came back looking the way it must have looked the day it entered the family.`,
+        `${h.name} için bir ustaya ${c.h.fmt(cost)} ödedin. Aileye girdiği ilk günkü haline kavuşmuş olarak geri geldi.`,
+      );
     },
   },
 ];

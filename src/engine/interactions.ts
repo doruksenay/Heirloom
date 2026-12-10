@@ -2,6 +2,7 @@ import type { Ctx } from '../content/types';
 import type { GameState, Person, Relation, RelationKind } from './types';
 import { ageOf, makeCtx } from './context';
 import { getCountry } from './world';
+import { INVEST } from './family-invest';
 import { isCoastal, seaName } from './places';
 import { acc, dat, gen, loc, wth } from '../i18n/tr-grammar';
 import { inTr } from '../content/base/events-flavour';
@@ -70,6 +71,12 @@ export interface InteractionDef {
   minAge?: number; // the player's age
   available?: (c: Ctx, person: Person, rel: Relation) => boolean;
   run: (c: Ctx, person: Person, rel: Relation) => string;
+  /** A label that depends on the state (a price); wins over label/labelTr. */
+  labelFn?: (c: Ctx) => string;
+  /** Left off the list (not greyed out) while false: a child too young or too old for it. */
+  shown?: (c: Ctx, person: Person) => boolean;
+  /** Why it is greyed out, when `available` is false. */
+  why?: (c: Ctx, person: Person) => string;
 }
 
 const ALL: RelationKind[] = ['mother', 'father', 'grandparent', 'sibling', 'partner', 'spouse', 'child', 'friend'];
@@ -898,9 +905,26 @@ const MORE_INTERACTIONS: InteractionDef[] = [
   },
 ];
 
+// Money for the next generation (engine/family-invest.ts): lessons, study abroad, starting capital, a flat
+const INVEST_INTERACTIONS: InteractionDef[] = INVEST.map((d) => ({
+  id: d.id,
+  label: d.id,
+  labelTr: d.id,
+  labelFn: d.label,
+  kinds: ['child'],
+  minAge: 18,
+  shown: d.shown,
+  available: (c, p) => c.p.money >= d.cost(c.s) && !d.blocked?.(c, p),
+  why: (c, p) => {
+    const b = d.blocked?.(c, p);
+    return b ? c.t(b[0], b[1]) : c.t('Not enough money', 'Para yetmiyor');
+  },
+  run: (c, p) => d.run(c, p),
+}));
+
 /** Shown in this order: warm things first, money and quarrels later, endings last. */
-const ORDER = ['time', 'hug', 'compliment', 'joke', 'gift', 'call', 'game', 'cook', 'story', 'advice', 'help', 'gossip', 'sorry', 'holiday', 'introduce', 'money', 'argue', 'insult', 'breakup', 'divorce'];
-const BY_ID = new Map([...BASE_INTERACTIONS, ...MORE_INTERACTIONS].map((d) => [d.id, d]));
+const ORDER = ['time', 'hug', 'compliment', 'joke', 'gift', 'call', 'game', 'cook', 'story', 'advice', 'help', 'gossip', 'sorry', 'holiday', 'introduce', 'tutor', 'abroad', 'capital', 'flat', 'money', 'argue', 'insult', 'breakup', 'divorce'];
+const BY_ID = new Map([...BASE_INTERACTIONS, ...MORE_INTERACTIONS, ...INVEST_INTERACTIONS].map((d) => [d.id, d]));
 export const INTERACTIONS: InteractionDef[] = ORDER.map((id) => BY_ID.get(id)!);
 /** Ending a relationship: always on offer (outside an open event), and not counted against the yearly limit. */
 export const ENDINGS = new Set(['breakup', 'divorce']);
@@ -915,6 +939,7 @@ export interface InteractionOption {
 
 /** Why one interaction is not on offer with this person, in the player's language. No RNG. */
 function whyNot(c: Ctx, d: InteractionDef, p: Person, r: Relation): string {
+  if (d.why) return d.why(c, p);
   const t = (en: string, tr: string) => c.t(en, tr);
   const far = t('Lives abroad', 'Yurt dışında yaşıyor');
   const money = t('Not enough money', 'Para yetmiyor');
@@ -951,13 +976,13 @@ export function interactionsFor(s: GameState, personId: string): InteractionOpti
   const c = makeCtx(s); // availability checks only read state
   const blocked = !!s.pending || !!s.dead;
   const limitHit = usesWith(s, personId) >= INTERACTIONS_PER_PERSON || s.player.jailYears > 0 || blocked;
-  return INTERACTIONS.filter((d) => d.kinds.includes(rel.kind) && c.age >= (d.minAge ?? 0)).map((d) => {
+  return INTERACTIONS.filter((d) => d.kinds.includes(rel.kind) && c.age >= (d.minAge ?? 0) && (!d.shown || d.shown(c, person))).map((d) => {
     // friend playtest (2026-12-10): "I can't break up with my girlfriend". Breaking up sat greyed out at the end of the
     // list once the year's two interactions were used. Ending a relationship is never rationed by the yearly limit.
     const lim = ENDINGS.has(d.id) ? blocked : limitHit;
     return {
       id: d.id,
-      label: s.lang === 'tr' ? d.labelTr : d.label,
+      label: d.labelFn ? d.labelFn(c) : s.lang === 'tr' ? d.labelTr : d.label,
       disabled: lim || (d.available ? !d.available(c, person, rel) : false),
       reason: !lim && d.available && !d.available(c, person, rel) ? whyNot(c, d, person, rel) : undefined,
     };
