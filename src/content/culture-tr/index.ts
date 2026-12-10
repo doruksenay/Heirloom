@@ -1353,8 +1353,8 @@ const adult: EventDef[] = [
         );
       }
       return c.t(
-        `At the mining museum you found an old photo of the 1961 shift. In the front row, a young man is wearing ${watch.name}.`,
-        `Maden müzesinde 1961 vardiyasının eski bir fotoğrafını buldun. Ön sıradaki genç adamın üzerinde ${watch.name} var.`,
+        `At the mining museum you found an old photo of the 1961 shift. In the front row, a young man is proudly holding ${watch.name}.`,
+        `Maden müzesinde 1961 vardiyasının eski bir fotoğrafını buldun. Ön sıradaki genç adamın kucağında gururla tuttuğu şey ${watch.name}.`,
       );
     },
     tone: 'big',

@@ -293,6 +293,8 @@ export interface Profile {
   purchaseCode?: string;
   /** The one-time "keep your code" card after the first purchase was shown. */
   purchaseCodeShown?: boolean;
+  /** Playtest mini survey (platform/survey.ts): sent, or how many times the player said "not now". */
+  survey?: { sent?: boolean; asks: number };
 }
 
 /** One piece of feedback from the "What should we add?" sheet. */

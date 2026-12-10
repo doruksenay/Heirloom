@@ -18,6 +18,19 @@ const MAX_QUEUE = 200;
 let enabled = false;
 let installId = '';
 let base: Props = {};
+/** Live game context (age, generation, screen...) added to every event, so drop-off points can be read off any event. */
+let context: () => Props = () => ({});
+
+// ------------------------------------------------------------------ sessions
+// A session is one stretch of play; a gap of 30 minutes or more in the background starts a new one. The session id is a
+// UUIDv7 (time-ordered), the format PostHog's own session duration needs. It is random and lives only in memory.
+const SESSION_GAP_MS = 30 * 60 * 1000;
+let sessionId = '';
+let sessionStart = 0;
+let visibleSince = 0;
+let hiddenAt = 0;
+let activeMs = 0;
+let counters: Record<string, number> = {};
 let queue: { event: string; properties: Props; timestamp: string }[] = [];
 let timer: number | undefined;
 const recentErrors = new Set<string>();
@@ -31,6 +44,48 @@ function uuid(): string {
       return (ch === 'x' ? r : (r & 0x3) | 0x8).toString(16);
     });
   }
+}
+
+/** RFC 9562 UUIDv7: 48-bit millisecond time + random bits. */
+export function uuidv7(now = Date.now()): string {
+  const b = new Uint8Array(16);
+  try {
+    crypto.getRandomValues(b);
+  } catch {
+    for (let i = 0; i < 16; i++) b[i] = (Math.random() * 256) | 0;
+  }
+  let t = now;
+  for (let i = 5; i >= 0; i--) {
+    b[i] = t % 256;
+    t = Math.floor(t / 256);
+  }
+  b[6] = (b[6] & 0x0f) | 0x70;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+function newSession(now: number) {
+  sessionId = uuidv7(now);
+  sessionStart = now;
+  visibleSince = now;
+  activeMs = 0;
+  counters = {};
+}
+
+/** Milliseconds played in this session so far (visible time only). */
+export function playedMs(now = Date.now()): number {
+  return activeMs + (visibleSince ? Math.max(0, now - visibleSince) : 0);
+}
+
+/** Counts something in the current session (years played, choices made); sent with session_end. */
+export function bump(name: string, by = 1) {
+  counters[name] = (counters[name] ?? 0) + by;
+}
+
+/** The app hands in a function that reads the live game (age, generation, screen); it is called once per event. */
+export function setAnalyticsContext(fn: () => Props) {
+  context = fn;
 }
 
 function getInstallId(): string {
@@ -58,7 +113,8 @@ const isDev = () => {
 /** Called on start and whenever settings change. */
 export function configureAnalytics(opts: { consent: boolean | undefined; lang: string }) {
   enabled = opts.consent === true;
-  base = { platform: platform(), app_version: __APP_VERSION__, lang: opts.lang };
+  base = { platform: platform(), app_version: __APP_VERSION__, lang: opts.lang, build: import.meta.env?.MODE ?? '' };
+  if (!sessionId) newSession(Date.now());
   if (!enabled) queue = [];
 }
 
@@ -67,7 +123,14 @@ export function track(event: string, props: Props = {}) {
   if (isDev()) console.debug('[analytics]', event, props);
   if (!enabled || !KEYS.posthog.key) return;
   if (queue.length >= MAX_QUEUE) queue.shift();
-  queue.push({ event, properties: { ...base, ...props }, timestamp: new Date().toISOString() });
+  let live: Props = {};
+  try {
+    live = context();
+  } catch {
+    /* a half-built game: send the event without context */
+  }
+  if (!sessionId) newSession(Date.now());
+  queue.push({ event, properties: { ...base, ...live, ...props, $session_id: sessionId }, timestamp: new Date().toISOString() });
   if (queue.length >= 20) void flush();
   else if (timer === undefined) timer = window.setTimeout(() => void flush(), 15000);
 }
@@ -88,7 +151,7 @@ export async function sendExplicit(event: string, props: Props): Promise<boolean
         api_key: KEYS.posthog.key,
         event,
         distinct_id: uuid(),
-        properties: { platform: platform(), app_version: __APP_VERSION__, ...props, $process_person_profile: false },
+        properties: { platform: platform(), app_version: __APP_VERSION__, ...props, $process_person_profile: false, $geoip_disable: true, $ip: null },
       }),
       keepalive: true,
     });
@@ -102,7 +165,7 @@ export async function flush() {
   window.clearTimeout(timer);
   timer = undefined;
   if (!enabled || !KEYS.posthog.key || queue.length === 0) return;
-  const batch = queue.map((e) => ({ ...e, distinct_id: getInstallId(), properties: { ...e.properties, $process_person_profile: false } }));
+  const batch = queue.map((e) => ({ ...e, distinct_id: getInstallId(), properties: { ...e.properties, $process_person_profile: false, $geoip_disable: true, $ip: null } }));
   queue = [];
   try {
     await fetch(`${KEYS.posthog.host}/batch/`, {
@@ -158,6 +221,43 @@ export function installGlobalHandlers() {
   window.addEventListener('error', (ev) => reportError(ev.error ?? ev.message, { source: 'window.error' }));
   window.addEventListener('unhandledrejection', (ev) => reportError(ev.reason, { source: 'unhandledrejection' }));
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flush();
+    if (document.visibilityState === 'hidden') {
+      endSegment(Date.now());
+      void flush();
+    } else resumeSession(Date.now());
   });
+  // a desktop tab closed while visible fires pagehide (and usually visibilitychange too; the segment is sent once)
+  window.addEventListener('pagehide', () => {
+    if (visibleSince) {
+      endSegment(Date.now());
+      void flush();
+    }
+  });
+}
+
+/**
+ * The player left (tab hidden, app backgrounded, page closed): records how long this stretch was played and where the
+ * player stopped. One session can have several of these (they come back within 30 minutes); play time = their sum.
+ */
+export function endSegment(now: number) {
+  if (!sessionId) newSession(now);
+  if (!visibleSince) return;
+  const seg = Math.max(0, now - visibleSince);
+  activeMs += seg;
+  visibleSince = 0;
+  hiddenAt = now;
+  track('session_end', {
+    active_s: Math.round(seg / 1000),
+    session_active_s: Math.round(activeMs / 1000),
+    session_s: Math.round((now - sessionStart) / 1000),
+    ...counters,
+  });
+}
+
+export function resumeSession(now: number) {
+  if (visibleSince) return;
+  if (!sessionId || now - hiddenAt >= SESSION_GAP_MS) {
+    newSession(now);
+    track('session_start', { returning: true });
+  } else visibleSince = now;
 }

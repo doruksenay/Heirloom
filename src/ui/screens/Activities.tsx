@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
+import { trackActivity } from '../playlog';
 import { activitiesFor, packPanels } from '../../content/registry';
 import { activityLimit, activityUsesLeft, allowedInJail, deadEndKey, doActivity, grantBonusActions, hasPlus, playerAge } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
@@ -29,7 +30,7 @@ export function Activities({ app }: { app: AppApi }) {
   const txt = (x: Txt | undefined) => (typeof x === 'function' ? x(probe) : (x ?? ''));
 
   const run = (id: string) => {
-    app.act((g) => doActivity(g, id));
+    app.act((g) => (trackActivity(g, id), doActivity(g, id)));
     app.go('life'); // the result (or the event it opens) shows on the Life screen
   };
 

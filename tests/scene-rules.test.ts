@@ -51,6 +51,15 @@ describe('sahne kural kapısı: salon', () => {
     for (const [k, cm] of Object.entries(APPROVED_CM)) expect(F[k].cm, k).toBe(cm);
   });
 
+  it('konsol, yan sehpa ve orta sehpa salonun sabit kabuğu: hiçbir mobilya seçimi onları kaldırmaz (Doruk, 11. senaryo)', () => {
+    for (const tv of ['tv_tube', 'tv_flat', null] as const) for (const sofa of ['sofa_velvet', null]) {
+      const ids = salonLayout({ sofa, tv, shelf: undefined, artK: null, lampK: null, tulips: false, teaset: false }).surfaces.map((q) => q.id);
+      expect(ids).toEqual(expect.arrayContaining(['yan-sehpa', 'orta-sehpa']));
+      // düz TV konsolun üstünü kaplar: konsol yüzeyi yalnız o zaman yok
+      expect(ids.includes('konsol'), String(tv)).toBe(tv !== 'tv_flat');
+    }
+  });
+
   it('küçük eşyalar gerçek boyda ve birbirine göre orantılı (sahne ölçeği envanter ikonundan bağımsız)', () => {
     for (const [k, [lo, hi]] of Object.entries(REAL_H)) {
       expect(hCm(k), `${k} boyu`).toBeGreaterThanOrEqual(lo);

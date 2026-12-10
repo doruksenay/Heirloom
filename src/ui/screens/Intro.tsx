@@ -6,6 +6,7 @@ import { Scene, Wordmark } from '../brand/Brand';
 import { T } from '../../i18n/ui';
 import { configureAnalytics, track } from '../../platform/analytics';
 import type { Lang } from '../../engine/types';
+import { DataNotice } from '../PlayData';
 
 /** First-launch pages: what makes Heirloom different, in three swipes, then the data question. */
 export function Intro({ app }: { app: AppApi }) {
@@ -46,14 +47,14 @@ export function Intro({ app }: { app: AppApi }) {
     },
     {
       title: T('Heirlooms carry the story'),
-      body: T('A pocket watch, a ring, a gramophone. Heirlooms pass down with your home and your money, and each one has a power.'),
+      body: T('A mantel clock, a ring, a gramophone. Heirlooms pass down with your home and your money, and each one has a power.'),
       art: (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
           <div class="icon-box" style={{ width: '88px', height: '88px', borderRadius: '28px' }}>
             <Icon name="clock" size={48} />
           </div>
-          {/* round 7 (review 6 §3.15): the rewind is the pocket watch's power, not a rule for every life */}
-          <span class="chip accent">{T('Pocket watch: rewind one moment in each life')}</span>
+          {/* round 7 (review 6 §3.15): the rewind is the mantel clock's power, not a rule for every life */}
+          <span class="chip accent">{T('Mantel clock: rewind one moment in each life')}</span>
         </div>
       ),
     },
@@ -107,8 +108,9 @@ export function Intro({ app }: { app: AppApi }) {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <h1 class="title-xl">{T('One question before you start')}</h1>
             <p class="muted" style={{ margin: 0, lineHeight: 1.55, fontSize: 'calc(17px * var(--fs, 1))' }}>
-              {T('Can we collect anonymous usage data and crash reports? It shows us where players get stuck and what breaks. No names, no saves, nothing that identifies you. You can change this any time in Settings.')}
+              {T('Can we collect anonymous play data to improve the game?')}
             </p>
+            <DataNotice />
           </div>
           <div class="grow" />
           <button type="button" class="btn primary" onClick={() => finish(true)}>

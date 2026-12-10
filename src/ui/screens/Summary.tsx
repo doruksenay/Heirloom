@@ -13,6 +13,7 @@ import { SceneArt } from '../scenes/SceneArt';
 import { cityName } from '../../engine/places';
 import { Icon } from '../icons';
 import { track } from '../../platform/analytics';
+import { wealthBucket } from '../playlog';
 import { Tip } from '../Tip';
 import { lifeCardData, shareCardImage } from '../chronicle';
 import { CHALLENGE_GENERATIONS, challengeTotal, recordChallenge } from '../../engine/challenge';
@@ -35,7 +36,25 @@ export function Summary({ app }: { app: AppApi }) {
   const [confirmNew, setConfirmNew] = useState(false);
   const [newRibbon] = useState(() => !!ribbon && !(app.profile.ribbons ?? []).includes(ribbon.id));
   useEffect(() => {
-    track('life_end', { age: r.age, gen: r.generation, ribbon: r.ribbon ?? '', children: r.children, goals: (s.player.goals ?? []).filter((g) => g.done).length });
+    track('life_end', {
+      age: r.age,
+      gen: r.generation,
+      ribbon: r.ribbon ?? '',
+      children: r.children,
+      grandchildren: r.grandchildren,
+      goals: (s.player.goals ?? []).filter((g) => g.done).length,
+      // anonymous play data: how the life ended (the cause is a game id like "heart", the career the job title)
+      cause: r.handedOver ? 'handed_over' : r.cause,
+      handed_over: !!r.handedOver,
+      net_worth: Math.round(r.netWorth),
+      wealth: wealthBucket(r.netWorth),
+      country: s.player.countryId,
+      career: r.career,
+      legacy: r.legacy,
+      had_partner: !!r.hadPartner,
+      daily: !!s.daily,
+      pack_ids: s.enabledPacks.join(','),
+    });
     if (ribbon && !(app.profile.ribbons ?? []).includes(ribbon.id)) {
       app.updateProfile((p) => ({ ...p, ribbons: [...(p.ribbons ?? []), ribbon.id] }));
     }
