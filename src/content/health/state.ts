@@ -156,7 +156,11 @@ export function healthTiles(s: GameState): { label: string; value: string }[] {
   if (!list.length) return [];
   const names = list.map((x) => {
     const d = condDef(x.id);
-    return d ? (s.lang === 'tr' ? cap(d.name[1]) : capEn(d.name[0].replace(/^(a|an) /, ''))) : x.id;
+    const n = d ? (s.lang === 'tr' ? cap(d.name[1]) : capEn(d.name[0].replace(/^(a|an) /, ''))) : x.id;
+    // friend playtest (2026-12-10, "my friend got asthma, can it get better?"): a chronic condition never clears, so the
+    // tile says whether it is under control (treatment or a check-up halves its yearly toll) or still untreated
+    if (d?.kind !== 'chronic') return n;
+    return x.managed ? `${n} (${s.lang === 'tr' ? 'kontrolde' : 'managed'})` : `${n} (${s.lang === 'tr' ? 'tedavisiz' : 'untreated'})`;
   });
   return [{ label: 'Conditions', value: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') }];
 }

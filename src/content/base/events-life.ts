@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, type QuickEvent } from './quick-event';
 import { socialEvents } from './social-circle';
+import { inFlat } from './events-flavour';
 
 // Everyday life, v1: small moments for love, money, health and the neighbourhood, the stretches of a life that had
 // the fewest events. Quick events (base/quick-event.ts): no rng, so the numbers are the only moving part. Every event
@@ -203,7 +204,7 @@ const LIFE: QuickEvent[] = [
 
   // ---------------------------------------------------------------- everyday
   {
-    ...R, id: 'life.new_neighbour', ages: [20, 90], cooldown: 8,
+    ...R, id: 'life.new_neighbour', ages: [20, 90], cooldown: 8, when: inFlat, // next door, the corridor, the building
     title: ['Someone is moving in next door.', 'Yan daireye biri taşınıyor.'],
     text: ['A van, a sofa that will not fit and a person standing in the corridor with a lamp, looking lost.', 'Bir kamyonet, sığmayan bir koltuk ve koridorda elinde lambayla kaybolmuş gibi duran biri.'],
     options: [
