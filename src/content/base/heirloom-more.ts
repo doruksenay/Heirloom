@@ -6,7 +6,7 @@ import type { MoreHeirloomType } from './heirloom-words';
 // new types live through exactly the same beats, memory and story system as the first seven.
 //
 // Writing rule for the shared heirloom test: a type's English text never names another type's noun
-// (watch, ring, gramophone, quilt, recipe, trophy, painting, camera, letters bundle, tea set, sewing machine, radio,
+// (clock, ring, gramophone, quilt, recipe, trophy, painting, camera, letters bundle, tea set, sewing machine, radio,
 // kilim, typewriter, backgammon, toolbox).
 
 export type Pair = [string, string];

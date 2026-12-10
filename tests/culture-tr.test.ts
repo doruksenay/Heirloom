@@ -65,7 +65,7 @@ afterAll(() => restore.forEach((f) => f()));
 
 /**
  * Plays one life with a bot that favors the Türkiye activities. Every third life starts as the Sano
- * family in Zonguldak (with the 1961 pocket watch), and some lives get a savings boost at 30 so
+ * family in Zonguldak (with the 1961 mantel clock), and some lives get a savings boost at 30 so
  * that homeowner events (tapu, kentsel dönüşüm) get a chance.
  */
 function play(seed: number, p: Profile, countryId = 'tr'): GameState {

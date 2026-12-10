@@ -285,10 +285,10 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
   }
 
   if (opts.scenario === 'sano') {
-    h.addHeirloom('clock', c.t("Grandpa Mehmet's pocket watch", "Mehmet Dede'nin cep saati"), c.t('Mehmet Baba bought it with his first wage from the Zonguldak mines in 1961.', 'Mehmet Baba onu 1961 yılında Zonguldak madenlerindeki ilk maaşıyla almıştı.'));
+    h.addHeirloom('clock', c.t("Grandpa Mehmet's mantel clock", "Mehmet Dede'nin masa saati"), c.t('Mehmet Baba bought it with his first wage from the Zonguldak mines in 1961.', 'Mehmet Baba onu 1961 yılında Zonguldak madenlerindeki ilk maaşıyla almıştı.'));
     h.addHeirloom('ring', c.t("Grandma Ayşe's ring", "Ayşe Nine'nin yüzüğü"), c.t('Ayşe wore it at her wedding in 1964.', 'Ayşe onu 1964 yılındaki düğününde takmıştı.'));
     s.dynasty.heirlooms.forEach((x) => (x.sinceYear = x.defId === 'ring' ? 1964 : 1961));
-    h.log(c.t("The family's treasures, Grandpa Mehmet's pocket watch and Grandma Ayşe's ring, are waiting for you.", "Ailenin hazineleri, Mehmet Dede'nin cep saati ve Ayşe Nine'nin yüzüğü, seni bekliyor."));
+    h.log(c.t("The family's treasures, Grandpa Mehmet's mantel clock and Grandma Ayşe's ring, are waiting for you.", "Ailenin hazineleri, Mehmet Dede'nin masa saati ve Ayşe Nine'nin yüzüğü, seni bekliyor."));
   } else if (opts.challenge) {
     // Dynasty Challenge: nothing to inherit but the name
     s.challenge = { kind: 'rags', from: 0, lives: [] };
@@ -298,11 +298,11 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
     const female = rng.chance(0.5);
     const names = freshFirstNames(s, female ? 'female' : 'male');
     const grand = rng.pick(names);
-    // playtest round 2 (#13): the intro promises the pocket watch's rewind, so half of all families start with it
+    // playtest round 2 (#13): the intro promises the mantel clock's rewind, so half of all families start with it
     // (one in four before: a tester never saw it in seven lives). Still one rng call.
     const defId = rng.pick(['clock', 'clock', 'clock', 'ring', 'quilt', 'recipes'] as const);
-    const label = { clock: 'pocket watch', ring: 'ring', quilt: 'quilt', recipes: 'recipe book' }[defId];
-    const labelTr = { clock: 'cep saati', ring: 'yüzüğü', quilt: 'yorganı', recipes: 'tarif defteri' }[defId];
+    const label = { clock: 'mantel clock', ring: 'ring', quilt: 'quilt', recipes: 'recipe book' }[defId];
+    const labelTr = { clock: 'masa saati', ring: 'yüzüğü', quilt: 'yorganı', recipes: 'tarif defteri' }[defId];
     const title = female ? { en: 'Great-grandma', tr: 'Nine' } : { en: 'Great-grandpa', tr: 'Dede' };
     // "Ayşe Nine" is a Turkish title; a Sophie or a Leo is "Büyük ninen Sophie" (review 5 §4.25)
     const itemTr = opts.countryId === 'tr' ? `${gen(`${grand} ${title.tr}`)} ${labelTr}` : `${female ? 'Büyük ninen' : 'Büyük deden'} ${gen(grand)} ${labelTr}`;

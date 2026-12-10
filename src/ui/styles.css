@@ -293,7 +293,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .life .age-pill { min-height: 54px; font-size: calc(19px * var(--fs, 1)); }
 .life .age-disc { width: 68px; height: 68px; font-size: calc(12px * var(--fs, 1)); }
 
-/* the pocket watch: a quiet link, only on choices that matter */
+/* the mantel clock: a quiet link, only on choices that matter */
 .rewind { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: calc(13px * var(--fs, 1)); font-weight: 700; }
 .rewind .rewind-n { min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent-soft); color: var(--text-accent); font-size: calc(11px * var(--fs, 1)); display: inline-flex; align-items: center; justify-content: center; }
 .life .tip { padding: 10px 12px; }

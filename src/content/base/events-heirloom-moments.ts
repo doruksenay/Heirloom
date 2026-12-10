@@ -9,10 +9,10 @@ import { hasGrandkids } from './events-flavour';
 // Heirloom moments (content plan batch 3): small, everyday scenes with whatever heirloom the family owns, between
 // the big heirloom beats (events-heirloom.ts). Each picks one owned heirloom in setup (one rng call, the same in
 // both languages) and words itself with that heirloom's nouns:
-//   {it}  "the pocket watch"  / "cep saati"        {It} the same, capitalised
-//   {w}   "pocket watch"      / "cep saati"        (after "your", "an old")
-//   {acc} "the pocket watch"  / "cep saatini"      {dat} … / "cep saatine"   {gen} … / "cep saatinin"
-//   {poss} "your pocket watch" / "cep saatin"      {possAcc} "your pocket watch" / "cep saatini"
+//   {it}  "the mantel clock"  / "masa saati"        {It} the same, capitalised
+//   {w}   "mantel clock"      / "masa saati"        (after "your", "an old")
+//   {acc} "the mantel clock"  / "masa saatini"      {dat} … / "masa saatine"   {gen} … / "masa saatinin"
+//   {poss} "your mantel clock" / "masa saatin"      {possAcc} "your mantel clock" / "masa saatini"
 //   {y}   the current year
 // Spacing: their own flag, at least six years apart in a life, three years clear of a big beat, none in mourning.
 
