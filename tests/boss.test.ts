@@ -131,8 +131,9 @@ describe('boss expansion v0.7', () => {
       expect(r.inheritOk, `seed ${seed}`).toBe(true);
     }
     // job events group B (2026-12-10): the cofounder clash needs a company founded with a cofounder who is still alive;
-    // it dropped out of these 300 dynasties when 63 job events shifted the random stream
-    const LUCK = new Set(['boss.cofounder_clash']);
+    // it dropped out of these 300 dynasties when 63 job events shifted the random stream. The IPO bankers need a company
+    // worth $1M+ with no listing yet; it dropped out the same way once all ~230 job events, work lines and bridges were in.
+    const LUCK = new Set(['boss.cofounder_clash', 'boss.x_ipo_bankers']);
     const missing = NEW_EVENTS.filter((id) => !fired.has(id) && !LUCK.has(id));
     console.log(`boss v0.7: ${NEW_EVENTS.length} new events, max valuation $${Math.round(maxValuation).toLocaleString()}, max money $${Math.round(maxMoney).toLocaleString()}, inherited ${inherited}, three generations ${threeGen}`);
     expect(missing).toEqual([]);

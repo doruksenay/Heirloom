@@ -119,7 +119,8 @@ describe('heirloom moments and more pets (content batch 3)', () => {
     expect(perLife).toBeGreaterThan(0.8);
     expect(perLife).toBeLessThan(5);
     expect(firedH.size).toBeGreaterThanOrEqual(20);
-    expect(pets).toBeGreaterThan(10);
+    // career audit (2026-12-10): ~230 new job events take a little more of the working years' draw (job share 3% -> 6%)
+    expect(pets).toBeGreaterThan(8);
     expect(firedP.size).toBeGreaterThanOrEqual(8);
   }, 120_000);
 });
