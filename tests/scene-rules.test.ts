@@ -110,7 +110,7 @@ describe('sahne kural kapısı: salon', () => {
       // --- duvardaki bağlama
       if (L.bag) {
         const r = R(L.bag);
-        if (hit(r, WINDOW)) bad('bağlama pencerenin önünde');
+        if (hit(r, { ...WINDOW, L: WINDOW.L - 16, R: WINDOW.R + 16 })) bad('bağlama pencereye yapışık ya da önünde');
         if (c.artK !== null && hit(r, R(L.art))) bad('bağlama tablonun üstünde');
         if (L.brd && hit(r, R(L.brd))) bad('bağlama kafesle çakışıyor');
         if (r.L < 0 || r.R > 1024) bad('bağlama kadraj dışında');
@@ -119,8 +119,17 @@ describe('sahne kural kapısı: salon', () => {
         const under = [L.so, L.sideT, L.lamp, L.con, c.tv === 'tv_tube' ? L.tv : null, L.sh, L.vase, L.lv, ...L.onTop].filter(Boolean).map((q) => R(q as B));
         for (const u of under) if (r.L < u.R && u.L < r.R && r.B > u.T - 10) bad('bağlama bir mobilyanın arkasına giriyor');
         if (r.T < 12) bad('bağlama tavana değiyor');
+        if (L.bag.y < 230) bad('bağlama çok yüksekte (çivi göz hizasının çok üstünde)');
       }
       if (!c.baglama && L.bag) bad('bağlama yokken çizildi');
+      // --- duvar eşyaları (tablo, bağlama, kafes) arasında nefes payı: aynı bölgede üst üste yığılmaz
+      const wall = [c.artK !== null ? L.art : null, L.bag, L.brd].filter(Boolean).map((q) => R(q as B));
+      for (let i = 0; i < wall.length; i++) for (let j = i + 1; j < wall.length; j++) {
+        const a = wall[i], b2 = wall[j];
+        if (a.L - 20 < b2.R && b2.L - 20 < a.R && a.T < b2.B && b2.T < a.B) bad('duvar eşyaları birbirine çok yakın');
+      }
+      // --- kadraj: hayvanlar ve yüzey eşyaları çerçeveden taşmaz (incir ve raf bilerek kırpılan V4 çapalarıdır)
+      for (const q of [...L.pf, ...L.put]) { const r = R(q); if (r.L < 2 || r.R > 1022 || r.B > 572) bad(`${q.k}: kadraj kenarında kırpılıyor`); }
       // --- belirlenimcilik
       if (n % 97 === 0 && JSON.stringify(salonLayout(c)) !== JSON.stringify(L)) bad('aynı girdi farklı yerleşim');
     }

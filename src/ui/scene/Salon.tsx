@@ -153,8 +153,27 @@ export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK =
   const rect = (q: { x: number; y: number; w: number; h: number }, pad = 10) => ({ L: q.x - q.w / 2 - pad, R: q.x + q.w / 2 + pad, T: q.y - q.h - pad, B: q.y + pad });
   const hit = (a: { L: number; R: number; T: number; B: number }, b: { L: number; R: number; T: number; B: number }) => a.L < b.R && b.L < a.R && a.T < b.B && b.T < a.B;
   const wallBlocks = [WINDOW, ...[artK && art, lantern && lanBox, lampK && { ...lamp, h: lamp.h * 0.3, y: lamp.y - lamp.h * 0.7 }, sh, fg].filter(Boolean).map((q) => rect(q as B))];
+  /* BAĞLAMA: duvarda çivide asılı (gerçek montajı bu); sap yukarıda. Alt ucu altındaki en yüksek şeyin 16 px üstünde (asılı okunsun,
+     hiçbir şeyin arkasına girmez) ama 230'un altında: çivi gerçekçi göz hizasında, tavana tırmanmaz. Önce kanepenin üstü (yadigâr
+     kafesten önce gelir); kafes ve tablo ile arasında WALL_GAP nefes payı. */
+  const WALL_GAP = 24;
+  const bagSpot = (xs: number[], under: (B | null | undefined | false)[], blocks: { L: number; R: number; T: number; B: number }[]) => {
+    const us = under.filter(Boolean).map((q) => rect(q as B, 0));
+    for (const x of xs) {
+      const q0 = box('baglama', x, 0, 1), L0 = x - q0.w / 2, R0 = x + q0.w / 2;
+      const y = Math.min(372, ...us.filter((u) => u.L < R0 && L0 < u.R).map((u) => u.T - 16));
+      const q = box('baglama', x, y, 1); const r = rect(q, 0);
+      if (y >= 230 && r.L >= 4 && r.R <= 1020 && r.T >= 14 && !blocks.some((o) => hit(o, r))) return q;
+    }
+    return null;
+  };
+  let bag: B | null = null;
+  if (baglama && sofa) {
+    bag = bagSpot([500, 470, 530], [so, lamp, sh], [{ L: WINDOW.L - WALL_GAP, R: WINDOW.R + WALL_GAP, T: WINDOW.T, B: WINDOW.B }, ...[artK && art, lantern && lanBox, lampK && { ...lamp, h: lamp.h * 0.3, y: lamp.y - lamp.h * 0.7 }, sh, fg].filter(Boolean).map((q) => rect(q as B, WALL_GAP))]);
+    if (bag) wallBlocks.push(rect(bag, WALL_GAP));
+  }
   const cage = () => {
-    for (const x of [462, 118, 840]) { const q = box('bird', x, 214, 1); if (!wallBlocks.some((o) => hit(o, rect(q, 0)))) return q; }
+    for (const x of [462, 380, 118, 840]) { const q = box('bird', x, 214, 1); if (!wallBlocks.some((o) => hit(o, rect(q, 0)))) return q; }
     return null;
   };
 
@@ -237,20 +256,10 @@ export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK =
   const vase = alloc.put.find((t) => t.k === 'tulips') ?? null;
   const lv = alloc.put.find((t) => t.k === 'lava') ?? null;
 
-  /* BAĞLAMA: duvarda çivide asılı (gerçek montajı bu); sap yukarıda. Pencere, tablo, avize, lambader başlığı, raf, kafes,
-     vazo ve TV ile kesişmeyen ilk duvar yeri; yoksa yalnız listede. */
-  let bag: B | null = null;
-  if (baglama) {
-    const blocks = [...wallBlocks, ...[brd, vase, tvK === 'tv_tube' ? tv : null, ...onTop].filter(Boolean).map((q) => rect(q as B, 8))];
-    /* altındaki mobilya ve eşyaların arkasına girmez: alt ucu, altında kalan en yüksek şeyin 16 px üstünde (asılı okunsun) */
-    const under = [so, sideT, lamp, con, tvK === 'tv_tube' ? tv : null, sh, vase, lv, ...onTop].filter(Boolean).map((q) => rect(q as B, 0));
-    const h0 = box('baglama', 0, 0, 1).h;
-    for (const x of [500, 470, 530, 430, 390, 350, 112, 984]) {
-      const L0 = x - box('baglama', x, 0, 1).w / 2, R0 = 2 * x - L0;
-      const top = Math.min(372 + 16, ...under.filter((u) => u.L < R0 && L0 < u.R).map((u) => u.T));
-      const q = box('baglama', x, top - 16, 1); const r = rect(q, 0);
-      if (r.L >= 4 && r.R <= 1020 && r.T - 0 >= 14 && q.y - h0 >= 14 && !blocks.some((o) => hit(o, r))) { bag = q; break; }
-    }
+  /* BAĞLAMA (2. aşama): kanepenin üstünde yer yoksa, eşyalar yerleştikten sonra diğer duvar yerleri; kafesten de nefes payı */
+  if (baglama && !bag) {
+    const blocks = [...wallBlocks, ...[vase, tvK === 'tv_tube' ? tv : null, ...onTop].filter(Boolean).map((q) => rect(q as B, 8)), ...(brd ? [rect(brd, WALL_GAP)] : []), ...(artK ? [rect(art, WALL_GAP)] : [])];
+    bag = bagSpot([430, 390, 350, 112, 984], [so, sideT, lamp, con, tvK === 'tv_tube' ? tv : null, sh, vase, lv, ...onTop], blocks);
   }
   return { pr, so, sideT, vase, lamp, con, tv, tvf, art, sh, cof, fg, lv, ca, cb, tea, surfaces, onTop, put: alloc.put, hidden: alloc.hidden, pf, brd, bag, tvShift, EDGE, GAP, cL, cR, conTop, WINDOW, lanBox, petOrder, surfPets };
 }
