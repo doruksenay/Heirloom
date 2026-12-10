@@ -10,6 +10,8 @@ import type { Lang } from '../../engine/types';
 import { DATING_PREFS, datingPref, datingPrefLabel, setDatingPref } from '../../content/base/dating';
 import { CloudSettings } from './CloudSettings';
 import { FamilyBackup, PurchaseRecovery } from './Backup';
+import { WEB_PUBLIC } from '../../platform/channel';
+import { AlphaSettingsCard } from '../WebAlpha';
 import { textSizeOf, type TextSize } from '../a11y';
 import { openStoreOn } from './Store';
 import { DataNotice } from '../PlayData';
@@ -157,20 +159,23 @@ export function Settings({ app }: { app: AppApi }) {
         </section>
       )}
 
-      <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div class="toggle-row">
-          <div>
-            <div class="item-title">{T('Adult content')}</div>
-            <div class="item-sub">{T('Turns on 18+ expansions you own, like Crime World.')}</div>
+      {/* only the paid Crime World pack is 18+, and the web alpha has no paid packs */}
+      {!WEB_PUBLIC && (
+        <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div class="toggle-row">
+            <div>
+              <div class="item-title">{T('Adult content')}</div>
+              <div class="item-sub">{T('Turns on 18+ expansions you own, like Crime World.')}</div>
+            </div>
+            <button type="button" class="switch" role="switch" aria-checked={st.adultContent} aria-label={T('Adult content')} onClick={toggleAdult} />
           </div>
-          <button type="button" class="switch" role="switch" aria-checked={st.adultContent} aria-label={T('Adult content')} onClick={toggleAdult} />
-        </div>
-        {ageCheck && (
-          <div class="banner" style={{ color: 'var(--text)' }}>
-            {T('Adult expansions include crime, violence and mature themes. Tap the switch again to confirm you are 18 or older.')}
-          </div>
-        )}
-      </section>
+          {ageCheck && (
+            <div class="banner" style={{ color: 'var(--text)' }}>
+              {T('Adult expansions include crime, violence and mature themes. Tap the switch again to confirm you are 18 or older.')}
+            </div>
+          )}
+        </section>
+      )}
 
       <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="toggle-row">
@@ -188,6 +193,8 @@ export function Settings({ app }: { app: AppApi }) {
         </div>
         <DataNotice compact />
       </section>
+
+      {WEB_PUBLIC && <AlphaSettingsCard app={app} />}
 
       <CloudSettings app={app} />
 
@@ -212,13 +219,13 @@ export function Settings({ app }: { app: AppApi }) {
           </button>
         )}
       </section>
-      {isNative() && (
-        <a class="btn small ghost" href="./privacy.html" style={{ alignSelf: 'center', textDecoration: 'none' }}>
+      {(isNative() || WEB_PUBLIC) && (
+        <a class="btn small ghost" href="./privacy.html" target={WEB_PUBLIC ? '_blank' : undefined} rel="noopener" style={{ alignSelf: 'center', textDecoration: 'none' }}>
           {T('Privacy policy')}
         </a>
       )}
       <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))', textAlign: 'center' }}>
-        {T('Heirloom: Life Simulator · {v} test build', { v: `v${__APP_VERSION__}` })}
+        {WEB_PUBLIC ? T('Heirloom: Life Simulator · {v} web alpha', { v: `v${__APP_VERSION__}` }) : T('Heirloom: Life Simulator · {v} test build', { v: `v${__APP_VERSION__}` })}
       </div>
     </div>
   );

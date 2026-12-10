@@ -24,6 +24,6 @@ describe('feedback entries', () => {
     expect(list).toHaveLength(20);
     expect(list![19].text).toBe('n24');
     expect(list![0].text).toBe('n5');
-    expect(FEEDBACK_CATS.length).toBe(5);
+    expect(FEEDBACK_CATS.length).toBe(6); // 'bug' added for the web alpha
   });
 });

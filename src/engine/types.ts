@@ -297,6 +297,12 @@ export interface Profile {
   survey?: { sent?: boolean; asks: number };
   /** Web alpha: packs (and 'mobile') the player said they are interested in, so each is counted once. */
   webInterest?: string[];
+  /** Web alpha: the last time the family was saved to a file (platform/web-alpha.ts reminds from it). */
+  familyExport?: { at: string; gen: number; year: number };
+  /** Web alpha: when "Later" was tapped on the family-file reminder. */
+  familyNudgeSnoozed?: string;
+  /** Web alpha: the one-time welcome card (what an alpha is, where saves live, feedback) was closed. */
+  alphaNoticeSeen?: boolean;
 }
 
 /** One piece of feedback from the "What should we add?" sheet. */
