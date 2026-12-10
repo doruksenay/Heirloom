@@ -46,14 +46,14 @@ export function Intro({ app }: { app: AppApi }) {
     },
     {
       title: T('Heirlooms carry the story'),
-      body: T('A pocket watch, a ring, a gramophone. Heirlooms pass down with your home and your money, and each one has a power.'),
+      body: T('A mantel clock, a ring, a gramophone. Heirlooms pass down with your home and your money, and each one has a power.'),
       art: (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
           <div class="icon-box" style={{ width: '88px', height: '88px', borderRadius: '28px' }}>
             <Icon name="clock" size={48} />
           </div>
-          {/* round 7 (review 6 §3.15): the rewind is the pocket watch's power, not a rule for every life */}
-          <span class="chip accent">{T('Pocket watch: rewind one moment in each life')}</span>
+          {/* round 7 (review 6 §3.15): the rewind is the mantel clock's power, not a rule for every life */}
+          <span class="chip accent">{T('Mantel clock: rewind one moment in each life')}</span>
         </div>
       ),
     },

@@ -975,7 +975,7 @@ const MUSEUM_CARD = (
     <rect x="140" y="30" width="80" height="68" rx="4" fill="none" stroke={CREAM} stroke-width="1.6" opacity="0.55" />
     <path d="M148 34L170 94M176 32L188 60" stroke={CREAM} stroke-width="3" opacity="0.18" />
     <rect x="140" y="26" width="80" height="6" rx="2" fill="#4A3790" />
-    {/* the heirloom: an old pocket watch on a velvet cushion */}
+    {/* the heirloom: an old mantel clock on a velvet cushion */}
     <Glow id="mu-g" cx={180} cy={72} r={46} ry={38} />
     <path d="M150 96Q150 84 164 84H196Q210 84 210 96Z" fill={CORAL} opacity="0.9" />
     <path d="M154 94H206" stroke="#FF8DA6" stroke-width="2" opacity="0.7" />

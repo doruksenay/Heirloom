@@ -169,7 +169,7 @@ describe('base content guards (playtest 2)', () => {
   it('heirloom events only mention heirlooms the family owns', { timeout: 20_000 }, () => {
     // English nouns of every type; an event about one type must not name another
     const NOUN: Record<HeirloomType, RegExp> = {
-      clock: /pocket watch|\bwatch\b/i,
+      clock: /mantel clock|\bclock\b/i,
       ring: /\bring\b/i,
       gramophone: /gramophone/i,
       quilt: /quilt/i,
@@ -582,7 +582,7 @@ describe('round 7: kinship words, country flavour, children and heirlooms', () =
   it('gives moths and spilt milk a repairer, not a reward', () => {
     expect(scareKind({ what: ['Moths have found the quilt.', ''] })).toBe('damage');
     expect(scareKind({ what: ['A pan of boiling milk went over the recipe book.', ''] })).toBe('damage');
-    expect(scareKind({ what: ['You left the pocket watch in a taxi.', ''] })).toBe('lost');
+    expect(scareKind({ what: ['You left the mantel clock in a taxi on the way back from the repair shop.', ''] })).toBe('lost');
     expect(scareKind({ what: ["The quilt was lent to a neighbour for a guest and hasn't come back.", ''] })).toBe('lent');
   });
 });
