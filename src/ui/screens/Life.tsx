@@ -14,6 +14,7 @@ import { skinParts } from '../skins';
 import { Icon } from '../icons';
 import { T, badgeText, fmtInt } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
+import { countYear, trackChoice } from '../playlog';
 import { Tip, tipSeen } from '../Tip';
 import { DailyStrip, dateLabel } from './Daily';
 import { resultFor, todayKey } from '../../engine/daily';
@@ -170,6 +171,7 @@ export function Life({ app }: { app: AppApi }) {
       <AgeButton
         onClick={() => {
           app.act(ageUp);
+          countYear();
           const a = playerAge(s);
           if (MILESTONES.includes(a) && !s.dead) track('age_milestone', { age: a, gen: s.dynasty.generation });
         }}
@@ -191,7 +193,7 @@ export function Life({ app }: { app: AppApi }) {
             </div>
             {sceneFor(pending.eventId, pending.category) && <SceneArt id={sceneFor(pending.eventId, pending.category)!} />}
             {cardMode ? (
-              <DilemmaCard pending={pending} onChoose={(id) => app.act((g) => choose(g, id))} />
+              <DilemmaCard pending={pending} onChoose={(id) => app.act((g) => (trackChoice(g, id), choose(g, id)))} />
             ) : (
               <>
               <h2 id="ev-title" class="event-title">
@@ -200,7 +202,7 @@ export function Life({ app }: { app: AppApi }) {
               {pending.body && <p style={{ margin: 0, lineHeight: 1.5, color: 'var(--text-soft)', fontSize: 'calc(16px * var(--fs, 1))' }}>{pending.body}</p>}
               <div class="list" style={{ gap: '10px' }}>
                 {pending.choices.map((ch) => (
-                  <button type="button" class="choice" key={ch.id} disabled={ch.disabled} onClick={() => app.act((g) => choose(g, ch.id))}>
+                  <button type="button" class="choice" key={ch.id} disabled={ch.disabled} onClick={() => app.act((g) => (trackChoice(g, ch.id), choose(g, ch.id)))}>
                     <span>{ch.label}</span>
                     {ch.badge && <span class={`chip ${ch.disabled ? '' : ch.badge === 'Risky' || ch.badge === 'Riskli' ? 'bad' : 'accent'}`}>{badgeText(ch.badge)}</span>}
                   </button>

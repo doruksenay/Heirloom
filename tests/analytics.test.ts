@@ -7,7 +7,8 @@ const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Respons
 vi.stubGlobal('fetch', fetchMock);
 
 const { KEYS } = await import('../src/platform/config');
-const { configureAnalytics, flush, reportError, track } = await import('../src/platform/analytics');
+const { bump, configureAnalytics, endSegment, flush, reportError, resumeSession, setAnalyticsContext, track, uuidv7 } = await import('../src/platform/analytics');
+const { wealthBucket } = await import('../src/ui/playlog');
 
 describe('analytics consent', () => {
   beforeEach(() => {
@@ -58,5 +59,42 @@ describe('analytics consent', () => {
     track('app_open');
     await flush();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('tags every event with the game context, a session id and no IP or location', async () => {
+    configureAnalytics({ consent: true, lang: 'en' });
+    setAnalyticsContext(() => ({ tab: 'life', age: 34, gen: 2 }));
+    track('choice', { event_id: 'adult.job_offer', choice_id: 'take' });
+    await flush();
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    const props = body.batch[0].properties;
+    expect(props).toMatchObject({ tab: 'life', age: 34, gen: 2, event_id: 'adult.job_offer', $process_person_profile: false, $geoip_disable: true, $ip: null });
+    expect(props.$session_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    setAnalyticsContext(() => ({}));
+  });
+
+  it('records play time and counters when the player leaves, and a new session after 30 minutes away', async () => {
+    configureAnalytics({ consent: true, lang: 'en' });
+    const t0 = Date.now();
+    resumeSession(t0); // already visible: no-op
+    bump('years', 3);
+    endSegment(t0 + 90_000);
+    await flush();
+    const first = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).batch.find((e: { event: string }) => e.event === 'session_end');
+    expect(first.properties.years).toBe(3);
+    expect(first.properties.active_s).toBeGreaterThanOrEqual(90);
+    const sid = first.properties.$session_id;
+    fetchMock.mockClear();
+    resumeSession(t0 + 90_000 + 31 * 60_000);
+    await flush();
+    const next = JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).batch[0];
+    expect(next.event).toBe('session_start');
+    expect(next.properties.$session_id).not.toBe(sid);
+  });
+
+  it('makes time-ordered v7 ids and coarse wealth buckets', () => {
+    expect(uuidv7(1_700_000_000_000) < uuidv7(1_800_000_000_000)).toBe(true);
+    expect(wealthBucket(-5)).toBe('debt');
+    expect(wealthBucket(250_000)).toBe('100k-1M');
   });
 });
