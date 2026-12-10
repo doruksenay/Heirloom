@@ -1,8 +1,8 @@
 /// <reference types="vitest" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
         ? [{ find: /^\.\/paid-packs$/, replacement: fileURLToPath(new URL('./src/content/paid-packs.web.ts', import.meta.url)) }]
         : [],
   },
-  plugins: mode === 'preview' ? [preact(), viteSingleFile()] : [preact()],
+  plugins: mode === 'preview' ? [preact(), viteSingleFile()] : mode === 'web' ? [preact(), webExtras()] : [preact()],
   build: {
     outDir: mode === 'preview' ? 'dist-preview' : 'dist',
     target: 'es2020',
@@ -32,3 +32,29 @@ export default defineConfig(({ mode }) => ({
     testTimeout: 120_000,
   },
 }));
+
+/**
+ * Web alpha only: copies web/ (Cloudflare _headers, the PWA manifest and icons) into the build and links the
+ * manifest and touch icon from index.html, so "Add to Home Screen" works (and Safari keeps the saves of a Home
+ * Screen web app). The phone apps never get these files.
+ */
+function webExtras(): Plugin {
+  const dir = new URL('./web/', import.meta.url);
+  return {
+    name: 'heirloom-web-extras',
+    generateBundle() {
+      for (const fileName of readdirSync(dir)) this.emitFile({ type: 'asset', fileName, source: readFileSync(new URL(fileName, dir)) });
+    },
+    transformIndexHtml(html) {
+      return html.replace(
+        '</head>',
+        `    <meta name="description" content="Live a life, raise a family and pass your heirlooms down the generations. Free web alpha, no sign-up." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-180.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Heirloom" />
+  </head>`,
+      );
+    },
+  };
+}

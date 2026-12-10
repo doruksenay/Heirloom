@@ -18,6 +18,7 @@ import { reportError } from '../platform/analytics';
 import { Rescue } from './screens/Rescue';
 import { loadBackup, setBrokenAside, restoreBackup } from '../platform/storage';
 import { WEB_PUBLIC } from '../platform/channel';
+import { AlphaWelcome } from './WebAlpha';
 
 interface BoundaryProps {
   children: ComponentChildren;
@@ -144,6 +145,7 @@ export function App() {
         </nav>
       )}
       {app.ad && <AdOverlay app={app} />}
+      {WEB_PUBLIC && <AlphaWelcome app={app} />}
       {app.toastMsg && (
         <div class="toast" role="status">
           {app.toastMsg}

@@ -7,6 +7,8 @@ import { familyFileName, readFamilyFile, toFamilyFile, type ReadFamilyFile } fro
 import { shareFile } from '../../platform/share';
 import { ConfirmEnd } from '../ConfirmEnd';
 import { track } from '../../platform/analytics';
+import { withExport } from '../../platform/web-alpha';
+import { WEB_PUBLIC } from '../../platform/channel';
 
 const col = { display: 'flex', flexDirection: 'column', gap: '10px' } as const;
 
@@ -162,21 +164,38 @@ export function FamilyImport({ app, replaces }: { app: AppApi; replaces: boolean
   );
 }
 
+/**
+ * Saves the family to a file (share sheet or download) and remembers when, for the web alpha's reminder
+ * (platform/web-alpha.ts). True when the file went somewhere.
+ */
+export async function saveFamilyFile(app: AppApi, surface: string): Promise<boolean> {
+  const g = app.family;
+  if (!g) return false;
+  const blob = new Blob([toFamilyFile(g)], { type: 'application/json' });
+  const r = await shareFile(blob, familyFileName(g), T('My Heirloom family'), 'application/json');
+  track('family_export', { gen: g.dynasty.generation, how: r, surface });
+  if (r === 'downloaded') app.toast(T('Family saved to a file.'));
+  else if (r === 'failed') app.toast(T('Could not save the file.'));
+  const ok = r === 'shared' || r === 'downloaded';
+  if (ok) app.updateProfile((p) => withExport(p, g));
+  return ok;
+}
+
 /** Settings > Family file: save the family to a file, or load one. */
 export function FamilyBackup({ app }: { app: AppApi }) {
   const g = app.family;
-  const save = async () => {
-    if (!g) return;
-    const blob = new Blob([toFamilyFile(g)], { type: 'application/json' });
-    const r = await shareFile(blob, familyFileName(g), T('My Heirloom family'), 'application/json');
-    track('family_export', { gen: g.dynasty.generation, how: r });
-    if (r === 'downloaded') app.toast(T('Family saved to a file.'));
-    else if (r === 'failed') app.toast(T('Could not save the file.'));
-  };
+  const save = () => void saveFamilyFile(app, 'settings');
   return (
     <section class="card" style={col}>
       <div class="item-title">{T('Family file')}</div>
-      <div class="item-sub">{T('Save your family to a file (Files, Drive or mail) and load it back on any phone, even after deleting the app.')}</div>
+      <div class="item-sub">
+        {WEB_PUBLIC
+          ? T('Your family lives in this browser only. Clearing browser data, private windows or weeks without a visit (Safari) can erase it. Save a file now and then, and load it back here or on another device.')
+          : T('Save your family to a file (Files, Drive or mail) and load it back on any phone, even after deleting the app.')}
+      </div>
+      {app.profile.familyExport && (
+        <div class="item-sub">{T('Last saved to a file: {date}', { date: new Date(app.profile.familyExport.at).toLocaleDateString(app.lang === 'tr' ? 'tr-TR' : 'en-GB') })}</div>
+      )}
       {g && (
         <button type="button" class="btn small" style={{ alignSelf: 'flex-start' }} onClick={save}>
           {T('Save the family to a file')}

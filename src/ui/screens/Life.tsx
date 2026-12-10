@@ -24,6 +24,8 @@ import { skinTone } from '../../engine/skin';
 import { SceneArt } from '../scenes/SceneArt';
 import { sceneFor } from '../scenes/map';
 import { portraitProps } from '../../engine/looks';
+import { WEB_PUBLIC } from '../../platform/channel';
+import { FamilyFileNudge } from '../WebAlpha';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
 /** Categories whose label means nothing to a player ("random" is how the engine files odd moments). */
@@ -87,6 +89,7 @@ export function Life({ app }: { app: AppApi }) {
   const showRewind = !!pending && matters && canRewind(s);
   const cardMode = !!pending && app.profile.settings.cardEvents !== false && isDilemma(pending.eventId) && pending.choices.length >= 2;
   const watch = s.dynasty.heirlooms.find((h) => h.defId === 'clock');
+  const tip = LifeTip({ app, age }); // plain function (no hooks): null when no tip is due
 
   return (
     <div class="screen fill life">
@@ -154,7 +157,9 @@ export function Life({ app }: { app: AppApi }) {
         ))}
       </div>
 
-      <LifeTip app={app} age={age} />
+      {tip}
+      {/* web alpha: the family-file reminder waits until no coaching tip is showing, so the log keeps its room */}
+      {!tip && WEB_PUBLIC && !s.pending && !s.daily && <FamilyFileNudge app={app} />}
       {p.lastChange && !s.pending && (
         <div class="chip-row change-row" aria-label={T('What changed')}>
           {(Object.entries(p.lastChange) as [string, number][]).map(([k, d]) => (

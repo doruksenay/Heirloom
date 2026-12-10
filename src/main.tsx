@@ -3,10 +3,15 @@ import { App, RootBoundary } from './ui/App';
 import { applyTheme, getTheme } from './themes/registry';
 import { applyA11y } from './ui/a11y';
 import { initStorage, loadProfile } from './platform/storage';
+import { WEB_PUBLIC } from './platform/channel';
+import { askPersistentStorage } from './platform/web-alpha';
 import { configureAnalytics, installGlobalHandlers, track } from './platform/analytics';
 import './ui/fonts/easy.css'; // the optional easy-read font (fetched only when used)
 import './ui/fonts/bloom.css'; // brand fonts: Fredoka + Nunito (also used by the Bloom theme)
 import './ui/styles.css';
+
+// web alpha: ask the browser to keep our storage when space runs low (Safari decides by itself)
+if (WEB_PUBLIC) void askPersistentStorage();
 
 initStorage().finally(() => {
   const profile = loadProfile();

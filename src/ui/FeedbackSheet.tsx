@@ -5,6 +5,7 @@ import { T } from '../i18n/ui';
 import { FEEDBACK_CATS, FEEDBACK_MAX_CHARS, buildFeedback, deliverFeedback, withEntry, type FeedbackCat } from '../platform/feedback';
 
 const LABEL: Record<FeedbackCat, () => string> = {
+  bug: () => T('I found a bug'),
   events: () => T('More stories and events'),
   countries: () => T('More countries and cultures'),
   family: () => T('Family and dynasty features'),
