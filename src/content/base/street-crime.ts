@@ -3,7 +3,7 @@ import type { RelationKind } from '../../engine/types';
 import { acc, cap, dat, inYears, kin, nm, wage } from './util';
 import { say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
-import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, type CrimeKey } from './street-law';
+import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, streetAct, type CrimeKey } from './street-law';
 
 // Free light crime and jail (round 4): shoplifting, pickpocketing, graffiti, a bike, a fare, a fight; a court date
 // with a fine, community service or a short sentence; a few things to do inside; the day you walk out.
@@ -111,6 +111,7 @@ export const streetCrimeActivities: ActivityDef[] = [
     maxAge: 75,
     available: kidOk,
     run: (c) => {
+      streetAct(c);
       if (c.rng.chance(0.7)) {
         const v = wage(c, c.rng.int(20, 150));
         c.h.money(v);
@@ -149,6 +150,7 @@ export const streetCrimeActivities: ActivityDef[] = [
     maxAge: 75,
     available: free,
     run: (c) => {
+      streetAct(c);
       const roll = c.rng.next();
       if (roll < 0.55) {
         const v = wage(c, c.rng.int(40, 250));
@@ -200,6 +202,7 @@ export const streetCrimeActivities: ActivityDef[] = [
     maxAge: 60,
     available: free,
     run: (c) => {
+      streetAct(c);
       const roll = c.rng.next();
       if (roll < 0.6) {
         const v = wage(c, c.rng.int(40, 220));
@@ -229,6 +232,7 @@ export const streetCrimeActivities: ActivityDef[] = [
     perYear: 2,
     available: free,
     run: (c) => {
+      streetAct(c);
       if (c.rng.chance(0.75)) {
         c.h.money(wage(c, 3));
         c.h.stat('happiness', 1);
@@ -248,7 +252,7 @@ export const streetCrimeActivities: ActivityDef[] = [
     minAge: 18,
     maxAge: 70,
     available: free,
-    run: () => ({ event: 'base.street_fight' }),
+    run: (c) => (streetAct(c), { event: 'base.street_fight' }),
   },
   // ---- inside: hidden unless you are in prison
   // playtest round 3 (#14): the yard workout and the prison library were listed twice in prison, next to the gym and
@@ -518,6 +522,7 @@ export const streetCrimeEvents: EventDef[] = [
         id: 'tag',
         label: (c) => c.t('Tag your name on the bus stop', 'Otobüs durağına adını yaz'),
         resolve: (c) => {
+          streetAct(c);
           if (c.rng.chance(0.75)) {
             c.h.stat('happiness', 3);
             return say(c, 'street.graffiti.tag', [
@@ -540,6 +545,7 @@ export const streetCrimeEvents: EventDef[] = [
         id: 'mural',
         label: (c) => c.t('Paint something beautiful', 'Güzel bir şey çiz'),
         resolve: (c) => {
+          streetAct(c);
           c.h.stat('happiness', 5);
           if (c.rng.chance(0.2 + c.p.stats.smarts / 500)) {
             c.h.stat('looks', 1);
@@ -563,6 +569,7 @@ export const streetCrimeEvents: EventDef[] = [
         label: (c) => c.t("Give the mayor's poster a moustache", 'Belediye başkanının afişine bıyık çiz'),
         badge: 'Risky',
         resolve: (c) => {
+          streetAct(c);
           if (c.rng.chance(0.55)) {
             c.h.stat('happiness', 6);
             return c.t('You gave the mayor a magnificent moustache. Half the town agreed it was an improvement.', 'Belediye başkanına muhteşem bir bıyık çizdin. Şehrin yarısı, böylesinin daha iyi olduğu konusunda hemfikir.');

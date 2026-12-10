@@ -205,6 +205,11 @@ export const TR: Record<string, string> = {
   'Pick someone first': 'Önce birini seç',
   'Open Family': 'Aile sekmesini aç',
   'Open the Album': 'Albümü aç',
+  'See Crime World': 'Suç Dünyası\'na bak',
+  'You are eighteen. The man at the corner of the park said to come and see him then. Where that road goes (gangs, heists, big trials, years inside) is the Crime World pack.':
+    'On sekiz yaşındasın. Parkın köşesindeki adam o zaman uğramanı söylemişti. O yolun gittiği yer (çeteler, soygunlar, büyük davalar, içeride geçen yıllar) Suç Dünyası paketinde.',
+  'You are eighteen, and the street knows your name. Where that road goes (gangs, heists, big trials, years inside) is the Crime World pack.':
+    'On sekiz yaşındasın ve sokak adını biliyor. O yolun gittiği yer (çeteler, soygunlar, büyük davalar, içeride geçen yıllar) Suç Dünyası paketinde.',
   'Alone at the end': 'Sonunda yalnızdı',
   'Not possible for you two': 'İkiniz için mümkün değil',
   'No niece or nephew': 'Yeğenin yok',
