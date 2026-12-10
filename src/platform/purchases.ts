@@ -1,5 +1,6 @@
 import { KEYS } from './config';
 import { isNative, platform } from './native';
+import { appUserIdOf } from './recovery';
 
 /**
  * Store products and the purchase provider.
@@ -199,6 +200,11 @@ export interface PurchaseProvider {
   watch(cb: (active: string[]) => void): void;
   /** Localized prices from the store, by product id (empty when unknown). */
   prices(): Promise<Record<string, ShownPrice>>;
+  /**
+   * Recovery code: signs in as the store customer that code belongs to (RevenueCat logIn) and returns its active
+   * entitlements; null when the store could not be reached or there is no store.
+   */
+  recover(code: string): Promise<string[] | null>;
 }
 
 /**
@@ -228,6 +234,9 @@ const TestPurchaseProvider: PurchaseProvider | null = TEST_STORE_ALLOWED
       async prices() {
         return {}; // no store: the screen shows fallbackPrice
       },
+      async recover() {
+        return null;
+      },
     }
   : null;
 
@@ -248,13 +257,24 @@ export const NoStoreProvider: PurchaseProvider = {
   async prices() {
     return {};
   },
+  async recover() {
+    return null;
+  },
 };
 
 let configured = false;
+let storeUser: string | undefined;
+/** The recovery code this install's store customer is known by. Set by the app before the store is first used. */
+export function setStoreUser(code: string | undefined): void {
+  storeUser = code;
+}
 async function revenueCat() {
   const { Purchases } = await import('@revenuecat/purchases-capacitor');
   if (!configured) {
-    await Purchases.configure({ apiKey: platform() === 'ios' ? KEYS.revenuecat.ios : KEYS.revenuecat.android });
+    await Purchases.configure({
+      apiKey: platform() === 'ios' ? KEYS.revenuecat.ios : KEYS.revenuecat.android,
+      appUserID: storeUser ? appUserIdOf(storeUser) : undefined,
+    });
     configured = true;
   }
   return Purchases;
@@ -317,6 +337,15 @@ export const RevenueCatProvider: PurchaseProvider = {
       .catch(() => {
         /* no store on this device: nothing to watch */
       });
+  },
+  async recover(code) {
+    try {
+      const Purchases = await revenueCat();
+      const { customerInfo } = await Purchases.logIn({ appUserID: appUserIdOf(code) });
+      return activeOf(customerInfo);
+    } catch {
+      return null;
+    }
   },
   async prices() {
     try {

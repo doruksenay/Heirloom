@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { T } from '../../i18n/ui';
 import { ConfirmEnd } from '../ConfirmEnd';
+import { FamilyImport } from './Backup';
 
 /**
  * Playtest round 4 (P0): shown instead of a blank page when the family save cannot be opened. The save itself is
@@ -25,6 +26,7 @@ export function Rescue({ app }: { app: AppApi }) {
         ) : (
           <p class="muted" style={{ margin: 0 }}>{T('There is no backup of this family yet.')}</p>
         )}
+        <FamilyImport app={app} replaces={false} />
         {confirmNew ? (
           <ConfirmEnd
             title={T('Start a new family?')}

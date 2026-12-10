@@ -6,6 +6,7 @@ import { Icon } from '../icons';
 import { Cover, ThemeSwatch } from '../brand/covers';
 import { T, Tn } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
+import { PurchaseCodeBox } from './Backup';
 
 type Section = 'packs' | 'theme' | 'premium';
 
@@ -22,6 +23,8 @@ export function Store({ app }: { app: AppApi }) {
     return first;
   });
   const [confirming, setConfirming] = useState<string | null>(null);
+  // P1: after the first real purchase, one card with the recovery code (shown once per install)
+  const [codeCard, setCodeCard] = useState(false);
   // the store's own localized prices (RevenueCat); until they load, or in the test build, a local approximation
   const [storePrices, setStorePrices] = useState<Record<string, ShownPrice>>({});
   useEffect(() => {
@@ -61,6 +64,10 @@ export function Store({ app }: { app: AppApi }) {
       settings: prod.mature ? { ...p.settings, adultContent: true } : p.settings,
     }));
     setConfirming(null);
+    if (purchases.kind === 'store' && !app.profile.purchaseCodeShown) {
+      setCodeCard(true);
+      app.updateProfile((p) => ({ ...p, purchaseCodeShown: true }));
+    }
     app.toast(prod.kind === 'theme' ? T('{name} unlocked. Pick it in Settings.', { name: title(prod) }) : T('{name} unlocked.', { name: title(prod) }));
   };
 
@@ -92,6 +99,16 @@ export function Store({ app }: { app: AppApi }) {
       </div>
       {purchases.isDev && <div class="banner">{T('Test build: every purchase is free.')}</div>}
       {purchases.kind === 'off' && <div class="banner">{T('Purchases are only available in the app.')}</div>}
+      {codeCard && (
+        <section class="card" role="status" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div class="item-title">{T('Keep your purchase code')}</div>
+          <div class="item-sub">{T('If you change phones or Apple ID, this code brings your purchases back. You can find it later in Settings.')}</div>
+          <PurchaseCodeBox app={app} />
+          <button type="button" class="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setCodeCard(false)}>
+            {T('Got it')}
+          </button>
+        </section>
+      )}
       <p class="muted store-lede">{T('The whole life is free: jobs, love, family, street crime, a first taste of fame and Türkiye. Packs add depth on top.')}</p>
       <div class="seg" role="tablist" aria-label={T('Store sections')}>
         {(['packs', 'theme', 'premium'] as const).map((k) => (
