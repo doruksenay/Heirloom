@@ -2,7 +2,7 @@ import { HEIRLOOMS } from '../../engine/heirlooms';
 import { getCountry } from '../../engine/world';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { registerHeirlooms, type HeirloomDef } from '../../engine/heirlooms';
-import { inPrison, say, type Pair } from './lines';
+import { inPrison, rotateWith, say, type Pair } from './lines';
 import { dat, gen, wage } from './util';
 import { inTr } from './events-flavour';
 import { T, ch, deadParents, friends, noMourn, all, afford, num, nmv } from './adult-kit';
@@ -582,6 +582,14 @@ const ANTIQUE_BROWSE: Pair[] = [
   ['The dealer wanted a fortune for a teapot. You offered a little. He laughed, and then said yes. Now you own a teapot.', 'Antikacı bir demlik için servet istedi. Sen biraz teklif ettin. Güldü, sonra tamam dedi. Artık bir demliğin var.'],
 ];
 
+/** An heirloom back from the restorer (no RNG call: rotated per family). x: the heirloom, m: what it cost. */
+const RESTORED: ((a: { x: string; m: string }) => Pair)[] = [
+  ({ x, m }) => [`You paid ${m} to have ${x} restored by a master. It came back looking the way it must have looked the day it entered the family.`, `${x} için bir ustaya ${m} ödedin. Aileye girdiği günkü hâline kavuşmuş olarak geri geldi.`],
+  ({ x, m }) => [`${x} spent three months in a workshop that smelled of glue and varnish. ${m} later it is ready for another hundred years.`, `${x} tutkal ve vernik kokan bir atölyede üç ay kaldı. ${m} sonra yüz yıl daha dayanmaya hazır.`],
+  ({ x, m }) => [`The restorer handled ${x} as if it were alive and charged ${m} as if it were a car. Worth it: the family's name is safe on it for another century.`, `Usta ${x} için canlıymış gibi özen gösterdi, araba fiyatı gibi de ${m} istedi. Değdi: ailenin adı bir yüzyıl daha onun üstünde güvende.`],
+  ({ x, m }) => [`You collected ${x} from the restorer and carried it home on your lap. ${m}, and every scratch that mattered is still there.`, `${x} ustadan geri döndü; eve kucağında taşıdın. ${m} tuttu; önemli olan her çizik hâlâ yerinde.`],
+];
+
 export const heirloomFindActivities: ActivityDef[] = [
   {
     id: 'antique_browse',
@@ -636,10 +644,7 @@ export const heirloomFindActivities: ActivityDef[] = [
       c.h.stat('happiness', 3);
       h.restoredGen = c.s.dynasty.generation;
       h.story.push(c.t(`${c.p.firstName} had it restored in ${c.s.year}, so it would last another hundred years.`, `${c.p.firstName} onu ${c.s.year} yılında restore ettirdi; yüz yıl daha dayansın diye.`));
-      return c.t(
-        `You paid ${c.h.fmt(cost)} to have ${h.name} restored by a master. It came back looking the way it must have looked the day it entered the family.`,
-        `${h.name} için bir ustaya ${c.h.fmt(cost)} ödedin. Aileye girdiği ilk günkü haline kavuşmuş olarak geri geldi.`,
-      );
+      return rotateWith(c, 'heirloom_restore', RESTORED, { x: h.name, m: c.h.fmt(cost) }, c.s.year);
     },
   },
 ];

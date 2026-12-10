@@ -15,9 +15,9 @@ import { logTap, makeCtx } from '../src/engine/context';
 import { interact, interactionsFor } from '../src/engine/interactions';
 
 const EN_SKIP =
-  /^(aid|name|names|language|light|class|floor|thing|things|place|round|draft|edition|lady|half|minute|minutes|line|verse|week|weeks|step|steps|person|people|row|course|prize|choice|of|and|or|the|year|years|punch|price|doctor|date|banknote|ring|five|ten|bars|civilian|rank|lieutenant|baby|dance|drawing|try|one|few)(?!\p{L})/u;
+  /^(aid|name|names|language|light|class|floor|thing|things|place|round|draft|edition|lady|half|minute|minutes|line|verse|week|weeks|step|steps|person|people|row|course|prize|choice|of|and|or|the|year|years|punch|price|doctor|date|banknote|ring|five|ten|bars|civilian|rank|lieutenant|baby|dance|drawing|try|one|few|morning|dry)(?!\p{L})/u;
 const TR_SKIP =
-  /^(yardım|ad|adı|dil|dilinde|sırada|sırasına|başta|önce|kat|katta|hafta|haftadan|tur|turda|adım|baskı|ders|derste|yarı|yarıda|dakika|dakikada|kez|defa|olarak|ve|bakışta|günden|gençlik|ağızda|yumruğu|fiyatın|fiyatının|banknotunu|günü|çalışta|beş|on|notalarını|gelen|sabahtan|bebeği|dans|kimin|sen|bırakan|seferde|iş|birkaç)(?!\p{L})/u;
+  /^(yardım|ad|adı|dil|dilinde|sırada|sırasına|başta|önce|kat|katta|hafta|haftadan|tur|turda|adım|baskı|ders|derste|yarı|yarıda|dakika|dakikada|kez|defa|olarak|ve|bakışta|günden|gençlik|ağızda|yumruğu|fiyatın|fiyatının|banknotunu|günü|çalışta|beş|on|notalarını|gelen|sabahtan|bebeği|dans|kimin|sen|bırakan|seferde|iş|birkaç|günkü|buluşma)(?!\p{L})/u;
 
 export function firstClaims(text: string): string[] {
   const out: string[] = [];
