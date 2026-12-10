@@ -102,7 +102,7 @@ function pickGrandparent(c: Ctx, male?: boolean, sideNamed = false) {
 
 /** Heirloom words with their Turkish case forms. */
 const HW: Record<string, { en: string; nom: string; acc: string; gen: string }> = {
-  clock: { en: 'pocket watch', nom: 'cep saati', acc: 'cep saatini', gen: 'cep saatinin' },
+  clock: { en: 'mantel clock', nom: 'masa saati', acc: 'masa saatini', gen: 'masa saatinin' },
   ring: { en: 'ring', nom: 'yüzük', acc: 'yüzüğü', gen: 'yüzüğün' },
   gramophone: { en: 'gramophone', nom: 'gramofon', acc: 'gramofonu', gen: 'gramofonun' },
   quilt: { en: 'quilt', nom: 'yorgan', acc: 'yorganı', gen: 'yorganın' },
@@ -2174,7 +2174,7 @@ export const childEvents: EventDef[] = [
     },
     title: (c) => {
       const MISHAP: Record<string, [string, string]> = {
-        clock: ['You cracked the glass on the family pocket watch.', 'Aile yadigârı cep saatinin camını çatlattın.'],
+        clock: ['You cracked the glass on the family mantel clock.', 'Aile yadigârı masa saatinin camını çatlattın.'],
         ring: ["You tried on the family ring and now it won't come off. Your finger is turning purple.", 'Aile yadigârı yüzüğü parmağına taktın ve çıkmıyor. Parmağın morarmaya başladı.'],
         gramophone: ['You played a record on the family gramophone with a pencil instead of the needle. Now it skips at the chorus.', 'Aile yadigârı gramofonda plağı iğne yerine kurşun kalemle çaldın. Şimdi nakaratta atlıyor.'],
         painting: ['You drew a mustache on someone in the family painting. In pen.', 'Aile yadigârı tablodaki birine bıyık çizdin. Tükenmez kalemle.'],

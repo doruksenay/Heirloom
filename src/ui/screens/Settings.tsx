@@ -14,6 +14,7 @@ import { textSizeOf, type TextSize } from '../a11y';
 import { openStoreOn } from './Store';
 import { playCue } from '../../audio';
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from '../../audio/catalog';
+import { DataNotice } from '../PlayData';
 
 const TEXT_SIZES: { id: TextSize; label: string }[] = [
   { id: 'normal', label: 'Normal' },
@@ -217,7 +218,6 @@ export function Settings({ app }: { app: AppApi }) {
         <div class="toggle-row">
           <div>
             <div class="item-title">{T('Share anonymous usage data')}</div>
-            <div class="item-sub">{T('Which screens are used and crash reports. No names, no saves. Helps us fix bugs.')}</div>
           </div>
           <button
             type="button"
@@ -228,6 +228,7 @@ export function Settings({ app }: { app: AppApi }) {
             onClick={() => set({ analytics: st.analytics !== true })}
           />
         </div>
+        <DataNotice compact />
       </section>
 
       <CloudSettings app={app} />

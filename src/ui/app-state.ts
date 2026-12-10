@@ -9,7 +9,8 @@ import { AdMobProvider, type AdPlacement } from '../platform/ads';
 import { expandEntitlements } from '../platform/purchases';
 import { isNative, syncStatusBar } from '../platform/native';
 import { setUiLang } from '../i18n/ui';
-import { configureAnalytics, track } from '../platform/analytics';
+import { configureAnalytics, setAnalyticsContext, track } from '../platform/analytics';
+import { playContext } from './playlog';
 import { bindCloudHost, cloudTick, startCloudSync, type CloudHost } from '../platform/cloud';
 import { purchases, setStoreUser, syncStoreEntitlements } from '../platform/purchases';
 import { newRecoveryCode } from '../platform/recovery';
@@ -180,6 +181,8 @@ export function useApp(): AppApi {
     [game, mode],
   );
 
+  setAnalyticsContext(() => playContext(game, tab, mode)); // every event says where in the game it happened
+
   const api: AppApi = {
     game,
     family,
@@ -214,7 +217,7 @@ export function useApp(): AppApi {
     act,
     start(g) {
       playCue('life_new_family');
-      track('life_start', { country: g.player.countryId, packs: g.enabledPacks.length, first_family: !(profile.tips ?? []).length });
+      track('life_start', { country: g.player.countryId, packs: g.enabledPacks.length, pack_ids: g.enabledPacks.join(','), first_family: !(profile.tips ?? []).length });
       saveGame(g);
       setFamily(g);
       setMode('family');

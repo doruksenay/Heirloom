@@ -22,9 +22,10 @@ export const KEYS = {
   /**
    * Anonymous usage analytics (PostHog, EU cloud; free up to 1M events a month).
    * eu.posthog.com → Project settings → Project API key (starts with "phc_"). Empty = analytics off.
+   * A build can also take it from the VITE_POSTHOG_KEY environment variable (the public web test link does).
    */
   posthog: {
-    key: '',
+    key: ((import.meta.env?.VITE_POSTHOG_KEY as string | undefined) ?? '').trim(),
     host: 'https://eu.i.posthog.com',
   },
   /**

@@ -21,7 +21,7 @@ const CASES: Case[] = [
   { n: '8', t: 'TV + kupa + lale + lav lambası', f: BASE + ',lamp_lava', h: 'trophy', p: '' },
   { n: '9', t: 'TV yok, saat var', f: BASE.replace(',tv_tube', ''), h: 'clock,trophy', p: '' },
   { n: '10', t: 'Fanus + çay tepsisi', f: BASE, h: 'teaset', p: 'fish' },
-  { n: '11', t: 'Destek yüzeyleri kaldırıldı (boş salon)', f: '', h: 'clock,trophy,teaset', p: 'fish,cat,bird' },
+  { n: '11', t: 'Mobilya slotları boş (konsol ve iki sehpa odanın sabit kabuğu: kaldırılamaz)', f: '', h: 'clock,trophy,teaset', p: 'fish,cat,bird' },
   { n: '12', t: 'Mobilya varyantı değişti (keten, düz TV, incir, merdiven raf)', f: 'sofa_linen,rug_wool,lamp_paper,art_print,tv_flat,plant_fig,shelf_ladder', h: 'clock,trophy', p: 'cat,fish,dog' },
   { n: '14a', t: 'Tüplü TV + lale + saat (TV sola kayar)', f: BASE, h: 'clock', p: '' },
   { n: '14b', t: 'Tüplü TV + lale + saat + kupa + fanus', f: BASE, h: 'clock,trophy', p: 'fish' },

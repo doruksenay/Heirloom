@@ -71,4 +71,8 @@ export const TR_UI4: Record<string, string> = {
   '{what} volume': '{what} ses düzeyi',
   Vibration: 'Titreşim',
   'A light touch for the big moments.': 'Önemli anlarda hafif bir dokunuş.',
+  // two-tab guard (platform/tab-lock.ts)
+  'Heirloom is open in another tab': 'Heirloom başka bir sekmede açık',
+  'To keep your family safe, only one tab saves at a time. This tab has paused.': 'Aileni korumak için aynı anda yalnızca bir sekme kayıt yapar. Bu sekme durakladı.',
+  'Continue in this tab': 'Bu sekmede devam et',
 };

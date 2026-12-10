@@ -7,6 +7,8 @@ import { Cover, ThemeSwatch } from '../brand/covers';
 import { T, Tn } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
 import { PurchaseCodeBox } from './Backup';
+import { WebPacks } from './WebPacks';
+import { WEB_PUBLIC } from '../../platform/channel';
 
 type Section = 'packs' | 'theme' | 'premium';
 
@@ -16,7 +18,12 @@ export const openStoreOn = (sec: Section) => {
   openOn = sec;
 };
 
+/** The Store; in the public web alpha the "coming with the mobile version" packs page instead (nothing is sold there). */
 export function Store({ app }: { app: AppApi }) {
+  return WEB_PUBLIC ? <WebPacks app={app} /> : <StoreScreen app={app} />;
+}
+
+function StoreScreen({ app }: { app: AppApi }) {
   const [section, setSection] = useState<Section>(() => {
     const first = openOn;
     openOn = 'packs';

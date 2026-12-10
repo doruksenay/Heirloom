@@ -1,5 +1,7 @@
 import { render } from 'preact';
 import { App, RootBoundary } from './ui/App';
+import { claimTab } from './platform/tab-lock';
+import { isNative } from './platform/native';
 import { applyTheme, getTheme } from './themes/registry';
 import { applyA11y } from './ui/a11y';
 import { initStorage, loadProfile } from './platform/storage';
@@ -14,6 +16,8 @@ initStorage().finally(() => {
   applyA11y(profile.settings);
   configureAnalytics({ consent: profile.settings.analytics, lang: profile.settings.language ?? 'en' });
   installGlobalHandlers();
+  // web: the newest tab owns the saves; older tabs stop writing (platform/tab-lock.ts)
+  if (!isNative()) claimTab();
   track('app_open', { has_save: !!localStorage.getItem('heirloom.save.v1') });
   render(
     <RootBoundary>

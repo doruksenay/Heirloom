@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { choose } from '../../engine/game';
+import { trackChoice } from '../playlog';
 import { applyToJob, jobListingFor, type JobListing } from '../../content/base/job-board';
 import { allJobs } from '../../content/registry';
 import type { GameState } from '../../engine/types';
@@ -31,9 +32,12 @@ export function JobBoard({ app }: { app: AppApi }) {
   const apply = (id: string) =>
     app.act((g) => {
       const ch = applyToJob(g, id);
-      if (ch) choose(g, ch);
+      if (ch) {
+        trackChoice(g, ch);
+        choose(g, ch);
+      }
     });
-  const later = () => app.act((g) => choose(g, 'none'));
+  const later = () => app.act((g) => (trackChoice(g, 'none'), choose(g, 'none')));
 
   return (
     <div class="sheet-backdrop">
