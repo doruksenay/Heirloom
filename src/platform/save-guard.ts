@@ -105,7 +105,7 @@ export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
     }
   };
   fill(g, 'enabledPacks', [], 'enabledPacks', arr); // refreshPacks() sets it from the profile on load
-  if (g.pending !== null && !isObj(g.pending)) {
+  if (g.pending !== null && (!isObj(g.pending) || typeof g.pending.eventId !== 'string' || !arr(g.pending.choices))) {
     g.pending = null; // the open question is asked again or another one comes
     repaired.push('pending');
   }
