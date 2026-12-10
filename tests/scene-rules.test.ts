@@ -132,7 +132,7 @@ describe('sahne kural kapısı: salon', () => {
       // --- duvardaki bağlama
       if (L.bag) {
         const r = R(L.bag);
-        if (hit(r, { ...WINDOW, L: WINDOW.L - 16, R: WINDOW.R + 16 })) bad('bağlama pencereye yapışık ya da önünde');
+        if (hit(r, { ...WINDOW, L: WINDOW.L - 56, R: WINDOW.R + 56 })) bad('bağlama pencereye çok yakın (çerçeveyle arasında 56 px açık duvar olmalı)');
         if (c.artK !== null && hit(r, R(L.art))) bad('bağlama tablonun üstünde');
         if (L.brd && hit(r, R(L.brd))) bad('bağlama kafesle çakışıyor');
         if (r.L < 0 || r.R > 1024) bad('bağlama kadraj dışında');

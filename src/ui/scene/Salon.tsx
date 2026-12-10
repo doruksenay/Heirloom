@@ -174,7 +174,7 @@ export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK =
   /* BAĞLAMA: duvarda çivide asılı (gerçek montajı bu); sap yukarıda. Alt ucu altındaki en yüksek şeyin 16 px üstünde (asılı okunsun,
      hiçbir şeyin arkasına girmez) ama 230'un altında: çivi gerçekçi göz hizasında, tavana tırmanmaz. Önce kanepenin üstü (yadigâr
      kafesten önce gelir); kafes ve tablo ile arasında WALL_GAP nefes payı. */
-  const WALL_GAP = 24;
+  const WALL_GAP = 24, WIN_GAP = 60;   // pencere çerçevesiyle arasında geniş açık duvar (telefonda yapışık okunmasın)
   const bagSpot = (xs: number[], under: (B | null | undefined | false)[], blocks: { L: number; R: number; T: number; B: number }[]) => {
     const us = under.filter(Boolean).map((q) => rect(q as B, 0));
     for (const x of xs) {
@@ -187,11 +187,11 @@ export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK =
   };
   let bag: B | null = null;
   if (baglama && sofa) {
-    bag = bagSpot([500, 470, 530], [so, lamp, sh], [{ L: WINDOW.L - WALL_GAP, R: WINDOW.R + WALL_GAP, T: WINDOW.T, B: WINDOW.B }, ...[artK && art, lantern && lanBox, lampK && { ...lamp, h: lamp.h * 0.3, y: lamp.y - lamp.h * 0.7 }, sh, fg].filter(Boolean).map((q) => rect(q as B, WALL_GAP))]);
+    bag = bagSpot([440, 410, 470], [so, lamp, sh], [{ L: WINDOW.L - WIN_GAP, R: WINDOW.R + WIN_GAP, T: WINDOW.T, B: WINDOW.B }, ...[artK && art, lantern && lanBox, lampK && { ...lamp, h: lamp.h * 0.3, y: lamp.y - lamp.h * 0.7 }, sh, fg].filter(Boolean).map((q) => rect(q as B, WALL_GAP))]);
     if (bag) wallBlocks.push(rect(bag, WALL_GAP));
   }
   const cage = () => {
-    for (const x of [462, 380, 118, 840]) { const q = box('bird', x, 214, 1); if (!wallBlocks.some((o) => hit(o, rect(q, 0)))) return q; }
+    for (const x of [462, 380, 330, 118, 840]) { const q = box('bird', x, 214, 1); if (!wallBlocks.some((o) => hit(o, rect(q, 0)))) return q; }
     return null;
   };
 
@@ -276,7 +276,7 @@ export function salonLayout({ sofa = 'sofa_velvet', tv: tvK = 'tv_tube', lampK =
 
   /* BAĞLAMA (2. aşama): kanepenin üstünde yer yoksa, eşyalar yerleştikten sonra diğer duvar yerleri; kafesten de nefes payı */
   if (baglama && !bag) {
-    const blocks = [...wallBlocks, ...[vase, tvK === 'tv_tube' ? tv : null, ...onTop].filter(Boolean).map((q) => rect(q as B, 8)), ...(brd ? [rect(brd, WALL_GAP)] : []), ...(artK ? [rect(art, WALL_GAP)] : [])];
+    const blocks = [...wallBlocks, { L: WINDOW.L - WIN_GAP, R: WINDOW.R + WIN_GAP, T: WINDOW.T, B: WINDOW.B }, ...[vase, tvK === 'tv_tube' ? tv : null, ...onTop].filter(Boolean).map((q) => rect(q as B, 8)), ...(brd ? [rect(brd, WALL_GAP)] : []), ...(artK ? [rect(art, WALL_GAP)] : [])];
     bag = bagSpot([430, 390, 350, 112, 984], [so, sideT, lamp, con, tvK === 'tv_tube' ? tv : null, sh, vase, lv, ...onTop], blocks);
   }
   return { pr, so, sideT, vase, lamp, con, tv, tvf, art, sh, cof, fg, lv, ca, cb, tea, surfaces, onTop, put: alloc.put, hidden: alloc.hidden, pf, brd, bag, tvShift, EDGE, GAP, cL, cR, conTop, WINDOW, lanBox, petOrder, surfPets };
