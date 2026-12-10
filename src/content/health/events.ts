@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { fixedWeight, quickEvent, type QuickEvent } from '../base/quick-event';
-import { rotateWith } from '../base/lines';
+import { rotate, rotateWith, type Pair } from '../base/lines';
 import { IGNORED_GREW, REMEDY_NOTHING } from '../base/repeat-lines';
 import { affords, payFor, wage } from '../base/util';
 import { CONDITIONS, condDef, type CondDef } from './conditions';
@@ -45,6 +45,14 @@ const GP = (c: Ctx) => careUsd(c, 150);
 const SPECIALIST = (c: Ctx) => (publicCare(c) ? 400 : 1200); // in a public system you go private to skip the queue
 const THERAPY = (c: Ctx) => (publicCare(c) ? 120 : 300);
 
+/** It had passed before the appointment. */
+const CLINIC_OK: Pair[] = [
+  ['You walked out of the clinic lighter than you walked in.', 'Klinikten girdiğinden daha hafif çıktın.'],
+  ['The doctor found nothing left to treat and sent you home with a smile and a leaflet.', 'Doktor tedavi edecek bir şey bulamadı; seni bir gülümseme ve bir broşürle eve yolladı.'],
+  ['By the time your turn came, it had already gone. You read a whole magazine in the waiting room anyway.', 'Sıra sana geldiğinde çoktan geçmişti. Yine de bekleme salonunda koca bir dergi okudun.'],
+  ['"Your body sorted it out by itself," said the doctor. You felt oddly proud of your body.', '"Vücudun kendi hâlletmiş" dedi doktor. Vücudunla tuhaf bir şekilde gurur duydun.'],
+];
+
 function treatmentChoices(): ChoiceDef[] {
   return [
     // nothing left to treat (it passed before the appointment)
@@ -54,7 +62,7 @@ function treatmentChoices(): ChoiceDef[] {
       label: (c) => c.t('Good news', 'İyi haber'),
       resolve: (c) => {
         c.h.stat('happiness', 2);
-        return c.t('You walked out of the clinic lighter than you walked in.', 'Klinikten girdiğinden daha hafif çıktın.');
+        return rotate(c, 'hl.treat.ok', CLINIC_OK, c.s.year);
       },
       tone: 'good',
     },
@@ -162,7 +170,7 @@ function treatmentChoices(): ChoiceDef[] {
       resolve: (c) => {
         payFor(c, wage(c, GP(c)));
         const d = condOf(c)!;
-        if (!c.rng.chance(Math.max(0.3, d.cure - 0.1))) return c.t('The first prescription did not suit you. The doctor wants to try another.', 'İlk reçete sana uymadı. Doktor başka bir şey denemek istiyor.');
+        if (!c.rng.chance(Math.max(0.3, d.cure - 0.1))) return c.t('This prescription did not suit you. The doctor wants to try another.', 'Bu reçete sana uymadı. Doktor başka bir şey denemek istiyor.');
         improve(c);
         c.h.stat('happiness', 3);
         return c.t('It took a few weeks to work, and then the floor was solid again.', 'Etki etmesi birkaç hafta sürdü, sonra ayağının altındaki zemin yeniden sağlamlaştı.');
@@ -204,6 +212,39 @@ const treatText = (c: Ctx) => {
   return isMind(c)
     ? c.t(`You are living with ${nameOf(c)}.${sev} What do you want to do about it?`, `${cap(nameOf(c))} ile yaşıyorsun.${sev} Bu konuda ne yapmak istersin?`)
     : c.t(`You are dealing with ${nameOf(c)}.${sev} How do you want to treat it?`, `${cap(nameOf(c))} ile uğraşıyorsun.${sev} Nasıl tedavi etmek istersin?`);
+};
+
+/** What a diet felt like; a life picks a diet every few years, so each has a few lines (friend feedback, 2026-12-10). */
+const DIET_LINES: Record<'med' | 'lowsugar' | 'veg' | 'crash' | 'stop', Pair[]> = {
+  med: [
+    ['Olive oil on everything. You feel lighter.', 'Her şeye zeytinyağı. Kendini daha hafif hissediyorsun.'],
+    ['Grilled fish, a mountain of salad and bread you dip in oil. This does not feel like a diet at all.', 'Izgara balık, bir dağ salata ve zeytinyağına bandırdığın ekmek. Bu hiç diyet gibi gelmiyor.'],
+    ['You learned to cook six vegetables you used to walk past at the market. Two of them are now favourites.', 'Pazarda yanından geçip gittiğin altı sebzeyi pişirmeyi öğrendin. İkisi artık favorin.'],
+    ['Lemon, garlic and herbs instead of sauces from a jar. Your kitchen smells like a holiday.', 'Kavanoz soslar yerine limon, sarımsak ve otlar. Mutfağın tatil gibi kokuyor.'],
+  ],
+  lowsugar: [
+    ['Three grumpy weeks, then you stopped missing it. Mostly.', 'Üç huysuz hafta, sonra özlemeyi bıraktın. Çoğunlukla.'],
+    ['You read the labels in the supermarket and put back half your basket. Sugar is in everything, even the bread.', 'Markette etiketleri okudun ve sepetin yarısını geri koydun. Şeker her şeyde var, ekmekte bile.'],
+    ['Tea without sugar tasted like punishment for a month. Now sweet tea tastes like syrup.', 'Şekersiz çay bir ay boyunca ceza gibi geldi. Şimdi şekerli çay şurup gibi geliyor.'],
+    ['You found you were not hungry at four o\'clock anymore. The biscuit tin gathers dust.', 'Saat dörtte artık acıkmadığını fark ettin. Bisküvi kutusu toz tutuyor.'],
+  ],
+  veg: [
+    ['Lentils, beans and a new respect for aubergines.', 'Mercimek, fasulye ve patlıcana yeni bir saygı.'],
+    ['Your family asked what you would eat at the next big dinner. You brought your own dish and they ate all of it.', 'Ailen büyük sofrada ne yiyeceğini sordu. Kendi yemeğini getirdin, hepsini onlar yedi.'],
+    ['Chickpeas in every form. You did not know there were this many forms.', 'Her biçimde nohut. Bu kadar çok biçimi olduğunu bilmiyordun.'],
+    ['You missed meat for exactly two weeks, then found a stuffed pepper recipe that changed your life.', 'Eti tam iki hafta özledin; sonra hayatını değiştiren bir biber dolması tarifi buldun.'],
+  ],
+  crash: [
+    ['You lost weight, patience and two friendships.', 'Kilo verdin; sabrını ve iki arkadaşlığını da.'],
+    ['Soup for breakfast, soup for lunch, a dream about bread at night. The scale moved. So did your temper.', 'Kahvaltıda çorba, öğlen çorba, gece rüyanda ekmek. Tartı oynadı. Sinirlerin de.'],
+    ['Two weeks of shakes. You look sharper and feel like a phone on two percent battery.', 'İki hafta boyunca shake. Daha keskin görünüyorsun ama yüzde iki şarjı kalmış bir telefon gibi hissediyorsun.'],
+    ['You skipped dinner for a month. The weight came off, and every evening was ten hours long.', 'Bir ay akşam yemeğini atladın. Kilolar gitti; her akşam on saat sürdü.'],
+  ],
+  stop: [
+    ['You ate a whole pastry standing up in the bakery.', 'Fırında ayakta koca bir poğaçayı yedin.'],
+    ['You stopped counting. Dinner tasted like dinner again.', 'Saymayı bıraktın. Akşam yemeği yeniden akşam yemeği tadında.'],
+    ['The diet ended at a wedding, with a second plate of rice and no regrets.', 'Diyet bir düğünde, ikinci tabak pilavla ve hiç pişmanlık duymadan bitti.'],
+  ],
 };
 
 const core: EventDef[] = [
@@ -316,10 +357,10 @@ const core: EventDef[] = [
         : c.t('Everyone has a theory. Your fridge has a sad lettuce in it.', 'Herkesin bir teorisi var. Buzdolabında da üzgün bir marul.');
     },
     choices: [
-      dietChoice('med', ['Mediterranean: olive oil, greens, fish', 'Akdeniz usulü: zeytinyağı, sebze, balık'], ['Olive oil on everything. You feel lighter.', 'Her şeye zeytinyağı. Kendini daha hafif hissediyorsun.']),
-      dietChoice('lowsugar', ['Cut the sugar', 'Şekeri kes'], ['Three grumpy weeks, then you stopped missing it. Mostly.', 'Üç huysuz hafta, sonra özlemeyi bıraktın. Çoğunlukla.']),
-      dietChoice('veg', ['Go vegetarian', 'Vejetaryen ol'], ['Lentils, beans and a new respect for aubergines.', 'Mercimek, fasulye ve patlıcana yeni bir saygı.']),
-      dietChoice('crash', ['A crash diet', 'Şok diyet'], ['You lost weight, patience and two friendships.', 'Kilo verdin; sabrını ve iki arkadaşlığını da.']),
+      dietChoice('med', ['Mediterranean: olive oil, greens, fish', 'Akdeniz usulü: zeytinyağı, sebze, balık'], DIET_LINES.med),
+      dietChoice('lowsugar', ['Cut the sugar', 'Şekeri kes'], DIET_LINES.lowsugar),
+      dietChoice('veg', ['Go vegetarian', 'Vejetaryen ol'], DIET_LINES.veg),
+      dietChoice('crash', ['A crash diet', 'Şok diyet'], DIET_LINES.crash),
       {
         id: 'stop',
         hidden: (c) => !peekHealth(c.p)?.diet,
@@ -327,14 +368,14 @@ const core: EventDef[] = [
         resolve: (c) => {
           healthOf(c.p).diet = undefined;
           c.h.stat('happiness', 3);
-          return c.t('You ate a whole pastry standing up in the bakery.', 'Fırında ayakta koca bir poğaçayı yedin.');
+          return rotate(c, 'hl.diet.stop', DIET_LINES.stop, c.s.year);
         },
       },
     ],
   },
 ];
 
-function dietChoice(id: string, label: [string, string], result: [string, string]): ChoiceDef {
+function dietChoice(id: string, label: [string, string], lines: Pair[]): ChoiceDef {
   return {
     id,
     hidden: (c) => peekHealth(c.p)?.diet === id,
@@ -349,7 +390,7 @@ function dietChoice(id: string, label: [string, string], result: [string, string
       } else {
         c.h.stat('health', 2);
       }
-      return c.t(...result);
+      return rotate(c, `hl.diet.${id}`, lines, c.s.year);
     },
   };
 }

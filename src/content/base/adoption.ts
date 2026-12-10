@@ -1,5 +1,6 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { wage } from './util';
+import { rotate, rotateWith, type Pair } from './lines';
 import { minigameActivities, minigameEvents } from './minigames';
 
 // Adoption as a real way to start a family (playtest 3 §2.11: the only option was to read about it, and one life in
@@ -49,16 +50,34 @@ export function adoptChild(c: Ctx, older: boolean): string {
   c.h.achieve('parent');
   const n = kid.firstName;
   const f = kid.gender === 'female';
-  return older
-    ? c.t(
-        `${n} (${age}) arrived with a backpack and a list of rules for you. ${f ? 'She' : 'He'} let you read one bedtime story. Then another.`,
-        `${n} (${age}) sırtında bir çanta ve senin için yazılmış bir kurallar listesiyle geldi. Yatmadan önce bir masal okumana izin verdi. Sonra bir tane daha.`,
-      )
-    : c.t(
-        `After eight months of paperwork, the phone finally rang. ${n} came home wrapped in a yellow blanket, and the family grew by one.`,
-        `Sekiz ay süren evrak işinin ardından telefon sonunda çaldı. ${n} sarı bir battaniyeye sarılı hâlde eve geldi; aile bir kişi büyüdü.`,
-      );
+  const he = f ? 'She' : 'He';
+  return older ? rotateWith(c, 'adopt.older', ADOPT_OLDER, { n, age, he }, c.s.year) : rotateWith(c, 'adopt.baby', ADOPT_BABY, { n }, c.s.year);
 }
+
+/** An older child comes home (rotated per family, no RNG call). */
+const ADOPT_OLDER: ((a: { n: string; age: number; he: string }) => Pair)[] = [
+  ({ n, age, he }) => [`${n} (${age}) arrived with a backpack and a list of rules for you. ${he} let you read one bedtime story. Then another.`, `${n} (${age}) sırtında bir çanta ve senin için yazılmış bir kurallar listesiyle geldi. Yatmadan önce bir masal okumana izin verdi. Sonra bir tane daha.`],
+  ({ n, age, he }) => [`${n} (${age}) walked through every room without a word, then asked which one was ${he === 'She' ? 'hers' : 'his'}. You said "this one". ${he} closed the door and came out an hour later, smiling.`, `${n} (${age}) tek kelime etmeden bütün odaları dolaştı, sonra hangisinin kendisinin olduğunu sordu. "Bu" dedin. Kapıyı kapattı ve bir saat sonra gülümseyerek çıktı.`],
+  ({ n, age }) => [`${n} (${age}) came home with a shoebox of treasures and would not let anyone see inside. On the third night you were shown one marble.`, `${n} (${age}) eve bir ayakkabı kutusu dolusu hazineyle geldi ve kimseye içini göstermedi. Üçüncü gece sana bir bilye gösterildi.`],
+  ({ n, age, he }) => [`${n} (${age}) ate two plates of dinner in silence and then asked if there would be dinner tomorrow too. You said yes, every day. ${he} nodded, very seriously.`, `${n} (${age}) iki tabak yemeği sessizce yedi, sonra yarın da yemek olacak mı diye sordu. Evet, her gün dedin. Çok ciddi bir şekilde başını salladı.`],
+  ({ n, age }) => [`${n} (${age}) called you by your first name for a month. Then one morning, half asleep, the word changed. Neither of you mentioned it.`, `${n} (${age}) bir ay boyunca sana adınla seslendi. Sonra bir sabah, yarı uykulu, kelime değişti. İkiniz de bundan söz etmediniz.`],
+];
+
+/** A baby comes home. */
+const ADOPT_BABY: ((a: { n: string }) => Pair)[] = [
+  ({ n }) => [`After eight months of paperwork, the phone finally rang. ${n} came home wrapped in a yellow blanket, and the family grew by one.`, `Sekiz ay süren evrak işinin ardından telefon sonunda çaldı. ${n} sarı bir battaniyeye sarılı hâlde eve geldi; aile bir kişi büyüdü.`],
+  ({ n }) => [`The call came on an ordinary Tuesday. By Friday ${n} was asleep in the cot you had built twice, and the house was a different house.`, `Telefon sıradan bir salı günü geldi. Cuma günü ${n}, iki kez kurduğun beşikte uyuyordu ve ev artık başka bir evdi.`],
+  ({ n }) => [`${n} grabbed your finger at the agency and would not let go. The social worker said that settled it.`, `${n} kurumda parmağını yakaladı ve bırakmadı. Sosyal hizmet uzmanı, meselenin böylece çözüldüğünü söyledi.`],
+  ({ n }) => [`A long drive home with ${n} in the back seat, and you checked the mirror every ten seconds. The whole family was waiting at the door.`, `${n} arka koltukta, eve uzun bir yolculuk; her on saniyede bir aynaya baktın. Bütün aile kapıda bekliyordu.`],
+];
+
+/** Taking the leaflets home without deciding. */
+const ADOPT_LATER: Pair[] = [
+  ['You took the leaflets home. They are on the fridge, under a magnet.', 'Broşürleri eve götürdün. Buzdolabının kapağında, bir magnetin altında duruyorlar.'],
+  ['You said you needed to think. You thought about it all the way home, and for weeks after.', 'Düşünmen gerektiğini söyledin. Eve kadar düşündün; haftalarca da düşünmeye devam ettin.'],
+  ['Not yet. The social worker said the door stays open. You believed her.', 'Daha değil. Sosyal hizmet uzmanı kapının açık kaldığını söyledi. Ona inandın.'],
+  ['You filed the forms in a drawer marked "someday". It is not a drawer you forget.', 'Formları "bir gün" yazan bir çekmeceye koydun. Unutulacak bir çekmece değil.'],
+];
 
 /** 'big' when a child came home this year, 'bad' when the agency said no. */
 export const adoptTone = (c: Ctx) => (Object.keys(c.p.flags).some((f) => f.startsWith('adopted:') && c.p.flags[f] === c.s.year) ? ('big' as const) : ('bad' as const));
@@ -97,7 +116,7 @@ export const adoptionEvents: EventDef[] = [
         label: (c) => c.t('Not yet', 'Şimdilik değil'),
         resolve: (c) => {
           c.h.flag('adopt_try');
-          return c.t('You took the leaflets home. They are on the fridge, under a magnet.', 'Broşürleri eve götürdün. Buzdolabının kapağında, bir magnetin altında duruyorlar.');
+          return rotate(c, 'adopt.later', ADOPT_LATER, c.s.year);
         },
       },
     ],

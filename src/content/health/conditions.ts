@@ -404,3 +404,37 @@ export const CONDITIONS: CondDef[] = [
 ];
 
 export const condDef = (id: string): CondDef | undefined => CONDITIONS.find((d) => d.id === id);
+
+/**
+ * More ways the common short illnesses can start (friend feedback, 2026-12-10: the same flu line every few years).
+ * The first line is each condition's `onset`; these follow it, rotated per family without an RNG call (state.ts).
+ */
+export const ONSET_MORE: Record<string, Pair[]> = {
+  flu: [
+    ['Half the office was coughing. Then you were too. A week under a blanket followed.', 'Ofisin yarısı öksürüyordu. Sonra sen de başladın. Ardından battaniye altında bir hafta.'],
+    ['You woke up shivering in a warm room. The thermometer agreed with your bones: flu.', 'Sıcak bir odada titreyerek uyandın. Termometre kemiklerinle aynı fikirdeydi: grip.'],
+    ['A sore throat on Sunday, a fever on Monday, and by Wednesday you could not lift a cup of tea.', 'Pazar boğaz ağrısı, pazartesi ateş; çarşambaya kadar bir bardak çayı bile kaldıramaz oldun.'],
+    ['Someone sneezed on the bus. Three days later you knew exactly who to blame.', 'Otobüste biri hapşırdı. Üç gün sonra kimi suçlayacağını çok iyi biliyordun.'],
+  ],
+  bronchitis: [
+    ['A cold that would not leave settled lower and turned into a deep, rattling cough.', 'Bir türlü gitmeyen bir soğuk algınlığı aşağı indi ve derin, hırıltılı bir öksürüğe dönüştü.'],
+    ['You coughed so hard at night that the neighbours asked if you were all right.', 'Geceleri öyle öksürdün ki komşular iyi olup olmadığını sordu.'],
+  ],
+  food_poisoning: [
+    ['A seafood dinner that smelled fine and was not. You spent the night on the bathroom floor.', 'Kokusu iyi olan ama kendisi iyi olmayan bir deniz ürünleri yemeği. Geceyi banyonun zemininde geçirdin.'],
+    ['Something from a street stall disagreed with you. Loudly. For two days.', 'Bir sokak tezgâhından yediğin bir şey sana uymadı. Gürültülü bir şekilde. İki gün boyunca.'],
+  ],
+  sprained_ankle: [
+    ['You missed the last step on the stairs. Your ankle went one way and you went the other.', 'Merdivenin son basamağını kaçırdın. Ayak bileğin bir yana, sen öbür yana gittin.'],
+    ['A pothole you did not see, a twist, and an ankle the size of an orange by evening.', 'Görmediğin bir çukur, bir burkulma ve akşama portakal büyüklüğünde bir ayak bileği.'],
+  ],
+  tonsillitis: [
+    ['Swallowing felt like eating gravel. The doctor looked down your throat and winced.', 'Yutkunmak çakıl yemek gibiydi. Doktor boğazına bakınca yüzünü buruşturdu.'],
+    ['Your throat closed to a whisper and your voice left for a holiday.', 'Boğazın daraldı, sesin fısıltıya döndü ve tatile çıktı.'],
+  ],
+  broken_arm: [
+    ['You fell off a ladder that you knew was wobbly. The arm made a sound you will not forget.', 'Sallandığını bildiğin bir merdivenden düştün. Kolun unutamayacağın bir ses çıkardı.'],
+    ['A slip on ice, a hand out to stop it, and a cast from wrist to elbow.', 'Buzda bir kayma, düşmemek için uzanan bir el ve bilekten dirseğe bir alçı.'],
+  ],
+};
+

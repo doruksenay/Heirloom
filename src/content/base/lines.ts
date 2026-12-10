@@ -109,3 +109,36 @@ export const stageOf = (age: number): Stage =>
 
 /** Whether the player is in prison right now. */
 export const inPrison = (c: Ctx) => c.p.jailYears > 0;
+
+/**
+ * "You did it for the first time" lines (Doruk, 2026-12-10: anything that says first must not say it the second
+ * time). Keys done in this life live in `p.ext.firsts`; no RNG call, so adding a check never moves later rolls.
+ */
+const firsts = (c: Ctx): string[] => {
+  const ext = (c.p.ext ??= {});
+  if (!Array.isArray(ext.firsts)) ext.firsts = [];
+  return ext.firsts as string[];
+};
+
+/** Whether this life already did `key` (read only: safe in labels and descriptions). */
+export const didBefore = (c: Ctx, key: string): boolean => Array.isArray(c.p.ext?.firsts) && (c.p.ext!.firsts as string[]).includes(key);
+
+/** Records that this life did `key`. */
+export function markDone(c: Ctx, key: string): void {
+  const f = firsts(c);
+  if (!f.includes(key)) f.push(key);
+}
+
+/** The `first` line the first time this life does `key`, the `again` line every time after. Marks `key` done. */
+export function firstOr(c: Ctx, key: string, first: Pair, again: Pair): string {
+  const before = didBefore(c, key);
+  markDone(c, key);
+  const [en, tr] = before ? again : first;
+  return c.t(en, tr);
+}
+
+/** Like `say`, without an RNG call (see rotateIndex): for lines where an extra draw would move every later roll. */
+export function rotate(c: Ctx, key: string, lines: readonly Pair[], salt = 0): string {
+  const [en, tr] = lines[rotateIndex(c, key, lines.length, salt)];
+  return c.t(en, tr);
+}

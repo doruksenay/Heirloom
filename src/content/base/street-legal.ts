@@ -3,7 +3,7 @@ import type { Player, StatKey } from '../../engine/types';
 import { currentTier } from '../../engine/home';
 import { inMourning } from '../../engine/context';
 import { inYears, wage } from './util';
-import { say, type Pair } from './lines';
+import { rotate, say, type Pair } from './lines';
 import { free, juvenile, petty, streetAct } from './street-law';
 import { cite } from './street-crime';
 import { hasCar, hasLicence } from './street-cars';
@@ -482,6 +482,15 @@ EVERYDAY[EVERYDAY.length - 1] = SUED;
 
 const due = (x: { year: number } | undefined, c: Ctx) => !!x && x.year < c.s.year;
 
+/** Dropping a case you meant to bring (no RNG call: rotated per family). */
+const LET_GO: Pair[] = [
+  ['You let it go. Your blood pressure thanks you.', 'Vazgeçtin. Tansiyonun teşekkür ediyor.'],
+  ['You drafted an angry letter, read it out loud once, and deleted it. That was enough.', 'Öfkeli bir mektup taslağı yazdın, bir kez yüksek sesle okudun ve sildin. Bu kadarı yetti.'],
+  ['You decided the money was not worth a year of thinking about them. You were right.', 'O paranın, onları bir yıl boyunca düşünmeye değmeyeceğine karar verdin. Haklıydın.'],
+  ['A friend talked you out of it over tea. You paid for the tea. Cheaper than court.', 'Bir arkadaşın bir çay içimi sürede seni vazgeçirdi. Çayı sen ısmarladın. Mahkemeden ucuz.'],
+  ['You let it go, and told the story at dinner instead. It got a better reaction than any verdict would have.', 'Vazgeçtin ve onun yerine hikâyeyi yemekte anlattın. Hiçbir karar bu kadar ilgi görmezdi.'],
+];
+
 const SUE: EventDef = {
   id: 'lg.sue',
   category: 'money',
@@ -528,7 +537,7 @@ const SUE: EventDef = {
       label: (c) => c.t('Let it go after all', 'Vazgeç'),
       resolve: (c) => {
         c.h.stat('happiness', 1);
-        return c.t('You let it go. Your blood pressure thanks you.', 'Vazgeçtin. Tansiyonun teşekkür ediyor.');
+        return rotate(c, 'lg.sue.drop', LET_GO, c.s.year);
       },
     },
   ],
@@ -625,19 +634,35 @@ const DINE_OK: Pair[] = [
   ['Three courses and a dash for the door. Your heart was louder than the restaurant.', 'Üç çeşit yemek ve kapıya bir koşu. Kalbin restorandan daha gürültülüydü.'],
   ['You ordered dessert to look innocent, then left through the toilets. Dessert was excellent.', 'Masum görünmek için tatlı söyledin, sonra tuvaletlerin oradan çıktın. Tatlı harikaydı.'],
   ['You walked out slowly, as if you had paid. Nobody stopped you. You felt sick all evening anyway.', 'Ödemiş gibi ağır ağır çıktın. Kimse durdurmadı. Yine de bütün akşam midende bir ağırlık vardı.'],
+  ['You said you were going out for a cigarette. You do not smoke. You did not come back.', 'Sigara içmeye çıkıyorum dedin. Sigara içmiyorsun. Geri dönmedin.'],
+  ['The waiter was busy with a birthday table. You were three streets away before the candles were out.', 'Garson bir doğum günü masasıyla uğraşıyordu. Mumlar sönmeden sen üç sokak ötedeydin.'],
+  ['A big group, a confusing bill and everyone left in different directions. You are not sure anyone paid. You are sure you did not.', 'Kalabalık bir grup, karışık bir hesap ve herkes başka bir yöne dağıldı. Kimin ödediğinden emin değilsin. Senin ödemediğinden eminsin.'],
+  ['You ran for the bus with a napkin still tucked into your collar. Nobody chased you. You felt chased all week.', 'Yakanda hâlâ peçeteyle otobüse koştun. Kimse kovalamadı. Bütün hafta kovalanıyormuş gibi hissettin.'],
 ];
 const SCALP_WIN: Pair[] = [
   ['You sold four tickets outside the stadium for double. A man in a scarf bought two and hugged you.', 'Stadyumun önünde dört bileti iki katına sattın. Atkılı bir adam ikisini aldı ve sana sarıldı.'],
   ['The concert sold out in minutes. You had six tickets. You now have a profit and no friends who like that band.', 'Konser biletleri dakikalar içinde tükendi. Sende altı tane vardı. Artık bir kârın var ve o grubu seven hiç arkadaşın yok.'],
+  ['The match was a derby. You could have charged triple. You charged double and still felt like a pirate.', 'Maç bir derbiydi. Üç katını isteyebilirdin. İki katını istedin ve yine de korsan gibi hissettin.'],
+  ['A nervous teenager paid you in coins and small notes for two tickets. You almost gave them a discount. Almost.', 'Gergin bir genç iki bilet için sana bozuk para ve küçük banknotlarla ödedi. Neredeyse indirim yapacaktın. Neredeyse.'],
+  ['You sold the tickets in ten minutes and spent the profit on the best seat for the next show. Business is circular.', 'Biletleri on dakikada sattın ve kârı bir sonraki gösterinin en iyi koltuğuna harcadın. İş dediğin bir döngü.'],
 ];
 const SCALP_LOSE: Pair[] = [
   ['The band cancelled. You are holding six tickets to nothing.', 'Grup konseri iptal etti. Elinde hiçbir şeye ait altı bilet var.'],
   ['It rained, nobody came, and you sold the tickets for less than you paid.', 'Yağmur yağdı, kimse gelmedi; biletleri aldığından ucuza sattın.'],
+  ['A steward watched you for twenty minutes and then stood right next to you. You sold nothing and went home.', 'Bir görevli seni yirmi dakika izledi, sonra tam yanında durdu. Hiçbir şey satamadın ve eve döndün.'],
+  ['The tickets were fakes. You had bought them from someone who also stood outside a stadium. Lesson learned.', 'Biletler sahteydi. Onları da bir stadyumun önünde duran birinden almıştın. Ders alındı.'],
+  ['Everyone outside was selling. Nobody was buying. You went in and watched the match yourself, alone, with five empty seats.', 'Dışarıda herkes satıyordu, kimse almıyordu. İçeri girip maçı kendin izledin; yalnız, yanında beş boş koltukla.'],
 ];
 const CASH_OK: Pair[] = [
   ['A weekend of painting someone\'s flat, paid in an envelope. No receipt, no questions.', 'Birinin evini boyadığın bir hafta sonu, parası zarfla. Ne fiş var ne soru.'],
   ['You helped a friend of a friend move house for cash. Your back paid tax, even if you did not.', 'Bir arkadaşının arkadaşının taşınmasına nakit karşılığı yardım ettin. Sen vergi ödemedin ama belin ödedi.'],
   ['Two days at a wedding as a waiter, cash in hand. You also ate very well.', 'Bir düğünde iki gün garsonluk, elden nakit. Bir de çok iyi yemek yedin.'],
+  ['You fixed a neighbour\'s fence over two Saturdays. Cash, a cold drink and a lot of advice you did not ask for.', 'İki cumartesi boyunca bir komşunun çitini tamir ettin. Nakit, soğuk bir içecek ve istemediğin bolca tavsiye.'],
+  ['A week of night shifts loading a warehouse. Cash in an envelope and a new respect for forklifts.', 'Bir depoda bir hafta gece yükleme. Zarfta nakit ve forkliftlere yeni bir saygı.'],
+  ['You cleaned out an old man\'s garage. He paid in cash and insisted you take a box of records too.', 'Yaşlı bir adamın garajını boşalttın. Nakit ödedi ve bir kutu plağı da almanda ısrar etti.'],
+  ['Gardening for a family who were away on holiday. You got paid, and you got very attached to their tomatoes.', 'Tatildeki bir ailenin bahçesine baktın. Parası ödendi; sen de domateslerine fazlasıyla bağlandın.'],
+  ['You carried crates at the market from five in the morning. Cash at noon, and you slept until evening.', 'Pazarda sabah beşten kasa taşıdın. Öğlen nakit para, akşama kadar uyku.'],
+  ['You tiled a bathroom for a friend\'s uncle. The lines are not perfectly straight. He paid anyway and called you an artist.', 'Bir arkadaşın amcasının banyosunu fayansladın. Derzler tam düz değil. Yine de ödedi ve sana sanatçı dedi.'],
 ];
 
 const WILL_UPDATE: Pair[] = [
