@@ -200,6 +200,8 @@ export interface Budget {
   cost: number;
   /** Pension, benefits or odd jobs this year, or the top-up of a low wage. */
   support: number;
+  /** The part of `cost` that is lifestyle spending of the money left above the basics (shown in the Bank breakdown). */
+  lifestyle?: number;
 }
 
 /** Economy bookkeeping on the player (p.ext.econ; optional, so old saves load). */
@@ -249,6 +251,30 @@ export const companyIncome = (p: Player): number => {
   return Math.max(0, comp.lastProfit) * comp.ownership;
 };
 
+/**
+ * Lifestyle, the player's choice (Doruk, 2026-12-10, friend playtest: "a cabin crew earns 612k and my money does not
+ * grow"; the spending of what is left above the basics must be the player's call, not silent). Normal is the old
+ * behaviour, so the economy targets hold; frugal saves most of it for a little unhappiness each year; lavish spends
+ * nearly all of it for happiness and looks. A household in debt cuts back whatever it chose. Wealth creep
+ * (WEALTH_SPEND, RICH_SPEND) applies to every level, so fortunes still do not snowball over generations.
+ */
+export type Lifestyle = 'frugal' | 'normal' | 'lavish';
+export const LIFESTYLES: Lifestyle[] = ['frugal', 'normal', 'lavish'];
+export const LIFESTYLE_FRUGAL = 0.4;
+export const LIFESTYLE_LAVISH = 0.95;
+export const lifestyleOf = (p: Player): Lifestyle => {
+  const v = (p.ext?.engine as { lifestyle?: unknown } | undefined)?.lifestyle;
+  return v === 'frugal' || v === 'lavish' ? v : 'normal';
+};
+/** Share of the money left above the basics that the household spends this year. */
+export function lifestyleShare(p: Player, col: number): number {
+  const level = lifestyleOf(p);
+  if (p.money < 0) return Math.min(LIFESTYLE_SHARE_IN_DEBT, level === 'frugal' ? LIFESTYLE_FRUGAL : LIFESTYLE_SHARE_IN_DEBT);
+  if (level === 'frugal') return LIFESTYLE_FRUGAL;
+  if (level === 'lavish') return LIFESTYLE_LAVISH;
+  return p.money < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
+}
+
 export function yearBudget(p: Player, age: number, salary: number, partner: boolean, kidsAtHome: number): Budget {
   const country = getCountry(p.countryId);
   const col = country.costOfLiving;
@@ -277,8 +303,9 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // earner who kept working past 70 got poorer every year than one who retired (whom the safety net covers).
   // the mortgage instalment comes first: the household spends from what is left after it
   const instalment = mortgagePayment(p);
-  const share = p.money < 0 ? LIFESTYLE_SHARE_IN_DEBT : p.money < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
-  cost += share * Math.max(0, pay + support + other - cost - care - instalment);
+  const share = lifestyleShare(p, col);
+  const lifestyle = share * Math.max(0, pay + support + other - cost - care - instalment);
+  cost += lifestyle;
   if (p.home.owned) cost *= OWNER_DISCOUNT;
   cost += instalment;
   cost += care;
@@ -291,7 +318,7 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   if (p.home.owned) cost += homeUpkeep(p.home.value, pay + support, col);
   const unsecured = -p.money - homeEquity(p.home);
   if (p.money < 0 && unsecured > 0) cost += DEBT_RATE * unsecured;
-  return { pay, cost, support };
+  return { pay, cost, support, lifestyle: lifestyle * (p.home.owned ? OWNER_DISCOUNT : 1) };
 }
 
 /** Safety net: tops up support so a jobless adult already in debt breaks even this year. */

@@ -60,3 +60,29 @@ describe('breaking up (friend playtest: "I cannot break up with my girlfriend")'
     expect(usesWith(s, rel.personId)).toBe(INTERACTIONS_PER_PERSON);
   });
 });
+
+describe('lifestyle (friend playtest: "the salary is 612k but my money does not grow")', () => {
+  it('normal is the old budget; frugal saves more; lavish spends more; the year is kept for the Bank breakdown', async () => {
+    const { yearBudget, LIFESTYLE_SHARE } = await import('../src/engine/economy');
+    const { setLifestyle, lastYearMoney, ageUp, choose } = await import('../src/engine/game');
+    const s = child(30);
+    s.player.money = 1_000_000;
+    s.player.school = null;
+    const run = () => yearBudget(s.player, 30, 40_000, false, 0);
+    const normal = run();
+    expect(LIFESTYLE_SHARE).toBe(0.85);
+    setLifestyle(s, 'frugal');
+    const frugal = run();
+    setLifestyle(s, 'lavish');
+    const lavish = run();
+    expect(frugal.cost).toBeLessThan(normal.cost);
+    expect(lavish.cost).toBeGreaterThan(normal.cost);
+    s.player.jobId = null;
+    s.pending = null;
+    ageUp(s);
+    for (let i = 0; i < 20 && (s as GameState).pending; i++) choose(s, (s as GameState).pending!.choices.find((x) => !x.disabled)!.id);
+    const y = lastYearMoney(s.player)!;
+    expect(y.level).toBe('lavish');
+    expect(y.saved).toBeCloseTo(y.pay + y.support - y.cost, 5);
+  });
+});

@@ -1,3 +1,4 @@
+import { lifestyleOf } from '../../engine/economy';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
 import { inMourning } from '../../engine/context';
@@ -21,7 +22,10 @@ const fill = (c: Ctx, [en, tr]: Pair, key = 'pid') => {
   return c.t(m(en, { n, acc: n, dat: n, gen: `${n}'s`, wth: n }), m(tr, { n, acc: acc(n), dat: dat(n), gen: gen(n), wth: wth(n) }));
 };
 /** Odds that someone you like likes you back: looks and mood, as in the base date. */
-const clicks = (c: Ctx, base: number) => Math.min(0.85, base + c.p.stats.looks / 250 + c.p.stats.happiness / 500);
+/** Extra chance that a date clicks while living lavishly. */
+export const LAVISH_DATING = 0.08;
+// a lavish lifestyle (economy.ts) dresses better and goes out more: a little more luck in love
+const clicks = (c: Ctx, base: number) => Math.min(0.85, base + c.p.stats.looks / 250 + c.p.stats.happiness / 500 + (lifestyleOf(c.p) === 'lavish' ? LAVISH_DATING : 0));
 
 function startDating(c: Ctx, q: Person): void {
   c.h.addRelation(q, 'partner', c.rng.int(55, 78));

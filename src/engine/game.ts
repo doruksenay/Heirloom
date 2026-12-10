@@ -13,7 +13,7 @@ import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type Lifestyle } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
@@ -599,6 +599,18 @@ function yearlyTick(c: Ctx): string | null {
     const b = yearBudget(p, age, salary, !!h.partner(), kids);
     const net = safetyNet(p, age, b);
     h.money(b.pay + b.support + net - b.cost);
+    const level = lifestyleOf(p);
+    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost };
+    // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
+    if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
+      if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
+      if (level === 'lavish') {
+        h.stat('happiness', LIFESTYLE_MOOD.lavish);
+        if (age % 3 === 0) h.stat('looks', 1);
+        // a generous host: friends and partner feel it
+        for (const r of p.relations) if (r.kind === 'friend' || r.kind === 'partner' || r.kind === 'spouse') r.closeness = Math.min(100, r.closeness + 2);
+      }
+    }
     warnBudget(c, b.pay + b.support + net - b.cost, !!job?.partTime);
     if (p.home.owned) p.home.value = Math.round(p.home.value * (1 + HOME_GROWTH));
     // the instalment left with the budget; book it on the loan (paused in prison, like the budget)
@@ -794,7 +806,36 @@ interface EngineExt {
   lowMood?: number;
   /** Year of the last warning about a long low mood. */
   moodWarn?: number;
+  /** Last year's household budget, for the Bank breakdown on the Life screen (friend playtest, 2026-12-10). */
+  budget?: YearMoney;
+  /** This life's lifestyle (economy.ts lifestyleOf); unset = normal. */
+  lifestyle?: Lifestyle;
 }
+/**
+ * One year's household budget as the Life screen shows it when the Bank tile is tapped: gross salary, take-home pay,
+ * pension or benefits, living costs and spending, and what was left for savings. A friend's cabin crew showed a
+ * salary of 612k a year while the bank grew by ~50k, and nothing said where the rest went.
+ */
+export interface YearMoney {
+  year: number;
+  age: number;
+  gross: number;
+  pay: number;
+  support: number;
+  cost: number;
+  /** The lifestyle part of `cost`, and the level chosen that year. */
+  lifestyle?: number;
+  level?: Lifestyle;
+  saved: number;
+}
+/** Yearly happiness cost of a frugal life and gain of a lavish one. */
+export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };
+/** Sets this life's lifestyle (the Bank breakdown on the Life screen). */
+export function setLifestyle(s: GameState, level: Lifestyle): void {
+  engineExt(s.player).lifestyle = level;
+}
+/** Last year's budget, when the life has one (from 18). */
+export const lastYearMoney = (p: Player): YearMoney | undefined => (p.ext?.engine as EngineExt | undefined)?.budget;
 const engineExt = (p: Player): EngineExt => ((p.ext ??= {}).engine ??= {}) as EngineExt;
 
 /** Times an event opened this life (scheduled ones too) and years since it last did. */
