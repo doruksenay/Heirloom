@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
-import { PRODUCTS, PACK_IDS, expandEntitlements, fallbackPrice, formatPrice, purchases, type Product, type ShownPrice } from '../../platform/purchases';
+import { PRODUCTS, PACK_IDS, expandEntitlements, fallbackPrice, formatPrice, purchases, syncStoreEntitlements, type Product, type ShownPrice } from '../../platform/purchases';
 import { THEMES } from '../../themes/registry';
 import { Icon } from '../icons';
 import { Cover, ThemeSwatch } from '../brand/covers';
@@ -47,12 +47,17 @@ export function Store({ app }: { app: AppApi }) {
       return;
     }
     track('purchase_start', { id: prod.id });
-    const ok = await purchases.purchase(prod.id);
-    track(ok ? 'purchase_done' : 'purchase_cancel', { id: prod.id });
-    if (!ok) return app.toast(T('Purchase was cancelled.'));
+    const { result, active } = await purchases.purchase(prod.id);
+    track(result === 'ok' ? 'purchase_done' : result === 'cancelled' ? 'purchase_cancel' : `purchase_${result}`, { id: prod.id });
+    // a deferred payment the store finishes later arrives through the store listener (app-state)
+    if (result === 'pending') return app.toast(T('Payment is pending. The pack unlocks as soon as the store confirms it.'));
+    if (result === 'unavailable') return app.toast(T('The store is not available right now. Nothing was charged.'));
+    if (result === 'failed') return app.toast(T('The purchase did not go through. Nothing was charged.'));
+    if (result !== 'ok') return app.toast(T('Purchase was cancelled.'));
     app.updateProfile((p) => ({
       ...p,
-      entitlements: expandEntitlements([...p.entitlements, prod.id]),
+      // with a real store the account's whole list is the truth; the test store just adds the product
+      entitlements: active ? syncStoreEntitlements([...p.entitlements, prod.id], active, p.cloud?.added ?? []) : expandEntitlements([...p.entitlements, prod.id]),
       settings: prod.mature ? { ...p.settings, adultContent: true } : p.settings,
     }));
     setConfirming(null);
@@ -72,8 +77,13 @@ export function Store({ app }: { app: AppApi }) {
           class="btn small ghost"
           onClick={async () => {
             const restored = await purchases.restore();
-            track('restore', { count: restored.length });
-            app.updateProfile((p) => ({ ...p, entitlements: expandEntitlements([...p.entitlements, ...restored]) }));
+            track('restore', { count: restored?.length ?? -1 });
+            if (restored === null) {
+              app.toast(purchases.kind === 'store' ? T('Could not reach the store. Check your connection and try again.') : T('No purchases to restore.'));
+              return;
+            }
+            // the store's list is complete: what it no longer has (a refund) goes, what it has comes back
+            app.updateProfile((p) => ({ ...p, entitlements: syncStoreEntitlements(p.entitlements, restored, p.cloud?.added ?? []) }));
             app.toast(restored.length ? Tn(restored.length, 'Restored {n} purchase.', 'Restored {n} purchases.') : T('No purchases to restore.'));
           }}
         >
@@ -81,6 +91,7 @@ export function Store({ app }: { app: AppApi }) {
         </button>
       </div>
       {purchases.isDev && <div class="banner">{T('Test build: every purchase is free.')}</div>}
+      {purchases.kind === 'off' && <div class="banner">{T('Purchases are only available in the app.')}</div>}
       <p class="muted store-lede">{T('The whole life is free: jobs, love, family, street crime, a first taste of fame and Türkiye. Packs add depth on top.')}</p>
       <div class="seg" role="tablist" aria-label={T('Store sections')}>
         {(['packs', 'theme', 'premium'] as const).map((k) => (

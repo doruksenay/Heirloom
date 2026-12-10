@@ -11,6 +11,7 @@ import { isNative, syncStatusBar } from '../platform/native';
 import { setUiLang } from '../i18n/ui';
 import { configureAnalytics, track } from '../platform/analytics';
 import { bindCloudHost, cloudTick, startCloudSync, type CloudHost } from '../platform/cloud';
+import { purchases, syncStoreEntitlements } from '../platform/purchases';
 import type { Lang } from '../engine/types';
 
 export type Tab = 'life' | 'activities' | 'home' | 'family' | 'store' | 'settings' | 'daily';
@@ -111,6 +112,15 @@ export function useApp(): AppApi {
   const cloudHost = useRef<CloudHost | null>(null);
   bindCloudHost(() => cloudHost.current);
   useEffect(() => startCloudSync(() => cloudHost.current), []);
+  // Launch P0: on a phone with a real store, owned packs follow the store's own record: on every launch and whenever
+  // it changes (a refund or a revoke takes the pack away; a purchase finished elsewhere arrives). Never on a failed read.
+  useEffect(() => {
+    if (purchases.kind !== 'store') return;
+    const apply = (active: string[]) =>
+      cloudHost.current?.updateProfile((p) => ({ ...p, entitlements: syncStoreEntitlements(p.entitlements, active, p.cloud?.added ?? []) }));
+    void purchases.current().then((active) => active && apply(active));
+    purchases.watch(apply);
+  }, []);
   useEffect(() => cloudTick());
 
   const theme = (() => {

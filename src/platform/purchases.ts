@@ -177,24 +177,76 @@ export function formatPrice(amount: number, currency: string, lang: 'en' | 'tr')
   }
 }
 
+/** How a purchase ended. Only 'ok' unlocks anything. */
+export type PurchaseResult = 'ok' | 'cancelled' | 'pending' | 'failed' | 'unavailable';
+
 export interface PurchaseProvider {
+  /**
+   * 'store': real purchases (RevenueCat). 'test': everything unlocks for free; only in dev and test builds, never in a
+   * production build. 'off': no store (a production build without keys, or the public web build): nothing is sold.
+   */
+  readonly kind: 'store' | 'test' | 'off';
+  /** Kept for the banner: true only for the free test store. */
   readonly isDev: boolean;
-  purchase(productId: string): Promise<boolean>;
-  restore(): Promise<string[]>;
+  readonly mark?: string;
+  /** `active`: every store entitlement the account owns after the purchase, when the store reported it. */
+  purchase(productId: string): Promise<{ result: PurchaseResult; active?: string[] }>;
+  /** Asks the store to restore. Every active entitlement, or null when the store could not be reached. */
+  restore(): Promise<string[] | null>;
+  /** The entitlements the store knows of now, without a sign-in prompt (null when it cannot tell). */
+  current(): Promise<string[] | null>;
+  /** Calls back whenever the store's view changes (a refund, a revoke, a purchase finished elsewhere). */
+  watch(cb: (active: string[]) => void): void;
   /** Localized prices from the store, by product id (empty when unknown). */
   prices(): Promise<Record<string, ShownPrice>>;
 }
 
-export const DevPurchaseProvider: PurchaseProvider = {
-  isDev: true,
+/**
+ * Launch P0: the free test store exists only outside production builds. Vite replaces import.meta.env.MODE at build
+ * time, so in `vite build` (mode "production") this is the constant false and the test store is dropped from the
+ * bundle altogether: a production build cannot unlock anything for free, whatever its keys. scripts/release-guard.mjs
+ * checks the built files for TEST_STORE_MARK.
+ */
+export const TEST_STORE_ALLOWED: boolean = import.meta.env.MODE !== 'production';
+export const TEST_STORE_MARK = 'heirloom-test-store-unlocks-everything';
+
+const TestPurchaseProvider: PurchaseProvider | null = TEST_STORE_ALLOWED
+  ? {
+      kind: 'test',
+      isDev: true,
+      mark: TEST_STORE_MARK, // found by scripts/release-guard.mjs if this ever reaches a production build
+      async purchase() {
+        return { result: 'ok' }; // test build: everything unlocks for free
+      },
+      async restore() {
+        return null; // nothing to restore from; local unlocks stay as they are
+      },
+      async current() {
+        return null;
+      },
+      watch() {},
+      async prices() {
+        return {}; // no store: the screen shows fallbackPrice
+      },
+    }
+  : null;
+
+/** No store at all: nothing can be bought, and nothing that was bought is taken away. */
+export const NoStoreProvider: PurchaseProvider = {
+  kind: 'off',
+  isDev: false,
   async purchase() {
-    return true; // test build: everything unlocks for free
+    return { result: 'unavailable' };
   },
   async restore() {
-    return [];
+    return null;
   },
+  async current() {
+    return null;
+  },
+  watch() {},
   async prices() {
-    return {}; // no store: the screen shows fallbackPrice
+    return {};
   },
 };
 
@@ -208,8 +260,22 @@ async function revenueCat() {
   return Purchases;
 }
 
+type CustomerInfoLike = { entitlements: { active: Record<string, unknown> } };
+const activeOf = (info: CustomerInfoLike): string[] => Object.keys(info.entitlements.active);
+
+/** Reads a RevenueCat / StoreKit / Play error into a result. Exported for tests. */
+export function resultOfError(err: unknown): PurchaseResult {
+  const e = (err ?? {}) as { code?: string | number; userCancelled?: boolean; message?: string };
+  const code = String(e.code ?? '');
+  if (e.userCancelled || code === '1' || /cancel/i.test(code)) return 'cancelled';
+  // RevenueCat PURCHASE_NOT_ALLOWED etc. are failures; PAYMENT_PENDING (20) is "Ask to Buy" or a slow card
+  if (code === '20' || /pending/i.test(code) || /pending/i.test(e.message ?? '')) return 'pending';
+  return 'failed';
+}
+
 /** Real store purchases through RevenueCat. Each product id must also exist as a RevenueCat entitlement. */
 export const RevenueCatProvider: PurchaseProvider = {
+  kind: 'store',
   isDev: false,
   async purchase(productId) {
     try {
@@ -218,21 +284,39 @@ export const RevenueCatProvider: PurchaseProvider = {
       const pkg = Object.values(offerings.all)
         .flatMap((o) => o.availablePackages)
         .find((p) => p.product.identifier === productId);
-      if (!pkg) return false;
-      const result = await Purchases.purchasePackage({ aPackage: pkg });
-      return productId in result.customerInfo.entitlements.active;
-    } catch {
-      return false; // cancelled or failed
+      if (!pkg) return { result: 'unavailable' };
+      const { customerInfo } = await Purchases.purchasePackage({ aPackage: pkg });
+      const active = activeOf(customerInfo);
+      // paid, but the store has not granted it yet (a deferred payment): not unlocked, not lost either
+      return { result: active.includes(productId) ? 'ok' : 'pending', active };
+    } catch (err) {
+      return { result: resultOfError(err) };
     }
   },
   async restore() {
     try {
       const Purchases = await revenueCat();
       const { customerInfo } = await Purchases.restorePurchases();
-      return Object.keys(customerInfo.entitlements.active);
+      return activeOf(customerInfo);
     } catch {
-      return [];
+      return null; // offline or the store is down: change nothing
     }
+  },
+  async current() {
+    try {
+      const Purchases = await revenueCat();
+      const { customerInfo } = await Purchases.getCustomerInfo();
+      return activeOf(customerInfo);
+    } catch {
+      return null;
+    }
+  },
+  watch(cb) {
+    void revenueCat()
+      .then((Purchases) => Purchases.addCustomerInfoUpdateListener((info) => cb(activeOf(info))))
+      .catch(() => {
+        /* no store on this device: nothing to watch */
+      });
   },
   async prices() {
     try {
@@ -248,7 +332,29 @@ export const RevenueCatProvider: PurchaseProvider = {
   },
 };
 
-const hasStoreKey = () => (platform() === 'ios' ? !!KEYS.revenuecat.ios : !!KEYS.revenuecat.android);
+/**
+ * Which store a build uses. A phone with a RevenueCat key sells for real. Without a key (or in the browser) only a
+ * dev or test build gets the free test store; a production build gets no store. Before, a keyless phone build
+ * unlocked every purchase for free (gap doc T1). Pure, for tests.
+ */
+export function pickStore(o: { native: boolean; hasKey: boolean; testAllowed: boolean }): PurchaseProvider['kind'] {
+  if (o.native && o.hasKey) return 'store';
+  return o.testAllowed ? 'test' : 'off';
+}
 
-/** Phones with RevenueCat keys use real purchases; the browser and keyless test builds unlock for free. */
-export const purchases: PurchaseProvider = isNative() && hasStoreKey() ? RevenueCatProvider : DevPurchaseProvider;
+const hasStoreKey = () => (platform() === 'ios' ? !!KEYS.revenuecat.ios : !!KEYS.revenuecat.android);
+const kind = pickStore({ native: isNative(), hasKey: hasStoreKey(), testAllowed: TEST_STORE_ALLOWED });
+export const purchases: PurchaseProvider = kind === 'store' ? RevenueCatProvider : kind === 'test' && TestPurchaseProvider ? TestPurchaseProvider : NoStoreProvider;
+
+/** Every entitlement the store can grant or take back: the products on sale and what the bundle unlocks. */
+export const STORE_ENTITLEMENTS: ReadonlySet<string> = new Set(PRODUCTS.filter((p) => !p.free).flatMap((p) => [p.id, ...(p.grants ?? [])]));
+
+/**
+ * Makes the profile's store entitlements match what the store says is active now: a refunded or revoked purchase is
+ * taken away (before, "restore" only ever added). Entitlements the store does not sell (a cloud gift code, kept in
+ * cloud.added) stay. `active` must be the store's complete list; never call this with a partial or failed answer.
+ */
+export function syncStoreEntitlements(owned: string[], active: string[], keep: string[] = []): string[] {
+  const kept = owned.filter((e) => !STORE_ENTITLEMENTS.has(e) || keep.includes(e));
+  return expandEntitlements([...kept, ...active.filter((e) => STORE_ENTITLEMENTS.has(e))]);
+}
