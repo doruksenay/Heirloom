@@ -17,6 +17,7 @@ import { Component, type ComponentChildren } from 'preact';
 import { reportError } from '../platform/analytics';
 import { Rescue } from './screens/Rescue';
 import { loadBackup, setBrokenAside, restoreBackup } from '../platform/storage';
+import { WEB_PUBLIC } from '../platform/channel';
 
 interface BoundaryProps {
   children: ComponentChildren;
@@ -90,7 +91,8 @@ const NAV: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'home', label: 'Home', icon: 'home' },
   { tab: 'family', label: 'Album', icon: 'family' },
   { tab: 'activities', label: 'Activities', icon: 'bolt' },
-  { tab: 'store', label: 'Store', icon: 'bag' },
+  // the public web alpha sells nothing: its Store tab is the packs that come with the mobile version
+  { tab: 'store', label: WEB_PUBLIC ? 'Packs' : 'Store', icon: 'bag' },
 ];
 
 export function App() {

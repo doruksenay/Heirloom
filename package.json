@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:web": "tsc --noEmit && vite build --mode web && node scripts/web-guard.mjs dist && node scripts/release-guard.mjs dist",
     "build:preview": "vite build --mode preview && node scripts/make-artifact.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

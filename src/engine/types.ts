@@ -293,6 +293,8 @@ export interface Profile {
   purchaseCode?: string;
   /** The one-time "keep your code" card after the first purchase was shown. */
   purchaseCodeShown?: boolean;
+  /** Web alpha: packs (and 'mobile') the player said they are interested in, so each is counted once. */
+  webInterest?: string[];
 }
 
 /** One piece of feedback from the "What should we add?" sheet. */

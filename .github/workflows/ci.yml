@@ -23,6 +23,12 @@ jobs:
         run: npx vite build
       - name: Release guard (no free test store in a production build)
         run: if [ -f scripts/release-guard.mjs ]; then node scripts/release-guard.mjs dist; fi
+      - name: Web guard sees paid content in the app build
+        run: node scripts/web-guard.mjs dist --expect
+      - name: Public web alpha build (play.beyond9.studio)
+        run: npx vite build --mode web --outDir dist-web
+      - name: Web guard (no paid pack content, no test store in the web build)
+        run: node scripts/web-guard.mjs dist-web && node scripts/release-guard.mjs dist-web
   test:
     name: tests
     runs-on: ubuntu-latest
