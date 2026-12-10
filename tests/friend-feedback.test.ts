@@ -44,3 +44,19 @@ describe('lemonade stand (friend playtest)', () => {
     for (const e of evs) expect(e.when!(makeCtx(t))).toBe(false);
   });
 });
+
+describe('breaking up (friend playtest: "I cannot break up with my girlfriend")', () => {
+  it('stays on offer after the year\'s interactions with the partner are used, and does not use one', async () => {
+    const { interactionsFor, interact, INTERACTIONS_PER_PERSON, usesWith } = await import('../src/engine/interactions');
+    const s = child(24);
+    const rel = s.player.relations.find((r) => s.people[r.personId] && s.people[r.personId].deathYear === undefined)!;
+    rel.kind = 'partner';
+    s.player.actionsThisYear[`rel:${rel.personId}`] = INTERACTIONS_PER_PERSON;
+    const opts = interactionsFor(s, rel.personId);
+    expect(opts.find((o) => o.id === 'compliment')?.disabled).toBe(true);
+    expect(opts.find((o) => o.id === 'breakup')?.disabled).toBe(false);
+    expect(interact(s, rel.personId, 'breakup')).toBeTruthy();
+    expect(rel.kind).toBe('ex');
+    expect(usesWith(s, rel.personId)).toBe(INTERACTIONS_PER_PERSON);
+  });
+});

@@ -34,6 +34,23 @@ const HIDDEN_CATEGORIES = ['random', 'life'];
 /** Small moments where the rewind button would only be noise. */
 const QUIET_CATEGORIES = ['childhood', 'school', 'random', 'pets', 'culture', 'life', 'heirloom'];
 const STATS_KEY = 'heirloom.ui.statsOpen';
+const DETAILS_KEY = 'heirloom.ui.detailsOpen';
+/** Bank, salary and heirlooms always show; the packs' tiles fold behind "Details". */
+const CORE_TILES = 3;
+const readFlag = (key: string) => {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+};
+const writeFlag = (key: string, v: boolean) => {
+  try {
+    localStorage.setItem(key, v ? '1' : '0');
+  } catch {
+    /* private mode: the choice lasts until the app closes */
+  }
+};
 const readStatsOpen = () => {
   try {
     return localStorage.getItem(STATS_KEY) === '1';
@@ -58,6 +75,11 @@ export function Life({ app }: { app: AppApi }) {
     } catch {
       /* private mode: the choice lasts until the app closes */
     }
+  };
+  const [detailsOpen, setDetails] = useState(() => readFlag(DETAILS_KEY));
+  const setDetailsOpen = (v: boolean) => {
+    setDetails(v);
+    writeFlag(DETAILS_KEY, v);
   };
   const salary = salaryOf(s);
   const status =
@@ -84,6 +106,10 @@ export function Life({ app }: { app: AppApi }) {
     { k: T('Heirlooms'), v: String(s.dynasty.heirlooms.length), tone: 'accent' },
     ...packTiles(s).map((t) => ({ k: T(t.label), v: t.value })),
   ];
+  // Doruk's iPhone (2026-12-10): with the pack tiles (fans, fame, status, era, conditions…) the cards took half the
+  // screen and squeezed the story to one line. The pack tiles fold behind "Details", closed by default, remembered.
+  const extraTiles = Math.max(0, tiles.length - CORE_TILES);
+  const shownTiles = detailsOpen ? tiles : tiles.slice(0, CORE_TILES);
   const pending = s.pending;
   // the mantel clock is for choices that change a life, not for which crayon to eat
   const matters =
@@ -168,13 +194,19 @@ export function Life({ app }: { app: AppApi }) {
         </button>
       )}
 
-      <div class="ledger" role="list" data-n={tiles.length}>
-        {tiles.map((t) => (
+      <div class="ledger" role="list" data-n={shownTiles.length}>
+        {shownTiles.map((t) => (
           <div class="ledger-item" role="listitem" key={t.k}>
             <span class="k">{t.k}</span>
             <span class={`v num${t.tone ? ` ${t.tone}` : ''}`}>{t.v}</span>
           </div>
         ))}
+        {extraTiles > 0 && (
+          <button type="button" class="ledger-item ledger-more" aria-expanded={detailsOpen} aria-label={detailsOpen ? T('Less') : T('Details')} onClick={() => setDetailsOpen(!detailsOpen)}>
+            <span class="k">{detailsOpen ? T('Less') : T('Details')}</span>
+            <span class="v num">{detailsOpen ? '−' : `+${extraTiles}`}</span>
+          </button>
+        )}
       </div>
 
       {tip}
