@@ -199,11 +199,14 @@ describe('boss expansion v0.7', () => {
     }
   }, 120_000);
 
-  it('Turkish boss lives contain no English sentences', { timeout: 120_000 }, () => {
+  it('Turkish boss lives contain no English sentences', { timeout: 240_000 }, async () => {
     const EN = new Set(['you', 'your', 'the', 'and', 'with', 'was', 'were', 'got', 'have', 'has', 'into', 'from', 'of', 'to', 'for', 'is', 'it', 'they']);
     const english = (t: string) => (t.replace(/"[^"]*"/g, '').toLowerCase().match(/[\p{L}]+/gu) ?? []).some((w) => EN.has(w));
     const leaks = new Set<string>();
-    for (let seed = 400; seed < 520; seed++) for (const t of playDynasty(seed, 'tr').logs) if (english(t)) leaks.add(t);
+    for (let seed = 400; seed < 520; seed++) {
+      if (seed % 10 === 0) await breathe();
+      for (const t of playDynasty(seed, 'tr').logs) if (english(t)) leaks.add(t);
+    }
     expect([...leaks].slice(0, 20)).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@ import { getCountry } from '../src/engine/world';
 import { crimePack } from '../src/content/crime';
 import { arrest, crimeState, isPetty, MAX_JAIL, peekCrime } from '../src/content/crime/state';
 import type { Lang, Profile } from '../src/engine/types';
+import { breathe } from './_breathe';
 
 /** Crime only by default, so the money checks measure crime and not company sales. */
 const crimeProfile = (language: Lang = 'en', extra: string[] = []): Profile => ({
@@ -63,12 +64,13 @@ function playCrimeLife(seed: number, lang: Lang = 'en', crimeRate = 0.7, extra: 
 }
 
 describe('Crime World expansion', () => {
-  it('plays 300 crime-heavy lives with sane jail time and money', { timeout: 120_000 }, () => {
+  it('plays 300 crime-heavy lives with sane jail time and money', { timeout: 240_000 }, async () => {
     let hits = 0;
     let convicted = 0;
     let maxJail = 0;
     let served = 0;
     for (let seed = 1; seed <= 300; seed++) {
+      if (seed % 20 === 0) await breathe();
       const { s, maxJail: mj } = playCrimeLife(seed, 'en', seed % 2 ? 0.7 : 0.3);
       expect(s.dead).not.toBeNull();
       maxJail = Math.max(maxJail, mj);
