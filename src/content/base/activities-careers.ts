@@ -816,7 +816,7 @@ function kpssRun(c: Ctx): string {
       : score >= 72
         ? ['Enough for civil-service (memur) and state teaching posts.', 'Memurluk ve öğretmenlik kadroları için yeterli.']
         : score >= 60
-          ? ['Enough for posts such as bekçi, prison officer or the post office; a little short for memur.', 'Bekçilik, infaz koruma ve PTT gibi kadrolara yeter; memurluk için biraz kısa.']
+          ? ['Enough for posts such as bekçi, prison officer, forest ranger, the post office, the fire brigade or imam; a little short for memur.', 'Bekçilik, infaz koruma, orman muhafaza, PTT, itfaiye ve imamlık gibi kadrolara yeter; memurluk için biraz kısa.']
           : ['Not enough for a state post. You can sit it again next year.', 'Bu puanla kadro zor. Seneye yeniden girebilirsin.'];
   return c.t(`You sat the KPSS and scored ${score}. ${v[0]} The score counts for two years.`, `KPSS'ye girdin ve ${score} puan aldın. ${v[1]} Puanın iki yıl geçerli.`);
 }
@@ -835,8 +835,12 @@ const trCareerActivities: ActivityDef[] = [
     description: (c) => {
       const k = kpssStatus(c);
       if (k?.valid) return c.t(`Your score: ${k.score}, valid until ${k.until}. Sit it again to improve it`, `Puanın ${k.score}, ${k.until} sonuna kadar geçerli. Yükseltmek için yeniden girebilirsin`);
-      if (k) return c.t(`Your ${k.score} from ${k.year} has expired; memur, bekçi and teaching posts need a new score`, `${k.year} yılındaki ${k.score} puanının süresi doldu; memurluk, bekçilik ve öğretmenlik için yeni puan gerekir`);
-      return c.t('Memur and state teaching posts need it; a score counts for two years', 'Memurluk, bekçilik ve öğretmenlik kadroları için; puan iki yıl geçerli');
+      if (k) return c.t(`Your ${k.score} from ${k.year} has expired; state posts need a new score`, `${k.year} yılındaki ${k.score} puanının süresi doldu; kadrolar için yeni puan gerekir`);
+      // audit 2026-12-10: name every post that asks for it, not just three (careers.ts KPSS_JOBS)
+      return c.t(
+        'For state posts: memur, teacher, bekçi, prison officer, forest ranger, post office, fire brigade, library, social services, imam, diplomat. Needs a high school diploma; a score counts for two years',
+        'Kadrolar için: memurluk, öğretmenlik, bekçilik, infaz koruma, orman muhafaza, PTT, itfaiye, kütüphane, sosyal hizmet, imamlık, dışişleri. Lise diploması gerekir; puan iki yıl geçerli',
+      );
     },
     group: 'Career',
     minAge: 18,
