@@ -16,14 +16,15 @@ OUT = os.path.join(KIT, 'assets')
 Q_ITEM, Q_BG = 82, 78
 
 # Salon (src/ui/scene/Salon.tsx F tablosu): master adı -> sahnedeki gerçek cm genişliği
+# küçük eşyaların ölçüleri src/ui/scene/physical.ts'teki gerçek boylardan (genişlik = boy x en/boy oranı); burada yalnız export çözünürlüğü
 SALON = {
     'sofa_basic': 185, 'sofa_sedir': 205, 'sofa_linen': 210, 'sofa_velvet-on': 205, 'console_wood': 118, 'tv_tube': 62,
-    'tv_flat': 118, 'pillow_teal': 46, 'table_side': 62, 'table_coffee': 112, 'plant_tulips': 36, 'h_teaset_scene': 58,
+    'tv_flat': 118, 'pillow_teal': 46, 'table_side': 62, 'table_coffee': 112, 'plant_tulips': 31, 'h_teaset_scene': 58,
     'lamp_brass': 46, 'lamp_paper': 52, 'lamp_lava': 14, 'art_botanical': 45, 'art_print': 50, 'art_calligraphy': 84,
     'art_sunburst': 62, 'rug_kilim': 330, 'rug_wool': 330, 'rug_shag': 320, 'shelf_books': 92, 'shelf_walnut': 112,
     'shelf_ladder': 80, 'plant_cactus': 15, 'plant_fig': 92, 'bed_cat': 58, 'lamp_mosaic': 34,
-    'pet_dog': 76, 'pet_cat': 24, 'pet_rabbit': 22, 'pet_turtle': 28, 'pet_bird': 32, 'pet_fish': 24, 'pet_hamster': 36,
-    'h_clock': 38, 'h_trophy': 16, 'h_gramophone': 36, 'h_baglama': 33,
+    'pet_dog': 76, 'pet_cat': 24, 'pet_rabbit': 22, 'pet_turtle': 28, 'pet_bird': 32, 'pet_fish': 24, 'pet_hamster': 43,
+    'h_clock': 30, 'h_trophy': 24, 'h_gramophone': 34, 'h_baglama': 33,
 }
 SALON_PX, SALON_DZ = 1.95, 1.25   # 1 cm = 1.95 px, en öndeki eşya en çok ~1.25x büyür
 

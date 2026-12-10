@@ -12,4 +12,6 @@ temas gölgesi, çakışma ve hayvan sınırlarını denetler. Yeni bir yerleşi
 Regresyon görselleri: `itemlab/matris.html` (1024 / 342 / debug).
 Test geçmesi yetmez: göstermeden önce her görseli sanat yönetmeni gözüyle tek tek aç ve incele (boş kalan yüzey, kaybolan eşya,
 sıkışma, denge, temas, perspektif). İncelemede bulunan her hatayı önce kapıya kural olarak ekle, sonra düzelt.
+Fiziksel ölçüler: küçük sahne eşyalarının gerçek boyu `src/ui/scene/physical.ts`'te (envanter ikonundan bağımsız); kapı gerçek boy
+aralığını ve eşyalar arası oranı denetler. Ölçü değişirse `python3 scripts/scene/export_game.py` ile export çözünürlüğünü güncelle.
 Yüzey önceliği: yadigâr/hayvan (3) > dekor (2); iki dekor bir yadigârı geçemez; bir eşya ancak tüm izinli yüzeyleri doluysa gizlenir.

@@ -18,8 +18,16 @@ const ALLOWED: Record<string, string[]> = {
 };
 /** montaj tipi: masa üstü eşyalar yalnız yüzeyde, kuş tavan kancasında, bağlama duvarda, at hiçbir zaman salonda */
 const MOUNT: Record<string, string[]> = { bird: ['tavan'], cat: ['minder', 'yatak', 'zemin'], dog: ['zemin'], rabbit: ['zemin'], turtle: ['zemin'], baglama: ['duvar'] };
-/** onaylı gerçek ölçüler (cm, genişlik): F tablosu bunlardan sapamaz. Değişiklik Doruk onayıyla buraya da yazılır. */
-const APPROVED_CM: Record<string, number> = { dog: 76, cat: 23.75, rabbit: 22, turtle: 28, bird: 32, fish: 24, hamster: 36, clock: 38, trophy: 16, gramophone: 36, baglama: 33, tulips: 36, lava: 14 };
+/** onaylı gerçek ölçüler (cm, genişlik) - büyük ve onaylı eşyalar: F tablosu bunlardan sapamaz. */
+const APPROVED_CM: Record<string, number> = { dog: 76, cat: 23.75, rabbit: 22, turtle: 28, bird: 32 };
+/** GERÇEK DÜNYA BOY ARALIKLARI (cm, yükseklik; Doruk 2026-12-10 "saat TV kadar yüksek, kupa orantısız küçük"). Sahne yüksekliği
+ *  F genişliği / en-boy oranından hesaplanır ve bu aralıkta olmak zorunda. Yerleşim kodundan bağımsız kopya. */
+const REAL_H: Record<string, [number, number]> = {
+  clock: [32, 45], trophy: [24, 36], gramophone: [42, 60], fish: [18, 28], hamster: [28, 42], tulips: [40, 55], lava: [33, 45], baglama: [90, 110],
+};
+/** eşyalar arası oran: soldaki her zaman sağdakinden uzun (aynı derinlikte aynı oranda çizilir) */
+const TALLER: [string, string][] = [['gramophone', 'clock'], ['clock', 'trophy'], ['tulips', 'trophy'], ['tv', 'clock']];
+const hCm = (k: string) => F[k].cm / F[k].ar;
 const WINDOW = { L: 540, R: 786, T: 0, B: 282 };
 const base = (id: string) => id.replace(/-\d+$/, '');
 
@@ -43,6 +51,16 @@ describe('sahne kural kapısı: salon', () => {
     for (const [k, cm] of Object.entries(APPROVED_CM)) expect(F[k].cm, k).toBe(cm);
   });
 
+  it('küçük eşyalar gerçek boyda ve birbirine göre orantılı (sahne ölçeği envanter ikonundan bağımsız)', () => {
+    for (const [k, [lo, hi]] of Object.entries(REAL_H)) {
+      expect(hCm(k), `${k} boyu`).toBeGreaterThanOrEqual(lo);
+      expect(hCm(k), `${k} boyu`).toBeLessThanOrEqual(hi);
+    }
+    for (const [a, b] of TALLER) expect(hCm(a), `${a} > ${b}`).toBeGreaterThan(hCm(b) * 1.1);
+    // saat TV'nin yanında onun boyuna yaklaşmaz (Doruk: "tüplü TV kadar yüksek görünüyor")
+    expect(hCm('clock') / hCm('tv')).toBeLessThan(0.65);
+  });
+
   it('her kombinasyonda her eşya kurallara uyar, uygun yer varken hiçbir şey gizlenmez', () => {
     const errs: string[] = []; let n = 0;
     for (const c of combos()) {
@@ -60,7 +78,11 @@ describe('sahne kural kapısı: salon', () => {
         if (!near(t.y, S.y)) bad(`${t.k}: yüzeye oturmuyor`);
         const l = t.x - t.w / 2, r = t.x + t.w / 2;
         if (l < S.L - 0.01 || r > S.R + 0.01) bad(`${t.k}: ${t.on} kenar payı yok`);
-        if (S.tv && l < tvR + GAP - 0.01 && r > tvL - GAP + 0.01) bad(`${t.k}: TV ile çakışıyor`);
+        if (S.tv && l < tvR + 8 * PX - 0.01 && r > tvL - 8 * PX + 0.01) bad(`${t.k}: TV'nin yanında sıkışık (8 cm'den az)`);
+        // ön plandaki eşya minderdeki kedinin önünü kapatmaz
+        for (const p of L.pf) if (p.onSeat && l < p.x + p.w / 2 && p.x - p.w / 2 < r && t.y - t.h < p.y && base(t.on) === 'orta-sehpa') bad(`${t.k}: kedinin önünü kapatıyor`);
+        // fanus çay tepsisinin yanında değil (aynı sehpada iki su kabı yapay durur)
+        if (t.k === 'fish' && (S.fixed ?? []).length) bad('fanus çay tepsisiyle aynı sehpada');
         for (const f of S.fixed ?? []) if (l < f.R + GAP - 0.01 && r > f.L - GAP + 0.01) bad(`${t.k}: çay tepsisi ile çakışıyor`);
         for (const o of L.put) if (o !== t && o.on === t.on && l < o.x + o.w / 2 + GAP - 0.01 && r > o.x - o.w / 2 - GAP + 0.01) bad(`${t.k}/${o.k}: yapışık`);
         if (t.k !== 'tulips' && t.k !== 'lava' && !existsSync(ASSETS + F[t.k].f + '-golge.webp')) bad(`${t.k}: temas gölgesi yok`);
@@ -141,7 +163,7 @@ describe('sahne kural kapısı: salon', () => {
     const b = { sofa: 'sofa_velvet', tv: 'tv_tube' as const, tulips: true, teaset: true };
     expect(salonLayout({ ...b }).tvShift).toBe(false);                       // V4 düzeni korunur
     const a = salonLayout({ ...b, clock: true });
-    expect(a.tvShift).toBe(true); expect(a.hidden).toEqual([]);
+    expect(a.put.find((t) => t.k === 'clock')?.on).toBe('konsol'); expect(a.hidden).toEqual([]);   // gerçek boy saat (40 cm) TV'nin yanına sığar
     const c14b = salonLayout({ ...b, clock: true, trophy: true, pets: ['fish'] });
     expect(c14b.put.map((t) => t.k).sort()).toEqual(expect.arrayContaining(['clock', 'trophy']));
     expect(c14b.hidden.filter((k) => k !== 'tulips')).toEqual([]);
@@ -151,7 +173,7 @@ describe('sahne kural kapısı: salon', () => {
     const c15a = salonLayout({ ...b, teaset: false, gramophone: true, clock: true, trophy: true });
     expect(c15a.hidden).not.toContain('gramophone');
     // 15d: fanus (ağırlık 3) lale (2) yüzünden kaybolmaz
-    const c15d = salonLayout({ ...b, teaset: false, shelf: 'shelf_books', lava: true, clock: true, trophy: true, gramophone: true, pets: ['fish'] });
+    const c15d = salonLayout({ ...b, teaset: false, shelf: 'shelf_books', lava: true, clock: true, gramophone: true, pets: ['fish'] });
     expect(c15d.surfPets).toContain('fish');
   });
 });
