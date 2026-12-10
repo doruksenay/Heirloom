@@ -63,4 +63,9 @@ export const TR_UI4: Record<string, string> = {
   'Yearly payment': 'Yıllık taksit',
   'Bonus: a short ad gives you 2 more activities this year.': 'Bonus: kısa bir reklam izlersen bu yıl 2 aktivite hakkı daha kazanırsın.',
   Watch: 'İzle',
+
+  // two-tab guard (platform/tab-lock.ts)
+  'Heirloom is open in another tab': 'Heirloom başka bir sekmede açık',
+  'To keep your family safe, only one tab saves at a time. This tab has paused.': 'Aileni korumak için aynı anda yalnızca bir sekme kayıt yapar. Bu sekme durakladı.',
+  'Continue in this tab': 'Bu sekmede devam et',
 };

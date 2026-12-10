@@ -14,6 +14,8 @@ import { T } from '../i18n/ui';
 import { Intro } from './screens/Intro';
 import { Daily, DailyEnd } from './screens/Daily';
 import { Component, type ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { isTabStale, onTabStale } from '../platform/tab-lock';
 import { reportError } from '../platform/analytics';
 import { Rescue } from './screens/Rescue';
 import { LateConsent, SurveyGate } from './PlayData';
@@ -125,6 +127,8 @@ export function App() {
       <Boundary onReset={() => app.go('life')} onRestore={loadBackup() ? app.restoreBackup : undefined} onNewFamily={app.abandonBrokenSave}>
         {body}
       </Boundary>
+      {/* two-tab guard: covers everything, the newest tab owns the saves */}
+      <StaleTab />
       {showNav && (
         <nav class="nav" aria-label={T('Main')}>
           {NAV.map((n) => (
@@ -152,6 +156,27 @@ export function App() {
           {app.toastMsg}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Two-tab guard (platform/tab-lock.ts): once Heirloom is opened in another tab, this one stops saving and covers the
+ * screen, so the two can never overwrite each other's progress. "Continue here" reloads from storage and takes over.
+ */
+function StaleTab() {
+  const [stale, setStale] = useState(isTabStale());
+  useEffect(() => onTabStale(() => setStale(true)), []);
+  if (!stale) return null;
+  return (
+    <div class="sheet-backdrop" style={{ alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.8)', zIndex: 1000 }}>
+      <div class="card" role="alertdialog" aria-modal="true" aria-labelledby="stale-tab-title" style={{ width: 'min(90%, 380px)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h2 id="stale-tab-title" class="title-l">{T('Heirloom is open in another tab')}</h2>
+        <p class="muted" style={{ margin: 0 }}>{T('To keep your family safe, only one tab saves at a time. This tab has paused.')}</p>
+        <button type="button" class="btn primary" onClick={() => window.location.reload()}>
+          {T('Continue in this tab')}
+        </button>
+      </div>
     </div>
   );
 }
