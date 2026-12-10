@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { buyFurniture, furniturePrice } from '../../engine/game';
-import { FURNITURE, SLOTS, STYLE_SETS, currentTier, furniture, homeTier, setProgress, type FurnitureDef } from '../../engine/home';
+import { FURNITURE, SLOTS, STYLE_SETS, currentTier, furniture, furnitureEffect, homeTier, setProgress, type FurnitureDef } from '../../engine/home';
 import { alivePets, displayName, kindLabel, petAge, petsOf, type Pet, type PetKind } from '../../engine/pets';
 import { homeTitle } from '../../content/base/activities-home';
 import { HeirloomArt } from '../art/HeirloomArt';
@@ -176,6 +176,7 @@ function FurnitureRow({ app, f, garden, showSet }: { app: AppApi; f: FurnitureDe
       <div class="furn-name">{app.lang === 'tr' ? f.nameTr : f.name}</div>
       <div class="furn-sub">
         {T('+{n} Happiness', { n: f.happiness })}
+        {furnitureEffect(f, app.lang) && ` · ${furnitureEffect(f, app.lang)}`}
         {set && showSet && ` · ${app.lang === 'tr' ? set.nameTr : set.name}`}
       </div>
       {/* playtest round 2 (#26): one piece per spot; say which one goes */}
