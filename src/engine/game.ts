@@ -1000,8 +1000,14 @@ export interface HeirCard extends HeirOption {
 export function estateDebt(s: GameState): { owed: number; carried: number } {
   const owed = Math.max(0, -s.player.money);
   if (!owed) return { owed: 0, carried: 0 };
+  // Launch P0 (gap doc İ7): a hand-over is not a death. The heir takes the family's books as they are, debt included;
+  // before, everything above the home and the business vanished, so passing the torch wiped a debt for free.
+  if (s.dead?.handedOver) return { owed, carried: Math.round(owed) };
   return { owed, carried: Math.round(Math.min(owed, Math.max(0, homeEquity(s.player.home) + packNetWorth(s)))) };
 }
+
+/** What the heir will owe if the player passes the torch now (all of the debt; see estateDebt). No RNG. */
+export const torchDebt = (s: GameState): number => Math.max(0, Math.round(-s.player.money));
 
 /** The share of the cash an heir starts with, as continueAsChild computes it (no RNG). */
 function heirShare(s: GameState, kind: HeirOption['kind']): { money: number; homeTookShare: boolean } {
@@ -2170,7 +2176,17 @@ export function continueAsChild(s: GameState, heirId: string): void {
     np.money += own;
     c2.h.log(c2.t(`You also had savings of your own put by: ${c2.h.fmt(own)}.`, `Kenarda kendi birikimin de vardı: ${c2.h.fmt(own)}.`));
   }
-  if (debt.carried > 0) {
+  if (debt.carried > 0 && handedOver) {
+    // the old player is alive: never "died owing" (the TR line told a living mother she had died in debt)
+    np.money -= debt.carried;
+    c2.h.log(
+      c2.t(
+        `${prev.firstName} handed the family over with a debt of ${c2.h.fmt(debt.carried)}. It came with everything else, and it is yours to pay now.`,
+        `${prev.firstName} bayrağı ${c2.h.fmt(debt.carried)} borçla devretti. Borç da her şeyle birlikte sana geçti; artık onu sen ödeyeceksin.`,
+      ),
+      'big',
+    );
+  } else if (debt.carried > 0) {
     np.money -= debt.carried;
     const pron = prev.gender === 'female' ? 'her' : 'him';
     c2.h.log(

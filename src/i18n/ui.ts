@@ -198,6 +198,7 @@ export const TR: Record<string, string> = {
   'Who carries on?': 'Bayrağı kim devralacak?',
   'Your life as {me} ends here, at {age}. {name} gets the home, the heirlooms and half your savings; the rest stays with you until you die.':
     '{me} olarak hayatın burada, {age} yaşında bitiyor. Ev, yadigârlar ve birikiminin yarısı {name} adlı varisine geçer; kalanı sen ölene kadar sende kalır.',
+  'You owe {debt}. The debt goes to {name} with the family.': '{debt} borcun var. Borç da aileyle birlikte {name} adlı varisine geçer.',
   'Hand over to {name}': 'Bayrağı {name} devralsın',
   'Pick someone first': 'Önce birini seç',
   'Open Family': 'Aile sekmesini aç',
