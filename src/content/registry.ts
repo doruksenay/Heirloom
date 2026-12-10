@@ -3,28 +3,21 @@ import type { GameState, Profile } from '../engine/types';
 import type { RibbonDef } from '../engine/ribbons';
 import { BASE_JOBS, type JobDef } from '../engine/careers';
 import { basePack } from './base';
-import { crimePack } from './crime';
 import { cultureTrPack } from './culture-tr';
 import { cultureEnPack } from './culture-en';
 import { cultureWorldPack } from './culture-world';
-import { famePack } from './fame';
-import { bossPack } from './boss';
-import { campusPack } from './campus';
-import { lineagePack } from './lineage';
-import { propertyPack } from './property';
-import { carePack } from './care';
-import { erasPack } from './eras';
-import { homesteadPack } from './homestead';
-import { abroadPack } from './abroad';
+import { PAID_EARLY, PAID_LATE } from './paid-packs';
 import { healthPack } from './health';
 
 /**
  * Every content pack shipped in the app. Paid packs are bundled but stay
- * switched off until the matching entitlement is owned. Mature packs also
+ * switched off until the matching entitlement is owned (the public web build leaves them out altogether). Mature packs also
  * require the player to opt in to adult content (with an 18+ confirmation).
  * New expansions: create a folder next to base/ and crime/, export a ContentPack, add it here.
  */
-export const PACKS: ContentPack[] = [basePack, famePack, bossPack, campusPack, cultureTrPack, cultureEnPack, cultureWorldPack, lineagePack, propertyPack, carePack, homesteadPack, abroadPack, erasPack, crimePack, healthPack]; // health last: its schedule() only takes a slot nobody else wanted
+// The paid packs come from ./paid-packs. The public web build (`vite build --mode web`) swaps that module for
+// ./paid-packs.web.ts, so their events, jobs and texts are not in the files a browser downloads (scripts/web-guard.mjs).
+export const PACKS: ContentPack[] = [basePack, ...PAID_EARLY, cultureTrPack, cultureEnPack, cultureWorldPack, ...PAID_LATE, healthPack]; // health last: its schedule() only takes a slot nobody else wanted
 
 export function getPack(id: string): ContentPack | undefined {
   return PACKS.find((p) => p.id === id);

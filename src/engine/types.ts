@@ -295,6 +295,8 @@ export interface Profile {
   purchaseCodeShown?: boolean;
   /** Playtest mini survey (platform/survey.ts): sent, or how many times the player said "not now". */
   survey?: { sent?: boolean; asks: number };
+  /** Web alpha: packs (and 'mobile') the player said they are interested in, so each is counted once. */
+  webInterest?: string[];
 }
 
 /** One piece of feedback from the "What should we add?" sheet. */

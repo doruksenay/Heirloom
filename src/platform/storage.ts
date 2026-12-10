@@ -1,6 +1,7 @@
 import type { GameState, Profile } from '../engine/types';
 import { isNative } from './native';
 import { checkGame, cleanProfile } from './save-guard';
+import { tabIsCurrent } from './tab-lock';
 
 // Saves live in localStorage; on phones every write is mirrored to Capacitor Preferences.
 const GAME_KEY = 'heirloom.save.v1';
@@ -43,6 +44,8 @@ export const mirror = {
 };
 
 function write(key: string, value: unknown, isRaw = false) {
+  // another tab opened the game after this one: it owns the saves now, and this tab must not overwrite them
+  if (!tabIsCurrent()) return;
   const raw = value === null ? null : isRaw ? (value as string) : JSON.stringify(value);
   try {
     if (raw === null) localStorage.removeItem(key);
@@ -246,6 +249,7 @@ export const saveMode = (m: 'family' | 'daily') => write(MODE_KEY, m);
  * right after (restoring a family from the cloud) cannot bring the old saves back from Preferences.
  */
 export async function replaceAll(family: GameState | null, daily: GameState | null, profile: Profile): Promise<void> {
+  if (!tabIsCurrent()) return;
   const entries: [string, unknown][] = [
     [GAME_KEY, family],
     [DAILY_KEY, daily],
