@@ -27,4 +27,5 @@ export const TR_PLAYDATA: Record<string, string> = {
   'Any ideas or wishes?': 'Önerin ya da isteğin var mı?',
   'Sent anonymously. Please do not write your name or contact details.': 'Anonim gönderilir. Lütfen adını ya da iletişim bilgini yazma.',
   'Not now': 'Şimdi değil',
+  'Thanks! Saved on this device; we will send it when we can.': 'Teşekkürler! Bu cihaza kaydedildi, bağlantı olunca göndereceğiz.',
 };

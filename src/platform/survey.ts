@@ -55,6 +55,29 @@ export function buildSurvey(a: SurveyAnswers): Record<string, string | number> |
   return Object.keys(props).length ? props : null;
 }
 
+/**
+ * Answers and wishes that could not be sent (offline, or an ad blocker stopped the request) stay on the phone and are
+ * tried again here, once per launch. Returns the profile changes to apply (null = nothing changed).
+ */
+export async function resendPending(p: Profile, lang: string): Promise<((q: Profile) => Profile) | null> {
+  if (!surveyOn()) return null;
+  const pending = p.survey?.pending;
+  const surveyOk = pending ? await sendExplicit('playtest_survey', { ...pending, lang, resent: true }) : false;
+  const unsent = (p.feedback ?? []).filter((e) => !e.sent);
+  const delivered = new Set<string>();
+  for (const e of unsent) {
+    const ok = await sendExplicit('feature_request', { cats: e.cats.join(',') || 'freetext', text: e.text, text_len: e.text.length, lang, resent: true });
+    if (!ok) break; // still blocked: try the rest next time
+    delivered.add(e.at);
+  }
+  if (!surveyOk && !delivered.size) return null;
+  return (q) => ({
+    ...q,
+    survey: surveyOk && q.survey ? { ...q.survey, sent: true, pending: undefined } : q.survey,
+    feedback: (q.feedback ?? []).map((e) => (delivered.has(e.at) ? { ...e, sent: true } : e)),
+  });
+}
+
 export function sendSurvey(props: Record<string, string | number>, ctx: { lang: string; gens: number; playedMin: number; trigger: string }): Promise<boolean> {
   return sendExplicit('playtest_survey', { ...props, lang: ctx.lang, gens: ctx.gens, played_min: ctx.playedMin, trigger: ctx.trigger });
 }
