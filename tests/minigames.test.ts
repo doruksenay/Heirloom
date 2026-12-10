@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ageUp, choose, doActivity, newGame } from '../src/engine/game';
 import { basePack } from '../src/content/base';
-import { minigameActivities, minigameEvents, QUIZ_ROUNDS } from '../src/content/base/minigames';
+import { minigameActivities, minigameEvents, QUIZ_LINES, QUIZ_ROUNDS } from '../src/content/base/minigames';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 
 const profile = (language: Lang): Profile => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: false, language } });
@@ -41,8 +41,10 @@ describe('mini-games (content batch 11)', () => {
       }
       expect(pend(s)?.eventId).not.toBe('base.mg_quiz');
       const lines = s.player.log.slice(logBefore).map((l) => l.text);
-      expect(lines.filter((t) => /quick quiz/.test(t))).toHaveLength(1);
-      expect(lines.join(' ')).toMatch(/Three out of three/);
+      // the result lines turn through a pool per score: exactly one result logged, and it is a full-score line
+      const all = QUIZ_LINES.flat().map(([en]) => en);
+      expect(lines.filter((t) => all.some((x) => t.includes(x)))).toHaveLength(1);
+      expect(QUIZ_LINES[QUIZ_ROUNDS].some(([en]) => lines.join(' ').includes(en))).toBe(true);
       expect(s.player.ext?.mini).toBeUndefined();
     }
   });
