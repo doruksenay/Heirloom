@@ -87,9 +87,11 @@ describe('Body & Mind', () => {
   it('shows the conditions on the Life screen in the story language', () => {
     const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'Bursa', seed: 3 }, profile('tr'));
     healthOf(s.player).conds.push({ id: 'migraine', level: 1, since: s.year }, { id: 'insomnia', level: 2, since: s.year }, { id: 'asthma', level: 1, since: s.year });
-    expect(healthTiles(s)).toEqual([{ label: 'Conditions', value: 'Migren, Uykusuzluk +1' }]);
+    expect(healthTiles(s)).toEqual([{ label: 'Conditions', value: 'Migren (tedavisiz), Uykusuzluk +1' }]);
+    conds(s.player)[0].managed = true;
+    expect(healthTiles(s)[0].value).toBe('Migren (kontrolde), Uykusuzluk +1');
     s.lang = 'en';
-    expect(healthTiles(s)[0].value).toBe('Migraines, Insomnia +1');
+    expect(healthTiles(s)[0].value).toBe('Migraines (managed), Insomnia +1');
   });
 
   it('names a new condition within a couple of years', () => {

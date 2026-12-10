@@ -488,7 +488,9 @@ const SUE: EventDef = {
   minAge: 18,
   scheduled: true, // opened by the activity
   setup: (c) => {
-    const k = SUIT_KINDS[c.rng.int(0, SUIT_KINDS.length - 1)];
+    // a homeowner has no landlord to sue over a deposit (continuity scan: "owns the farm"); same single rng call
+    const kinds = c.p.home.owned ? SUIT_KINDS.filter((x) => x !== 'deposit') : SUIT_KINDS;
+    const k = kinds[c.rng.int(0, kinds.length - 1)];
     c.vars.sk = k;
     c.vars.usd = c.rng.int(SUIT[k].usd[0], SUIT[k].usd[1]);
   },

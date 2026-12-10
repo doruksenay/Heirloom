@@ -71,7 +71,10 @@ function treatmentChoices(): ChoiceDef[] {
         const cleared = improve(c);
         c.h.stat('health', 4);
         if (cleared) return c.t(`The treatment worked. No more ${d.name[0].replace(/^(a|an) /, '')}.`, `Tedavi işe yaradı. ${cap(d.name[1])} geride kaldı.`);
-        return c.t(`It will not go away, but now there is a plan and it is working.`, `Tamamen geçmeyecek ama artık bir plan var ve işe yarıyor.`);
+        return c.t(
+          'It is chronic and will not go away, but it is under control now: it costs you half as much each year.',
+          `${cap(d.name[1])} kronik, tamamen geçmez; ama artık kontrol altında ve her yıl eskisinin yarısı kadar yıpratıyor.`,
+        );
       },
       tone: 'good',
     },
@@ -92,7 +95,10 @@ function treatmentChoices(): ChoiceDef[] {
         c.h.stat('health', 6);
         return cleared
           ? c.t('The specialist knew exactly what to do. You are better.', 'Uzman tam olarak ne yapacağını biliyordu. İyileştin.')
-          : c.t('The specialist found the right treatment. It is well under control now.', 'Uzman doğru tedaviyi buldu. Artık iyice kontrol altında.');
+          : c.t(
+              'The specialist found the right treatment. It is chronic and stays, but it is well under control now.',
+              `Uzman doğru tedaviyi buldu. ${cap(d.name[1])} kronik, geçmez; ama artık iyice kontrol altında.`,
+            );
       },
       tone: 'good',
     },
