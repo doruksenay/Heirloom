@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { doActivity, newGame } from '../src/engine/game';
+import { findActivity, findEvent } from '../src/content/registry';
+import { makeCtx } from '../src/engine/context';
+import { LEMONADE_EVENTS, LEMONADE_SUMMERS } from '../src/content/base/lemonade';
+import type { GameState, Profile } from '../src/engine/types';
+
+// Friend playtest, 2026-12-10: "I sold lemonade over and over, and every time it said 'your first job'".
+const profile: Profile = { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: 'en' } } as Profile;
+
+function child(age: number): GameState {
+  const s = newGame({ firstName: 'Ada', lastName: 'Yılmaz', gender: 'female', countryId: 'us', city: 'Boston', seed: 4 }, profile);
+  s.player.birthYear = s.year - age;
+  s.pending = null;
+  return s;
+}
+
+const txt = (s: GameState, f: unknown) => (typeof f === 'function' ? f(makeCtx(s)) : f);
+
+describe('lemonade stand (friend playtest)', () => {
+  it('calls itself the first business only once, and runs for a few summers only', () => {
+    const s = child(7);
+    const def = findActivity(s.enabledPacks, 'sb_lemonade')!;
+    expect(txt(s, def.description)).toBe('Your first business');
+    for (let y = 0; y < 7; y++) {
+      s.player.actionsThisYear = {};
+      doActivity(s, 'sb_lemonade');
+      if (y === 0) expect(txt(s, def.description)).toBe('A few coins for the summer');
+    }
+    expect(s.player.ext?.lemonade).toBe(LEMONADE_SUMMERS);
+    expect(def.available!(makeCtx(s))).toBe(false);
+    expect(def.hideWhenUnavailable).toBe(true);
+  });
+
+  it('keeps the random lemonade events away once the child had a stand', () => {
+    const s = child(8);
+    const evs = LEMONADE_EVENTS.map((id) => findEvent(id)!.def);
+    for (const e of evs) expect(e.when!(makeCtx(s))).toBe(true);
+    s.player.eventLastAge['base.ch_lemonade'] = 7;
+    expect(evs[1].when!(makeCtx(s))).toBe(false);
+    const t = child(8);
+    t.player.actionsThisYear = {};
+    doActivity(t, 'sb_lemonade');
+    for (const e of evs) expect(e.when!(makeCtx(t))).toBe(false);
+  });
+});

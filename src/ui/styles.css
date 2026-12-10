@@ -256,6 +256,11 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .daily-strip { display: flex; gap: 8px; }
 .daily-pill { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 700; font-size: calc(14px * var(--fs, 1)); white-space: nowrap; overflow: hidden; }
 .daily-btn { position: relative; }
+/* friend playtest: an unfinished Daily Challenge shows on the family's Life screen as a way back */
+.daily-resume { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: var(--radius-m); border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text); text-align: left; font-size: calc(14px * var(--fs, 1)); flex-shrink: 0; }
+.daily-resume b { color: var(--text-accent); white-space: nowrap; }
+/* friend playtest: a quick second tap on Age up must not answer the event that just opened under the finger */
+.sheet.arming .choice, .sheet.arming .dilemma-card { pointer-events: none; }
 .daily-btn.new::after { content: ''; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 /* ---------------------------------------------------------------- Life screen, round 4: the story gets the room */
