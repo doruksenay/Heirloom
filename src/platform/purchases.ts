@@ -215,6 +215,14 @@ export interface PurchaseProvider {
  */
 // The public web alpha (mode "web") counts as a release: no test store there either.
 export const TEST_STORE_ALLOWED: boolean = import.meta.env.MODE !== 'production' && import.meta.env.MODE !== 'web';
+/**
+ * Friends' test link (vite build --mode staging, Doruk 2026-12-10): every pack and theme is owned from the first launch,
+ * so testers play the whole game without visiting the Store. A constant false in production and web builds.
+ */
+export const STAGING_OWNS_ALL: boolean = import.meta.env.MODE === 'staging';
+/** The entitlements a staging install starts with: the bundle (all packs) and both themes. */
+export const STAGING_GRANTS = ['bundle.all', 'theme.coal', 'theme.bloom'];
+
 export const TEST_STORE_MARK = 'heirloom-test-store-unlocks-everything';
 
 const TestPurchaseProvider: PurchaseProvider | null = TEST_STORE_ALLOWED
