@@ -12,7 +12,11 @@ const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 
 // "web" mode is the public web alpha (play.beyond9.studio): the paid packs are swapped out of the bundle
 // (src/content/paid-packs.web.ts), the store is off and no ads show. scripts/web-guard.mjs checks the result.
 export default defineConfig(({ mode }) => ({
-  define: { __APP_VERSION__: JSON.stringify(pkg.version), __CHANNEL__: JSON.stringify(mode === 'web' ? 'web' : 'app') },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __CHANNEL__: JSON.stringify(mode === 'web' ? 'web' : 'app'),
+    // friends' test link only (vite build --mode staging): anonymous play data is always on, with a notice instead of a
+    // yes/no question (src/platform/playtest-data.ts). Every other build keeps the opt-in. scripts/data-guard.mjs checks it.
+    __ALWAYS_COLLECT__: JSON.stringify(mode === 'staging'),
+  },
   resolve: {
     alias:
       mode === 'web'

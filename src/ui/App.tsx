@@ -18,7 +18,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { isTabStale, onTabStale } from '../platform/tab-lock';
 import { reportError } from '../platform/analytics';
 import { Rescue } from './screens/Rescue';
-import { LateConsent, SurveyGate } from './PlayData';
+import { LateConsent, PlaytestNotice, SurveyGate } from './PlayData';
+import { ALWAYS_COLLECT } from '../platform/playtest-data';
 import { surveyOn } from '../platform/survey';
 import { loadBackup, setBrokenAside, restoreBackup } from '../platform/storage';
 import { WEB_PUBLIC } from '../platform/channel';
@@ -152,7 +153,9 @@ export function App() {
       )}
       {app.ad && <AdOverlay app={app} />}
       {/* anonymous play data: players who got past the intro before it asked are asked once; the playtest survey */}
-      {surveyOn() && app.profile.introSeen && app.profile.settings.analytics === undefined && !app.rescue && !app.ad && <LateConsent app={app} />}
+      {!ALWAYS_COLLECT && surveyOn() && app.profile.introSeen && app.profile.settings.analytics === undefined && !app.rescue && !app.ad && <LateConsent app={app} />}
+      {/* friends' test build: no question, one notice that this version always collects anonymous data */}
+      {ALWAYS_COLLECT && app.profile.introSeen && !app.profile.playtestNoticeSeen && !app.rescue && !app.ad && <PlaytestNotice app={app} />}
       {app.profile.introSeen && !app.rescue && <SurveyGate app={app} />}
       {/* web alpha welcome, after the data question so the two never stack */}
       {WEB_PUBLIC && !app.rescue && !(surveyOn() && app.profile.settings.analytics === undefined) && <AlphaWelcome app={app} />}

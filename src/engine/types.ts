@@ -285,6 +285,8 @@ export interface Profile {
   /** Dynasty Challenge: best total and finished runs (engine/challenge.ts). */
   challenge?: { best: number; runs: number };
   introSeen?: boolean; // first-launch "how it works" pages
+  /** Friends' test build: the player has seen the "this test version always collects anonymous data" notice. */
+  playtestNoticeSeen?: boolean;
   feedback?: FeedbackEntry[]; // what the player asked for in the feedback sheet (kept on the phone, last 20)
   tips?: string[]; // one-time coaching tips already dismissed
   daily?: DailyProfile; // Daily Challenge streak and results (see engine/daily.ts)

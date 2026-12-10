@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from './app-state';
 import { T } from '../i18n/ui';
 import { configureAnalytics, playedMs, track } from '../platform/analytics';
+import { ALWAYS_COLLECT, ALWAYS_COLLECT_MARK } from '../platform/playtest-data';
 import { SOUND_WISH, SURVEY_RATINGS, SURVEY_TEXT_MAX, buildSurvey, sendSurvey, shouldAsk, type SurveyAnswers, type SurveyRating } from '../platform/survey';
 
 /**
@@ -22,7 +23,41 @@ export function DataNotice({ compact = false }: { compact?: boolean }) {
           <span class="muted">{v}</span>
         </div>
       ))}
-      <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))' }}>{T('Fully anonymous. You can turn it off any time in Settings.')}</div>
+      <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))' }}>
+        {ALWAYS_COLLECT ? T('Fully anonymous. This test version always collects it and it cannot be turned off.') : T('Fully anonymous. You can turn it off any time in Settings.')}
+      </div>
+    </div>
+  );
+}
+
+/** Friends' test build only: what the notice says above the what/why/never rows (intro page and the one-time sheet). */
+export function PlaytestLead() {
+  return (
+    <p class="muted" data-notice={ALWAYS_COLLECT_MARK} style={{ margin: 0, lineHeight: 1.55, fontSize: 'calc(17px * var(--fs, 1))' }}>
+      {T('This is a test version for friends. It always collects anonymous play data, so we can see what works and fix what does not.')}
+    </p>
+  );
+}
+
+/**
+ * Friends' test build only: shown once to a player who got past the intro before this build (some said no to the old
+ * question). It tells them that this version collects anonymous data; there is nothing to choose, so one button.
+ */
+export function PlaytestNotice({ app }: { app: AppApi }) {
+  const ok = () => {
+    app.updateProfile((p) => ({ ...p, playtestNoticeSeen: true }));
+    track('playtest_notice_seen');
+  };
+  return (
+    <div class="sheet-backdrop">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="playtest-title">
+        <h2 id="playtest-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('About this test version')}</h2>
+        <PlaytestLead />
+        <DataNotice />
+        <button type="button" class="btn primary" onClick={ok}>
+          {T('Got it')}
+        </button>
+      </div>
     </div>
   );
 }

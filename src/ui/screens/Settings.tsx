@@ -6,6 +6,7 @@ import { Icon } from '../icons';
 import { isNative } from '../../platform/native';
 import { T } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
+import { ALWAYS_COLLECT } from '../../platform/playtest-data';
 import type { Lang } from '../../engine/types';
 import { DATING_PREFS, datingPref, datingPrefLabel, setDatingPref } from '../../content/base/dating';
 import { CloudSettings } from './CloudSettings';
@@ -178,19 +179,23 @@ export function Settings({ app }: { app: AppApi }) {
       )}
 
       <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div class="toggle-row">
-          <div>
-            <div class="item-title">{T('Share anonymous usage data')}</div>
+        {ALWAYS_COLLECT ? (
+          <div class="item-title">{T('Anonymous play data')}</div>
+        ) : (
+          <div class="toggle-row">
+            <div>
+              <div class="item-title">{T('Share anonymous usage data')}</div>
+            </div>
+            <button
+              type="button"
+              class="switch"
+              role="switch"
+              aria-checked={st.analytics === true}
+              aria-label={T('Share anonymous usage data')}
+              onClick={() => set({ analytics: st.analytics !== true })}
+            />
           </div>
-          <button
-            type="button"
-            class="switch"
-            role="switch"
-            aria-checked={st.analytics === true}
-            aria-label={T('Share anonymous usage data')}
-            onClick={() => set({ analytics: st.analytics !== true })}
-          />
-        </div>
+        )}
         <DataNotice compact />
       </section>
 
