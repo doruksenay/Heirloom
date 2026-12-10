@@ -11,7 +11,8 @@ import { isNative, syncStatusBar } from '../platform/native';
 import { setUiLang } from '../i18n/ui';
 import { configureAnalytics, track } from '../platform/analytics';
 import { bindCloudHost, cloudTick, startCloudSync, type CloudHost } from '../platform/cloud';
-import { purchases, syncStoreEntitlements } from '../platform/purchases';
+import { purchases, setStoreUser, syncStoreEntitlements } from '../platform/purchases';
+import { newRecoveryCode } from '../platform/recovery';
 import type { Lang } from '../engine/types';
 
 export type Tab = 'life' | 'activities' | 'home' | 'family' | 'store' | 'settings' | 'daily';
@@ -47,6 +48,13 @@ export interface AppApi {
   restoreBackup(): void;
   /** Rescue: keep the broken save aside and start a new family. */
   abandonBrokenSave(): void;
+  /** Loads a family from a file (platform/family-file.ts) in place of the current one, after the player confirmed. */
+  importFamily(g: GameState): void;
+  /**
+   * Recovery code: moves this install to the store customer of that code and syncs the packs. 'ok' with the number
+   * of active purchases, or why it did not work.
+   */
+  recoverPurchases(code: string): Promise<{ ok: true; count: number } | { ok: false; reason: 'offline' | 'no-store' }>;
   /** Shows a rewarded ad (placeholder overlay in the test build). */
   watchAd(placement: AdPlacement): Promise<boolean>;
   ad: { placement: AdPlacement; finish: (ok: boolean) => void } | null;
@@ -63,7 +71,13 @@ export function deviceLang(): Lang {
 
 /** The saved profile, with bundle purchases expanded into the packs they unlock. */
 function loadOwned(): Profile {
-  const p = loadProfile();
+  let p = loadProfile();
+  // every install gets its purchase recovery code once, before the store is first used (platform/recovery.ts)
+  if (!p.purchaseCode) {
+    p = { ...p, purchaseCode: newRecoveryCode() };
+    saveProfile(p);
+  }
+  setStoreUser(p.purchaseCode);
   return { ...p, entitlements: expandEntitlements(p.entitlements) };
 }
 
@@ -241,6 +255,28 @@ export function useApp(): AppApi {
       setRescue(null);
       setMode('family');
       setTab('life');
+    },
+    importFamily(g) {
+      try {
+        refreshPacks(g, profile);
+      } catch {
+        /* the file passed the checks; packs are refreshed again on the next change */
+      }
+      track('family_import', { gen: g.dynasty.generation });
+      saveGame(g);
+      setFamily(g);
+      setRescue(null);
+      setMode('family');
+      setTab('life');
+    },
+    async recoverPurchases(code) {
+      if (purchases.kind !== 'store') return { ok: false, reason: 'no-store' };
+      const active = await purchases.recover(code);
+      if (active === null) return { ok: false, reason: 'offline' };
+      setStoreUser(code);
+      cloudHost.current?.updateProfile((p) => ({ ...p, purchaseCode: code, purchaseCodeShown: true, entitlements: syncStoreEntitlements(p.entitlements, active, p.cloud?.added ?? []) }));
+      track('purchase_recover', { count: active.length });
+      return { ok: true, count: active.length };
     },
     abandonBrokenSave() {
       setBrokenAside();

@@ -289,6 +289,10 @@ export interface Profile {
   tips?: string[]; // one-time coaching tips already dismissed
   daily?: DailyProfile; // Daily Challenge streak and results (see engine/daily.ts)
   cloud?: CloudProfile; // opt-in cloud save, Daily leaderboard and gift codes (see platform/cloud.ts)
+  /** Purchase recovery code (platform/recovery.ts): the store knows this player by it. */
+  purchaseCode?: string;
+  /** The one-time "keep your code" card after the first purchase was shown. */
+  purchaseCodeShown?: boolean;
 }
 
 /** One piece of feedback from the "What should we add?" sheet. */

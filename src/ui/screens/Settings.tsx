@@ -9,6 +9,7 @@ import { track } from '../../platform/analytics';
 import type { Lang } from '../../engine/types';
 import { DATING_PREFS, datingPref, datingPrefLabel, setDatingPref } from '../../content/base/dating';
 import { CloudSettings } from './CloudSettings';
+import { FamilyBackup, PurchaseRecovery } from './Backup';
 import { textSizeOf, type TextSize } from '../a11y';
 import { openStoreOn } from './Store';
 
@@ -188,6 +189,10 @@ export function Settings({ app }: { app: AppApi }) {
       </section>
 
       <CloudSettings app={app} />
+
+      <PurchaseRecovery app={app} />
+
+      <FamilyBackup app={app} />
 
       <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="item-title">{T('Start over')}</div>

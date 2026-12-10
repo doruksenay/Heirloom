@@ -5,7 +5,12 @@
 export type ShareResult = 'shared' | 'downloaded' | 'cancelled' | 'failed';
 
 export async function shareImage(blob: Blob, filename: string, text: string): Promise<ShareResult> {
-  const file = new File([blob], filename, { type: blob.type || 'image/png' });
+  return shareFile(blob, filename, text, 'image/png');
+}
+
+/** Any file: the share sheet where it can take files (Save to Files, Drive, mail), a download otherwise. */
+export async function shareFile(blob: Blob, filename: string, text: string, fallbackType = 'application/octet-stream'): Promise<ShareResult> {
+  const file = new File([blob], filename, { type: blob.type || fallbackType });
   const nav = typeof navigator !== 'undefined' ? navigator : undefined;
   try {
     if (nav?.canShare?.({ files: [file] }) && nav.share) {
