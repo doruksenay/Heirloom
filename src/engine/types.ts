@@ -267,7 +267,15 @@ export interface Settings {
   adultContent: boolean; // player opted in AND confirmed 18+
   /** Anonymous usage stats and crash reports. undefined = not asked yet (nothing is sent). */
   analytics?: boolean;
+  /** Sound effects on (audio/index.ts). The other audio settings below are optional: older profiles keep the defaults. */
   sound: boolean;
+  /** Music on. Default on. */
+  music?: boolean;
+  /** Vibration on phones. Default on. */
+  haptics?: boolean;
+  /** 0..1; unset = the default level (audio/catalog.ts). */
+  sfxVolume?: number;
+  musicVolume?: number;
   /** Accessibility (ui/a11y.ts). All optional: older profiles keep the defaults. */
   textSize?: 'normal' | 'large' | 'xlarge';
   easyFont?: boolean; // Lexend instead of the theme fonts

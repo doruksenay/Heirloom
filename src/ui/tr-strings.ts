@@ -63,4 +63,12 @@ export const TR_UI4: Record<string, string> = {
   'Yearly payment': 'Yıllık taksit',
   'Bonus: a short ad gives you 2 more activities this year.': 'Bonus: kısa bir reklam izlersen bu yıl 2 aktivite hakkı daha kazanırsın.',
   Watch: 'İzle',
+
+  // sound settings (audio/)
+  Sound: 'Ses',
+  'Sound effects': 'Ses efektleri',
+  Music: 'Müzik',
+  '{what} volume': '{what} ses düzeyi',
+  Vibration: 'Titreşim',
+  'A light touch for the big moments.': 'Önemli anlarda hafif bir dokunuş.',
 };
