@@ -30,3 +30,16 @@ export function fmtShort(n: number, countryId = 'us', lang: Lang = 'en'): string
   if (a < 1e9) return `${sign}${sym}${trNum(a / 1e6, a < 1e7 ? 1 : 0)} milyon`;
   return `${sign}${sym}${trNum(a / 1e9, a < 1e10 ? 1 : 0)} milyar`;
 }
+
+/**
+ * The amount (game money) that fmtShort shows for `n`: rounded at the precision of the short form ("₺682 bin" is
+ * 682,000 lira). Used by the Bank sheet so lines, subtotals and the total add up as the player reads them. No RNG.
+ */
+export function shownMoney(n: number, countryId = 'us', lang: Lang = 'en'): number {
+  const rate = getCountry(countryId).currency.rate;
+  const v = Math.abs(n * rate);
+  // Turkish: "₺512 bin", "₺1,5 milyon", "₺23 milyon"; other languages: compact with three significant digits ("$12.3K")
+  const step =
+    v < 10_000 ? 1 : lang !== 'tr' ? Math.pow(10, Math.floor(Math.log10(v)) - 2) : Math.round(v / 1e3) < 1000 ? 1e3 : v < 1e7 ? 1e5 : v < 1e9 ? 1e6 : v < 1e10 ? 1e8 : 1e9;
+  return (Math.sign(n) * Math.round(v / step) * step) / rate;
+}
