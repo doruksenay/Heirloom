@@ -25,3 +25,18 @@ export function familyTrade(c: Ctx): { en: string; tr: string; recs: LifeRecord[
   }
   return [...by.values()].filter((e) => e.recs.length >= 2).sort((a, b) => b.recs.length - a.recs.length)[0];
 }
+
+/** The life just before this one (a parent, or a grandparent when the torch skipped a generation), if it has ended. */
+export const lastLife = (c: Ctx): LifeRecord | undefined => {
+  const l = c.s.dynasty.lives[c.s.dynasty.lives.length - 1];
+  return l && l.personId !== c.p.id && (!l.handedOver || l.diedYear !== undefined) ? l : undefined;
+};
+
+/** Earlier heads of the family who handed over and still live as the player's relatives. */
+export const livingHeads = (c: Ctx): LifeRecord[] =>
+  c.s.dynasty.lives.filter(
+    (l) => l.handedOver && l.diedYear === undefined && l.personId !== c.p.id && !!c.s.people[l.personId] && c.s.people[l.personId].deathYear === undefined && c.p.relations.some((r) => r.personId === l.personId),
+  );
+
+/** Ribbons of the earlier lives (ribbons.ts ids). */
+export const hasRibbon = (l: LifeRecord, ...ids: string[]) => !!l.ribbon && ids.includes(l.ribbon);

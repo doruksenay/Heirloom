@@ -51,6 +51,12 @@ function kid(s: GameState, age: number): string {
   c.h.addRelation(k, 'child', 70);
   return k.id;
 }
+function partner(s: GameState): string {
+  const c = makeCtx(s);
+  const k = c.h.newPerson({ age: 41, lastName: 'Demir' });
+  c.h.addRelation(k, 'spouse', 70);
+  return k.id;
+}
 function sibling(s: GameState): string {
   const c = makeCtx(s);
   const k = c.h.newPerson({ age: 42, lastName: s.player.lastName });
@@ -111,6 +117,162 @@ const SETUPS: Record<string, (s: GameState) => void> = {
     s.dynasty.lives = [rec(s, { career: 'Teacher' }), rec(s, { career: 'Teacher' }), rec(s, { netWorth: -10 })];
     s.dynasty.heirlooms = [item(s, 7)];
   },
+  // ---- batch 2
+  'base.gx_old_street': (s) => {
+    s.dynasty.lives = [rec(s, { city: 'Ankara' })];
+  },
+  'base.gx_kin_lodger': (s) => {
+    s.dynasty.lives = [rec(s, { children: 3 })];
+    sibling(s);
+  },
+  'base.gx_foundation_ask': (s) => {
+    s.dynasty.lives = [rec(s, { netWorth: 50_000_000, ribbon: 'tycoon' })];
+  },
+  'base.gx_heir_fairness': (s) => {
+    s.dynasty.lives = [rec(s)];
+    s.dynasty.heirlooms = [item(s, 1)];
+    sibling(s);
+  },
+  'base.gx_scholar_pressure': (s) => {
+    s.dynasty.lives = [rec(s, { ribbon: 'scholar' })];
+    kid(s, 15);
+  },
+  'base.gx_parents_marriage': (s) => {
+    s.dynasty.lives = [rec(s, { partnerName: 'Leyla', partnerYears: 45, ribbon: 'soulmates' })];
+    partner(s);
+  },
+  'base.gx_lone_wolf': (s) => {
+    s.dynasty.lives = [rec(s, { ribbon: 'lone_wolf', children: 0, hadPartner: false })];
+  },
+  'base.gx_holiday_host': (s) => {
+    s.dynasty.lives = [rec(s, { children: 4 })];
+    sibling(s);
+  },
+  'base.gx_heirloom_use': (s) => {
+    s.dynasty.lives = [rec(s)];
+    s.dynasty.heirlooms = [item(s, 1)];
+    kid(s, 10);
+  },
+  'base.gx_parent_pace': (s) => {
+    s.dynasty.lives = [rec(s, { ribbon: 'top_ladder' })];
+    s.player.education = 'university';
+    s.player.jobId = eligibleJobs(makeCtx(s))[0].id;
+  },
+  'base.gx_local_legend': (s) => {
+    s.dynasty.lives = [rec(s, { ribbon: 'star' })];
+  },
+  'base.gx_cradle_heirloom': (s) => {
+    s.dynasty.lives = [rec(s)];
+    s.dynasty.heirlooms = [item(s, 1)];
+    kid(s, 0);
+  },
+  'base.gx_accident_fear': (s) => {
+    s.dynasty.lives = [rec(s, { cause: 'a car accident', age: 45 })];
+    kid(s, 17);
+  },
+  'base.gx_handover_age': (s) => {
+    s.player.birthYear -= 20;
+    s.dynasty.lives = [rec(s, { handedOver: true, age: 62, diedYear: s.year - 2 })];
+    kid(s, 30);
+  },
+  'base.gx_keeper_room': (s) => {
+    s.dynasty.lives = [rec(s, { ribbon: 'keeper' })];
+    s.dynasty.heirlooms = [item(s, 1), item(s, 2), item(s, 3)];
+  },
+  'base.gx_bereaved_elder': (s) => {
+    const c = makeCtx(s);
+    const gp = c.h.newPerson({ age: 88, lastName: s.player.lastName });
+    c.h.addRelation(gp, 'grandparent', 60);
+    s.dynasty.lives = [rec(s, { personId: gp.id, generation: 1, handedOver: true, diedYear: undefined, age: 65 }), rec(s, { generation: 2, deathYear: s.year - 1, age: 60 })];
+  },
+  'base.gx_school_poster': (s) => {
+    s.dynasty.lives = [rec(s, { career: 'Teacher' }), rec(s, { career: 'Nurse' })];
+    kid(s, 10);
+  },
+  'base.gx_red_pattern': (s) => {
+    s.dynasty.lives = [rec(s, { netWorth: -500 }), rec(s, { netWorth: -900 })];
+  },
+  'base.gx_heirloom_wedding': (s) => {
+    s.dynasty.lives = [rec(s)];
+    s.dynasty.heirlooms = [item(s, 2)];
+    sibling(s);
+  },
+  'base.gx_roots_invite': (s) => {
+    s.dynasty.lives = [rec(s), rec(s)];
+    s.dynasty.roots = { countryId: 'uk', city: 'Leeds', generation: 1 };
+    kid(s, 12);
+  },
+  'base.gx_same_offer': (s) => {
+    s.dynasty.lives = [rec(s), rec(s)];
+    s.dynasty.echoes = { mr_paid_bribe: { generation: 2, name: 'Ata' } };
+  },
+  'base.gx_genealogy_claim': (s) => {
+    s.dynasty.lives = [rec(s), rec(s)];
+  },
+  'base.gx_fortune_trend': (s) => {
+    s.dynasty.lives = [rec(s, { netWorth: 1000 }), rec(s, { netWorth: 5000 })];
+  },
+  'base.gx_oldest_alive': (s) => {
+    s.player.birthYear -= 35;
+    s.dynasty.lives = [rec(s, { age: 70 }), rec(s, { age: 72 })];
+  },
+  'base.gx_skipped_gen': (s) => {
+    s.dynasty.lives = [rec(s, { generation: 1 })];
+  },
+  'base.gx_deed_honoured': (s) => {
+    s.dynasty.lives = [rec(s), rec(s)];
+    s.dynasty.echoes = { mr_chair: { generation: 2, name: 'Ata' } };
+    kid(s, 12);
+  },
+  'base.gx_trade_line': (s) => {
+    s.dynasty.lives = [rec(s, { career: 'Teacher' }), rec(s, { career: 'Teacher' })];
+    kid(s, 16);
+  },
+  'base.gx_town_bench': (s) => {
+    s.dynasty.lives = [rec(s, { city: s.player.city }), rec(s, { city: s.player.city })];
+  },
+  'base.gx_family_years': (s) => {
+    s.dynasty.startYear = s.year - 125;
+    s.dynasty.lives = [rec(s), rec(s)];
+    s.dynasty.heirlooms = [item(s, 4)];
+  },
+  'base.gx_heirloom_story': (s) => {
+    s.dynasty.lives = [rec(s)];
+    s.dynasty.heirlooms = [item(s, 3)];
+  },
+  'base.gx_place_identity': (s) => {
+    s.dynasty.lives = [rec(s, { city: s.player.city }), rec(s, { city: s.player.city }), rec(s, { city: s.player.city })];
+    kid(s, 20);
+  },
+  'base.gx_next_holder': (s) => {
+    s.player.birthYear -= 10;
+    s.dynasty.lives = [rec(s)];
+    s.dynasty.heirlooms = [item(s, 3)];
+    kid(s, 24);
+    kid(s, 20);
+  },
+  'base.gx_reunion': (s) => {
+    s.dynasty.lives = [rec(s, { children: 3 }), rec(s, { children: 3 }), rec(s, { children: 3 })];
+    sibling(s);
+  },
+  'base.gx_lost_branch': (s) => {
+    s.dynasty.lives = [rec(s, { children: 3, generation: 1 }), rec(s, { generation: 4 })];
+  },
+  'base.gx_ancestor_gallery': (s) => {
+    s.dynasty.lives = [rec(s), rec(s), rec(s), rec(s), rec(s)];
+  },
+  'base.gx_name_scholarship': (s) => {
+    s.dynasty.lives = [rec(s, { ribbon: 'scholar' })];
+    kid(s, 20);
+  },
+  'base.gx_time_capsule': (s) => {
+    s.dynasty.lives = [rec(s), rec(s), rec(s)];
+    kid(s, 14);
+  },
+  'base.gx_founder_journey': (s) => {
+    s.dynasty.lives = [rec(s, { city: 'Ankara' })];
+    kid(s, 20);
+  },
 };
 
 const def = (id: string) => findEvent(id)!.def as EventDef;
@@ -123,18 +285,21 @@ function prepared(id: string, lang: Lang, gen: number, seed = 7): GameState {
 const ENGLISH = /(^|[^\p{L}])(the|you|and|your|with)([^\p{L}]|$)/iu;
 const BROKEN = /undefined|NaN|\[object|\{\w+\}/;
 
-describe('generation-exclusive decisions (pilot)', () => {
+describe('generation-exclusive decisions (pilot + batch 2)', () => {
   const ids = generationEvents.filter((e) => !e.scheduled).map((e) => e.id);
 
-  it('has 12 decisions across every generation threshold, each with a decision family', () => {
-    expect(ids.length).toBe(12);
+  it('has 50 decisions in the planned spread (pilot 12 + batch 2 38), each in its own decision family', () => {
+    expect(ids.length).toBe(50);
     const gens = ids.map((id) => GX_MIN_GEN[id]);
-    expect(gens.filter((g) => g === 2).length).toBeGreaterThanOrEqual(4);
-    expect(gens.some((g) => g === 3)).toBe(true);
-    expect(gens.some((g) => g >= 4 && g <= 5)).toBe(true);
-    expect(gens.some((g) => g >= 6 && g <= 9)).toBe(true);
-    expect(gens.some((g) => g >= 10)).toBe(true);
+    // brief 4.2.3: 2+: 20, 3+: 14, 4–5+: 9, 6–9+: 5, 10+: 2
+    expect(gens.filter((g) => g === 2).length).toBe(20);
+    expect(gens.filter((g) => g === 3).length).toBe(14);
+    expect(gens.filter((g) => g >= 4 && g <= 5).length).toBe(9);
+    expect(gens.filter((g) => g >= 6 && g <= 9).length).toBe(5);
+    expect(gens.filter((g) => g >= 10).length).toBe(2);
     for (const e of generationEvents) expect(GX_DECISION_FAMILY[e.id], e.id).toBeTruthy();
+    const fams = generationEvents.map((e) => GX_DECISION_FAMILY[e.id]);
+    expect(new Set(fams).size, 'one family per decision').toBe(fams.length);
     for (const id of ids) expect(SETUPS[id], id).toBeTruthy();
   });
 
@@ -148,6 +313,7 @@ describe('generation-exclusive decisions (pilot)', () => {
       bare.dynasty.lives = [];
       bare.dynasty.heirlooms = [];
       bare.dynasty.echoes = {};
+      bare.dynasty.roots = undefined;
       expect(def(id).when!(makeCtx(bare)), `${id} with no history`).toBe(false);
     }
   });
@@ -391,6 +557,7 @@ describe('generation-exclusive decisions: echoes and regressions', () => {
       s.enabledPacks = ['base'];
       s.dynasty.generation = GX_MIN_GEN[id];
       SETUPS[id](s);
+      if (s.dynasty.roots) s.dynasty.roots = { countryId: 'tr', city: 'İzmir', generation: 1 }; // an English family from Turkey
       expect(def(id).when!(makeCtx(s)), id).toBe(true);
       openEvent(s, def(id));
       expect(s.pending!.title + s.pending!.body, id).not.toMatch(BROKEN);
@@ -402,6 +569,7 @@ describe('generation-exclusive decisions: echoes and regressions', () => {
         t.enabledPacks = ['base'];
         t.dynasty.generation = GX_MIN_GEN[id];
         SETUPS[id](t);
+        if (t.dynasty.roots) t.dynasty.roots = { countryId: 'tr', city: 'İzmir', generation: 1 };
         openEvent(t, def(id));
         choose(t, ch);
         for (const l of t.player.log.slice(-3)) expect(l.text, `${id}/${ch}`).not.toMatch(BROKEN);
