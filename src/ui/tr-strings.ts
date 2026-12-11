@@ -101,6 +101,7 @@ export const TR_UI4: Record<string, string> = {
   'Choose the {title} path': '{title} yolunu seç',
   'Ways to build experience': 'Deneyim kazanma yolları',
   'Money at a glance': 'Para durumu',
+  'At age {n}': '{n} yaşında',
   'Statement year': 'Ekstre yılı',
   'Choose statement year': 'Ekstre yılını seç',
   'Partial': 'Kısmi',
