@@ -58,6 +58,12 @@ export function fmtMoneyShort(n: number, countryId = 'us', lang: Lang = 'en'): s
   return `${sign}${sym}${trNum(a / 1e9, a < 1e10 ? 1 : 0)} milyar`;
 }
 
+/** The shared annual allowance for all interactions with one person. */
+export const INTERACTIONS_PER_PERSON = 2;
+export function usesWith(s: GameState, personId: string): number {
+  return s.player.actionsThisYear[`rel:${personId}`] ?? 0;
+}
+
 export function ageOf(s: GameState, person: Person): number {
   return (person.deathYear ?? s.year) - person.birthYear;
 }

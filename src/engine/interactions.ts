@@ -1,6 +1,6 @@
 import type { Ctx } from '../content/types';
 import type { GameState, Person, Relation, RelationKind } from './types';
-import { ageOf, makeCtx } from './context';
+import { ageOf, INTERACTIONS_PER_PERSON, makeCtx, usesWith } from './context';
 import { getCountry } from './world';
 import { INVEST } from './family-invest';
 import { isCoastal, seaName } from './places';
@@ -62,9 +62,6 @@ import {
   SORRY_YOUNG,
   type Young,
 } from '../content/base/people-lines-more';
-
-/** How many times per year the player can interact with the same person. */
-export const INTERACTIONS_PER_PERSON = 2;
 
 export interface InteractionDef {
   id: string;
@@ -973,10 +970,6 @@ function whyNot(c: Ctx, d: InteractionDef, p: Person, r: Relation): string {
   return young;
 }
 
-export function usesWith(s: GameState, personId: string): number {
-  return s.player.actionsThisYear[`rel:${personId}`] ?? 0;
-}
-
 export function interactionsFor(s: GameState, personId: string): InteractionOption[] {
   const rel = s.player.relations.find((r) => r.personId === personId);
   const person = s.people[personId];
@@ -1014,4 +1007,4 @@ export function interact(s: GameState, personId: string, id: string): string | n
   return line;
 }
 
-export { ageOf };
+export { ageOf, INTERACTIONS_PER_PERSON, usesWith };

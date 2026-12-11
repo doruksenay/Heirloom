@@ -74,6 +74,20 @@ export interface Person {
   partnerKind?: 'spouse' | 'partner';
   /** For a child of the player: what the family put into them (engine/family-invest.ts). Older saves: unset. */
   invest?: ChildInvest;
+  /** The vocational course this person took up, retained on the family record. Older saves have none. */
+  npcPlan?: NpcPlan;
+}
+
+export interface NpcPlan {
+  startedYear: number;
+  progress: number;
+  required: number;
+  helped?: boolean;
+  completedYear?: number;
+  outcome?: 'qualification' | 'hired' | 'promoted';
+  /** The position obtained on completion, independent of later work and display language. */
+  jobId?: string;
+  level?: number;
 }
 
 /** What a parent has put into a child (engine/family-invest.ts): lessons, study abroad, starting capital, a flat. */

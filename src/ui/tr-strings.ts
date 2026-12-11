@@ -36,6 +36,21 @@ export const TR_UI4: Record<string, string> = {
   'Fair odds': 'Şansın orta',
   'Long shot': 'Zor ihtimal',
 
+  // occupational training for living family and friends
+  'Occupational training': 'Mesleki eğitim',
+  'Training completed in {year}': 'Eğitim {year} yılında tamamlandı',
+  'Training since {year} · {progress}/{required} steps': '{year} yılından beri eğitimde · {progress}/{required} aşama',
+  'Training since {year} · {progress} of {required} steps': '{year} yılından beri eğitimde · {required} aşamanın {progress} aşaması tamamlandı',
+  'Training completed in {year}; hired as {job}.': 'Eğitim {year} yılında tamamlandı; {job} olarak işe başladı.',
+  'Training completed in {year}; promoted to {job}.': 'Eğitim {year} yılında tamamlandı; {job} olarak terfi etti.',
+  'Training completed in {year}; earned a qualification.': 'Eğitim {year} yılında tamamlandı; mesleki yeterlilik kazandı.',
+  'Training completed in {year}; found a job.': 'Eğitim {year} yılında tamamlandı; iş buldu.',
+  'Training completed in {year}; got a promotion.': 'Eğitim {year} yılında tamamlandı; terfi etti.',
+  'Training progress for {name}': '{name} için eğitim ilerlemesi',
+  'Practice together': 'Birlikte pratik yap',
+  'You prepared together.': 'Birlikte hazırlandınız.',
+  'Practiced with support from someone close.': 'Bir yakınıyla pratik yaptı.',
+
   // settings
   'For {name} in this life. Each heir finds their own way.': 'Bu hayatta {name} için geçerli. Her varis kendi yolunu bulur.',
 

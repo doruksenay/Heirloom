@@ -1,4 +1,4 @@
-import { RESTORE_LEGACY, bestJob, giftsToHeir, heirOwnFlat, rungBonus } from './family-invest';
+import { RESTORE_LEGACY, bestJob, giftsToHeir, heirOwnFlat } from './family-invest';
 import type { Ctx, EventDef, ChoiceDef, ActivityDef } from '../content/types';
 import type { GameState, LifeRecord, Person, Player, Profile, Gender, Education } from './types';
 import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
@@ -13,6 +13,7 @@ import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
+import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { yearlyStatDrift } from './stats';
 import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
@@ -750,6 +751,7 @@ function yearlyTick(c: Ctx): string | null {
   }
   syncGrandkids(c);
   growUpHeirs(c);
+  tickNpcPlans(s);
   if (loss) {
     // the grief event takes this year's scheduled slot; whatever it pushed aside opens next year
     h.flag('mourning');
@@ -1117,7 +1119,12 @@ export function heirOwnSavings(s: GameState, q: Person): number {
   const job = q.jobId ? allJobs(s.enabledPacks).find((j) => j.id === q.jobId) : undefined;
   // plus what the family gave them: starting capital, and their own flat sold when the family home comes with it
   const gifts = giftsToHeir(s, q);
-  if (job) return Math.round(salaryFor(job, heirRung(q, job, age), country.wageFactor) * 0.08 * Math.min(12, Math.max(1, age - 21))) + gifts;
+  if (job) {
+    const hired = q.npcPlan?.outcome === 'hired' && q.npcPlan.jobId === job.id ? q.npcPlan.completedYear : undefined;
+    const yearsWorked = hired === undefined ? Math.max(1, age - 21) : Math.max(0, s.year - hired);
+    const wagesSaved = salaryFor(job, heirRung(q, job, age), country.wageFactor) * 0.08 * Math.min(12, yearsWorked);
+    return Math.round(wagesSaved + (hired === undefined ? 0 : country.costOfLiving * 0.25)) + gifts;
+  }
   return Math.round(country.costOfLiving * 0.25) + gifts;
 }
 
@@ -1955,6 +1962,7 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
     stats: { ...p.stats },
     jobTitle: p.retired && p.jobTitle ? c.t(`Retired ${p.jobTitle}`, `Emekli ${p.jobTitle}`) : p.jobTitle,
     kids: children.length,
+    ...(p.npcPlan && { npcPlan: { ...p.npcPlan }, jobId: p.jobId, education: p.education, major: p.major }),
     // the portrait keeps its tone once the life is a relative of the heir (engine/skin.ts)
     skin: skinTone(s, p),
   };
@@ -1986,11 +1994,6 @@ function heirJobPool(s: GameState, education: Education, smarts: number, gender?
   return matched.length ? matched : options;
 }
 
-/** The rung an heir of this age has reached in their job. */
-const heirLevel = (titles: number, age: number) => Math.min(titles - 1, Math.floor(Math.max(0, age - 22) / 8));
-/** The same, one rung up for a relative the family sent to study abroad (engine/family-invest.ts). */
-const heirRung = (q: Person, job: { titles: string[] }, age: number) => rungBonus(q, job.titles.length, heirLevel(job.titles.length, age));
-
 /**
  * Relatives settle their education and a job when they reach 22, so the heir picker and the family screen show
  * what they do (review item 5) and an heir keeps that job when they take over. Round 5 (review 5 §3.9): every adult
@@ -2002,7 +2005,8 @@ const heirRung = (q: Person, job: { titles: string[] }, age: number) => rungBonu
 function growUpHeirs(c: Ctx): void {
   const { s, rng } = c;
   const kin = s.player.relations
-    .filter((r) => r.kind === 'mother' || r.kind === 'father' || r.kind === 'sibling' || r.kind === 'spouse' || r.kind === 'partner')
+    .filter((r) => r.kind === 'mother' || r.kind === 'father' || r.kind === 'sibling' || r.kind === 'spouse' || r.kind === 'partner'
+      || (r.kind === 'friend' && !!s.people[r.personId]?.npcPlan?.jobId && !!s.people[r.personId].jobId))
     .map((r) => s.people[r.personId])
     .filter((q): q is Person => !!q);
   const people = [...new Set([...livingChildren(s), ...grandchildren(s).map((g) => g.person), ...niblings(s).map((g) => g.person), ...kin])];
@@ -2011,6 +2015,8 @@ function growUpHeirs(c: Ctx): void {
     if (q.deathYear !== undefined || q.id === s.player.id) continue;
     const age = ageOf(s, q);
     if (age < 22) continue;
+    // The career a former course participant actually played is final when they pass the torch.
+    if (q.npcPlan && q.estate !== undefined) continue;
     // a relative created with only a title (the player's parents): find the job behind it, no RNG
     if (q.jobId === undefined && q.jobTitle) {
       const j = jobs.find((x) => x.titles.includes(q.jobTitle!) || !!x.titlesTr?.includes(q.jobTitle!));
@@ -2091,6 +2097,8 @@ export function continueAsChild(s: GameState, heirId: string): void {
   for (const g of [...grandchildren(s), ...niblings(s)]) keepPortrait(s, g.person);
   keepPortrait(s, child);
   const { childIds: ownKids = [], kids: kidCount = 0 } = child;
+  // Once this person is playable, work and study are their player's choices. Keep earned qualifications.
+  if (child.npcPlan && child.npcPlan.completedYear === undefined) delete child.npcPlan;
   const np = makePlayer({ ...child }, prev.countryId, prev.city);
   delete np.childIds;
   delete np.kids;

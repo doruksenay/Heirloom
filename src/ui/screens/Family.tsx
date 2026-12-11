@@ -5,7 +5,7 @@ import { interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '..
 import { Icon } from '../icons';
 import { RibbonIcon } from '../art/RibbonIcon';
 import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
-import { ribbonPack } from '../../content/registry';
+import { allJobs, ribbonPack } from '../../content/registry';
 import { T, Tn, fmtInt } from '../../i18n/ui';
 import { Tip } from '../Tip';
 import { ageOf, fmtMoney } from '../../engine/context';
@@ -21,6 +21,8 @@ import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { familyBookText, familyCardData, shareCardImage } from '../chronicle';
 import { portraitProps } from '../../engine/looks';
+import { canHelpNpcPlan, helpNpcPlan } from '../../engine/npc-plans';
+import { titleFor } from '../../engine/careers';
 
 const KIN: Record<RelationKind, [string, string]> = {
   mother: ['Mother', 'Mother'],
@@ -52,6 +54,23 @@ function lifeLine(life: LifeRecord): string {
   if (!life.handedOver) return T('{career} · lived {age} ({from}–{to})', { career: life.career, age: life.age, from: life.birthYear, to: life.deathYear });
   if (life.diedYear === undefined) return T('{career} · handed over at {age}, still living (born {from})', { career: life.career, age: life.age, from: life.birthYear });
   return T('{career} · handed over at {age}, lived {died} ({from}–{to})', { career: life.career, age: life.age, died: life.diedYear - life.birthYear, from: life.birthYear, to: life.diedYear });
+}
+
+function trainingCompletionLine(plan: NonNullable<Person['npcPlan']>, year: number, job?: string): string {
+  switch (plan.outcome) {
+    case 'hired':
+      return job
+        ? T('Training completed in {year}; hired as {job}.', { year, job })
+        : T('Training completed in {year}; found a job.', { year });
+    case 'promoted':
+      return job
+        ? T('Training completed in {year}; promoted to {job}.', { year, job })
+        : T('Training completed in {year}; got a promotion.', { year });
+    case 'qualification':
+      return T('Training completed in {year}; earned a qualification.', { year });
+    default:
+      return T('Training completed in {year}', { year });
+  }
 }
 
 // playtest round 3: "Fame paketi" in Turkish; the store's own name for the pack
@@ -200,6 +219,13 @@ export function Family({ app }: { app: AppApi }) {
                 <div class="bar thin" role="meter" aria-label={T('Closeness with {name}', { name: person.firstName })} aria-valuenow={rel.closeness} aria-valuemin={0} aria-valuemax={100}>
                   <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
                 </div>
+                {person.npcPlan && (
+                  <span class="item-sub">
+                    {person.npcPlan.completedYear !== undefined
+                      ? T('Training completed in {year}', { year: person.npcPlan.completedYear })
+                      : T('Training since {year} · {progress}/{required} steps', { year: person.npcPlan.startedYear, progress: person.npcPlan.progress, required: person.npcPlan.required })}
+                  </span>
+                )}
               </div>
             </button>
           ))}
@@ -270,6 +296,12 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
   const options = interactionsFor(s, personId);
   const left = INTERACTIONS_PER_PERSON - usesWith(s, personId);
   const age = ageOf(s, person);
+  const trainingJob = person.npcPlan?.jobId
+    ? allJobs(s.enabledPacks).find((job) => job.id === person.npcPlan?.jobId)
+    : undefined;
+  const trainingTitle = trainingJob && person.npcPlan?.level !== undefined
+    ? titleFor(trainingJob, person.npcPlan.level, app.lang)
+    : undefined;
   const run = (id: string) => {
     let line: string | null = null;
     app.act((g) => {
@@ -305,6 +337,38 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
           </div>
         </div>
         <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>
+        {person.npcPlan && (
+          <section class="card tight" aria-label={T('Occupational training')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div class="eyebrow">{T('Occupational training')}</div>
+            {person.npcPlan.completedYear !== undefined ? (
+              <>
+                <div class="item-sub">{trainingCompletionLine(person.npcPlan, person.npcPlan.completedYear, trainingTitle)}</div>
+                {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
+              </>
+            ) : (
+              <>
+                <div class="item-sub">{T('Training since {year} · {progress} of {required} steps', { year: person.npcPlan.startedYear, progress: person.npcPlan.progress, required: person.npcPlan.required })}</div>
+                <div class="bar" role="meter" aria-label={T('Training progress for {name}', { name: person.firstName })} aria-valuenow={person.npcPlan.progress} aria-valuemin={0} aria-valuemax={person.npcPlan.required}>
+                  <div style={{ width: `${Math.min(100, Math.max(0, (person.npcPlan.progress / Math.max(1, person.npcPlan.required)) * 100))}%`, background: 'var(--text-accent)' }} />
+                </div>
+                {canHelpNpcPlan(s, personId) && !person.npcPlan.helped && (
+                  <button
+                    type="button"
+                    class="btn"
+                    onClick={() => {
+                      let helped = false;
+                      app.act((g) => { helped = helpNpcPlan(g, personId); });
+                      if (helped) app.toast(T('You prepared together.'));
+                    }}
+                  >
+                    {T('Practice together')}
+                  </button>
+                )}
+                {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
+              </>
+            )}
+          </section>
+        )}
         <div class="list" style={{ gap: '8px' }}>
           {options.map((o) => (
             <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => run(o.id)}>
