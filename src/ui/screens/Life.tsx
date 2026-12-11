@@ -373,7 +373,8 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     out(T('Lifestyle spending'), l.lifestyle);
     out(T('Spending that grows with savings'), l.wealth, l.wealth > 0.5 ? T('Each year, part of the savings above three years of living costs goes on a better car, trips, helping out.') : undefined);
     out(T('Property upkeep and tax'), -(x.propCost ?? 0));
-    total += (x.side ?? 0) + (x.rentIn ?? 0) + (x.home ?? 0) + (x.propCost ?? 0);
+    out(T('Property loan instalment'), -(x.propLoan ?? 0));
+    total += (x.side ?? 0) + (x.rentIn ?? 0) + (x.home ?? 0) + (x.propCost ?? 0) + (x.propLoan ?? 0);
   } else {
     // a year booked before the detailed statement (older saves): the short version
     if (b.gross > 0) {

@@ -237,7 +237,7 @@ export interface BudgetLines {
  * profit, rent from a let flat): the pack that pays it books it here, so the Bank sheet can show it on its own line.
  * It goes on last year's record (p.ext.engine.budget), which the yearly tick writes just before the packs' onYear.
  */
-export type YearLineKey = 'home' | 'side' | 'rentIn' | 'propCost';
+export type YearLineKey = 'home' | 'side' | 'rentIn' | 'propCost' | 'propLoan';
 export function bookYearLine(p: Pick<Player, 'ext'>, year: number, key: YearLineKey, amount: number): void {
   const b = (p.ext?.engine as { budget?: { year: number; extra?: Partial<Record<YearLineKey, number>> } } | undefined)?.budget;
   if (!b || b.year !== year || !amount) return;
