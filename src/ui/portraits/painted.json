@@ -1,5 +1,5 @@
 {
-  "_": "Pool images whose painting already has glasses: the engine draws none over them (ui/portraits/compose.ts). Add new ones when the pool grows.",
+  "_": "Pool images whose painting already has glasses: the engine draws none over them (ui/portraits/compose.ts). Add new ones when the pool grows. `covered`: images whose hair is under a headscarf or wrap: the engine does not recolour the hair there.",
   "glasses": [
     "amara-001-old",
     "ana-001-old",
@@ -42,5 +42,18 @@
     "samuel-001-teen",
     "thiago-001-middle",
     "thiago-001-old"
+  ],
+  "covered": [
+    "aisha-001-adult",
+    "aisha-001-middle",
+    "aisha-001-old",
+    "aisha-001-teen",
+    "fatou-001-adult",
+    "fatou-001-middle",
+    "fatou-001-old",
+    "rana-001-adult",
+    "rana-001-middle",
+    "rana-001-old",
+    "zeynep-001-old"
   ]
 }

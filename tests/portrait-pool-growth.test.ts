@@ -4,6 +4,8 @@ import { ageUp, choose, newGame } from '../src/engine/game';
 import { portraitOf } from '../src/engine/portraits';
 import { PORTRAIT_IDENTITIES, IDENTITY_BY_ID } from '../src/content/portraits/identities';
 import type { GameState, Profile } from '../src/engine/types';
+import { existsSync } from 'node:fs';
+import PAINTED from '../src/ui/portraits/painted.json';
 
 /**
  * Growing the pool (36 → 60, Dec 2026) must not move a face anyone already saw: a save made with the old pool keeps
@@ -65,5 +67,13 @@ describe('faces outside the stored set', () => {
         if (circle.has(p.id) || p.portrait) expect(portraitOf(s, p)).toBe(f);
       }
     }
+  });
+});
+
+describe('covered hair', () => {
+  it('every headscarf or wrap image is listed so the hair dye never paints the scarf', () => {
+    for (const key of PAINTED.covered) expect(existsSync(`src/ui/portraits/img/${key}.webp`), key).toBe(true);
+    for (const id of PORTRAIT_IDENTITIES.filter((i) => /headscarf|headwrap/.test(i.traits.hair)).map((i) => i.id))
+      expect(PAINTED.covered.some((k) => k.startsWith(id + '-')), id).toBe(true);
   });
 });
