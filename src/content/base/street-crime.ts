@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { RelationKind } from '../../engine/types';
-import { acc, cap, dat, inYears, kin, nm, wage, earn } from './util';
+import { acc, cap, dat, earn, gen, inYears, kin, nm, wage } from './util';
 import { didBefore, markDone, rotate, rotateIndex, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, streetAct, type CrimeKey } from './street-law';
@@ -156,6 +156,14 @@ const WORDS_BAD: ((n: string) => Pair)[] = [
   (n) => [`You tried to calm ${n} down. It made things worse. You left before it got much worse.`, `${acc(n)} sakinleştirmeye çalıştın. İşleri daha da kötüleştirdi. Daha kötü olmadan çıktın.`],
   (n) => [`You made a reasonable point. ${n} was not in a reasonable mood. You both got thrown out.`, `Mantıklı bir şey söyledin. ${n} mantıklı bir ruh hâlinde değildi. İkiniz de dışarı atıldınız.`],
 ];
+const TALK_OK: ((n: string) => Pair)[] = [
+  (n) => [`You talked ${n} down, then into a long argument about football, then into friendship. Nobody saw it coming.`, `${acc(n)} önce sakinleştirdin, sonra uzun bir futbol tartışmasına, en sonunda da arkadaşlığa vardınız. Kimse bunu beklemiyordu.`],
+  (n) => [`You told ${n} a joke at exactly the right moment. The fists came down and the laughing started.`, `Tam doğru anda ${dat(n)} bir fıkra anlattın. Yumruklar indi, kahkahalar başladı.`],
+  (n) => [`You asked ${n} what was really wrong. It was a bad week, a lost job and a broken phone. You bought tea and listened.`, `${dat(n)} asıl derdinin ne olduğunu sordun. Kötü bir hafta, kaybedilen bir iş ve kırık bir telefon. Çay ısmarlayıp dinledin.`],
+  (n) => [`You and ${n} worked out that the whole thing was a misunderstanding about a parking space. You shook hands.`, `${n} ile her şeyin bir park yeri yüzünden çıkmış bir yanlış anlaşılma olduğunu anladınız. El sıkıştınız.`],
+  (n) => [`You kept your voice low and your hands open. ${n} ran out of anger before you ran out of patience.`, `Sesini alçak, ellerini açık tuttun. Senin sabrın tükenmeden ${gen(n)} öfkesi tükendi.`],
+];
+
 const WALK_AWAY: ((n: string) => Pair)[] = [
   () => ['You put your coat on and left. You thought of the perfect comeback on the bus home.', 'Montunu giyip çıktın. Eve dönerken otobüste aklına en güzel cevap geldi.'],
   (n) => [`You finished your drink slowly, looked at ${n}, and left without a word. It felt better than winning.`, `İçeceğini ağır ağır bitirdin, ${dat(n)} baktın ve tek kelime etmeden çıktın. Kazanmaktan daha iyi hissettirdi.`],
@@ -233,6 +241,10 @@ export const streetCrimeActivities: ActivityDef[] = [
           ["The wallet held a library card and a photo of someone's cat. You mailed it back with a note.", 'Cüzdandan bir kütüphane kartıyla birinin kedisinin fotoğrafı çıktı. Bir notla birlikte postayla geri yolladın.'],
           ['The wallet was empty except for a lottery ticket. It lost. Of course it lost.', 'Arakladığın cüzdan boştu; içinden sadece bir piyango bileti çıktı. Kaybetti. Tabii ki kaybetti.'],
           ["You lifted a wallet full of receipts and a child's drawing. You somehow slipped it back into the same pocket.", 'İçi fişlerle ve bir çocuk çizimiyle dolu bir cüzdan arakladın. Bir şekilde aynı cebe geri koydun.'],
+          ['The wallet held a bus pass and a single coin. You put the coin back too. It felt like the right thing.', 'Cüzdanda bir otobüs kartı ve tek bir bozuk para vardı. Parayı da geri koydun. Doğrusu buymuş gibi geldi.'],
+          ['You lifted a wallet and found only a shopping list: eggs, bread, call mum. You felt terrible.', 'Bir cüzdan arakladın, içinden sadece bir alışveriş listesi çıktı: yumurta, ekmek, anneyi ara. Berbat hissettin.'],
+          ['The wallet was full of loyalty cards from a café. Nine stamps on every one. You left it on the café counter.', 'Cüzdan bir kafenin sadakat kartlarıyla doluydu. Her birinde dokuz damga. Kafenin tezgâhına bıraktın.'],
+          ['You got a wallet with nothing in it but a note that said: "Nice try." Somebody had been here before you.', 'İçinde yalnızca "İyi denemeydi." yazan bir not olan bir cüzdan aldın. Senden önce biri buraya uğramıştı.'],
         ]);
       }
       if (c.age < 18) {
@@ -444,6 +456,28 @@ const crimeEn = (c: Ctx) => CRIMES[chargeKey(c)].en;
 const crimeTr = (c: Ctx) => CRIMES[chargeKey(c)].tr;
 
 /** A fine and a line on your record: no prison. */
+const PLEAD_FINED: Pair[] = [
+  ['You said sorry and looked like you meant it. You did, mostly.', 'Özür diledin ve gerçekten pişman görünüyordun. Çoğunlukla öyleydin de.'],
+  ['You admitted everything and kept it short. The judge seemed grateful for the short part.', 'Her şeyi kabul ettin ve kısa kestin. Hâkim kısa kısmı için minnettar görünüyordu.'],
+  ['You looked at the floor, said sorry and promised it would not happen again. The judge wrote something down.', 'Yere baktın, özür diledin ve bir daha olmayacağına söz verdin. Hâkim bir şeyler not etti.'],
+  ['Your apology was honest and a little shaky. The judge nodded once and named a figure.', 'Özrün içten ve biraz titrekti. Hâkim bir kez başını salladı ve bir rakam söyledi.'],
+  ['You pleaded guilty before your nerve could fail. The courtroom was quieter than you expected.', 'Cesaretin kırılmadan suçunu kabul ettin. Mahkeme salonu beklediğinden daha sessizdi.'],
+];
+const LAWYER_FINED: Pair[] = [
+  ['Your lawyer did his best. His best was not quite enough.', 'Avukatın elinden geleni yaptı. Eli pek uzun değilmiş.'],
+  ['Your lawyer spoke beautifully for twenty minutes. The judge was unmoved for all twenty.', 'Avukatın yirmi dakika boyunca çok güzel konuştu. Hâkim yirmi dakikanın hiçbirinde etkilenmedi.'],
+  ['Your lawyer found a small mistake in the paperwork. It helped, but only a little.', 'Avukatın evraklarda küçük bir hata buldu. İşe yaradı ama birazcık.'],
+  ['Your lawyer argued hard and got the worst of it knocked off. The rest stuck.', 'Avukatın sıkı savundu ve en ağır kısmını düşürttü. Gerisi kaldı.'],
+  ['Your lawyer whispered that this was a good result. It did not feel like one.', 'Avukatın bunun iyi bir sonuç olduğunu fısıldadı. Öyle hissettirmedi.'],
+];
+const DENY_FINED: Pair[] = [
+  ['The judge listened politely and believed none of it.', 'Hâkim seni kibarca dinledi ve tek kelimesine inanmadı.'],
+  ['You denied everything. The witness remembered everything. The judge went with the witness.', 'Her şeyi inkâr ettin. Tanık her şeyi hatırlıyordu. Hâkim tanıktan yana oldu.'],
+  ['Your version of events was creative. The judge preferred the camera footage.', 'Olayları anlatışın yaratıcıydı. Hâkim kamera kayıtlarını tercih etti.'],
+  ['You said you had never been there. A receipt with your name on it said otherwise.', 'Oraya hiç gitmediğini söyledin. Üzerinde adın yazan bir fiş aksini söylüyordu.'],
+  ['The judge let you finish, thanked you for the story and fined you anyway.', 'Hâkim sözünü bitirmene izin verdi, hikâye için teşekkür etti ve yine de ceza kesti.'],
+];
+
 function fined(c: Ctx, lead: Pair): string {
   const st = crimeState(c.p);
   st.charge = null;
@@ -537,7 +571,7 @@ export const streetCrimeEvents: EventDef[] = [
         label: (c) => c.t('Admit it and apologise', 'Suçunu kabul et, özür dile'),
         resolve: (c) => {
           if (jailRisk(c, 0.15)) return jailed(c, ['You apologised beautifully. The judge had heard it before.', 'Çok güzel bir özür diledin. Hâkim bunu daha önce de duymuştu.']);
-          return fined(c, ['You said sorry and looked like you meant it. You did, mostly.', 'Özür diledin ve gerçekten pişman görünüyordun. Çoğunlukla öyleydin de.']);
+          return fined(c, PLEAD_FINED[rotateIndex(c, 'court.plead', PLEAD_FINED.length, c.s.year)]);
         },
         tone: 'bad',
       },
@@ -577,7 +611,7 @@ export const streetCrimeEvents: EventDef[] = [
               ['The only witness had moved abroad. Your lawyer shrugged elegantly. Case dismissed.', 'Tek tanık yurt dışına taşınmış. Avukatın zarifçe omuz silkti. Dava düştü.'],
             ]);
           }
-          return fined(c, ['Your lawyer did his best. His best was not quite enough.', 'Avukatın elinden geleni yaptı. Eli pek uzun değilmiş.']);
+          return fined(c, LAWYER_FINED[rotateIndex(c, 'court.lawyer', LAWYER_FINED.length, c.s.year)]);
         },
         tone: 'big',
       },
@@ -591,7 +625,7 @@ export const streetCrimeEvents: EventDef[] = [
             return rotate(c, 'court.self.ok', COURT_SELF_OK, c.s.year);
           }
           if (jailRisk(c, 0.3)) return jailed(c, ['Your story had a hole in it big enough to drive a bus through.', 'Hikâyende bir otobüsün geçebileceği kadar büyük bir delik vardı.']);
-          return fined(c, ['The judge listened politely and believed none of it.', 'Hâkim seni kibarca dinledi ve tek kelimesine inanmadı.']);
+          return fined(c, DENY_FINED[rotateIndex(c, 'court.deny', DENY_FINED.length, c.s.year)]);
         },
       },
     ],
@@ -724,7 +758,7 @@ export const streetCrimeEvents: EventDef[] = [
           if (c.rng.chance(0.65)) {
             c.h.addRelation(c.h.person(String(c.vars.pid)), 'friend', c.rng.int(35, 55));
             c.h.stat('happiness', 3);
-            return c.t(`You talked ${nm(c)} down, then into a long argument about football, then into friendship. Nobody saw it coming.`, `${acc(nm(c))} önce sakinleştirdin, sonra uzun bir futbol tartışmasına, en sonunda da arkadaşlığa vardınız. Kimse bunu beklemiyordu.`);
+            return rot(c, 'street_fight.talk_ok', TALK_OK, nm(c));
           }
           c.h.stat('health', -5);
           return rot(c, 'street_fight.words_bad', WORDS_BAD, nm(c));
