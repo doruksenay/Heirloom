@@ -136,7 +136,7 @@ const activities: ActivityDef[] = [
       // one draw: a rare twisted ankle, otherwise a good class
       if (c.rng.chance(0.06) && !conds(c.p).some((x) => x.id === 'sprained_ankle') && conds(c.p).length < 3) {
         healthOf(c.p).conds.push({ id: 'sprained_ankle', level: 1, since: c.s.year });
-        return c.t('You landed a jump badly. Your ankle swelled up like a lemon.', 'Bir sıçrayıştan kötü düştün. Ayak bileğin limon gibi şişti.');
+        return rotate(c, 'hl.martial.hurt', MARTIAL_HURT, c.s.year);
       }
       c.h.stat('health', 2);
       c.h.stat('looks', 1);
@@ -180,3 +180,13 @@ export const healthPack: ContentPack = {
   schedule: healthSchedule,
   lifeTiles: healthTiles,
 };
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const MARTIAL_HURT: Pair[] = [
+  ['You landed a jump badly. Your ankle swelled up like a lemon.', 'Bir sıçrayıştan kötü düştün. Ayak bileğin limon gibi şişti.'],
+  ['You blocked a kick with your wrist instead of your arm. Two weeks with a bandage.', 'Bir tekmeyi kolunla değil bileğinle karşıladın. İki hafta sargıyla dolaştın.'],
+  ['A partner\'s elbow found your nose. Nothing broken, but a fine black eye.', 'Bir partnerinin dirseği burnunu buldu. Kırık yok ama güzel bir morluk.'],
+  ['You pulled a muscle in your back showing off. You walked like an old man for a week.', 'Hava atarken sırtını incittin. Bir hafta yaşlı biri gibi yürüdün.'],
+  ['You twisted your knee on the mat. The instructor sent you home with ice and a lecture.', 'Minderde dizini burktun. Eğitmen seni buz ve bir nasihatle eve yolladı.'],
+  ['A bad fall in sparring. Sore ribs and a new respect for the mat.', 'Antrenman maçında kötü bir düşüş. Ağrıyan kaburgalar ve mindere yeni bir saygı.'],
+];

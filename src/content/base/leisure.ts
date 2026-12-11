@@ -375,7 +375,7 @@ const HOBBY: EventDef = {
             : undefined,
       }),
     ),
-    { id: 'rest', label: (c) => c.t('Not this year', 'Bu yıl değil'), resolve: (c) => c.t('You meant to start something. You started a series on the sofa instead.', 'Bir şeye başlamayı düşünüyordun. Onun yerine koltukta bir diziye başladın.') },
+    { id: 'rest', label: (c) => c.t('Not this year', 'Bu yıl değil'), resolve: (c) => rotLine(c, 'lz.hobby.rest', HOBBY_REST) },
   ],
 };
 
@@ -1084,3 +1084,15 @@ export const GARDEN_TABLE: EventDef = {
 };
 
 export const leisureEvents: EventDef[] = [HOLIDAY, HOBBY, SHOP, SELL, ...HOBBY_EVENTS, ...ASSET_EVENTS];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const HOBBY_REST: Pair[] = [
+  ['You meant to start something. You started a series on the sofa instead.', 'Bir şeye başlamayı düşünüyordun. Onun yerine koltukta bir diziye başladın.'],
+  ['You bought a beginner\'s book and put it on the shelf, where it looks very hopeful.', 'Yeni başlayanlar için bir kitap aldın ve rafa koydun; orada çok umutlu görünüyor.'],
+  ['You watched a lot of videos of other people doing hobbies. Almost the same thing.', 'Başkalarının hobilerini yaptığı bir sürü video izledin. Neredeyse aynı şey.'],
+  ['Not this year. This year your hobby was sleeping in on Sundays, and you were excellent at it.', 'Bu yıl değil. Bu yılki hobin pazar günleri geç kalkmaktı ve bu işte çok iyiydin.'],
+  ['You signed up for a class, went once, and kept the receipt as a souvenir.', 'Bir kursa yazıldın, bir kez gittin ve makbuzu hatıra olarak sakladın.'],
+  ['You said "next year" with real conviction. You almost believed it.', '"Seneye" dedin, gerçekten inanarak. Neredeyse sen de inandın.'],
+  ['You had no free evenings this year. The hobby can wait; it is patient.', 'Bu yıl hiç boş akşamın olmadı. Hobi bekleyebilir; sabırlıdır.'],
+  ['You tidied the cupboard where the old hobby things live. That counts as something.', 'Eski hobi malzemelerinin durduğu dolabı topladın. Bu da bir şey sayılır.'],
+];

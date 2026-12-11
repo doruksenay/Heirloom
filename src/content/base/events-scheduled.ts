@@ -2,7 +2,7 @@ import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { keepWorkingLine, retirementLine } from '../../engine/common-lines';
 import { MAX_HIRE_AGE, aOrAn, acc, cap, dat, eligibleJobs, familyFirstNames, gen, nm, wage, who, wth } from './util';
 import { da } from '../../i18n/tr-grammar';
-import { say, sayWith, type Pair } from './lines';
+import { rotate, say, sayWith, type Pair } from './lines';
 import type { Gender, Person } from '../../engine/types';
 import { furniture as furnitureItem } from '../../engine/home';
 import { tuitionFor } from '../../engine/economy';
@@ -592,10 +592,7 @@ const NUDGE_EVENTS: EventDef[] = [
         label: (c) => c.t('Make peace with it', 'Kabullen'),
         resolve: (c) => {
           c.h.stat('happiness', 2);
-          return c.t(
-            'You decided a life does not need an heir to have been worth it. You still wrote down the family stories, just in case.',
-            'Bir hayatın değerli olması için varis gerekmediğine karar verdin. Yine de aile hikâyelerini ne olur ne olmaz diye yazıya döktün.',
-          );
+          return rotate(c, 'no_heir.peace', NO_HEIR_PEACE, c.s.year);
         },
       },
     ],
@@ -1003,3 +1000,12 @@ function propose(c: Ctx, bonus: number, cost: number): string {
     `${nm(c)} "Biraz daha zamana ihtiyacım var" dedi. Tatlıya kimse dokunmadı.`,
   );
 }
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const NO_HEIR_PEACE: Pair[] = [
+  ['You decided a life does not need an heir to have been worth it. You still wrote down the family stories, just in case.', 'Bir hayatın değerli olması için varis gerekmediğine karar verdin. Yine de aile hikâyelerini ne olur ne olmaz diye yazıya döktün.'],
+  ['You made peace with it on a long walk. The family name will live in other people\'s stories, and that is enough.', 'Bununla uzun bir yürüyüşte barıştın. Aile adı başkalarının hikâyelerinde yaşayacak; bu yeter.'],
+  ['You gave the old photographs to a museum and the recipes to a neighbour. Things will go on, just not in a straight line.', 'Eski fotoğrafları bir müzeye, tarifleri bir komşuya verdin. Hayat sürecek; yalnızca dümdüz bir çizgide değil.'],
+  ['You decided to spend the years on the people who are here. They were glad you did.', 'Yılları burada olan insanlara ayırmaya karar verdin. Buna sevindiler.'],
+  ['You wrote a long letter to whoever finds it one day. It made you feel less like the end of something.', 'Bir gün onu bulacak kişiye uzun bir mektup yazdın. Kendini bir şeyin sonu gibi daha az hissettin.'],
+];
