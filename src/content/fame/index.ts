@@ -10,7 +10,8 @@ import { fixedWeight } from '../base/quick-event';
 import { moreFameActivities } from './activities-more';
 import { say, sayWith, type Pair } from '../base/lines';
 import { bandNameEvent } from '../base/street-fame';
-import { fameLaterActivities, fameLaterEvents, fameLaterGoals, fameSchedule } from './later';
+import { fameLaterActivities, fameLaterEvents, fameLaterGoals, lifetimeAwardDue } from './later';
+import { withFameRepeat } from './repeat';
 import { fameExtraEvents } from './events-extra';
 
 // "Fame" expansion: music, social media and acting careers, the single-player side of Popmundo.
@@ -46,6 +47,51 @@ export const canStartFame = (c: Ctx) => !hasPath(c) && since(c, 'fame_later') >=
 function nextTour(f: { tours?: number }) {
   const done = f.tours ?? 0;
   return done < TOURS.length ? TOURS[done] : TOURS[TOURS.length - 1]; // after the world tour, repeat it
+}
+
+/** Years between tour offers while the ladder goes on, and between the repeats after the world tour. */
+export const TOUR_GAP = 2;
+export const TOUR_REPEAT_GAP = 5;
+/** Years between award nominations; each one after the first also needs new work (awardDue). */
+export const AWARD_GAP = 4;
+/** New work a further nomination needs: this many more roles (acting), this much more Fame (social). */
+export const AWARD_MORE_ROLES = 3;
+export const AWARD_MORE_FAME = 10;
+
+/**
+ * The work deserves a nomination: Fame 55+ and, per path, something new since the last one (a good album out within
+ * the last year; three more roles; ten more Fame). `n` is the number of nominations this life had.
+ */
+export function awardDue(c: Ctx): boolean {
+  const f = peekFame(c.p);
+  if (!f?.path || fameLevel(f.fans) < 55) return false;
+  const n = c.p.eventCount?.['fame.award'] ?? 0;
+  if (f.path === 'acting') return f.roles >= 3 + AWARD_MORE_ROLES * n;
+  if (f.path === 'social') return fameLevel(f.fans) >= 55 + AWARD_MORE_FAME * n;
+  return f.albums.some((a) => a.quality >= 70 && c.s.year - a.year <= 1);
+}
+
+const yearsSince = (c: Ctx, id: string) => {
+  const at = c.p.eventLastAge[id];
+  return at === undefined ? Infinity : c.age - at;
+};
+
+/**
+ * Fame's milestones (Doruk's decision 3: the chance is guaranteed, success is not). The engine asks only in a year
+ * whose scheduled slot is still free, so a clash with another moment just moves the offer to a later year; the
+ * conditions still hold then, so nothing is lost. Order: the lifetime award (once, late), the next tour, a nomination.
+ */
+export function fameLateSchedule(c: Ctx): string | null {
+  const f = peekFame(c.p);
+  if (!f || !free(c)) return null;
+  const lifetime = lifetimeAwardDue(c);
+  if (lifetime) return lifetime;
+  if (f.path === 'music') {
+    const gap = (f.tours ?? 0) >= TOURS.length ? TOUR_REPEAT_GAP : TOUR_GAP;
+    if (f.fans >= nextTour(f).fans && yearsSince(c, 'fame.tour') >= gap) return 'fame.tour';
+  }
+  if (yearsSince(c, 'fame.award') >= AWARD_GAP && awardDue(c)) return 'fame.award';
+  return null;
 }
 
 
@@ -286,12 +332,10 @@ const events: EventDef[] = [
   {
     id: 'fame.award',
     category: 'fame',
-    cooldown: 4,
-    when: (c) => {
-      const f = peekFame(c.p);
-      if (!f || fameLevel(f.fans) < 55) return false;
-      return f.path === 'acting' ? f.roles >= 3 : f.albums.some((a) => a.quality >= 70 && c.s.year - a.year <= 1) || f.path === 'social';
-    },
+    // a milestone (repair PR, Doruk's decision 3): the nomination comes through fameLateSchedule when the work earns
+    // it, not from the random draw; winning is still a roll
+    scheduled: true,
+    when: awardDue,
     title: (c) => c.t('You have been nominated for a major award!', 'Büyük bir ödüle aday gösterildin!'),
     text: (c) => c.t('The ceremony is next month. Your outfit costs more than your first car.', 'Tören gelecek ay. Kıyafetin ilk arabandan pahalı.'),
     choices: [
@@ -424,7 +468,8 @@ const events: EventDef[] = [
     // Staged tours: each one unlocks after the previous is done and the fan base is big enough.
     id: 'fame.tour',
     category: 'fame',
-    cooldown: 2,
+    // a milestone: offered through fameLateSchedule once the fan base is big enough, not left to the random draw
+    scheduled: true,
     when: (c) => {
       if (!isPath(c, 'music') || !free(c)) return false;
       const t = nextTour(fameState(c.p));
@@ -854,8 +899,9 @@ function onYear(c: Ctx) {
   } else if (f.path === 'social' && f.fans >= 10000) {
     c.h.money(wage(c, payingFans(f.fans) * 0.2));
   }
-  // fans drift away when you stop working
-  const idle = c.s.year - f.lastActiveYear;
+  // fans drift away when you stop working. The year has already turned when this runs, so work done last year
+  // (lastActiveYear = year - 1) is not idleness (repair PR: every active year used to cost 10% of the fans)
+  const idle = c.s.year - 1 - f.lastActiveYear;
   // a lavish lifestyle (economy.ts) keeps you in the pictures: some new fans, and half the drift when idle
   const lavish = lifestyleOf(c.p) === 'lavish' && !!f.path;
   if (idle >= 1) loseFans(f, Math.min(0.5, 0.06 + idle * 0.04) * (lavish ? 0.5 : 1));
@@ -874,11 +920,13 @@ function onInherit(prev: Player, next: Player, s: GameState): string | void {
   const alive = new Set(s.dynasty.heirlooms.map((h) => h.uid));
   const trophies = (f.trophyUids ?? []).filter((u) => alive.has(u));
   const blessed = f.torch === next.id;
-  if (!trophies.length && !blessed && f.peakFame < 50) return;
+  // a biography or a street with the name on it keeps a smaller star remembered too (events-late.ts flags)
+  const remembered = f.peakFame >= 50 || 'fame_late_bio' in prev.flags || 'fame_late_street' in prev.flags;
+  if (!trophies.length && !blessed && !remembered) return;
   const nf = fameState(next);
   nf.trophyUids = trophies;
   nf.lastActiveYear = s.year;
-  if (!blessed && f.peakFame < 50) return;
+  if (!blessed && !remembered) return;
   nf.legacyOf = prev.firstName;
   nf.legacyId = prev.id;
   if (!blessed) return;
@@ -900,10 +948,10 @@ export const famePack: ContentPack = {
   description: 'Record deals, albums, tours, acting, awards and scandals. Picks up your free following and takes it all the way.',
   rating: 'all',
   entitlement: FAME_ENTITLEMENT,
-  events: [...events, ...moreFameEvents, ...fameLaterEvents, ...fameExtraEvents, ...fixedWeight(lateFameEvents, 15)],
+  events: withFameRepeat([...events, ...moreFameEvents, ...fameLaterEvents, ...fameExtraEvents, ...fixedWeight(lateFameEvents, 15)]),
   activities: [...activities, ...moreFameActivities, ...fameLaterActivities],
   onYear,
-  schedule: fameSchedule,
+  lateSchedule: fameLateSchedule,
   onInherit,
   lifeTiles: (s) => {
     const f = peekFame(s.player);

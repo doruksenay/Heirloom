@@ -670,6 +670,10 @@ function yearlyTick(c: Ctx): string | null {
     }
   }
 
+  // --- a pack's milestone that can wait a year: only when nothing above took the slot (ContentPack.lateSchedule)
+  if (!scheduled && p.jailYears === 0)
+    for (const pack of enabledPacks(s.enabledPacks)) if (!scheduled && pack.lateSchedule) scheduled = pack.lateSchedule(c);
+
   // --- nudges the engine opens as scheduled events (at most one scheduled event a year)
   if (!scheduled && p.jailYears === 0) scheduled = lifeNudge(c, country.costOfLiving);
 

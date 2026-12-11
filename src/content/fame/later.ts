@@ -38,6 +38,9 @@ const COMEBACK_MISS: Pair[] = [
   ['You rehearsed for months. The venue went bust a week before the show.', 'Aylarca prova yaptın. Gösteriden bir hafta önce mekân battı.'],
 ];
 
+/** Comeback odds after a young audience rediscovered the old work. */
+export const REDISCOVERED_BONUS = 0.15;
+
 export const fameLaterActivities: ActivityDef[] = [
   {
     id: 'fame_comeback',
@@ -53,7 +56,9 @@ export const fameLaterActivities: ActivityDef[] = [
       const f = fameState(c.p);
       const cost = wage(c, 4000);
       c.h.money(-cost);
-      const hit = c.rng.chance(Math.min(0.85, 0.35 + f.peakFame / 200 + f.skill / 500));
+      // a young audience that found the old work (fame.late_rediscovered) is waiting for it
+      const found = 'fame_late_rediscovered' in c.p.flags ? REDISCOVERED_BONUS : 0;
+      const hit = c.rng.chance(Math.min(0.85, 0.35 + f.peakFame / 200 + f.skill / 500 + found));
       if (!hit) {
         c.h.stat('happiness', -3);
         const [en, tr] = COMEBACK_MISS[pickIndex(c, 'fame_comeback.miss', COMEBACK_MISS.length)];
@@ -135,12 +140,15 @@ export const fameLaterEvents: EventDef[] = [
   },
 ];
 
-/** The award comes on its own late in a famous life: a scheduled moment, a fair chance each year from 60. */
-export function fameSchedule(c: Ctx, current: string | null): string | null {
-  if (current || c.age < 60 || c.p.jailYears > 0) return current;
+/**
+ * The award comes on its own late in a famous life: a scheduled moment, a fair chance each year from 60. Asked from
+ * fameLateSchedule (index.ts) only when the year's slot is free, so it no longer takes the retirement year's slot.
+ */
+export function lifetimeAwardDue(c: Ctx): string | null {
+  if (c.age < 60 || c.p.jailYears > 0) return null;
   const f = peekFame(c.p);
-  if (!f || f.peakFame < 45 || c.p.achievements.includes('lifetime_award')) return current;
-  return c.rng.chance(0.2) ? 'fame.lifetime_award' : current;
+  if (!f || f.peakFame < 45 || c.p.achievements.includes('lifetime_award')) return null;
+  return c.rng.chance(0.2) ? 'fame.lifetime_award' : null;
 }
 
 export const fameLaterGoals: GoalDef[] = [
