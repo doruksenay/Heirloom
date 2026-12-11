@@ -56,8 +56,8 @@ const centenary = gx({
   text: (c) => {
     const r = recAt(c);
     return c.t(
-      `${RefE(c, r)} was born in ${r.birthYear}, in ${cityEn(r)}. Nobody alive remembers ${heE(r) === 'she' ? 'her' : 'him'} young. Somebody has circled the date on a calendar, and the calendar is yours.`,
-      `${RefT(c, r)} ${r.birthYear} yılında ${loc(cityTr(r))} doğdu. Gençliğini hatırlayan kimse kalmadı. Biri takvimde o tarihi yuvarlak içine almış; takvim de senin.`,
+      `${RefE(c, r)} was born in ${r.birthYear}${r.city ? `, in ${cityEn(r)}` : ''}. Nobody alive remembers ${heE(r) === 'she' ? 'her' : 'him'} young. Somebody has circled the date on a calendar, and the calendar is yours.`,
+      `${RefT(c, r)} ${r.birthYear} yılında${r.city ? ` ${loc(cityTr(r))}` : ''} doğdu. Gençliğini hatırlayan kimse kalmadı. Biri takvimde o tarihi yuvarlak içine almış; takvim de senin.`,
     );
   },
   choices: [
@@ -97,8 +97,10 @@ function findKind(c: Ctx, l: LifeRecord): number {
   if (careerOf(c, l)) return 0;
   if (l.netWorth < 0) return 1;
   if (l.children >= 2) return 2;
-  return 3;
+  if (l.city) return 3;
+  return -1; // nothing the record really holds: the box has no find about this life
 }
+const findable = (c: Ctx) => pastLives(c).filter((l) => findKind(c, l) >= 0);
 
 const archive = gx({
   id: 'base.gx_family_archive',
@@ -107,7 +109,7 @@ const archive = gx({
   maxAge: 85,
   once: true,
   repeat: 'once_per_dynasty', // one box per family: the next generation inherits it read, scanned, given away or gone
-  gate: (c) => pastLives(c).length >= 2,
+  gate: (c) => pastLives(c).length >= 2 && findable(c).length > 0,
   prep: (c) => {
     c.vars.amt = wage(c, c.rng.int(150, 300));
   },
@@ -148,7 +150,7 @@ const archiveFind: EventDef = {
   once: true,
   repeat: 'once_per_dynasty',
   setup: (c) => {
-    const rec = c.rng.pick(pastLives(c));
+    const rec = c.rng.pick(findable(c));
     c.vars.ai = c.s.dynasty.lives.indexOf(rec);
     c.vars.fk = findKind(c, rec);
     const s = siblings(c);

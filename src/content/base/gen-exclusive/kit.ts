@@ -134,7 +134,7 @@ export const itemAt = (c: Ctx, key = 'uid') => c.s.dynasty.heirlooms.find((x) =>
 export const founderOf = (item: HeirloomInstance) => item.holders?.[0];
 /** Adds a line to the heirloom's own story, in the story language of the day (as the engine does). */
 export const storyLine = (c: Ctx, item: HeirloomInstance | undefined, en: string, tr: string) => {
-  item?.story.push(c.t(en, tr));
+  if (item) (item.story ??= []).push(c.t(en, tr)); // an older or damaged save may have no story list yet
 };
 
 // ------------------------------------------------------------------ echoes (choices of earlier lives)

@@ -89,7 +89,7 @@ const PREFIX = /^(retired|former|emekli|eski)\s+/i;
  * Undefined for "University graduate", "No career", a custom title or a job without a Turkish ladder.
  */
 export function careerOf(c: Ctx, rec: LifeRecord): CareerRef | undefined {
-  const want = norm(rec.career.replace(PREFIX, ''));
+  const want = norm((rec.career ?? '').replace(PREFIX, ''));
   if (!want) return undefined;
   let found: CareerRef | undefined;
   for (const j of allJobs(c.s.enabledPacks)) {

@@ -43,7 +43,7 @@ const historian = gx({
     c.vars.ago = c.s.dynasty.generation - e.generation;
     c.vars.amt = wage(c, c.rng.int(150, 350));
   },
-  title: (c) => c.t(`A history of ${cityEn(c.s.dynasty.lives[0])}`, `${cityTr(c.s.dynasty.lives[0])} tarihi yazılıyor`),
+  title: (c) => (c.s.dynasty.lives[0]?.city ? c.t(`A history of ${cityEn(c.s.dynasty.lives[0])}`, `${cityTr(c.s.dynasty.lives[0])} tarihi yazılıyor`) : c.t('A local history', 'Bir yerel tarih yazılıyor')),
   text: (c) => {
     const d = DEEDS[String(c.vars.dk)];
     const w = String(c.vars.who);
@@ -144,6 +144,7 @@ const tenthWords = gx({
         c.h.flag('mr_gx_words');
         return say(c, { hap: [2, 4], leg: [15, 25] }, 'Words short enough for a ring and a gravestone. Half the family has never been there. All of them say it like they have.', 'Bir yüzüğe de mezar taşına da sığacak kadar kısa. Ailenin yarısı oraya hiç gitmedi. Hepsi gitmiş gibi söylüyor.');
       },
+      { hidden: (c) => !c.s.dynasty.lives[0]?.city },
     ),
     opt(
       'upagain',
