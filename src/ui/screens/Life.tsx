@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { JOB_BOARD_EVENT } from '../../content/base/job-board';
 import { JobBoard } from './JobBoard';
 import { DilemmaCard, isDilemma } from '../EventCards';
-import { fmtShort } from '../money';
+import { fmtShort, shownMoney } from '../money';
 import { getCountry } from '../../engine/world';
 import { cityName } from '../../engine/places';
 import { packTiles } from '../../content/registry';
@@ -20,7 +20,7 @@ import { DailyStrip, dateLabel } from './Daily';
 import { resultFor, todayKey } from '../../engine/daily';
 import { CHALLENGE_GENERATIONS, challengeGen, challengeTotal } from '../../engine/challenge';
 import { challengeLiveScore, lastYearMoney, setLifestyle } from '../../engine/game';
-import { LIFESTYLES, lifestyleOf, type Lifestyle } from '../../engine/economy';
+import { LIFESTYLES, RICH_CUSHION, RICH_SPEND, WEALTH_CUSHION, WEALTH_SPEND, lifestyleOf, type Lifestyle } from '../../engine/economy';
 import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { SceneArt } from '../scenes/SceneArt';
@@ -334,48 +334,79 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
   const level = lifestyleOf(p);
   const b = lastYearMoney(p)!;
   const f = (v: number) => fmtShort(Math.abs(v), p.countryId, app.lang);
+  // Doruk (2026-12-11): every amount is taken at the precision it is shown with, and the subtotals and the total are
+  // sums of what is shown: a gross ₺682 bin and a net ₺511 bin show ₺171 bin of tax, not ₺170 bin
+  const sh = (v: number) => shownMoney(v, p.countryId, app.lang);
   type Row = { k: string; v: string; tone?: 'bad' | 'good'; sub?: string; head?: boolean; note?: boolean };
   const rows: Row[] = [];
-  const out = (k: string, v: number, sub?: string) => v > 0.5 && rows.push({ k, v: `−${f(v)}`, tone: 'bad', sub });
-  const inn = (k: string, v: number) => v > 0.5 && rows.push({ k, v: `+${f(v)}`, tone: 'good' });
+  let total = 0;
+  const out = (k: string, v: number, sub?: string) => {
+    const n = sh(v);
+    if (n <= 0) return;
+    rows.push({ k, v: `−${f(n)}`, tone: 'bad', sub });
+    total -= n;
+  };
+  const inn = (k: string, v: number) => {
+    const n = sh(v);
+    if (n <= 0) return;
+    rows.push({ k, v: `+${f(n)}`, tone: 'good' });
+    total += n;
+  };
   const x = b.extra ?? {};
   const l = b.lines;
-  let total = b.saved;
   if (l) {
     // money P0 (Doruk, 2026-12-11): every kind of income and cost on its own line, the automatic ones included
     rows.push({ k: T('Income'), v: '', head: true });
     if (b.gross > 0) {
-      rows.push({ k: T('Salary (gross)'), v: f(b.gross) });
-      rows.push({ k: T('Taxes and deductions'), v: `−${f(b.gross - b.pay)}`, tone: 'bad' });
-      rows.push({ k: T('Salary (net)'), v: f(b.pay), note: true });
+      const gross = sh(b.gross);
+      const net = sh(b.pay);
+      rows.push({ k: T('Salary (gross)'), v: f(gross) });
+      rows.push({ k: T('Taxes and deductions'), v: `−${f(gross - net)}`, tone: 'bad' });
+      rows.push({ k: T('Salary (net)'), v: f(net), note: true });
+      total += net;
     }
     inn(b.gross > 0 ? T('Low-pay top-up') : b.age >= 65 || p.retired ? T('Pension') : T('Benefits and odd jobs'), b.support);
     inn(T('Small business profit'), x.side ?? 0);
     inn(T('Rent coming in'), x.rentIn ?? 0);
+    inn(T('Fund returns'), x.divIn ?? 0);
     rows.push({ k: T('Spending'), v: '', head: true });
     out(T('Food, bills and getting about'), l.living);
     out(T('Children'), l.kids);
     // the tier's rent above the baseline (or a cheap room's saving) and an owned tier's upkeep come from the Home pack
     const tierHome = -(x.home ?? 0);
     const owned = b.owned ?? p.home.owned;
-    const rentPaid = l.rent + (owned ? 0 : tierHome);
-    const upkeep = l.upkeep + (owned ? tierHome : 0);
-    const home = rentPaid + l.instalment + upkeep;
+    const rentPaid = sh(l.rent + (owned ? 0 : tierHome));
+    const instalment = sh(l.instalment);
+    const upkeep = sh(l.upkeep + (owned ? tierHome : 0));
     const parts = [
-      rentPaid > 0.5 ? `${T('rent')} ${f(rentPaid)}` : '',
-      l.instalment > 0.5 ? `${T('loan instalment')} ${f(l.instalment)}` : '',
-      upkeep > 0.5 ? `${T('upkeep and tax')} ${f(upkeep)}` : '',
+      rentPaid > 0 ? `${T('rent')} ${f(rentPaid)}` : '',
+      instalment > 0 ? `${T('loan instalment')} ${f(instalment)}` : '',
+      upkeep > 0 ? `${T('upkeep and tax')} ${f(upkeep)}` : '',
     ].filter(Boolean);
-    out(T('Housing'), home, parts.length > 1 ? parts.join(' · ') : undefined);
+    const home = Math.max(0, rentPaid) + instalment + Math.max(0, upkeep);
+    if (home > 0) {
+      rows.push({ k: T('Housing'), v: `−${f(home)}`, tone: 'bad', sub: parts.length > 1 ? parts.join(' · ') : undefined });
+      total -= home;
+    }
     out(T('Care and medicine'), l.care);
     out(T('Debt interest'), l.interest);
-    if (l.plan < -0.5) rows.push({ k: T('Repayment plan savings'), v: `+${f(-l.plan)}`, tone: 'good' });
+    inn(T('Repayment plan savings'), -l.plan);
     out(T('Lifestyle spending'), l.lifestyle);
-    out(T('Spending that grows with savings'), l.wealth, l.wealth > 0.5 ? T('Each year, part of the savings above three years of living costs goes on a better car, trips, helping out.') : undefined);
+    out(
+      T('Spending that grows with savings'),
+      l.wealth,
+      T('A wealthier household spends more without deciding to: pricier habits, relatives you help out, insurance and fees. Each year {a}% of the savings above {n} years of living costs goes this way ({b}% above {m} years).', {
+        a: Math.round(WEALTH_SPEND * 100),
+        n: WEALTH_CUSHION,
+        b: Math.round((WEALTH_SPEND + RICH_SPEND) * 100),
+        m: RICH_CUSHION,
+      }),
+    );
     out(T('Property upkeep and tax'), -(x.propCost ?? 0));
-    total += (x.side ?? 0) + (x.rentIn ?? 0) + (x.home ?? 0) + (x.propCost ?? 0);
+    out(T('Property loan instalment'), -(x.propLoan ?? 0));
   } else {
     // a year booked before the detailed statement (older saves): the short version
+    total = b.saved;
     if (b.gross > 0) {
       rows.push({ k: T('Salary (gross)'), v: f(b.gross) });
       rows.push({ k: T('Taxes and deductions'), v: `−${f(b.gross - b.pay)}`, tone: 'bad' });
@@ -411,7 +442,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
             ),
           )}
           <div class="money-total">
-            <dt>{T('Left for savings')}</dt>
+            <dt>{total < 0 ? T('Shortfall this year') : T('Left for savings')}</dt>
             <dd class={`num ${total < 0 ? 'bad' : 'good'}`}>{total < 0 ? '−' : '+'}{f(total)}</dd>
           </div>
         </dl>
