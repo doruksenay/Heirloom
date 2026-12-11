@@ -5,3 +5,5 @@ dist-preview/
 icons/
 dist-web/
 dist-staging/
+dist-lab/
+.pack-graph/

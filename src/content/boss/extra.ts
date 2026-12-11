@@ -2,7 +2,7 @@ import type { ActivityDef, Ctx, EventDef } from '../types';
 import { abl, acc, cap, dat, gen, kin, kinWord, loc, nm, wage, wth } from '../base/util';
 import { getCountry } from '../../engine/world';
 import { cityName } from '../../engine/places';
-import { fameLevel, peekFame } from '../fame/state';
+import { fameLevel, peekFame } from '../base/fame-state';
 import { pickIndex, say, sayWith, type Pair } from '../base/lines';
 import {
   INDUSTRIES,

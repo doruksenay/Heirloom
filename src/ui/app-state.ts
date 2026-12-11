@@ -13,9 +13,14 @@ import { configureAnalytics, setAnalyticsContext, track } from '../platform/anal
 import { playContext } from './playlog';
 import { resendPending } from '../platform/survey';
 import { bindCloudHost, cloudTick, startCloudSync, type CloudHost } from '../platform/cloud';
-import { purchases, setStoreUser, syncStoreEntitlements, STAGING_GRANTS, STAGING_OWNS_ALL } from '../platform/purchases';
+import { purchases, setStoreUser, syncStoreEntitlements, STAGING_GRANTS, STAGING_OWNS_ALL, PACK_IDS } from '../platform/purchases';
+import { PACKS } from '../content/registry';
 import { newRecoveryCode } from '../platform/recovery';
 import type { Lang } from '../engine/types';
+
+/** Entitlements of packs in this build that the store does not sell yet (beta/lab packs in staging and lab builds). */
+export const unsoldPackEntitlements = (): string[] =>
+  PACKS.flatMap((pk) => (pk.entitlement && !(PACK_IDS as readonly string[]).includes(pk.entitlement) ? [pk.entitlement] : []));
 
 export type Tab = 'life' | 'activities' | 'home' | 'family' | 'store' | 'settings' | 'daily';
 
@@ -81,8 +86,10 @@ function loadOwned(): Profile {
   }
   setStoreUser(p.purchaseCode);
   // the friends' test link (staging) owns everything from the start; saved once so it also survives a reload
-  if (STAGING_OWNS_ALL && STAGING_GRANTS.some((id) => !p.entitlements.includes(id))) {
-    p = { ...p, entitlements: [...new Set([...p.entitlements, ...STAGING_GRANTS])] };
+  // pack lab: a pack in beta or lab is shipped to staging/lab builds but is not in bundle.all yet, so it is granted by name
+  const grants = [...STAGING_GRANTS, ...unsoldPackEntitlements()];
+  if (STAGING_OWNS_ALL && grants.some((id) => !p.entitlements.includes(id))) {
+    p = { ...p, entitlements: [...new Set([...p.entitlements, ...grants])] };
     saveProfile(p);
   }
   return { ...p, entitlements: expandEntitlements(p.entitlements) };

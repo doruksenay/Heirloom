@@ -7,7 +7,7 @@ import { allJobs } from '../registry';
 import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage, earn } from '../base/util';
 import { isCoastal } from '../../engine/places';
 import { pickFrom, say, sayWith, type Pair } from '../base/lines';
-import { grandmaAlive, motherAlive } from '../fame/util';
+import { grandmaAlive, motherAlive } from '../shared/family-on-air';
 import { uniYearLabel } from '../../engine/degree';
 import { campusLaterActivities, campusLaterEvents, campusLaterGoals, campusLaterYear, campusSchedule } from './later';
 import {

@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { acc, cap, gen, nm, officeJob, wage, earn } from '../base/util';
-import { companyOf } from '../boss/state';
+import { companyOf } from '../shared/boss-state';
 import { say, sayWith, type Pair } from '../base/lines';
 import { inTr } from '../base/events-flavour';
 import { arrest, convict, convictFor, crimeState, free, gotAway, heatOf, peekCrime, petty, sentenceFor } from './state';
