@@ -19,8 +19,8 @@ import {
   hw,
   itemAt,
   kidsAged,
-  legacy,
   near,
+  nearAll,
   opt,
   pastLives,
   pay,
@@ -28,8 +28,6 @@ import {
   pname,
   recAt,
   refE,
-  refT,
-  roll,
   say,
   siblings,
   storyLine,
@@ -126,18 +124,22 @@ const sharedDebt = gx({
   category: 'money',
   needs: ['sibling'],
   gate: (c) => siblings(c).length > 0,
-  cands: (c) => pastLives(c).filter((l) => gone(l) && l.netWorth < 0),
+  // Only the life just before this one (a parent, or a grandparent when the torch skipped a generation), so a debt is
+  // offered once, to the next heir, and never collected again by a later one: the record keeps no "settled" mark per
+  // ancestor. The total is the life's real negative net worth; the part owed to the friend is never more than that.
+  cands: (c) => pastLives(c).filter((l) => l === c.s.dynasty.lives[c.s.dynasty.lives.length - 1] && gone(l) && -l.netWorth >= wage(c, 300)),
   prep: (c) => {
     c.vars.sib = c.rng.pick(siblings(c)).person.id;
-    c.vars.amt = wage(c, c.rng.int(1500, 4000));
+    c.vars.amt = Math.min(-recAt(c).netWorth, wage(c, c.rng.int(1500, 4000)));
+    c.vars.tot = -recAt(c).netWorth;
   },
   title: (c) => c.t(`${RefE(c, recAt(c))}'s last debt`, `${RefT(c, recAt(c), 'gen')} son borcu`),
   text: (c) => {
     const r = recAt(c);
     const s = pname(c, 'sib');
     return c.t(
-      `${s} has found out that ${refE(c, r)} died owing ${fmtAmt(c)} to an old friend of the family, not to any bank. Nobody can make you pay. ${s} wants to split it.`,
-      `${s}, ${refT(c, r, 'gen')} bir bankaya değil, eski bir aile dostuna borçlu öldüğünü öğrenmiş. Borç ${fmtAmt(c)} kadar. Kimse seni ödemeye zorlayamaz. ${s} yarı yarıya ödemek istiyor.`,
+      `${cap(refE(c, r))} died ${fmtAmt(c, 'tot')} in debt, and the estate closed it. Now ${s} has found out that ${fmtAmt(c)} of it was owed to an old friend of the family, not to any bank. Nobody can make you pay. ${s} wants to split it.`,
+      `${RefT(c, r)} ${fmtAmt(c, 'tot')} borçla öldü ve miras o hesabı kapattı. Şimdi ${s}, bunun ${fmtAmt(c)} kadarının bir bankaya değil, eski bir aile dostuna olduğunu öğrenmiş. Kimse seni ödemeye zorlayamaz. ${s} yarı yarıya ödemek istiyor.`,
     );
   },
   choices: [
@@ -173,7 +175,7 @@ const sharedDebt = gx({
       (c) => c.t('Ask the friend to let it go', 'Dosttan borcu silmesini rica et'),
       (c) => {
         if (c.rng.chance(0.6)) {
-          c.h.flag('mr_gx_debt_paid');
+          c.h.flag('mr_gx_debt_forgiven'); // not "paid": no one paid it, so the favour in base.gx_debt_returns never comes
           near(c, c.vars.sib, [2, 4]);
           return say(c, { leg: [5, 10] }, '"I lent it to a friend, not to a family," he says, and tears the page out in front of you.', '"Ben o parayı bir dosta verdim, bir aileye değil," diyor ve sayfayı önünüzde yırtıyor.');
         }
@@ -187,37 +189,39 @@ const sharedDebt = gx({
       (c) => {
         c.h.flag('mr_gx_debt_left');
         near(c, c.vars.sib, [-10, -6]);
-        return say(c, { hap: [0, 2] }, `${pname(c, 'sib')} goes quiet on the phone. "Fine. I will tell him it was only me, then."`, `${pname(c, 'sib')} telefonda susuyor. "Peki. O zaman ona sadece benim olduğumu söylerim."`);
+        return say(c, { hap: [0, 2] }, `${pname(c, 'sib')} goes quiet on the phone. "Fine. I cannot carry it alone, so it stays open." The friend's notebook keeps the page.`, `${pname(c, 'sib')} telefonda susuyor. "Peki. Tek başıma taşıyamam, açık kalsın." Dostun defteri o sayfayı saklıyor.`);
       },
       { tone: 'bad' },
     ),
   ],
 });
 
-// ------------------------------------------------------------------ 3. a list that was never finished (Yarım kalan hayaller)
+// ------------------------------------------------------------------ 3. the years they did not get (Yarım kalan hayaller)
+// The family record holds an early death (age, year) and nothing about what that person wanted, so the event attributes
+// no dream to them. The heir, now close to the age the ancestor died at, decides what to do with their own years.
 
-const DREAMS: { en: string; tr: string; done: [string, string]; fx: { hap: [number, number]; hea?: [number, number]; sma?: [number, number] } }[] = [
+const SOMEDAY: { en: string; tr: string; done: [string, string]; fx: { hap: [number, number]; hea?: [number, number]; sma?: [number, number] } }[] = [
   {
-    en: '"See the sea from a boat at dawn."',
-    tr: '"Şafakta bir tekneden denizi gör."',
-    done: ['You hire a fisherman at four in the morning. The sea is grey, then pink, then simply the sea. You say the name out loud once, to nobody.', 'Sabahın dördünde bir balıkçı tutuyorsun. Deniz önce gri, sonra pembe, sonra sadece deniz oluyor. İsmi bir kez, kimseye, yüksek sesle söylüyorsun.'],
+    en: 'see the sea from a boat at dawn',
+    tr: 'şafakta bir tekneden denizi görmek',
+    done: ['You hire a fisherman at four in the morning. The sea is grey, then pink, then simply the sea. You stop saying "one day" about it.', 'Sabahın dördünde bir balıkçı tutuyorsun. Deniz önce gri, sonra pembe, sonra sadece deniz oluyor. Bunun için artık "bir gün" demiyorsun.'],
     fx: { hap: [5, 8], hea: [0, 1] },
   },
   {
-    en: '"Run ten kilometres without stopping."',
-    tr: '"On kilometreyi durmadan koş."',
-    done: ['It takes you four months of training and one blister the size of a coin. At the finish you cross out the line with a pen you borrowed from a marshal.', 'Dört ay antrenman ve bozuk para büyüklüğünde bir su toplaması. Bitişte, bir görevliden ödünç aldığın kalemle o satırın üstünü çiziyorsun.'],
+    en: 'run ten kilometres without stopping',
+    tr: 'on kilometreyi durmadan koşmak',
+    done: ['It takes four months of training and one blister the size of a coin. At the finish a marshal hands you water and you laugh for no reason anyone else can see.', 'Dört ay antrenman ve bozuk para büyüklüğünde bir su toplaması. Bitişte bir görevli su uzatıyor; başkalarının göremediği bir sebeple gülüyorsun.'],
     fx: { hap: [3, 6], hea: [2, 4] },
   },
   {
-    en: '"Learn one song properly, start to finish."',
-    tr: '"Bir şarkıyı baştan sona düzgünce öğren."',
-    done: ['You pick the song the list was probably about. Three months later you play it, badly but all the way through, for an audience of one framed photo.', 'Listenin muhtemelen kastettiği şarkıyı seçiyorsun. Üç ay sonra onu kötü ama baştan sona çalıyorsun; dinleyici bir çerçeveli fotoğraf.'],
+    en: 'learn one song properly, start to finish',
+    tr: 'bir şarkıyı baştan sona düzgünce öğrenmek',
+    done: ['Three months later you play it, badly but all the way through, for an audience of one framed photo.', 'Üç ay sonra onu kötü ama baştan sona çalıyorsun; dinleyici bir çerçeveli fotoğraf.'],
     fx: { hap: [4, 7], sma: [1, 3] },
   },
   {
-    en: '"Sleep one night under the stars."',
-    tr: '"Bir gece yıldızların altında uyu."',
+    en: 'sleep one night under the stars',
+    tr: 'bir gece yıldızların altında uyumak',
     done: ['You drive out of town with a blanket and no tent. You do not sleep much. You count more stars than you thought there were, and that seems to be the point.', 'Bir battaniyeyle, çadırsız şehir dışına çıkıyorsun. Pek uyumuyorsun. Sandığından çok yıldız sayıyorsun; galiba mesele de buydu.'],
     fx: { hap: [4, 7], hea: [-1, 1] },
   },
@@ -226,54 +230,64 @@ const DREAMS: { en: string; tr: string; done: [string, string]; fx: { hap: [numb
 const youngDream = gx({
   id: 'base.gx_young_dream',
   minGen: 2,
-  minAge: 16,
-  maxAge: 70,
+  minAge: 18,
+  maxAge: 60,
   once: true,
   repeat: 'once_per_generation',
-  cands: (c) => pastLives(c).filter((l) => !l.handedOver && l.age < 50),
+  // an ancestor who died (not handed over) before 50, when the heir is within a few years of that age
+  cands: (c) => pastLives(c).filter((l) => !l.handedOver && l.age < 50 && Math.abs(c.age - l.age) <= 6),
   prep: (c) => {
-    c.vars.dr = c.rng.int(0, DREAMS.length - 1);
+    c.vars.dr = c.rng.int(0, SOMEDAY.length - 1);
     const kid = kidsAged(c, 8, 40);
     c.vars.kid = kid.length ? c.rng.pick(kid).person.id : '';
   },
-  title: (c) => c.t(`A list in ${firstName(recAt(c))}'s handwriting`, `${gen(firstName(recAt(c)))} el yazısıyla bir liste`),
+  title: (c) => c.t(`The age ${firstName(recAt(c))} reached`, `${gen(firstName(recAt(c)))} ulaştığı yaş`),
   text: (c) => {
     const r = recAt(c);
-    const d = DREAMS[Number(c.vars.dr)];
     return c.t(
-      `In the lining of an old coat you find a list ${refE(c, r)} wrote, titled "One day". ${cap(heE(r))} died at ${r.age}. Only one line is not crossed out: ${d.en}`,
-      `Eski bir paltonun astarında ${refT(c, r, 'gen')} yazdığı bir liste buluyorsun; başlığı "Bir gün". ${r.age} yaşında öldü. Üstü çizilmemiş tek satır kalmış: ${d.tr}`,
+      `${RefE(c, recAt(c))} died at ${r.age}. You are ${c.age} now, and lately you catch yourself counting the years ${heE(r)} never got. What do you want from the ones you have?`,
+      `${RefT(c, r)} ${r.age} yaşında öldü. Sen şimdi ${c.age} yaşındasın ve son zamanlarda onun yaşayamadığı yılları saydığını fark ediyorsun. Sahip olduğun yıllardan ne istiyorsun?`,
     );
   },
   choices: [
     opt(
-      'do',
-      (c) => c.t('Do it for them', 'Onun için yap'),
+      'now',
       (c) => {
-        const d = DREAMS[Number(c.vars.dr)];
-        legacy(c, roll(c, [5, 10]));
+        const d = SOMEDAY[Number(c.vars.dr)];
+        return c.t(`Stop putting it off: ${d.en}`, `Ertelemeyi bırak: ${d.tr}`);
+      },
+      (c) => {
+        const d = SOMEDAY[Number(c.vars.dr)];
         return say(c, d.fx, d.done[0], d.done[1]);
       },
       { tone: 'good' },
     ),
     opt(
-      'child',
-      (c) => c.t(`Give the list to ${pname(c, 'kid')}`, `Listeyi ${dat(pname(c, 'kid'))} ver`),
+      'health',
+      (c) => c.t('Take your own health seriously', 'Kendi sağlığını ciddiye al'),
+      (c) => say(c, { hea: [3, 6], hap: [-1, 1] }, 'You book the check-up you have skipped for years and go to all of it, even the part with the treadmill. The doctor says "good" more often than you expected.', 'Yıllardır ertelediğin check-up için randevu alıyor ve hepsine gidiyorsun, koşu bandı kısmı dahil. Doktor beklediğinden daha sık "iyi" diyor.'),
+    ),
+    opt(
+      'people',
+      (c) => c.t('Spend more of it with your people', 'Daha çok vaktini sevdiklerine ayır'),
+      (c) => {
+        nearAll(c, ['partner', 'spouse', 'child', 'mother', 'father', 'sibling'], [2, 5]);
+        return say(c, { hap: [2, 4], usd: [-400, -150] }, 'You turn down two late meetings and one trip, and say yes to dinners that used to be "next month". Nobody remarks on it. Everybody notices.', 'İki geç toplantıyı ve bir seyahati geri çeviriyor, eskiden "gelecek ay"a kalan yemeklere evet diyorsun. Kimse bir şey söylemiyor. Herkes fark ediyor.');
+      },
+    ),
+    opt(
+      'tell',
+      (c) => c.t(`Tell ${pname(c, 'kid')} about ${firstName(recAt(c))}`, `${dat(pname(c, 'kid'))} ${firstName(recAt(c))} hakkında anlat`),
       (c) => {
         near(c, c.vars.kid, [4, 8]);
         return say(
           c,
           { hap: [1, 2], leg: [10, 15] },
-          `${pname(c, 'kid')} reads it twice and asks who wrote it. You tell the whole story. The list goes into a school bag, which is not where you would have put it, and is right.`,
-          `${pname(c, 'kid')} iki kez okuyup kimin yazdığını soruyor. Bütün hikâyeyi anlatıyorsun. Liste bir okul çantasına giriyor; senin koyacağın yer değil ama doğru yer.`,
+          `${pname(c, 'kid')} has only seen the photo. You tell the rest, as much as you know, and the age it ended at. ${pname(c, 'kid')} asks how old you are now, and then is very quiet.`,
+          `${pname(c, 'kid')} yalnızca fotoğrafı görmüştü. Gerisini, bildiğin kadarını ve kaç yaşında bittiğini anlatıyorsun. ${pname(c, 'kid')} sana şimdi kaç yaşında olduğunu soruyor, sonra çok sessizleşiyor.`,
         );
       },
       { hidden: (c) => !alive(person(c, 'kid')) },
-    ),
-    opt(
-      'keep',
-      (c) => c.t('Keep it in your wallet', 'Cüzdanında taşı'),
-      (c) => say(c, { hap: [-1, 2] }, 'It lives behind your ID card now. On bad days you take it out, read the one line, and put it back.', 'Artık kimlik kartının arkasında duruyor. Kötü günlerde çıkarıp o tek satırı okuyor, geri koyuyorsun.'),
     ),
   ],
 });

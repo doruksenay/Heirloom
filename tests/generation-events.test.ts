@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { choose, finishLife, newGame, openEvent } from '../src/engine/game';
+import { choose, continueAsChild, finishLife, heirs, newGame, openEvent, rewind } from '../src/engine/game';
+import { repeatBlocked } from '../src/engine/event-repeat';
+import { checkGame } from '../src/platform/save-guard';
 import { makeCtx } from '../src/engine/context';
 import { findEvent } from '../src/content/registry';
 import { generationEvents, GX_DECISION_FAMILY, GX_MIN_GEN } from '../src/content/base/gen-exclusive';
@@ -225,10 +227,185 @@ describe('generation-exclusive decisions (pilot)', () => {
     expect(s.pending!.body).toMatch(/not one headline/);
   });
 
-  it('selling the oldest heirloom takes it out of the family for good', () => {
-    const s = prepared('base.gx_museum_offer', 'en', 5);
-    openEvent(s, def('base.gx_museum_offer'));
-    choose(s, 'sell');
-    expect(s.dynasty.heirlooms.length).toBe(0);
+  it('the museum never gets the heirloom: every answer leaves it with the family', () => {
+    const ids: string[] = [];
+    for (const ch of ['lend', 'copy', 'story', 'keep']) {
+      const s = prepared('base.gx_museum_offer', 'en', 5);
+      openEvent(s, def('base.gx_museum_offer'));
+      ids.push(...s.pending!.choices.map((c) => c.id));
+      const before = s.player.money;
+      choose(s, ch);
+      expect(s.dynasty.heirlooms.map((x) => x.uid), ch).toEqual(['hl5']);
+      if (ch !== 'copy') expect(s.player.money, ch).toBe(before);
+    }
+    expect(new Set(ids)).toEqual(new Set(['lend', 'copy', 'story', 'keep']));
+  });
+
+  it('the early-death decision is the heir\'s own: no dream is put in the ancestor\'s mouth', () => {
+    for (const lang of ['en', 'tr'] as Lang[]) {
+      const s = prepared('base.gx_young_dream', lang, 2);
+      openEvent(s, def('base.gx_young_dream'));
+      const p = s.pending!;
+      expect(p.body).toMatch(/41/);
+      expect(p.title + p.body).not.toMatch(/list|liste|wrote|yazdı|dream|hayal/i);
+      expect(p.choices.map((c) => c.id)).toEqual(['now', 'health', 'people', 'tell']);
+    }
+    // only near the age the ancestor died at
+    const far = prepared('base.gx_young_dream', 'en', 2);
+    far.dynasty.lives = [rec(far, { age: 25 })];
+    expect(def('base.gx_young_dream').when!(makeCtx(far))).toBe(false);
+  });
+});
+
+// Review of the pilot (Gameplay Depth brief 4.2.2): echoes, repeat limits, saves, rewinds and thin or broken histories.
+describe('generation-exclusive decisions: echoes and regressions', () => {
+  const ids = generationEvents.filter((e) => !e.scheduled).map((e) => e.id);
+  const mr = (s: GameState) => Object.keys(s.player.flags).filter((f) => f.startsWith('mr_'));
+
+  it('an echo names the life that made the choice, and the heir starts without it', () => {
+    const s = prepared('base.gx_shared_debt', 'en', 2);
+    kid(s, 20);
+    openEvent(s, def('base.gx_shared_debt'));
+    choose(s, 'no');
+    s.player.deathCause = 'old age';
+    finishLife(s);
+    expect(s.dynasty.echoes?.mr_gx_debt_left).toEqual({ generation: 2, name: 'Deniz' });
+    continueAsChild(s, heirs(s)[0].id);
+    expect(s.dynasty.generation).toBe(3);
+    expect(mr(s)).toEqual([]);
+    expect(s.dynasty.echoes?.mr_gx_debt_left?.name).toBe('Deniz');
+  });
+
+  it('a later life overwriting the debt echo moves the payoff to that life, two generations on', () => {
+    const s = prepared('base.gx_debt_returns', 'en', 4);
+    s.dynasty.echoes = { mr_gx_debt_paid: { generation: 2, name: 'Ali' }, mr_gx_debt_left: { generation: 3, name: 'Can' } };
+    expect(def('base.gx_debt_returns').when!(makeCtx(s))).toBe(false);
+    s.dynasty.generation = 5;
+    openEvent(s, def('base.gx_debt_returns'));
+    expect(s.pending!.choices.map((c) => c.id)).toEqual(['repay', 'sorry', 'refuse']);
+    expect(s.pending!.body).toMatch(/Can/);
+    expect(s.pending!.body).not.toMatch(/Ali/);
+  });
+
+  it('a debt is offered to the next heir only, never collected again, and never above what was owed', () => {
+    const s = prepared('base.gx_shared_debt', 'en', 3);
+    s.dynasty.lives = [rec(s, { netWorth: -20_000 }), rec(s, { generation: 2 })];
+    expect(def('base.gx_shared_debt').when!(makeCtx(s))).toBe(false);
+    s.dynasty.lives = [rec(s, { generation: 2, netWorth: -900 })];
+    const before = s.player.money;
+    openEvent(s, def('base.gx_shared_debt'));
+    choose(s, 'all');
+    expect(before - s.player.money).toBeGreaterThan(0);
+    expect(before - s.player.money).toBeLessThanOrEqual(900);
+    // a parent who handed over and is still alive is not "the one who died in debt"
+    const t = prepared('base.gx_shared_debt', 'en', 2);
+    t.dynasty.lives = [rec(t, { netWorth: -20_000, handedOver: true, diedYear: undefined })];
+    expect(def('base.gx_shared_debt').when!(makeCtx(t))).toBe(false);
+  });
+
+  it('a forgiven debt is not a paid one: no favour comes back for it', () => {
+    let seen = 0;
+    for (let seed = 1; seed <= 40 && seen < 3; seed++) {
+      const s = prepared('base.gx_shared_debt', 'en', 2, seed);
+      openEvent(s, def('base.gx_shared_debt'));
+      choose(s, 'forgive');
+      if (!s.player.flags.mr_gx_debt_forgiven) continue;
+      seen++;
+      expect(mr(s)).toEqual(['mr_gx_debt_forgiven']);
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it('the once-a-dynasty payoffs do not reopen in a later life', () => {
+    for (const id of ['base.gx_debt_returns', 'base.gx_family_archive', 'base.gx_tenth_words']) {
+      const s = prepared(id, 'en', GX_MIN_GEN[id]);
+      expect(repeatBlocked(s, def(id)), id).toBe(false);
+      openEvent(s, def(id));
+      s.dynasty.lives.push(rec(s));
+      expect(repeatBlocked(s, def(id)), id).toBe(true);
+    }
+  });
+
+  it('a save made with a decision open plays out the same after loading', () => {
+    const a = prepared('base.gx_shared_debt', 'tr', 2, 21);
+    openEvent(a, def('base.gx_shared_debt'));
+    const saved = checkGame(JSON.parse(JSON.stringify(a)));
+    expect(saved.ok).toBe(true);
+    const b = (saved as { game: GameState }).game;
+    choose(a, 'half');
+    choose(b, 'half');
+    expect(b.player.money).toBe(a.player.money);
+    expect(mr(b)).toEqual(mr(a));
+    expect(b.dynasty.legacyScore).toBe(a.dynasty.legacyScore);
+    // and the echo survives a save between generations
+    a.player.deathCause = 'old age';
+    finishLife(a);
+    const loaded = checkGame(JSON.parse(JSON.stringify(a)));
+    expect(loaded.ok && loaded.game.dynasty.echoes?.mr_gx_debt_paid?.generation).toBe(2);
+  });
+
+  it('rewinding a decision with the mantel clock leaves no trace of it', () => {
+    const s = prepared('base.gx_shared_debt', 'en', 2);
+    s.dynasty.heirlooms = [{ ...item(s, 2), defId: 'clock' }];
+    const money = s.player.money;
+    openEvent(s, def('base.gx_shared_debt'));
+    rewind(s);
+    expect(s.pending).toBeFalsy();
+    expect(s.player.money).toBe(money);
+    expect(mr(s)).toEqual([]);
+  });
+
+  it('the first generation never sees one, whatever history a save claims', () => {
+    for (const id of ids) expect(def(id).when!(makeCtx(prepared(id, 'en', 1))), id).toBe(false);
+  });
+
+  it('thin or damaged history (empty career and city, an heirloom with no holders or story) never breaks a decision', () => {
+    for (const id of ids) {
+      for (const lang of ['en', 'tr'] as Lang[]) {
+        const s = prepared(id, lang, GX_MIN_GEN[id]);
+        for (const l of s.dynasty.lives) {
+          l.career = '';
+          l.city = '';
+        }
+        for (const x of s.dynasty.heirlooms) {
+          x.holders = undefined;
+          x.story = undefined as unknown as string[];
+        }
+        const open = def(id).when!(makeCtx(s));
+        if (!open) continue;
+        expect(openEvent(s, def(id)), `${id} ${lang}`).toBe(true);
+        expect(s.pending!.title + s.pending!.body, `${id} ${lang}`).not.toMatch(BROKEN);
+        const first = s.pending!.choices.find((c) => !c.disabled)!.id;
+        choose(s, first);
+        for (const l of s.player.log.slice(-3)) expect(l.text, `${id}/${first} ${lang}`).not.toMatch(BROKEN);
+      }
+    }
+  });
+
+  it('plays in an English-speaking country with only the base pack on', () => {
+    for (const id of ids) {
+      const s = newGame({ firstName: 'Ada', lastName: 'Stone', gender: 'female', countryId: 'uk', city: 'Leeds', seed: 5 }, profile('en'));
+      s.year += 40;
+      s.player.money = 5_000_000;
+      s.player.stats.smarts = 70;
+      s.enabledPacks = ['base'];
+      s.dynasty.generation = GX_MIN_GEN[id];
+      SETUPS[id](s);
+      expect(def(id).when!(makeCtx(s)), id).toBe(true);
+      openEvent(s, def(id));
+      expect(s.pending!.title + s.pending!.body, id).not.toMatch(BROKEN);
+      for (const ch of s.pending!.choices.filter((c) => !c.disabled).map((c) => c.id)) {
+        const t = newGame({ firstName: 'Ada', lastName: 'Stone', gender: 'female', countryId: 'uk', city: 'Leeds', seed: 5 }, profile('en'));
+        t.year += 40;
+        t.player.money = 5_000_000;
+        t.player.stats.smarts = 70;
+        t.enabledPacks = ['base'];
+        t.dynasty.generation = GX_MIN_GEN[id];
+        SETUPS[id](t);
+        openEvent(t, def(id));
+        choose(t, ch);
+        for (const l of t.player.log.slice(-3)) expect(l.text, `${id}/${ch}`).not.toMatch(BROKEN);
+      }
+    }
   });
 });

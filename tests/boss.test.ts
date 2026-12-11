@@ -133,7 +133,10 @@ describe('boss expansion v0.7', () => {
     // job events group B (2026-12-10): the cofounder clash needs a company founded with a cofounder who is still alive;
     // it dropped out of these 300 dynasties when 63 job events shifted the random stream. The IPO bankers need a company
     // worth $1M+ with no listing yet; it dropped out the same way once all ~230 job events, work lines and bridges were in.
-    const LUCK = new Set(['boss.cofounder_clash', 'boss.x_ipo_bankers']);
+    // The crunch needs a games studio with two or more staff; it dropped out of these 300 dynasties when the
+    // generation-exclusive decisions (base, gen 2+) took a share of the yearly draws. Its weight stays as designed;
+    // a directed test below proves it can still open.
+    const LUCK = new Set(['boss.cofounder_clash', 'boss.x_ipo_bankers', 'boss.crunch']);
     const missing = NEW_EVENTS.filter((id) => !fired.has(id) && !LUCK.has(id));
     console.log(`boss v0.7: ${NEW_EVENTS.length} new events, max valuation $${Math.round(maxValuation).toLocaleString()}, max money $${Math.round(maxMoney).toLocaleString()}, inherited ${inherited}, three generations ${threeGen}`);
     expect(missing).toEqual([]);
@@ -141,6 +144,24 @@ describe('boss expansion v0.7', () => {
     expect(maxMoney).toBeLessThan(MAX_VALUATION);
     expect(inherited).toBeGreaterThan(30);
     expect(threeGen).toBeGreaterThan(0);
+  });
+
+  it('the crunch opens for a games studio with staff, and only there', () => {
+    const crunch = bossPack.events.find((e) => e.id === 'boss.crunch')!;
+    expect(crunch.weight).toBe(12);
+    const s = newGame({ firstName: 'Ece', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed: 4, scenario: 'sano' }, profile('tr'));
+    s.year += 30;
+    s.player.money = 100000;
+    doActivity(s, 'boss_found');
+    choose(s, 'games');
+    const comp = companyOf(s.player)!;
+    expect(comp.industry).toBe('games');
+    comp.employees = 1;
+    expect(crunch.when!(makeCtx(s))).toBe(false);
+    comp.employees = 2;
+    expect(crunch.when!(makeCtx(s))).toBe(true);
+    comp.industry = 'cafe';
+    expect(crunch.when!(makeCtx(s))).toBe(false);
   });
 
   it('passes the family business down with the founder, generation and milestones', () => {

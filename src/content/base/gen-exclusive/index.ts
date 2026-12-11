@@ -20,7 +20,7 @@ export const generationEvents: EventDef[] = [...gen2Events, ...gen3Events, ...ge
 export const GX_DECISION_FAMILY: Record<string, string> = {
   'base.gx_trade_call': 'ancestral_career_switch',
   'base.gx_shared_debt': 'inherited_debt_with_kin',
-  'base.gx_young_dream': 'finish_unfinished_dream',
+  'base.gx_young_dream': 'early_death_own_years',
   'base.gx_elder_table': 'living_elder_authority',
   'base.gx_heirloom_crack': 'heirloom_damage_by_child',
   'base.gx_centenary': 'ancestor_commemoration',

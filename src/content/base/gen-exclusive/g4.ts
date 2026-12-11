@@ -1,7 +1,6 @@
 import type { Ctx, EventDef } from '../../types';
 import { abl } from './kit';
 import {
-  amt,
   cap,
   costs,
   echo,
@@ -11,10 +10,8 @@ import {
   gx,
   hw,
   itemAt,
-  legacy,
   opt,
   pay,
-  roll,
   say,
   storyLine,
   wage,
@@ -30,7 +27,7 @@ function debtEcho(c: Ctx): { kind: 'paid' | 'left'; generation: number; name: st
   const p = echo(c, 'mr_gx_debt_paid');
   const l = echo(c, 'mr_gx_debt_left');
   const e = p && (!l || p.generation >= l.generation) ? { kind: 'paid' as const, ...p } : l ? { kind: 'left' as const, ...l } : undefined;
-  return e && c.s.dynasty.generation - e.generation >= 1 ? e : undefined;
+  return e && c.s.dynasty.generation - e.generation >= 2 ? e : undefined; // at least two generations on: "his grandfather"
 }
 
 const debtReturns = gx({
@@ -100,7 +97,10 @@ const debtReturns = gx({
   ],
 });
 
-// ------------------------------------------------------------------ 10. a museum wants the oldest heirloom (Yadigârlar)
+// ------------------------------------------------------------------ 10. a museum asks for the oldest heirloom (Yadigârlar)
+// An heirloom is never sold ("passed down, never sold" in the album), so the museum only ever borrows it, copies it or
+// takes its story. The loan is told, not modelled: the item stays in the family's list the whole time, as it does in the
+// game, and its story gains a line.
 
 const museumOffer = gx({
   id: 'base.gx_museum_offer',
@@ -114,31 +114,19 @@ const museumOffer = gx({
   prep: (c) => {
     const item = [...c.s.dynasty.heirlooms].filter((x) => x.generations >= 4).sort((a, b) => b.generations - a.generations)[0];
     c.vars.uid = item.uid;
-    c.vars.amt = wage(c, c.rng.int(6000, 9000) * item.generations);
     c.vars.amt2 = wage(c, c.rng.int(400, 800));
   },
-  title: (c) => c.t(`A museum wants the ${hw(itemAt(c)!).en}`, `Bir müze ${hw(itemAt(c)!).acc} istiyor`),
+  title: (c) => c.t(`A museum asks about the ${hw(itemAt(c)!).en}`, `Bir müze ${hw(itemAt(c)!).acc} soruyor`),
   text: (c) => {
     const item = itemAt(c)!;
     const w = hw(item);
     const from = founderOf(item);
     return c.t(
-      `${item.generations + 1} generations have kept the ${w.en}${from ? `, from ${from} to you` : ''}. The city museum offers ${fmtAmt(c)} for it, or a year in a glass case with the family's name underneath.`,
-      `${cap(w.nom)} ${item.generations + 1} kuşaktır${from ? `, ${abl(from)} sana kadar,` : ''} ailede. Şehir müzesi onun için ${fmtAmt(c)} teklif ediyor; ya da altında aile adının yazdığı bir camlı dolapta bir yıl.`,
+      `${item.generations + 1} generations have kept the ${w.en}${from ? `, from ${from} to you` : ''}. The city museum is planning a room on family life and would like it for a year, in a glass case with the family's name underneath. They know it is not for sale; they ask what they may have.`,
+      `${cap(w.nom)} ${item.generations + 1} kuşaktır${from ? `, ${abl(from)} sana kadar,` : ''} ailede. Şehir müzesi aile hayatı üzerine bir salon hazırlıyor ve onu bir yıllığına, altında aile adının yazdığı bir camlı dolapta sergilemek istiyor. Satılık olmadığını biliyorlar; neyi verebileceğini soruyorlar.`,
     );
   },
   choices: [
-    opt(
-      'sell',
-      (c) => c.t(`Sell it for ${fmtAmt(c)}`, `${fmtAmt(c)} karşılığında sat`),
-      (c) => {
-        c.s.dynasty.heirlooms = c.s.dynasty.heirlooms.filter((x) => x.uid !== c.vars.uid);
-        c.h.money(amt(c));
-        legacy(c, -roll(c, [80, 120]));
-        return say(c, { hap: [-6, -3] }, 'You visit it once, behind glass, with a label that gets the dates almost right. It looks smaller there, and safer, and not yours.', 'Bir kez, camın arkasında, tarihleri neredeyse doğru yazan bir etiketle görmeye gidiyorsun. Orada daha küçük, daha güvende ve artık senin değil.');
-      },
-      { badge: 'No way back', tone: 'big' },
-    ),
     opt(
       'lend',
       (c) => c.t('Lend it for a year', 'Bir yıllığına ödünç ver'),
@@ -150,12 +138,21 @@ const museumOffer = gx({
     ),
     opt(
       'copy',
-      (c) => c.t('Keep it, and have a copy made for everyday', 'Sakla, günlük kullanım için bir kopyasını yaptır'),
+      (c) => c.t('Pay for a copy to go in the case', 'Dolaba konacak bir kopyasını yaptır'),
       (c) => {
         pay(c, 'amt2');
-        return say(c, { hap: [2, 4], sma: [0, 1] }, 'The copy goes on the shelf and the real one goes in a drawer. Within a month nobody but you can tell them apart, and you are not sure you can.', 'Kopya rafa, aslı çekmeceye giriyor. Bir ay içinde senden başka kimse ikisini ayırt edemiyor; sen de emin değilsin.');
+        storyLine(c, itemAt(c), `In ${c.s.year} a copy of it went on show in the city museum; the real one stayed home.`, `${c.s.year} yılında bir kopyası şehir müzesinde sergilendi; aslı evde kaldı.`);
+        return say(c, { hap: [2, 4], leg: [10, 20] }, 'The copy is good enough that the curator asks twice which one is which. Visitors admire the copy; the original stays on its shelf, unbothered.', 'Kopya o kadar iyi ki küratör hangisinin hangisi olduğunu iki kez soruyor. Ziyaretçiler kopyayı beğeniyor; aslı rafında, kimseye aldırmadan duruyor.');
       },
       { ...costs('amt2'), badge: 'Costs more' },
+    ),
+    opt(
+      'story',
+      (c) => c.t('Give them its story, not the thing', 'Eşyayı değil, hikâyesini ver'),
+      (c) => {
+        storyLine(c, itemAt(c), `In ${c.s.year} its story was written on a museum wall, without it.`, `${c.s.year} yılında hikâyesi, kendisi olmadan, bir müze duvarına yazıldı.`);
+        return say(c, { hap: [1, 3], sma: [1, 2], leg: [15, 25] }, 'You spend an afternoon telling a young curator who kept it when. The wall text gets one name wrong; you decide to let it stand.', 'Bir öğleden sonra genç bir küratöre onu kimin ne zaman sakladığını anlatıyorsun. Duvar yazısında bir isim yanlış çıkıyor; öyle kalsın diyorsun.');
+      },
     ),
     opt('keep', (c) => c.t('It stays at home', 'Evde kalsın'), (c) => say(c, { hap: [1, 2] }, 'The curator understands, or says so. You put it back where it always stood, and it looks very slightly prouder.', 'Küratör anlıyor, ya da öyle diyor. Her zaman durduğu yere geri koyuyorsun; biraz daha gururlu görünüyor.')),
   ],
