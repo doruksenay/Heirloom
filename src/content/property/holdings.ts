@@ -37,8 +37,21 @@ export const RENT_YIELD: Partial<Record<HoldingId, number>> = { flat: 0.0425, fl
 export const RENO_RENT = 1.15;
 /** Yearly upkeep and property tax, as a share of the value (an owned home pays HOME_UPKEEP). Land costs little. */
 export const UPKEEP: Record<HoldingId, number> = { flat: HOME_UPKEEP, flat2: HOME_UPKEEP, auction: HOME_UPKEEP, shop: HOME_UPKEEP, parking: 0.005, land: 0.002, summer: HOME_UPKEEP, stocks: 0 };
-/** Real yearly growth: buildings like a home, land a little faster, a broad fund 4% after costs. */
-export const GROWTH: Record<HoldingId, number> = { flat: HOME_GROWTH, flat2: HOME_GROWTH, auction: HOME_GROWTH, shop: HOME_GROWTH, parking: HOME_GROWTH, land: 0.015, summer: HOME_GROWTH, stocks: 0.04 };
+/** Real yearly growth: buildings like a home, land a little faster. A broad fund pays its return out instead (below). */
+export const GROWTH: Record<HoldingId, number> = { flat: HOME_GROWTH, flat2: HOME_GROWTH, auction: HOME_GROWTH, shop: HOME_GROWTH, parking: HOME_GROWTH, land: 0.015, summer: HOME_GROWTH, stocks: 0 };
+/**
+ * Real prices do not rise for ever: a holding stops growing at this multiple of today's price (a renovation or a
+ * rezoning can still lift it once). Without it, 1% a year over ten generations made a flat worth 90 flats (sims).
+ */
+export const VALUE_CAP = 2;
+/**
+ * A broad fund returns 4% a year after costs, paid out as cash (dividends), so it does not compound over centuries
+ * (sims: a fund left to grow at 4% for ten generations was worth millions of times what went in); the cash then
+ * meets the household's ordinary spending like any savings. The yearly top-up stops once the fund is this many years
+ * of living costs.
+ */
+export const STOCKS_RETURN = 0.04;
+export const STOCKS_FULL = 5;
 /** Selling costs (agent, notary, tax): a sale pays the value less this share. */
 export const SALE_COST = 0.05;
 /** Buying with a loan: the deposit, as a share of the price. */
@@ -143,7 +156,7 @@ export function revalue(c: Ctx, id: HoldingId, factor: number): void {
   if (st.v[id]) st.v[id] = Math.round(st.v[id]! * factor);
 }
 
-/** This year's rent, upkeep and loan instalment, and the values grown by a year. Returns the rent (for the log). */
+/** This year's rent, fund dividends, upkeep and loan instalment, and the values grown by a year. Returns the income (for the log). */
 export function holdingsOnYear(c: Ctx): { rent: number; costs: number } {
   // an old save has flags and no values yet: propOf fills them in; nothing is created for a player who owns nothing
   const any = raw(c.p) || Object.values(FLAG).some((f) => c.p.flags[f] !== undefined);
@@ -158,8 +171,10 @@ export function holdingsOnYear(c: Ctx): { rent: number; costs: number } {
   }
   rent = Math.round(rent);
   upkeep = Math.round(upkeep);
+  const dividend = Math.round((st.v.stocks ?? 0) * STOCKS_RETURN);
   const instalment = st.loan ? Math.min(st.loan.payment, st.loan.balance) : 0;
   if (rent) c.h.money(rent);
+  if (dividend) c.h.money(dividend);
   if (upkeep) c.h.money(-upkeep);
   if (instalment) c.h.money(-instalment);
   if (st.loan) {
@@ -168,16 +183,21 @@ export function holdingsOnYear(c: Ctx): { rent: number; costs: number } {
     if (st.loan.balance <= 0 || st.loan.yearsLeft <= 0) delete st.loan;
   }
   bookYearLine(c.p, c.s.year, 'rentIn', rent);
+  bookYearLine(c.p, c.s.year, 'divIn', dividend);
   bookYearLine(c.p, c.s.year, 'propCost', -upkeep);
   bookYearLine(c.p, c.s.year, 'propLoan', -instalment);
   // a broad fund: a small top-up every year while working and comfortable, then everything grows
-  if (st.v.stocks && c.p.jobId && c.p.money > colOf(c.p)) {
+  if (st.v.stocks && c.p.jobId && c.p.money > colOf(c.p) && st.v.stocks < STOCKS_FULL * colOf(c.p)) {
     const top = Math.round(STOCKS_TOPUP * colOf(c.p));
     c.h.money(-top);
     st.v.stocks += top;
   }
-  for (const [id, value] of Object.entries(st.v) as [HoldingId, number][]) if (value) st.v[id] = Math.round(value * (1 + GROWTH[id]));
-  return { rent, costs: upkeep + instalment };
+  for (const [id, value] of Object.entries(st.v) as [HoldingId, number][]) {
+    if (!value || !GROWTH[id]) continue;
+    const cap = VALUE_CAP * priceOf(c.p, id);
+    if (value < cap) st.v[id] = Math.min(cap, Math.round(value * (1 + GROWTH[id])));
+  }
+  return { rent: rent + dividend, costs: upkeep + instalment };
 }
 
 /** The trust set aside for the heir, paid out (and emptied) at the hand-over. */

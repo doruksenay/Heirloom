@@ -45,6 +45,7 @@ export const TR_DAILY: Record<string, string> = {
   "Salary (net)": "Net maaş",
   "Small business profit": "Küçük işletme kârı",
   "Rent coming in": "Kira geliri",
+  "Fund returns": "Fon getirisi",
   "Food, bills and getting about": "Yemek, faturalar ve ulaşım",
   "Children": "Çocuklar",
   "Housing": "Konut",

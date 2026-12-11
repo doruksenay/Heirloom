@@ -352,6 +352,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     inn(b.gross > 0 ? T('Low-pay top-up') : b.age >= 65 || p.retired ? T('Pension') : T('Benefits and odd jobs'), b.support);
     inn(T('Small business profit'), x.side ?? 0);
     inn(T('Rent coming in'), x.rentIn ?? 0);
+    inn(T('Fund returns'), x.divIn ?? 0);
     rows.push({ k: T('Spending'), v: '', head: true });
     out(T('Food, bills and getting about'), l.living);
     out(T('Children'), l.kids);
@@ -374,7 +375,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     out(T('Spending that grows with savings'), l.wealth, l.wealth > 0.5 ? T('Each year, part of the savings above three years of living costs goes on a better car, trips, helping out.') : undefined);
     out(T('Property upkeep and tax'), -(x.propCost ?? 0));
     out(T('Property loan instalment'), -(x.propLoan ?? 0));
-    total += (x.side ?? 0) + (x.rentIn ?? 0) + (x.home ?? 0) + (x.propCost ?? 0) + (x.propLoan ?? 0);
+    total += (x.side ?? 0) + (x.rentIn ?? 0) + (x.divIn ?? 0) + (x.home ?? 0) + (x.propCost ?? 0) + (x.propLoan ?? 0);
   } else {
     // a year booked before the detailed statement (older saves): the short version
     if (b.gross > 0) {
