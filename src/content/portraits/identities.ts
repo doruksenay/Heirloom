@@ -35,7 +35,7 @@ export interface PortraitIdentity {
     marks: DistinctiveMark[];
   };
   stages: PortraitStage[];
-  status: 'pilot' | 'approved';
+  status: 'approved' | 'approved';
 }
 
 const ALL = PORTRAIT_STAGES;
@@ -489,7 +489,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'round', build: 'heavy', hairColor: 'brown', hairType: 'wavy', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'dark-brown set waves, grey later', eyes: 'small, hooded', face: 'round full face, soft double chin, short wide nose', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'serkan-001',
@@ -499,7 +499,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'long', build: 'slim', hairColor: 'brown', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'short brown, side part, white and thinning later', eyes: 'close-set, droopy lids', face: 'long narrow face, big ears, long nose, thin neck', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'hatice-001',
@@ -509,7 +509,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'long', build: 'slim', hairColor: 'black', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'black, pulled back in a low bun, white later', eyes: 'narrow almond', face: 'narrow face, high cheekbones, hollow cheeks, straight nose', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'yusuf-001',
@@ -519,7 +519,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'square', build: 'average', hairColor: 'black', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'short black crop, white later', eyes: 'deep-set', face: 'square jaw, full beard from adulthood, broad nose', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'luana-001',
@@ -529,7 +529,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'square', build: 'average', hairColor: 'brown', hairType: 'curly', eyeColor: 'brown', freckles: false, mole: true },
     traits: { hair: 'shoulder-length dark curls, silver later', eyes: 'warm brown', face: 'wide jaw, strong brows, rounded nose', marks: [{ type: 'mole', location: 'cheek', side: 'left', from: 'teen' }] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'baris-001',
@@ -539,7 +539,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'square', build: 'heavy', hairColor: 'black', hairType: 'curly', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'short tight dark curls, white later', eyes: 'small', face: 'blocky square face, heavy brow ridge, flattened nose, thick neck, stubble from adulthood', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'derya-001',
@@ -549,7 +549,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'oval', build: 'average', hairColor: 'black', hairType: 'straight', eyeColor: 'brown', freckles: true, mole: false },
     traits: { hair: 'short pixie crop, bob as a girl, white later', eyes: 'level', face: 'compact oval face, straight brows, small chin', marks: [{ type: 'freckles', location: 'nose and cheeks' }] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'vikram-001',
@@ -559,17 +559,17 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'round', build: 'heavy', hairColor: 'black', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'short black, balding with white sides later', eyes: 'deep-set', face: 'broad heavy face, big nose, thick brows, double chin, moustache from adulthood', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
-    id: 'aigerim-001',
+    id: 'aysel-001',
     styleVersion: 'heirloom-portrait-v1',
     gender: 'female',
     skin: 1,
     look: { face: 'round', build: 'average', hairColor: 'black', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'straight black, one long braid from teen, silver-white later', eyes: 'narrow monolid', face: 'wide flat round face, high broad cheekbones, small nose', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'adnan-001',
@@ -579,7 +579,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'round', build: 'average', hairColor: 'brown', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'light brown, receding from adulthood, bald crown later', eyes: 'small, close-set', face: 'pear-shaped face, weak chin, fleshy nose, sticking-out ears', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'rana-001',
@@ -589,7 +589,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'long', build: 'slim', hairColor: 'black', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'black ponytail as a girl, floral headscarf from adulthood', eyes: 'dark, heavy brows', face: 'long narrow face, long straight nose, thin lips', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'ozan-001',
@@ -599,17 +599,17 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'long', build: 'slim', hairColor: 'black', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'buzz cut, grey later', eyes: 'big round, wide-set', face: 'inverted-triangle face, wide temples, narrow pointed chin, stubble from adulthood', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
-    id: 'lina-001',
+    id: 'nermin-001',
     styleVersion: 'heirloom-portrait-v1',
     gender: 'female',
     skin: 3,
     look: { face: 'square', build: 'heavy', hairColor: 'black', hairType: 'straight', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'black bob with a fringe, grey then white later', eyes: 'round, dark', face: 'broad square face, wide jaw, small gold hoop earrings', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'ilyas-001',
@@ -619,7 +619,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'long', build: 'slim', hairColor: 'black', hairType: 'curly', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'short black curls, grey later', eyes: 'deep-set, heavy unibrow', face: 'gaunt long face, hooked nose, hollow cheeks, beard stubble from middle age', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'fatou-001',
@@ -629,7 +629,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'long', build: 'slim', hairColor: 'black', hairType: 'coily', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'coily puffs as a girl, patterned headwrap from adulthood', eyes: 'almond', face: 'long narrow face, high forehead, long neck', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
   {
     id: 'kwame-001',
@@ -639,7 +639,7 @@ export const PORTRAIT_IDENTITIES: PortraitIdentity[] = [
     look: { face: 'round', build: 'heavy', hairColor: 'black', hairType: 'coily', eyeColor: 'brown', freckles: false, mole: false },
     traits: { hair: 'short coily, shaved bald from adulthood', eyes: 'small', face: 'big round face, full cheeks, broad nose, grey beard later, kente collar', marks: [] },
     stages: ALL,
-    status: 'pilot',
+    status: 'approved',
   },
 ];
 
