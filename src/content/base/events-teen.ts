@@ -1339,7 +1339,7 @@ export const teenEvents: EventDef[] = [
           c.h.flag('teen_moved_out');
           c.h.stat('happiness', 6);
           // the Home screen should show the room you moved into, not your parents' home
-          c.p.home = { name: homeTitle('room', c.p.city, c.lang), value: 0, owned: false, furniture: c.p.home.furniture };
+          c.p.home = { name: homeTitle('room', c.p.city, c.lang), value: 0, owned: false, furniture: c.p.home.furniture, stored: c.p.home.stored };
           houseState(c.p).tier = 'room';
           c.h.closeness(String(c.vars.par), -1);
           return c.t(
@@ -1491,7 +1491,7 @@ export const teenEvents: EventDef[] = [
         badge: 'Big change',
         resolve: (c) => {
           c.h.unflag('teen_moved_out');
-          c.p.home = { name: homeTitle('parents', c.p.city, c.lang), value: 0, owned: false, furniture: c.p.home.furniture };
+          c.p.home = { name: homeTitle('parents', c.p.city, c.lang), value: 0, owned: false, furniture: c.p.home.furniture, stored: c.p.home.stored };
           houseState(c.p).tier = 'parents';
           c.h.money(wage(c, 1000));
           c.h.closeness(String(c.vars.par), 4);

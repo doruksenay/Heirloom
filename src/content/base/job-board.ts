@@ -1,4 +1,5 @@
-import type { ChoiceDef, Ctx, EventDef } from '../types';
+import type { ChoiceDef, Ctx, EventDef, PackPanel } from '../types';
+import { uniYearLabel } from '../../engine/degree';
 import type { GameState } from '../../engine/types';
 import { EDUCATION_RANK, KPSS_JOBS, MAJOR_INFO, jobMajors, majorOf, majorReason, salaryFor, sameTrack, titleFor, type JobDef } from '../../engine/careers';
 import { lastJobOf, makeCtx } from '../../engine/context';
@@ -450,3 +451,26 @@ export const jobBoardEvents: EventDef[] = [
       }],
   },
 ];
+
+/**
+ * Friend playtest (2026-12-11): "I graduated from university, but the Career section never says so". The Career
+ * tab opens with the player's education: the diploma and its major, or the class year while studying. No RNG.
+ */
+export function educationPanel(s: GameState): PackPanel | null {
+  const p = s.player;
+  const age = s.year - p.birthYear;
+  if (age < 14) return null;
+  const tr = s.lang === 'tr';
+  const t = (en: string, trText: string) => (tr ? trText : en);
+  const rows: PackPanel['rows'] = [];
+  const major = majorOf(p);
+  const majorText = major ? (tr ? MAJOR_INFO[major].tr : MAJOR_INFO[major].en) : '';
+  if (p.school === 'university') {
+    rows.push({ label: t('Studying', 'Okuyor'), value: `${t('University', 'Üniversite')} · ${uniYearLabel(p, s.lang ?? 'en')}` });
+    if (majorText) rows.push({ label: t('Major', 'Bölüm'), value: majorText });
+  }
+  const edu = EDU_LABEL[p.education];
+  rows.unshift({ label: t('Diploma', 'Diploma'), value: edu ? t(edu[0], edu[1]) : t('None yet', 'Henüz yok'), tone: p.education === 'university' ? 'good' : undefined });
+  if (p.education === 'university' && p.school !== 'university' && majorText) rows.splice(1, 0, { label: t('Major', 'Bölüm'), value: majorText });
+  return { group: 'Career', title: t('Education', 'Eğitim'), rows };
+}

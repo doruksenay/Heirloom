@@ -166,7 +166,7 @@ const TIER_ACC: Record<HomeTier, string> = { parents: 'aile evini', room: 'odayÄ
 
 /**
  * Moves the player. Sells the current home first if owned, then buys (cash or bank loan) or rents.
- * Garden furniture stays behind without a garden.
+ * Garden furniture goes into storage without a garden (friend playtest 2026-12-11: it used to be left behind).
  */
 export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const p = c.p;
@@ -196,7 +196,9 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const furniture = def.garden ? p.home.furniture : p.home.furniture.filter((f) => !FURNITURE.some((x) => x.id === f && x.slot === 'garden'));
   // round 7: leaving a rented place this year (flag year), so a deposit dispute only follows a real move-out
   if (!p.home.owned && currentTier(p) !== 'parents') c.h.flag('left_rental');
+  const stored = [...(p.home.stored ?? []), ...p.home.furniture.filter((f) => !furniture.includes(f))];
   p.home = { name: homeTitle(tier, p.city, c.lang), value: price, owned: mode === 'buy', furniture };
+  if (stored.length) p.home.stored = stored;
   if (mortgage) p.home.loan = mortgage;
   const st = houseState(p);
   st.tier = tier;

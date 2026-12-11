@@ -900,7 +900,7 @@ export const scheduledEvents: EventDef[] = [
         id: 'sell',
         label: (c) => (c.p.home.owned ? c.t('Sell the house and rent', 'Evi sat, kiraya geç') : c.t('Sell your furniture', 'Eşyalarını sat')),
         badge: 'Big change',
-        requires: (c) => (c.p.home.owned && c.p.home.value > 0) || c.p.home.furniture.length > 0,
+        requires: (c) => (c.p.home.owned && c.p.home.value > 0) || c.p.home.furniture.length > 0 || !!c.p.home.stored?.length,
         requiresLabel: 'Nothing to sell', // playtest round 2 (#21): it was greyed out with no reason
         resolve: (c) => {
           c.h.stat('happiness', -6);
@@ -970,8 +970,9 @@ export const scheduledEvents: EventDef[] = [
 /** Sells every piece of furniture at 40% of its price (a way out of debt). Returns the money raised. */
 function sellFurniture(c: Ctx): number {
   const wf = wage(c, 1000) / 1000;
-  const sale = Math.round(c.p.home.furniture.reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
+  const sale = Math.round([...c.p.home.furniture, ...(c.p.home.stored ?? [])].reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
   c.p.home.furniture = [];
+  delete c.p.home.stored;
   c.h.money(sale);
   return sale;
 }
