@@ -1,5 +1,5 @@
 import type { EventDef } from '../types';
-import { wage } from '../base/util';
+import { wage, earn } from '../base/util';
 import { inCountry } from './common';
 
 // Germany, France, the Netherlands and Italy: everyday-life moments for characters who live there. Each event gates
@@ -44,7 +44,7 @@ export const europeEvents: EventDef[] = [
         id: 'ausbildung',
         label: (c) => c.t('Sign an Ausbildung contract', 'Ausbildung sözleşmesi imzala'),
         resolve: (c) => {
-          c.h.money(wage(c, 900));
+          c.h.money(earn(c, 900));
           c.h.stat('smarts', 2);
           c.h.stat('happiness', 4);
           return c.t(
@@ -226,7 +226,7 @@ export const europeEvents: EventDef[] = [
         id: 'machine',
         label: (c) => c.t('Feed them into the machine, one by one', 'Hepsini tek tek makineye ver'),
         resolve: (c) => {
-          c.h.money(wage(c, 18));
+          c.h.money(earn(c, 18));
           c.h.stat('happiness', 2);
           return c.t(
             'The receipt says twelve euros, redeemable at the checkout. You buy a bar of chocolate with it and feel like a banker.',
@@ -829,7 +829,7 @@ export const europeEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.5)) {
-            c.h.money(wage(c, 150));
+            c.h.money(earn(c, 150));
             c.h.stat('happiness', 1);
             return c.t(
               'The client is delighted and a small bonus follows. Your evening was not.',
@@ -1017,7 +1017,7 @@ export const europeEvents: EventDef[] = [
         id: 'sell',
         label: (c) => c.t('Sell your old stuff on a blanket', 'Eski eşyalarını battaniyede sat'),
         resolve: (c) => {
-          c.h.money(wage(c, 80));
+          c.h.money(earn(c, 80));
           c.h.stat('happiness', 4);
           return c.t(
             'You sold a lamp, a pile of books and a chess set whose queen was missing. You bought a tompouce with the profit.',
@@ -1290,7 +1290,7 @@ export const europeEvents: EventDef[] = [
         id: 'room',
         label: (c) => c.t('Share a house with friends', 'Arkadaşlarla ev paylaş'),
         resolve: (c) => {
-          c.h.money(wage(c, 100));
+          c.h.money(earn(c, 100));
           c.h.stat('happiness', 3);
           return c.t(
             'Four people, one bathroom and a rota on the fridge. Rent is cheaper, and the kitchen is a conversation.',

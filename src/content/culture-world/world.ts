@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { cap, kin, wage, who } from '../base/util';
+import { cap, kin, wage, who, earn } from '../base/util';
 import { inCountry, line } from './common';
 
 // Brazil, Mexico, Spain and Japan: everyday local-life events, gated to characters living there.
@@ -200,7 +200,7 @@ export const worldEvents: EventDef[] = [
         id: 'work',
         label: (c) => c.t('Take the exam, but start working first', 'Sınava gir ama önce çalışmaya başla'),
         resolve: (c) => {
-          c.h.money(wage(c, 500));
+          c.h.money(earn(c, 500));
           c.h.stat('smarts', 1);
           c.h.stat('happiness', 1);
           return c.t(
@@ -630,7 +630,7 @@ export const worldEvents: EventDef[] = [
         id: 'work',
         label: (c) => c.t('Work the evening shift, selling food', 'Akşam vardiyasında yemek sat'),
         resolve: (c) => {
-          c.h.money(wage(c, 150));
+          c.h.money(earn(c, 150));
           c.h.stat('happiness', 1);
           return c.t(
             'Business was brisk, since a holiday makes the whole street hungry. You heard the grito over the sizzle of the griddle.',
@@ -659,7 +659,7 @@ export const worldEvents: EventDef[] = [
         label: (c) => c.t('Ask for turn number one', 'Birinci sırayı iste'),
         badge: 'Risky',
         resolve: (c) => {
-          c.h.money(wage(c, 700));
+          c.h.money(earn(c, 700));
           if (c.rng.chance(0.25)) {
             c.h.money(-wage(c, 250));
             c.h.stat('happiness', -2);
@@ -680,7 +680,7 @@ export const worldEvents: EventDef[] = [
         label: (c) => c.t('Take the last turn and save steadily', 'Son sırayı al, düzenli biriktir'),
         badge: 'Safe',
         resolve: (c) => {
-          c.h.money(wage(c, 350));
+          c.h.money(earn(c, 350));
           c.h.stat('smarts', 1);
           c.h.stat('happiness', 2);
           return c.t(
@@ -695,7 +695,7 @@ export const worldEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.6)) {
-            c.h.money(wage(c, 250));
+            c.h.money(earn(c, 250));
             c.h.stat('smarts', 2);
             c.h.stat('happiness', 3);
             return c.t(
@@ -851,7 +851,7 @@ export const worldEvents: EventDef[] = [
         resolve: (c) => {
           c.h.money(-wage(c, 1200));
           if (c.rng.chance(0.55)) {
-            c.h.money(wage(c, 3200));
+            c.h.money(earn(c, 3200));
             c.h.stat('happiness', 5);
             return c.t(
               'The new stall quickly had its own regulars. The aunt came to inspect it, tasted a mango and approved.',
@@ -870,7 +870,7 @@ export const worldEvents: EventDef[] = [
         label: (c) => c.t('Keep it small and keep the old regulars', 'Küçük kal, eski müdavimleri koru'),
         badge: 'Safe',
         resolve: (c) => {
-          c.h.money(wage(c, 400));
+          c.h.money(earn(c, 400));
           c.h.stat('happiness', 4);
           return c.t(
             'The old customers asked for "the usual" before you even said hello. That is a kind of wealth, too.',
@@ -882,7 +882,7 @@ export const worldEvents: EventDef[] = [
         id: 'online',
         label: (c) => c.t('Start taking orders by phone', 'Telefonla sipariş almaya başla'),
         resolve: (c) => {
-          c.h.money(wage(c, 150));
+          c.h.money(earn(c, 150));
           c.h.stat('smarts', 2);
           c.h.stat('happiness', 3);
           return c.t(
@@ -1169,7 +1169,7 @@ export const worldEvents: EventDef[] = [
           c.h.stat('smarts', 3);
           c.h.stat('happiness', -3);
           if (c.rng.chance(0.3)) {
-            c.h.money(wage(c, 2500));
+            c.h.money(earn(c, 2500));
             c.h.stat('happiness', 7);
             return c.t(
               'A year in a library, a tutor on speed dial and then your name on the list. You got a plaza, and a long holiday you can finally afford to enjoy.',
@@ -1190,7 +1190,7 @@ export const worldEvents: EventDef[] = [
           c.h.stat('smarts', 2);
           c.h.stat('health', -2);
           if (c.rng.chance(0.15)) {
-            c.h.money(wage(c, 2000));
+            c.h.money(earn(c, 2000));
             c.h.stat('happiness', 6);
             return c.t(
               'Evenings at the kitchen table, topics on index cards, and one lucky draw of questions. You passed.',
@@ -1210,7 +1210,7 @@ export const worldEvents: EventDef[] = [
         badge: 'Safe',
         resolve: (c) => {
           c.h.stat('happiness', 3);
-          c.h.money(wage(c, 150));
+          c.h.money(earn(c, 150));
           return c.t(
             'Eighty topics were not your idea of life. You kept your evenings and took a job where you could be yourself.',
             'Seksen konu senin yaşam fikrin değildi. Akşamlarını korudun ve kendin olabileceğin bir işi seçtin.',
@@ -1262,7 +1262,7 @@ export const worldEvents: EventDef[] = [
         id: 'sandwich',
         label: (c) => c.t('Eat at your desk and finish early', 'Masanda ye, erken bitir'),
         resolve: (c) => {
-          c.h.money(wage(c, 60));
+          c.h.money(earn(c, 60));
           c.h.stat('happiness', -2);
           c.h.stat('health', -1);
           return c.t(
@@ -1309,7 +1309,7 @@ export const worldEvents: EventDef[] = [
         label: (c) => c.t('Put it straight into savings', 'Doğrudan birikime at'),
         badge: 'Safe',
         resolve: (c) => {
-          c.h.money(wage(c, 900));
+          c.h.money(earn(c, 900));
           c.h.stat('happiness', 1);
           c.h.stat('smarts', 1);
           return c.t(
@@ -1322,7 +1322,7 @@ export const worldEvents: EventDef[] = [
         id: 'family',
         label: (c) => c.t('Help the family with big bills', 'Aileye büyük faturalarda yardım et'),
         resolve: (c) => {
-          c.h.money(wage(c, 300));
+          c.h.money(earn(c, 300));
           c.h.stat('happiness', 4);
           return c.t(
             'The heating bill disappeared and the dinner at your parents’ was extra long that night. Nobody counted the euros.',
@@ -1549,7 +1549,7 @@ export const worldEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.4)) {
-            c.h.money(wage(c, 400));
+            c.h.money(earn(c, 400));
             c.h.stat('happiness', 7);
             return c.t(
               'After thirty applications and eleven interviews, one company said yes. The unofficial offer arrived in October, like a bouquet.',
@@ -1571,7 +1571,7 @@ export const worldEvents: EventDef[] = [
         resolve: (c) => {
           c.h.stat('happiness', 4);
           c.h.stat('smarts', 1);
-          c.h.money(wage(c, 150));
+          c.h.money(earn(c, 150));
           return c.t(
             'A small firm with a friendly manager gave you tea and an honest answer. You got an offer the same week.',
             'Samimi bir müdürü olan küçük bir firma sana çay ve dürüst bir cevap verdi. Aynı hafta teklif aldın.',
@@ -1712,7 +1712,7 @@ export const worldEvents: EventDef[] = [
         resolve: (c) => {
           c.h.closeness(String(c.vars.pid), -2);
           c.h.stat('happiness', 1);
-          c.h.money(wage(c, 100));
+          c.h.money(earn(c, 100));
           return c.t(
             'The city was strangely empty, and the video call lasted an hour. Your relatives passed the phone around like a hot dish.',
             'Şehir tuhaf biçimde boştu ve görüntülü arama bir saat sürdü. Akrabaların telefonu sıcak bir tabak gibi elden ele dolaştırdı.',

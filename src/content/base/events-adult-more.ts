@@ -1,6 +1,6 @@
 // Round-4 content growth hub for ages 30+ and the heirlooms (see scratchpad TEAM5.md). Import further new files from here.
 import type { ActivityDef, Ctx, EventDef } from '../types';
-import { quietInMourning, wage } from './util';
+import { quietInMourning, earn } from './util';
 import { inPrison } from './lines';
 import { loveEvents } from './adult-love';
 import { parentingEvents } from './adult-parenting';
@@ -28,5 +28,5 @@ export function adultMoreOnYear(c: Ctx): void {
   sideOnYear(c);
   healthOnYear(c);
   // a pension plan started in midlife pays a little extra once retired
-  if (c.h.has('ad_pension') && c.p.retired && !inPrison(c)) c.h.money(wage(c, 900));
+  if (c.h.has('ad_pension') && c.p.retired && !inPrison(c)) c.h.money(earn(c, 900));
 }

@@ -1,7 +1,7 @@
 import { lifestyleOf } from '../../engine/economy';
 import type { ActivityDef, ChoiceDef, ContentPack, Ctx, EventDef } from '../types';
 import type { GameState, Player } from '../../engine/types';
-import { aOrAn, cap, gen, wage } from '../base/util';
+import { aOrAn, cap, gen, wage, earn } from '../base/util';
 import { fameLevel, fameState, fameTitle, gainFans, isPath, loseFans, pathOrLast, payingFans, peekFame, songTitle, type FamePath } from './state';
 import { compact, fameOf, free, hasPath } from './util';
 import { moreFameEvents } from './events-more';
@@ -493,7 +493,7 @@ const events: EventDef[] = [
           const f = fameState(c.p);
           const g = gainFans(c, f, f.fans * 0.8);
           c.h.stat('happiness', -5);
-          c.h.money(wage(c, 25000));
+          c.h.money(earn(c, 25000));
           return c.t(
             `You joined the show and gained ${compact(c, g)} fans. You also cried on camera about a sandwich.`,
             `Programa katıldın ve ${compact(c, g)} hayran kazandın. Bir de kamera karşısında bir sandviç yüzünden ağladın.`,
@@ -521,7 +521,7 @@ const events: EventDef[] = [
         resolve: (c) => {
           const f = fameState(c.p);
           const g = gainFans(c, f, f.fans * 1.5 + 30000);
-          c.h.money(wage(c, 60000));
+          c.h.money(earn(c, 60000));
           c.h.stat('happiness', 10);
           if (c.age >= 50) c.h.achieve('comeback50');
           return c.t(

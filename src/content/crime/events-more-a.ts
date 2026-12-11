@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { cap, dat, gen, nm, wage, who, eligibleJobs } from '../base/util';
+import { cap, dat, gen, nm, wage, who, eligibleJobs, earn } from '../base/util';
 import { CRIMES, addJail, arrest, convictFor, crimeState, free, gotAway, isCrimeKey, peekCrime, petty, release, type CrimeKey } from './state';
 
 // Crime pack, second set A: the street and the crew (a recruit, a rival crew, a debt, a loyalty test, a rumour,
@@ -953,7 +953,7 @@ export const crimeMoreAEvents: EventDef[] = [
         resolve: (c) => {
           if (c.rng.chance(0.5)) {
             c.h.stat('happiness', 3);
-            c.h.money(wage(c, 60));
+            c.h.money(earn(c, 60));
             return c.t('You served three days on a dispute over a fence, and were firm and fair. Twelve people shook your hand. Nobody asked about the box.', 'Bir çit anlaşmazlığında üç gün jüri üyeliği yaptın; sert ama adildin. On iki kişi elini sıktı. Kutuyu kimse sormadı.');
           }
           c.h.money(-Number(c.vars.fine));

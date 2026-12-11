@@ -3,7 +3,7 @@ import { mortgagePayoff } from '../../engine/economy';
 import type { Ctx, EventDef } from '../types';
 import { MAX_PETS, addPet, displayName, findPet, nextNum, petAge, petDies, petKind, petNames, petState, petsOf, type Pet, type PetKind } from '../../engine/pets';
 import { currentTier, homeTier, type HomeTier } from '../../engine/home';
-import { acc, cap, da, dat, gen, officeJob, wage, wth } from './util';
+import { acc, cap, da, dat, gen, officeJob, wage, wth, earn } from './util';
 import { coastal, inFlat, inTr } from './events-flavour';
 import { say as sayLine, type Pair } from './lines';
 import {
@@ -448,7 +448,7 @@ const petEventsOnly: EventDef[] = [
         resolve: (c) => {
           const pet = petById(c)!;
           if (c.rng.chance(0.15 + (pet.tricks ?? 0) * 0.12 + pet.closeness / 500)) {
-            c.h.money(wage(c, 300));
+            c.h.money(earn(c, 300));
             c.h.stat('happiness', 7);
             petCloser(pet, 5);
             return say(c, pet, '{n} won Best in Show! The trophy is on the shelf; {n} sleeps next to it.', '{n} birinci oldu! Kupa rafta duruyor; {da} hemen yanında uyuyor.');

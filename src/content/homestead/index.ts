@@ -3,7 +3,7 @@ import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
 import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
-import { wage } from '../base/util';
+import { wage, earn } from '../base/util';
 import { homesteadEvents } from './events';
 
 // "Homestead" expansion: a plot of earth, the seasons, animals and a village that notices everything.
@@ -85,7 +85,7 @@ const activities: ActivityDef[] = [
     available: (c) => keepsPlot(c.p) && flag(c.p, 'home_market'),
     hideWhenUnavailable: true,
     run: (c) => {
-      c.h.money(wage(c, 70));
+      c.h.money(earn(c, 70));
       c.h.stat('happiness', 2);
       return say(c, 'home_sell', SELL);
     },

@@ -1,6 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import { titleFor } from '../../engine/careers';
-import { abl, acc, aOrAn, cap, dat, eligibleJobs, employee, gen, kin, nm, wage } from '../base/util';
+import { abl, acc, aOrAn, cap, dat, eligibleJobs, employee, gen, kin, nm, wage, earn } from '../base/util';
 import { inTr } from '../base/events-flavour';
 import { addJail, crimeState, free, goneStraight, inside, peekCrime, reform, release } from './state';
 
@@ -990,7 +990,7 @@ export const crimeMoreBEvents: EventDef[] = [
         resolve: (c) => {
           if (c.rng.chance(0.55)) {
             c.h.setJob(String(c.vars.job));
-            c.h.money(wage(c, 300));
+            c.h.money(earn(c, 300));
             c.h.stat('happiness', 4);
             return c.t(
               `${nm(c)} laughed, said "the nerve", and added a small raise. You work harder than anyone, mostly out of embarrassment.`,
