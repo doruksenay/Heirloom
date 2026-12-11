@@ -2,6 +2,7 @@ import { allJobs } from '../content/registry';
 import { BASE_JOBS, CAREER_TOP_MIN_LEVELS, EDUCATION_RANK, RANK_RULES, titleFor, type JobDef } from './careers';
 import { ageOf, clamp, INTERACTIONS_PER_PERSON, makeCtx, TOP_RUNG_MIN_AGE, usesWith } from './context';
 import { rungBonus } from './family-invest';
+import { stableSeed } from './rng';
 import type { GameState, NpcPlan, Person } from './types';
 
 const MAX_ACTIVE = 4;
@@ -10,9 +11,7 @@ const ENTRY_JOBS = BASE_JOBS.filter((j) => ['baker', 'carpenter', 'mechanic', 'e
 
 /** Their timetable stays the same through a language change or a change of player. */
 function courseSeed(person: Person): number {
-  let hash = 2166136261;
-  for (const ch of `${person.id}:${person.birthYear}`) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
-  return hash >>> 0;
+  return stableSeed(`${person.id}:${person.birthYear}`);
 }
 
 /** The usual career progression for relatives, before family investments or vocational training. */

@@ -153,7 +153,17 @@ export interface Mortgage {
   rate?: number;
 }
 
+/** One invitation to a sibling's law office in this life. The job itself uses the normal player career. */
+export interface FamilyReferral {
+  sponsorId: string;
+  countryId: string;
+  stage: 'offered' | 'studying' | 'office' | 'lawyer' | 'closed';
+  offerSeen?: boolean;
+  qualifiedSeen?: boolean;
+}
+
 export interface Player extends Person {
+  familyReferral?: FamilyReferral;
   countryId: string;
   city: string;
   money: number;

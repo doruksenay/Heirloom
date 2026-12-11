@@ -233,6 +233,8 @@ export const R4_JOB_IDS = BASE_JOBS.slice(BASE_JOBS.findIndex((j) => j.id === 'c
 
 /** Part-time jobs for pupils and students. Barista and retail also take students (see PART_TIME_JOBS in content/base/util). */
 export const PART_TIME_IDS = BASE_JOBS.filter((j) => j.partTime).map((j) => j.id);
+/** Jobs a pupil or university student can hold alongside full-time study. */
+export const PART_TIME_JOBS = new Set(['barista', 'retail', ...PART_TIME_IDS]);
 
 /** Jobs only offered in Türkiye. */
 export const TR_ONLY_JOB_IDS = BASE_JOBS.filter((j) => j.countries?.length === 1 && j.countries[0] === 'tr').map((j) => j.id);
@@ -473,6 +475,8 @@ export function majorOf(p: Person | Player): MajorId | null {
 /** Records the player's major: p.major, the Campus state when it exists, and the `major:<id>` flag. */
 export function setMajor(c: Ctx, id: MajorId): void {
   c.p.major = id;
+  // Any real placement can take up the sibling's invitation, including the normal school-leaver's tercih.
+  if (c.p.familyReferral?.stage === 'offered') c.p.familyReferral.stage = id === 'law' ? 'studying' : 'closed';
   const campus = c.p.ext?.campus as { major?: unknown } | undefined;
   if (campus) campus.major = id;
   c.h.flag(`major:${id}`);

@@ -14,6 +14,7 @@ import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
+import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
 import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
@@ -752,6 +753,7 @@ function yearlyTick(c: Ctx): string | null {
   syncGrandkids(c);
   growUpHeirs(c);
   tickNpcPlans(s);
+  tickFamilyReferral(s);
   if (loss) {
     // the grief event takes this year's scheduled slot; whatever it pushed aside opens next year
     h.flag('mourning');

@@ -1,6 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
-import { EDUCATION_RANK, EVENT_ONLY, KPSS_JOBS, MAJOR_INFO, PART_TIME_IDS, jobMajors, majorAllows, majorOf, type JobDef } from '../../engine/careers';
+import { EDUCATION_RANK, EVENT_ONLY, KPSS_JOBS, MAJOR_INFO, PART_TIME_JOBS, jobMajors, majorAllows, majorOf, type JobDef } from '../../engine/careers';
 import { allJobs } from '../registry';
 import { getCountry } from '../../engine/world';
 import { varyUsd } from '../../engine/vary';
@@ -50,8 +50,7 @@ export const single = (c: Ctx) => !c.h.partner();
 
 /** Nobody hires through listings, headhunters or tips past this age. */
 export const MAX_HIRE_AGE = 62;
-/** Jobs a high-school student (or anyone under 18) can do after class: barista, retail and every part-time job. */
-export const PART_TIME_JOBS = new Set(['barista', 'retail', ...PART_TIME_IDS]);
+export { PART_TIME_JOBS };
 
 /** Below this age (or while at university) part-time jobs still come up in offers; later only through the job board. */
 const PART_TIME_OFFER_AGE = 23;

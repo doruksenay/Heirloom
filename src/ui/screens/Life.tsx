@@ -30,6 +30,7 @@ import { WEB_PUBLIC } from '../../platform/channel';
 import { FamilyFileNudge } from '../WebAlpha';
 import { openStoreOn } from './Store';
 import { CareerArt } from '../art/CareerArt';
+import { FamilyReferral } from '../FamilyReferral';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
 /** Categories whose label means nothing to a player ("random" is how the engine files odd moments). */
@@ -244,6 +245,7 @@ export function Life({ app }: { app: AppApi }) {
       <Log log={p.log} currentAge={age} />
       <Stats stats={p.stats} compact={!statsOpen} onToggle={() => setStatsOpen(!statsOpen)} />
       </div>
+      <FamilyReferral app={app} blocked={!!s.pending || moneyOpen || !!app.ad || !!app.rescue} />
       <AgeButton
         onClick={() => {
           app.act(ageUp);

@@ -5,7 +5,7 @@ import { changeStat } from './stats';
 import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
 import { allJobs } from '../content/registry';
-import { CAREER_TOP_MIN_LEVELS, RANK_RULES, titleFor } from './careers';
+import { CAREER_TOP_MIN_LEVELS, PART_TIME_JOBS, RANK_RULES, titleFor } from './careers';
 import { kinNamesTr } from '../content/base/kin-names';
 import { localizeEn } from '../i18n/dialect';
 import { HEIRLOOMS } from './heirlooms';
@@ -390,6 +390,12 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
       return j ? titleFor(j, p.jobLevel, s.lang ?? 'en') : undefined;
     },
     setJob(jobId) {
+      // Leaving or taking another position ends an invitation, even when the next job has the same title.
+      if (p.familyReferral && (p.jobId || jobId)) {
+        const onStudyPath = p.familyReferral.stage === 'studying' || (p.familyReferral.stage === 'offered' && p.school === 'university');
+        const studentWork = onStudyPath && (!jobId || PART_TIME_JOBS.has(jobId));
+        if (!studentWork) p.familyReferral.stage = 'closed';
+      }
       if (jobId) extOf(p).lastJob = { id: jobId, level: 0 };
       else if (p.jobId) extOf(p).leftAge = age;
       p.jobId = jobId;

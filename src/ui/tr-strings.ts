@@ -51,6 +51,31 @@ export const TR_UI4: Record<string, string> = {
   'You prepared together.': 'Birlikte hazırlandınız.',
   'Practiced with support from someone close.': 'Bir yakınıyla pratik yaptı.',
 
+  // sibling's law office offer
+  'A family opportunity': 'Ailenden bir fırsat',
+  '{name} has an offer for you': '{name} sana bir iş teklifinde bulunuyor',
+  'Your law school plan with {name}': '{name} ile hukuk eğitimi planın',
+  'Read the offer': 'Teklifi oku',
+  'Review the next step': 'Sonraki adımı gör',
+  'We need a hand at the office. You can start with me tomorrow. If you study law, we can talk about you joining as a lawyer after you graduate.':
+    'Ofiste birine ihtiyacımız var. İstersen yarın yanımda başla. Hukuk okumayı düşünürsen mezun olduğunda avukat olarak da konuşuruz.',
+  'You finished your law degree. {name} has invited you to join the practice.': 'Hukuk eğitimini tamamladın. {name} seni hukuk bürosunda birlikte çalışmaya davet etti.',
+  'You are studying law · {year}. After graduation, you can discuss joining {name}’s practice.': 'Hukuk okuyorsun · {year}. Mezun olunca {name} ile aynı hukuk bürosunda çalışmayı konuşabilirsin.',
+  'You are working toward a law degree. You will need to graduate before joining {name}’s practice.': 'Hukuk diploması için çalışıyorsun. {name} ile hukuk bürosunda çalışmadan önce mezun olman gerekiyor.',
+  '{name} has a place for you': '{name} seni bürosuna katılmaya davet etti',
+  'Your next step with {name}': '{name} ile sıradaki adımın',
+  'Look at it later': 'Sonra bak',
+  'Take the office support job': 'Büro destek işini kabul et',
+  'Start earning now and work alongside {name}.': 'Hemen kazanmaya başla, {name} ile birlikte çalış.',
+  'Study law first': 'Önce hukuk oku',
+  'Complete a law degree before joining {name}’s practice.': 'Hukuk diploması al, sonra {name} ile aynı büroda çalış.',
+  'Join {name}’s law practice': '{name} ile aynı hukuk bürosunda çalışmaya başla',
+  'Work with {name} as a lawyer after graduating in law.': 'Hukuk fakültesinden mezun olduktan sonra {name} ile avukat olarak çalış.',
+  'Decline the offer': 'Teklifi geri çevir',
+  'Keep looking for a path that suits you.': 'Sana uygun başka bir yol aramaya devam et.',
+  'You are working with {name} at the law office.': '{name} ile hukuk bürosunda çalışıyorsun.',
+  'You joined {name}’s law practice.': '{name} ile aynı hukuk bürosunda avukatlığa başladın.',
+
   // settings
   'For {name} in this life. Each heir finds their own way.': 'Bu hayatta {name} için geçerli. Her varis kendi yolunu bulur.',
 
