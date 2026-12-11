@@ -1,7 +1,7 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { GameState, Player } from '../../engine/types';
 import { cap, gen, nm, wage, wth } from './util';
-import { say, sayWith, type Pair } from './lines';
+import { rotate, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { getCountry } from '../../engine/world';
 import { addPerformance } from '../../engine/context';
@@ -250,7 +250,7 @@ export const carEvents: EventDef[] = [
     text: (c) => c.t('A salesman in a shiny jacket is already walking towards you. What is your budget?', 'Parlak ceketli bir satıcı çoktan sana doğru yürüyor. Bütçen ne kadar?'),
     choices: [
       ...CAR_TIERS.map((_, i) => buyTier(i)),
-      { id: 'leave', label: (c) => c.t('Just looking', 'Sadece bakıyorum'), resolve: (c) => c.t('You said you were just looking. The salesman gave you his card anyway.', 'Sadece baktığını söyledin. Satıcı yine de kartvizitini verdi.') },
+      { id: 'leave', label: (c) => c.t('Just looking', 'Sadece bakıyorum'), resolve: (c) => rotate(c, 'car.look', CAR_LOOK, c.s.year) },
     ],
   },
   {
@@ -641,3 +641,13 @@ export function carOnInherit(prev: Player, next: Player, s: GameState): string |
 
 /** A local-money car price without a Ctx (tests and UI). */
 export const carPrice = (p: Player, tier: number) => Math.round(CAR_TIERS[tier].usd * getCountry(p.countryId).wageFactor);
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const CAR_LOOK: Pair[] = [
+  ['You said you were just looking. The salesman gave you his card anyway.', 'Sadece baktığını söyledin. Satıcı yine de kartvizitini verdi.'],
+  ['You sat in every car in the showroom and bought nothing. The salesman\'s smile got thinner.', 'Galerideki her arabaya oturdun ve hiçbirini almadın. Satıcının gülümsemesi incelip durdu.'],
+  ['You took a brochure and a free coffee. The coffee was good.', 'Bir broşür ve bedava bir kahve aldın. Kahve güzeldi.'],
+  ['You asked about the price twice, as if it might change. It did not.', 'Fiyatı iki kez sordun; değişebilirmiş gibi. Değişmedi.'],
+  ['A test drive around the block, then home on the bus. It was a lovely test drive.', 'Mahallede bir test sürüşü, sonra otobüsle eve. Çok güzel bir test sürüşüydü.'],
+  ['You said you would think about it. The salesman has called twice to help you think.', 'Düşüneceğini söyledin. Satıcı düşünmene yardım etmek için iki kez aradı.'],
+];

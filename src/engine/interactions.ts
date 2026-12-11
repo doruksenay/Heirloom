@@ -9,6 +9,7 @@ import { inTr } from '../content/base/events-flavour';
 import { ABROAD_CITIES } from '../content/base/events-flavour';
 import { pickIndex } from '../content/base/lines';
 import { FAIL_MORE, GROWN_MORE, YOUNG_ANY_MORE, YOUNG_MORE, type PoolId } from '../content/base/people-lines-pool';
+import { HUG_SMALL_MORE, TIME_MORE } from '../content/base/people-lines-pool2';
 import { cap, kin, kinWord } from '../content/base/util';
 import {
   ADVICE,
@@ -523,7 +524,8 @@ const BASE_INTERACTIONS: InteractionDef[] = [
       c.h.stat('happiness', 2);
       if (again(c, p, 'time')) return againLine(c, p, 'time');
       const { pool, lines } = livesAbroad(c, p) ? abroadTimeLines(c, p) : timeLines(c, p, r.kind);
-      return pickLine(c, pool, lines);
+      // repetition batch 6: more lines for each pool, by its first two parts (time:kid-grown, time:grown-grown, ...)
+      return pickLine(c, pool, [...lines, ...build(TIME_MORE[pool.split(':').slice(0, 2).join(':')] ?? [], who(p, c))]);
     },
   },
   {
@@ -727,7 +729,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
       c.h.stat('happiness', 1);
       if (again(c, p, 'hug')) return againLine(c, p, 'hug');
       // a small child hugging someone bigger hugs like a small child
-      if (c.age <= 12 && !youngOf(c, p)?.match(/baby|kid/)) return pickLine(c, 'hug:small', build(HUG_SMALL, who(p, c)));
+      if (c.age <= 12 && !youngOf(c, p)?.match(/baby|kid/)) return pickLine(c, 'hug:small', build([...HUG_SMALL, ...HUG_SMALL_MORE], who(p, c)));
       return relLine(c, p, r.kind, 'hug', HUG, HUG_YOUNG);
     },
   },
