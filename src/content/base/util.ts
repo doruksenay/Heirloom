@@ -3,6 +3,7 @@ import type { Person } from '../../engine/types';
 import { EDUCATION_RANK, EVENT_ONLY, KPSS_JOBS, MAJOR_INFO, PART_TIME_IDS, jobMajors, majorAllows, majorOf, type JobDef } from '../../engine/careers';
 import { allJobs } from '../registry';
 import { getCountry } from '../../engine/world';
+import { varyUsd } from '../../engine/vary';
 import { familyFirstNames as familyNamesOf, inMourning } from '../../engine/context';
 export { gen, acc, dat, loc, abl, wth, da } from '../../i18n/tr-grammar';
 
@@ -323,3 +324,12 @@ export function quietInMourning(defs: EventDef[]): EventDef[] {
 
 /** "Again in 2 years" for an activity on a cooldown (playtest round 3, Y7: the wait was never said). */
 export const inYears = (c: Ctx, n: number) => (n <= 1 ? c.t('Again next year', 'Seneye yeniden') : c.t(`Again in ${n} years`, `${n} yıl sonra yeniden`));
+
+/**
+ * Money a player earns from a fixed written amount (a gig, a prize, a stall): lands in a range around `usd` with the
+ * same average (engine/vary.ts, ±40%), so the same button does not pay the same every time (Doruk, 2026-12-11).
+ * Uses a side counter, not the game's rng. Not for prices, fines, salaries or amounts already shown on a button.
+ */
+export const earn = (c: Ctx, usd: number) => wage(c, varyUsd(c.s, usd));
+/** A written `usd` effect: a gain varies like earn(), a cost (negative) stays exact, as the button promised. */
+export const earnOrPay = (c: Ctx, usd: number) => (usd > 0 ? earn(c, usd) : wage(c, usd));

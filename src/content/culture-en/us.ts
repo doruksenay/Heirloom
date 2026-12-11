@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { cap, kin, wage, who } from '../base/util';
+import { cap, kin, wage, who, earn } from '../base/util';
 import { inUS, line } from './common';
 
 // United States pack: everyday American life moments, gated to characters living in the US (country id 'us').
@@ -262,7 +262,7 @@ export const usEvents: EventDef[] = [
         badge: 'Safe',
         resolve: (c) => {
           c.h.stat('happiness', 2);
-          c.h.money(wage(c, 100));
+          c.h.money(earn(c, 100));
           return c.t(
             'You kept the money and your good shoes. Twenty years later you will wonder about it, briefly.',
             'Paranı da, güzel ayakkabılarını da korudun. Yirmi yıl sonra bunu kısaca merak edeceksin.',
@@ -327,7 +327,7 @@ export const usEvents: EventDef[] = [
         id: 'stay',
         label: (c) => c.t('Stay home and save up', 'Evde kal, para biriktir'),
         resolve: (c) => {
-          c.h.money(wage(c, 200));
+          c.h.money(earn(c, 200));
           c.h.stat('happiness', -2);
           return c.t(
             'The photos arrived in the group chat all week. You now know every landmark, and none of the smells.',
@@ -387,7 +387,7 @@ export const usEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.55)) {
-            c.h.money(wage(c, 1500));
+            c.h.money(earn(c, 1500));
             c.h.stat('happiness', 3);
             return c.t(
               'Weekend deliveries paid better than expected. The loan did not vanish, but it flinched.',
@@ -638,14 +638,14 @@ export const usEvents: EventDef[] = [
         resolve: (c) => {
           c.h.money(-wage(c, 3000));
           if (c.rng.chance(0.65)) {
-            c.h.money(wage(c, 9000));
+            c.h.money(earn(c, 9000));
             c.h.stat('happiness', 4);
             return c.t(
               'The market behaved for once, and your balance grew nicely. You felt unreasonably smart.',
               'Piyasa bu kez uslu durdu, bakiyen güzelce büyüdü. Haddinden fazla zeki hissettin.',
             );
           }
-          c.h.money(wage(c, 1000));
+          c.h.money(earn(c, 1000));
           c.h.stat('happiness', -3);
           return c.t(
             'The market sneezed and your balance caught a cold. You are staring at the graph a lot.',
@@ -658,7 +658,7 @@ export const usEvents: EventDef[] = [
         label: (c) => c.t('Move it all to a boring index fund', 'Hepsini sıkıcı bir endeks fonuna aktar'),
         badge: 'Safe',
         resolve: (c) => {
-          c.h.money(wage(c, 2500));
+          c.h.money(earn(c, 2500));
           c.h.stat('happiness', 2);
           return c.t(
             'It is the most boring thing you have ever done with money, and it works. You are rather proud.',
@@ -671,7 +671,7 @@ export const usEvents: EventDef[] = [
         id: 'cash',
         label: (c) => c.t('Cash out some now for a rainy day', 'Bir kısmını şimdi çekip kenara koy'),
         resolve: (c) => {
-          c.h.money(wage(c, 3000));
+          c.h.money(earn(c, 3000));
           c.h.stat('happiness', 3);
           return c.t(
             'The penalties bit hard, but the new kitchen floor looks great. Your future self sighed.',

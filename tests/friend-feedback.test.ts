@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doActivity, newGame } from '../src/engine/game';
+import { choose, doActivity, newGame } from '../src/engine/game';
 import { findActivity, findEvent } from '../src/content/registry';
 import { makeCtx } from '../src/engine/context';
 import { LEMONADE_EVENTS, LEMONADE_SUMMERS } from '../src/content/base/lemonade';
@@ -25,6 +25,8 @@ describe('lemonade stand (friend playtest)', () => {
     for (let y = 0; y < 7; y++) {
       s.player.actionsThisYear = {};
       doActivity(s, 'sb_lemonade');
+      // the second and third summers ask a question now (progress-beats.ts)
+      if (s.pending) choose(s, s.pending.choices[0].id);
       if (y === 0) expect(txt(s, def.description)).toBe('A few coins for the summer');
     }
     expect(s.player.ext?.lemonade).toBe(LEMONADE_SUMMERS);

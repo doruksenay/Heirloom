@@ -1,6 +1,6 @@
 import type { ActivityGroup, ChoiceDef, Ctx, Txt } from '../types';
 import type { Person, Tone } from '../../engine/types';
-import { abl, acc, dat, gen, kin, loc, wage, who, wth } from './util';
+import { abl, acc, dat, gen, kin, loc, wage, who, wth, earnOrPay } from './util';
 
 // Small toolkit for the round-4 young-life content (events-young-more.ts and the files it imports).
 // Everything here is pure except `pickParent`, `pickFriend`, `newKid` and `pickSibling`, which use c.rng
@@ -28,7 +28,7 @@ export function fx(c: Ctx, f: Fx): void {
   if (f.hea) c.h.stat('health', f.hea);
   if (f.sma) c.h.stat('smarts', f.sma);
   if (f.loo) c.h.stat('looks', f.loo);
-  if (f.usd) c.h.money(wage(c, f.usd));
+  if (f.usd) c.h.money(earnOrPay(c, f.usd));
 }
 
 /** Applies effects and returns the outcome line in the story language. */

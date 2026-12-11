@@ -2,7 +2,7 @@ import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { currentTier } from '../../engine/home';
 import { inMourning } from '../../engine/context';
-import { inYears, wage } from './util';
+import { inYears, wage, earn, earnOrPay } from './util';
 import { rotate, rotateWith, say, type Pair } from './lines';
 import { free, juvenile, petty, streetAct } from './street-law';
 import { cite } from './street-crime';
@@ -90,7 +90,7 @@ interface Outcome {
 
 const fx = (c: Ctx, stats?: Partial<Record<StatKey, number>>, usd?: number) => {
   for (const [k, d] of Object.entries(stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
-  if (usd) c.h.money(wage(c, usd));
+  if (usd) c.h.money(earnOrPay(c, usd));
 };
 const outcome = (c: Ctx, o: Outcome): string => {
   fx(c, o.stats, o.usd);
@@ -833,7 +833,7 @@ export const legalActivities: ActivityDef[] = [
     run: (c) => {
       const roll = c.rng.next();
       if (roll < 0.6) {
-        c.h.money(wage(c, 180));
+        c.h.money(earn(c, 180));
         return say(c, 'st_scalp', SCALP_WIN);
       }
       if (roll < 0.88) {
@@ -856,7 +856,7 @@ export const legalActivities: ActivityDef[] = [
     available: free,
     run: (c) => {
       if (c.rng.chance(0.88)) {
-        c.h.money(wage(c, 150));
+        c.h.money(earn(c, 150));
         c.h.stat('health', -1);
         return say(c, 'st_cash_job', CASH_OK);
       }

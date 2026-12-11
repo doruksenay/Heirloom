@@ -93,6 +93,10 @@ const CHECKUP_MANAGED: Pair[] = [
   ['The nurse who has seen you for years asked about your family by name. The numbers were fine too.', 'Yıllardır seni gören hemşire ailenin adını tek tek sorarak hâlini hatırını sordu. Değerler de iyiydi.'],
   ['Your doctor said you know your condition better than most of the books do. The plan stays as it is.', 'Doktorun durumunu çoğu kitaptan iyi bildiğini söyledi. Plan olduğu gibi kalıyor.'],
   ['Some numbers up, some down, and a small change to your routine. Under control, the doctor said.', 'Bazı değerler yukarıda, bazıları aşağıda ve düzeninde küçük bir değişiklik. Doktor kontrol altında dedi.'],
+  ['A quick check-up between other errands. Everything where it should be, more or less.', 'Başka işlerin arasında hızlı bir kontrol. Her şey olması gereken yerde, aşağı yukarı.'],
+  ['The doctor drew a little graph of your last few years. The line was flatter than you feared.', 'Doktor son birkaç yılının küçük bir grafiğini çizdi. Çizgi korktuğundan daha düzdü.'],
+  ['You brought a list of questions and the doctor answered every one. You crossed them off in the corridor.', 'Bir soru listesi getirdin ve doktor hepsini cevapladı. Koridorda tek tek üstlerini çizdin.'],
+  ['The check-up took ten minutes and the waiting room took two hours. The result was good, at least.', 'Kontrol on dakika, bekleme salonu iki saat sürdü. En azından sonuç iyiydi.'],
 ];
 
 const activities: ActivityDef[] = [

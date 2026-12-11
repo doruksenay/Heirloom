@@ -4,7 +4,7 @@ import type { JobDef } from '../../engine/careers';
 import { majorChoices } from '../base/events-careers-majors';
 import { isCareerUpgrade, majorOf, titleFor } from '../../engine/careers';
 import { allJobs } from '../registry';
-import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage } from '../base/util';
+import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage, earn } from '../base/util';
 import { isCoastal } from '../../engine/places';
 import { pickFrom, say, sayWith, type Pair } from '../base/lines';
 import { grandmaAlive, motherAlive } from '../fame/util';
@@ -611,7 +611,7 @@ const events: EventDef[] = [
         label: (c) => c.t('Accept', 'Kabul et'),
         resolve: (c) => {
           c.h.flag('scholarship');
-          c.h.money(wage(c, 1000));
+          c.h.money(earn(c, 1000));
           c.h.stat('happiness', 6);
           if (motherAlive(c)) return c.t('You accepted. Your mother had the letter framed and hung it in the best spot in the living room.', 'Kabul ettin. Annen mektubu çerçeveletip salonun baş köşesine astı.');
           if (c.h.relatives('father').length) return c.t('You accepted. Your father had the letter framed and shows it to every guest.', 'Kabul ettin. Baban mektubu çerçeveletti, gelen her misafire gösteriyor.');

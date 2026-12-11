@@ -3,7 +3,7 @@ import { getCountry } from '../../engine/world';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { registerHeirlooms, type HeirloomDef } from '../../engine/heirlooms';
 import { inPrison, rotateWith, say, type Pair } from './lines';
-import { dat, gen, wage } from './util';
+import { dat, gen, wage, earn } from './util';
 import { inTr } from './events-flavour';
 import { T, ch, deadParents, friends, noMourn, all, afford, num, nmv } from './adult-kit';
 import { MORE_HEIRLOOM_TYPES, type MoreHeirloomType } from './heirloom-words';
@@ -45,7 +45,7 @@ export function heirloomEffectsOnYear(c: Ctx): void {
   if (has('kilim')) c.h.relatives('child').forEach((k) => c.h.closeness(k.person.id, 1));
   if (has('typewriter') && c.age >= 18 && c.age <= 64 && c.s.year % 2 === 1) c.h.stat('smarts', 1);
   if (has('tavla') && c.age >= 60) c.h.stat('smarts', 1);
-  if (has('toolbox') && c.age >= 20 && !inPrison(c)) c.h.money(wage(c, 120));
+  if (has('toolbox') && c.age >= 20 && !inPrison(c)) c.h.money(earn(c, 120));
 }
 
 // ------------------------------------------------ helpers
@@ -81,6 +81,12 @@ const ANTIQUE_LEAVE: Pair[] = [
   ['Too dear, and the room is full anyway. You walked out with a postcard of the shop instead.', 'Çok pahalıydı, hem oda zaten dolu. Onun yerine dükkânın bir kartpostalıyla çıktın.'],
   ['You asked the dealer to hold it for a week. You never went back, and the dealer knew you would not.', 'Antikacıdan onu bir hafta ayırmasını istedin. Hiç dönmedin; antikacı da döneceğini düşünmemişti.'],
   ['You left it on the shelf. It looked quite happy there, among its old neighbours.', 'Rafta bıraktın. Eski komşularının arasında oldukça mutlu görünüyordu.'],
+  ['You picked it up, felt the weight of it, and put it back. Some other family will love it.', 'Eline aldın, ağırlığını hissettin ve geri koydun. Başka bir aile onu sevecek.'],
+  ['You took a photo of it instead. The photo is on your phone, and it costs nothing.', 'Onun yerine bir fotoğrafını çektin. Fotoğraf telefonunda duruyor ve hiçbir şeye mal olmadı.'],
+  ['The dealer would not come down a single coin. Neither would you. You parted as friends.', 'Antikacı tek kuruş inmedi. Sen de çıkmadın. Dost olarak ayrıldınız.'],
+  ['You left it there. The shop smelled of old wood and polish, and that was enough for one afternoon.', 'Orada bıraktın. Dükkân eski tahta ve cila kokuyordu; bir öğleden sonra için bu yeterdi.'],
+  ['You walked round the shop three times and left with empty hands and a full head.', 'Dükkânı üç kez dolaştın ve elin boş, kafan dolu çıktın.'],
+  ['You decided the house had enough stories for now. It stayed in the window, and that was fine.', 'Evde şimdilik yeterince hikâye olduğuna karar verdin. Vitrinde kaldı; bu da iyiydi.'],
 ];
 const rotAntique = (c: Ctx, key: string, lines: Pair[]): string => {
   const [en, tr] = lines[rotateIndex(c, key, lines.length, c.s.year)];

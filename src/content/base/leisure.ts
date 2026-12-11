@@ -1,6 +1,6 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
-import { wage } from './util';
+import { wage, earnOrPay } from './util';
 import { rotateIndex, say, type Pair } from './lines';
 
 // Holidays, hobbies and nice things (content plan batch 9, free).
@@ -191,7 +191,7 @@ const HOLIDAY: EventDef = {
           const tw = TWISTS[Math.floor(r * 4 * TWISTS.length) % TWISTS.length];
           if (r < 0.25 && (h.abroad || !tw.abroad)) {
             stats(c, tw.stats);
-            if (tw.usd) c.h.money(wage(c, tw.usd));
+            if (tw.usd) c.h.money(earnOrPay(c, tw.usd));
             return `${line} ${c.t(...tw.line)}`;
           }
           return line;
@@ -222,6 +222,12 @@ const HOME_WEEK: Pair[] = [
   ['Long walks, short naps and an afternoon in the park with a newspaper. Cheaper than a plane and almost as good.', 'Uzun yürüyüşler, kısa şekerlemeler ve parkta gazeteyle bir öğleden sonra. Uçaktan ucuz, neredeyse onun kadar iyi.'],
   ['You turned your phone off on Monday and back on on Friday. Nothing important had happened. You felt new.', 'Telefonunu pazartesi kapattın, cuma açtın. Önemli hiçbir şey olmamıştı. Yenilenmiş hissettin.'],
   ['You took day trips to places an hour away and came home every night to your own bed. A good compromise.', 'Bir saat uzaklıktaki yerlere günübirlik gittin ve her gece kendi yatağına döndün. İyi bir orta yol.'],
+  ['You spent the week sorting old photos into albums. You laughed, cried a little and labelled everything.', 'Haftayı eski fotoğrafları albümlere yerleştirerek geçirdin. Güldün, biraz ağladın ve hepsini etiketledin.'],
+  ['A week of breakfasts on the balcony, each one longer than the last.', 'Balkonda kahvaltılarla geçen bir hafta; her biri bir öncekinden uzun.'],
+  ['You took the week off and finally read the thick book on your shelf. It was worth the wait.', 'Bir hafta izin aldın ve sonunda rafındaki kalın kitabı okudun. Beklemeye değdi.'],
+  ['You spent the week visiting relatives in the same city. Lots of tea, lots of food, lots of advice.', 'Haftayı aynı şehirdeki akrabaları ziyaret ederek geçirdin. Bol çay, bol yemek, bol nasihat.'],
+  ['You stayed home and learned to bake bread. By Friday it was edible. By Sunday it was good.', 'Evde kalıp ekmek yapmayı öğrendin. Cumaya kadar yenir oldu. Pazara kadar güzel oldu.'],
+  ['A week of sleeping late and going to bed early. Your body said thank you in a language you had forgotten.', 'Geç kalkıp erken yattığın bir hafta. Vücudun unuttuğun bir dilde teşekkür etti.'],
 ];
 
 // ------------------------------------------------------------------ hobbies
@@ -516,6 +522,11 @@ const SHOP_NONE: Pair[] = [
   ['You walked out with nothing but a coffee. It was a very good coffee.', 'Elinde yalnızca bir kahveyle çıktın. Çok güzel bir kahveydi.'],
   ['You asked yourself if you really needed it. The honest answer saved you a lot of money.', 'Gerçekten ihtiyacın var mı diye kendine sordun. Dürüst cevap sana epey para kazandırdı.'],
   ['Window shopping only. You picked out a whole new life and left it behind the glass.', 'Yalnızca vitrin gezdin. Koca bir yeni hayat seçtin ve camın arkasında bıraktın.'],
+  ['You found the perfect thing, checked the price tag and found the perfect reason not to buy it.', 'Mükemmel şeyi buldun, etikete baktın ve onu almamak için mükemmel bir sebep buldun.'],
+  ['You left the shop with a bag. It held the receipt for something you returned.', 'Dükkândan bir poşetle çıktın. İçinde iade ettiğin bir şeyin fişi vardı.'],
+  ['You talked yourself out of it in the queue. The person behind you bought it instead.', 'Kuyrukta kendini vazgeçirdin. Onun yerine arkandaki kişi aldı.'],
+  ['You browsed for an hour, bought a pair of socks and called it a successful day.', 'Bir saat dolaştın, bir çift çorap aldın ve buna başarılı bir gün dedin.'],
+  ['The shop was too crowded and the music too loud. You left and went for a walk instead.', 'Dükkân çok kalabalık, müzik çok yüksekti. Çıkıp onun yerine yürüyüşe gittin.'],
 ];
 const KEEP_LINES: Pair[] = [
   ['You thanked the dealer and kept it all. Some things are not for sale, at least not this year.', 'Alım satımcıya teşekkür edip hepsini sakladın. Bazı şeyler satılık değil; en azından bu yıl.'],
@@ -575,7 +586,7 @@ function sold(c: Ctx, name: string, v: number, price: number): string {
 
 const stake = (c: Ctx, o: Opt) => {
   stats(c, o.stats);
-  if (o.usd) c.h.money(wage(c, o.usd));
+  if (o.usd) c.h.money(earnOrPay(c, o.usd));
   return c.t(...o.result);
 };
 

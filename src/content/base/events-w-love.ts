@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { abl, acc, dat, gen, wage, wth } from './util';
+import { abl, acc, dat, gen, wage, wth, earn } from './util';
 import { dateGender } from './events-scheduled';
 import { afford, ch, married, nmv, noMourn, setPartner, yearsTogether } from './adult-kit';
 import { divorceTerms, divorcedLine } from './relationships';
@@ -1180,7 +1180,7 @@ const together: EventDef[] = [
     choices: [
       ch('laugh', 'Laugh and make it the story', 'Gül ve hikâye yap', (c) => { c.h.closeness(pid(c), 10); return out(c, { hap: 6 }, `You took the microphone and said "this is what a marriage looks like". They cheered, and the leaning cake got a standing ovation. It's the story you tell most.`, `Mikrofonu alıp "bir evlilik işte böyle görünür" dedin. Alkışladılar; eğik pasta ayakta alkış aldı. En çok anlattığınız hikâye bu.`); }, { tone: 'good' }),
       ch('complain', 'Find the manager', 'Müdürü bul', (c) => {
-        if (c.rng.chance(0.5)) { c.h.money(wage(c, 600)); return out(c, { hap: 1 }, 'You were calm, factual and terrifying. A refund of a decent part of the bill came, and an apology cake that stood perfectly straight.', 'Sakin, olgun ve korkutucuydun. Faturanın iyi bir kısmı iade edildi, bir de dümdüz duran özür pastası geldi.'); }
+        if (c.rng.chance(0.5)) { c.h.money(earn(c, 600)); return out(c, { hap: 1 }, 'You were calm, factual and terrifying. A refund of a decent part of the bill came, and an apology cake that stood perfectly straight.', 'Sakin, olgun ve korkutucuydun. Faturanın iyi bir kısmı iade edildi, bir de dümdüz duran özür pastası geldi.'); }
         c.h.closeness(pid(c), -3);
         return out(c, { hap: -3 }, 'The manager said it was in the contract. It was in the contract. You spent your party reading small print, and the cake got to lean in peace.', 'Müdür bunun sözleşmede yazdığını söyledi. Sözleşmede yazıyordu. Partini küçük yazıları okuyarak geçirdin; pasta rahatça eğik kaldı.');
       }),
@@ -1293,7 +1293,7 @@ const couples: EventDef[] = [
     choices: [
       ch('own', 'Remember, and own up', 'Hatırla ve kabul et', (c) => { spend(c, 380); c.h.closeness(pid(c), 3); return out(c, { hap: 0 }, `It was a blender. A very specific, very powerful blender. ${nn(c)} used it by Thursday, and said nothing about it for a week.`, `Bir blenderdi. Çok özel, çok güçlü bir blender. ${nn(c)} perşembeye kadar kullandı ve bir hafta boyunca hiçbir şey söylemedi.`); }),
       ch('fight', 'Fight about it', 'Bu yüzden kavga et', (c) => { c.h.closeness(pid(c), -8); return out(c, { hap: -4 }, 'The fight began with the statement and ended with something somebody said at a wedding years ago. The statement turned out to be a duplicate error, refunded in four days.', 'Kavga ekstreyle başladı, yıllar önce bir düğünde söylenmiş bir şeyle bitti. Ekstre mükerrer bir hataymış, dört günde iade edildi.'); }, { tone: 'bad' }),
-      ch('budget', 'Sit down and make a budget together', 'Oturup birlikte bütçe yapın', (c) => { c.h.closeness(pid(c), 6); c.h.money(wage(c, 250)); return out(c, { hap: 2, sma: 2 }, 'A colour-coded spreadsheet, a "fun money" line for each of you, and the discovery of four subscriptions nobody uses. Saved the equivalent of a decent holiday.', 'Renk kodlu bir tablo, ikinizin de "eğlence parası" satırı ve kimsenin kullanmadığı dört aboneliğin keşfi. İyi bir tatile denk bir tasarruf.'); }, { tone: 'good' }),
+      ch('budget', 'Sit down and make a budget together', 'Oturup birlikte bütçe yapın', (c) => { c.h.closeness(pid(c), 6); c.h.money(earn(c, 250)); return out(c, { hap: 2, sma: 2 }, 'A colour-coded spreadsheet, a "fun money" line for each of you, and the discovery of four subscriptions nobody uses. Saved the equivalent of a decent holiday.', 'Renk kodlu bir tablo, ikinizin de "eğlence parası" satırı ve kimsenin kullanmadığı dört aboneliğin keşfi. İyi bir tatile denk bir tasarruf.'); }, { tone: 'good' }),
     ],
   },
   {

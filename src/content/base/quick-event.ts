@@ -2,7 +2,7 @@ import type { Category, ChoiceDef, Ctx, EventDef } from '../types';
 import type { RelationKind, StatKey, Tone } from '../../engine/types';
 import type { Pair } from './lines';
 import { inMourning } from '../../engine/context';
-import { wage } from './util';
+import { wage, earnOrPay } from './util';
 
 /**
  * A small data-driven event: a situation and two or three answers whose effects are plain numbers.
@@ -67,7 +67,7 @@ export function quickEvent(q: QuickEvent): EventDef {
     tone: o.tone,
     resolve: (c) => {
       for (const [stat, delta] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(stat, delta);
-      if (o.usd) c.h.money(wage(c, o.usd));
+      if (o.usd) c.h.money(earnOrPay(c, o.usd));
       if (o.legacy) c.s.dynasty.legacyScore = Math.max(0, c.s.dynasty.legacyScore + o.legacy);
       if (o.closeness) for (const r of c.h.relatives(o.closeness.kinds)) c.h.closeness(r.person.id, o.closeness.delta);
       for (const f of o.flags ?? []) c.h.flag(f);

@@ -7,7 +7,7 @@ import { canMarryGrandkid, marryGrandkid } from '../base/events-elder';
 import type { GameState } from '../../engine/types';
 import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
-import { aOrAn, cap, dat, eligibleJobs, gen, kin, kinWord, nm, officeJob, single, wage, who, wth } from '../base/util';
+import { aOrAn, cap, dat, eligibleJobs, gen, kin, kinWord, nm, officeJob, single, wage, who, wth, earn } from '../base/util';
 import { pickIndex, say, type Pair } from '../base/lines';
 import { closeAll, hasDad, hasMom, inTR } from './common';
 import { aliveKin } from '../base/kin';
@@ -305,7 +305,7 @@ const childhood: EventDef[] = [
         label: (c) => c.t('Show it at dinner', 'Akşam yemeğinde göster'),
         resolve: (c) => {
           if (c.vars.grade === 'takdir') {
-            c.h.money(wage(c, 30));
+            c.h.money(earn(c, 30));
             c.h.stat('happiness', 5);
             return c.t('Your dad saw the high honors on your report card, gave you pocket money (harçlık) and told the neighbors twice.', 'Baban karnendeki takdiri görünce harçlık verdi ve durumu komşulara iki kez anlattı.');
           }
@@ -340,7 +340,7 @@ const childhood: EventDef[] = [
         label: (c) => c.t('Show your grandmother first', 'Önce ninene göster'),
         hidden: (c) => !aliveKin(c, 'grandparent', 'female'),
         resolve: (c) => {
-          c.h.money(wage(c, 15));
+          c.h.money(earn(c, 15));
           c.h.stat('happiness', 4);
           return c.t('You showed your report card to your grandmother first. She kissed your forehead and slipped you some money, whatever the grades said.', 'Karneni önce ninene gösterdin. Notlara bakmadan alnından öptü ve avucuna para sıkıştırdı.');
         },
@@ -651,7 +651,7 @@ const youth: EventDef[] = [
         label: (c) => c.t('Go and never come back', 'Git ve bir daha dönme'),
         badge: 'Big change',
         resolve: (c) => {
-          c.h.money(wage(c, 800));
+          c.h.money(earn(c, 800));
           c.h.stat('happiness', 8);
           closeAll(c, ['mother', 'father'], -4);
           return hasMom(c) || hasDad(c)
