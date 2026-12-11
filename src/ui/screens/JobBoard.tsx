@@ -87,7 +87,7 @@ function JobRow({ r, onApply }: { r: JobListing; onApply?: () => void }) {
   const [odds, oddsCls] = ODDS[r.odds];
   const body = (
     <>
-      <CareerArt jobId={r.id} size={40} />
+      <CareerArt jobId={r.id} size={48} />
       <div class="job-main">
         <div class="job-title">{r.title}</div>
         <div class="job-sub">

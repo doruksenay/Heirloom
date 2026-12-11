@@ -24,3 +24,9 @@ Neden 192 runtime: oyundaki en büyük kullanım 52 px × 3x = 156 px. 512'yi ru
 `src/ui/art/careerArt.ts`: tek merkezi eşleme. Sıra: mesleğin kendi görseli → aile görseli → `generic.webp` → SVG çanta.
 Meslek ID'leri değişmez; `tests/career-art.test.ts` 119 mesleğin her birinin tek bir ailede olduğunu ve dosyaların standarda uyduğunu denetler.
 Üretim matrisi: `scripts/careers/matrix.csv`.
+
+## Semantik eşleme (2026-12-11)
+Yeni görsel üretmeden, aile görseli yanlış şey söyleyen meslekler `JOB_PICTURE_ALIAS` (src/ui/art/careerArt.ts) ile
+başka bir mesleğin ya da ailenin görselini kullanır (ör. hava trafik kontrolörü → pilot). Sıra: kendi → alias →
+alt aile → aile → genel → SVG. Test: alias yalnız gerçek, kendi görseli olmayan mesleklere ve var olan görsele gider.
+İş ilanı kartında görsel 48 px, 40 px'lik sabit sütunda -4 px taşarak durur; kart yüksekliği değişmez (liste 9.977 px).

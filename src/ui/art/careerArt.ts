@@ -89,13 +89,36 @@ export const JOB_SUBFAMILY: Record<string, string> = {
   boxer: 'combat', kickboxer: 'combat', mma_fighter: 'combat', fight_coach: 'combat',
 };
 
-export type CareerPicture = { url: string; source: 'own' | 'subfamily' | 'family' | 'generic' };
+/**
+ * Semantic re-mapping without new art (Doruk 2026-12-11): a job whose family picture says the wrong thing borrows the
+ * picture that does say it: another job's own picture or another family's. Checked by name in tests/career-art.test.ts.
+ */
+export const JOB_PICTURE_ALIAS: Record<string, string> = {
+  atc: 'pilot', // air traffic control: aviation cap, not the road wheel of the transport family
+  cabin_crew: 'pilot',
+  civil_engineer: 'architect', // blueprints over a hard hat
+  officer: 'soldier', // army officer
+  prison_officer: 'police', // badge and handcuffs, not the night watch cap
+  zookeeper: 'vet', // animal care, not a vegetable basket
+  dog_walker: 'vet',
+  simitci: 'baker', // bread, not a chef's toque
+  florist: 'land', // basket and watering can, not a toolbox
+  pazarci: 'land', // market stall vegetables, not a paper bread bag
+  imam: 'education', // books, not the scales of justice
+  tour_guide: 'education', // the globe, not a hotel bell
+  cleaner: 'generic', // a worker's lunch box, not a hotel bell
+};
 
-/** The picture for a job, following the fallback order; undefined means "draw the SVG briefcase". */
+export type CareerPicture = { url: string; source: 'own' | 'alias' | 'subfamily' | 'family' | 'generic' };
+
+/** The picture for a job: own -> alias -> sub-family -> family -> generic; undefined means "draw the SVG briefcase". */
 export function careerPicture(jobId: string | null | undefined): CareerPicture | undefined {
   if (!jobId) return undefined;
   const own = OWN_PIC[jobId];
   if (own) return { url: own, source: 'own' };
+  const alias = JOB_PICTURE_ALIAS[jobId];
+  const aliased = alias && (OWN_PIC[alias] ?? FAM_PIC[alias]);
+  if (aliased) return { url: aliased, source: 'alias' };
   const sub = JOB_SUBFAMILY[jobId];
   if (sub && FAM_PIC[sub]) return { url: FAM_PIC[sub], source: 'subfamily' };
   const fam = JOB_FAMILY[jobId];

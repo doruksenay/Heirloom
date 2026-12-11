@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { allJobs, PACKS } from '../src/content/registry';
-import { careerPicture, JOB_FAMILY, JOB_SUBFAMILY } from '../src/ui/art/careerArt';
+import { careerPicture, JOB_FAMILY, JOB_PICTURE_ALIAS, JOB_SUBFAMILY } from '../src/ui/art/careerArt';
 
 /**
  * Career Visual Expansion (2026-12-10): one central job -> picture map with a fallback chain.
@@ -51,17 +51,28 @@ describe('career art map', () => {
     expect(SUBFAMILIES.filter((f) => (FAMILIES as string[]).includes(f))).toEqual([]);
   });
 
-  it('falls back own -> sub-family -> family -> generic -> SVG and never throws on unknown or empty ids', () => {
+  it('aliases only real jobs without own art, to a shipped job picture or family picture', () => {
+    for (const [id, to] of Object.entries(JOB_PICTURE_ALIAS)) {
+      expect(ALL_JOBS, id).toContain(id);
+      expect(files('careers'), `${id} has its own art, the alias would never apply`).not.toContain(`${id}.webp`);
+      const target = files('careers').includes(`${to}.webp`) || files('career-families').includes(`${to}.webp`);
+      expect(target || !familiesShipped(), `${id} -> ${to} has no picture`).toBe(true);
+    }
+  });
+
+  it('falls back own -> alias -> sub-family -> family -> generic -> SVG and never throws on unknown or empty ids', () => {
     expect(careerPicture(null)).toBeUndefined();
     expect(careerPicture(undefined)).toBeUndefined();
     expect(() => careerPicture('no_such_job')).not.toThrow();
     for (const id of ALL_JOBS) {
       const pic = careerPicture(id);
       const own = files('careers').includes(`${id}.webp`);
+      const to = JOB_PICTURE_ALIAS[id];
+      const alias = !!to && (files('careers').includes(`${to}.webp`) || files('career-families').includes(`${to}.webp`));
       const sub = !!JOB_SUBFAMILY[id] && files('career-families').includes(`${JOB_SUBFAMILY[id]}.webp`);
       const fam = files('career-families').includes(`${JOB_FAMILY[id]}.webp`);
       const gen = files('career-families').includes('generic.webp');
-      expect(pic?.source).toBe(own ? 'own' : sub ? 'subfamily' : fam ? 'family' : gen ? 'generic' : undefined);
+      expect(pic?.source).toBe(own ? 'own' : alias ? 'alias' : sub ? 'subfamily' : fam ? 'family' : gen ? 'generic' : undefined);
     }
   });
 });
