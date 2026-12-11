@@ -49,7 +49,8 @@ function looks(i: number, idn: (typeof PORTRAIT_IDENTITIES)[0]): (PortraitDress 
 
 const profile: Profile = { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: 'tr' } };
 function dynasty(seed: number, years: number): GameState {
-  const s = newGame({ firstName: 'Deniz', lastName: 'Kaya', gender: 'female', countryId: 'us', city: 'Denver', seed }, profile);
+  const tr = q.get('country') === 'tr';
+  const s = newGame({ firstName: 'Deniz', lastName: 'Kaya', gender: 'female', countryId: tr ? 'tr' : 'us', city: tr ? 'İstanbul' : 'Denver', seed }, profile);
   for (let y = 0; y < years && !s.dead; y++) {
     ageUp(s);
     for (let g = 0; s.pending && g < 8; g++) choose(s, (s.pending.choices.find((c) => !c.disabled) ?? s.pending.choices[0]).id);
@@ -60,7 +61,44 @@ function dynasty(seed: number, years: number): GameState {
 function App() {
   const theme = THEMES.find((t) => t.id === 'evening') ?? THEMES[0];
   const ids = PORTRAIT_IDENTITIES.filter((i) => !only || only.includes(i.id.replace(/-\d+$/, '')));
-  const s = q.has('family') ? dynasty(Number(q.get('family')) || 3, 45) : undefined;
+  const s = q.has('family') ? dynasty(Number(q.get('family')) || 3, Number(q.get('years')) || 45) : undefined;
+  // ?sheet=64: every stage of each identity as painted, at one app size (pilot review sheets)
+  const sheet = Number(q.get('sheet')) || 0;
+  // ?cells=64: the pool by gender × skin tone at one stage; pilot identities get a dashed outline
+  const cells = Number(q.get('cells')) || 0;
+  if (cells)
+    return (
+      <div class="e-wrap" style={theme.tokens as never}>
+        <style>{CSS}</style>
+        {(['female', 'male'] as const).flatMap((g) =>
+          [0, 1, 2, 3, 4, 5].map((tone) => (
+            <div class="e-row" style={{ gap: '8px' }}>
+              <div class="e-name">{g === 'female' ? 'Kadın' : 'Erkek'} · ten {tone}</div>
+              {PORTRAIT_IDENTITIES.filter((i) => i.gender === g && i.skin === tone).map((idn) => (
+                <div class="e-cell" style={{ flexDirection: 'column', alignItems: 'center', fontSize: 10, padding: '3px', borderRadius: '10px', outline: idn.status === 'pilot' ? '2px dashed #FFB347' : 'none' }}>
+                  <Avatar id={idn.id} gender={idn.gender} age={STAGE_AGE[stage]} size={cells} label="" tone={idn.skin} portrait={idn.id} />
+                  <span>{idn.id.replace(/-\d+$/, '')}</span>
+                </div>
+              ))}
+            </div>
+          )),
+        )}
+      </div>
+    );
+  if (sheet)
+    return (
+      <div class="e-wrap" style={theme.tokens as never}>
+        <style>{CSS}</style>
+        {ids.map((idn) => (
+          <div class="e-row" style={{ gap: '10px' }}>
+            <div class="e-name">{idn.id.replace(/-\d+$/, '')} · {idn.gender === 'female' ? 'K' : 'E'}{idn.skin}</div>
+            {(Object.keys(STAGE_AGE) as PortraitStage[]).map((st) => (
+              <Avatar id={idn.id} gender={idn.gender} age={STAGE_AGE[st]} size={sheet} label="" tone={idn.skin} portrait={idn.id} />
+            ))}
+          </div>
+        ))}
+      </div>
+    );
   return (
     <div class="e-wrap" style={theme.tokens as never}>
       <style>{CSS}</style>
