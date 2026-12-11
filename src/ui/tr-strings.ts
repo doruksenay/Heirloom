@@ -1,6 +1,15 @@
 // Turkish interface strings added in round 4 (Life screen, store, heir cards, job listing, avatars).
 // Merged into TR in src/i18n/ui.ts, so T() and the i18n test see them like any other entry.
 export const TR_UI4: Record<string, string> = {
+  'Family loan repayments received': 'Aileden gelen borç ödemeleri',
+  'Money lent to family': 'Aileye verilen borç',
+  'Repair shop loan': 'Tamir dükkânı için verdiğin borç',
+  'You lent {amount} in {year}.': '{year} yılında {amount} borç verdin.',
+  'Still owed to you: {amount}': 'Kalan alacağın: {amount}',
+  'The repair shop closed.': 'Tamir dükkânı kapandı.',
+  'The repair shop expanded.': 'Tamir dükkânı büyüdü.',
+  'The repair shop is open.': 'Tamir dükkânı açık.',
+  'The loan was repaid in full.': 'Borcun tamamı ödendi.',
   // life screen
   'Show stats': 'İstatistikleri göster',
   Rewind: 'Geri al',
@@ -52,7 +61,7 @@ export const TR_UI4: Record<string, string> = {
   'Practiced with support from someone close.': 'Bir yakınıyla pratik yaptı.',
 
   // sibling's law office offer
-  'A family opportunity': 'Ailenden bir fırsat',
+  'Sibling: {name}': 'Kardeşin: {name}',
   '{name} has an offer for you': '{name} sana bir iş teklifinde bulunuyor',
   'Your law school plan with {name}': '{name} ile hukuk eğitimi planın',
   'Read the offer': 'Teklifi oku',
@@ -75,6 +84,14 @@ export const TR_UI4: Record<string, string> = {
   'Keep looking for a path that suits you.': 'Sana uygun başka bir yol aramaya devam et.',
   'You are working with {name} at the law office.': '{name} ile hukuk bürosunda çalışıyorsun.',
   'You joined {name}’s law practice.': '{name} ile aynı hukuk bürosunda avukatlığa başladın.',
+  'From your family: {name}': 'Ailenden: {name}',
+  'You started paid work as a {job} with {name}.': '{name} ile ücretli {job} işinde çalışmaya başladın.',
+  'starter job': 'başlangıç işi',
+  'I know a garage looking for help. It is paid work, and you can get started right away. Interested?': 'Bir garajda yardımcı arıyorlar. Bu ücretli bir iş; hemen başlayabilirsin. İlgilenir misin?',
+  'I know a bakery looking for help. It is paid work, and you can get started right away. Interested?': 'Bir fırında yardımcı arıyorlar. Bu ücretli bir iş; hemen başlayabilirsin. İlgilenir misin?',
+  'I know a salon looking for an assistant. It is paid work, and you can start right away. Interested?': 'Bir kuaförde yardımcı arıyorlar. Ücretli bir iş; hemen başlayabilirsin. İlgilenir misin?',
+  'Take the paid position': 'Ücretli işi kabul et',
+  'Take a paid {job} position working alongside {name}.': '{name} ile birlikte maaşlı {job} pozisyonunda çalışmaya başla.',
 
   // settings
   'For {name} in this life. Each heir finds their own way.': 'Bu hayatta {name} için geçerli. Her varis kendi yolunu bulur.',

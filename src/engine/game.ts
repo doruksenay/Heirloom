@@ -1,7 +1,7 @@
-import { RESTORE_LEGACY, bestJob, giftsToHeir, heirOwnFlat } from './family-invest';
+import { RESTORE_LEGACY, bestJob, heirOwnFlat } from './family-invest';
 import type { Ctx, EventDef, ChoiceDef, ActivityDef } from '../content/types';
 import type { GameState, LifeRecord, Person, Player, Profile, Gender, Education } from './types';
-import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
+import { makeCtx, ageOf, heirOwnSavings, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
 import { createRng, randomSeed, type Rng } from './rng';
 import { getCountry } from './world';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
@@ -1109,26 +1109,7 @@ function heirShare(s: GameState, kind: HeirOption['kind']): { money: number; hom
   return { money: Math.round(share), homeTookShare: splitWays > 1 && homeEquity(prev.home) > 0 };
 }
 
-/**
- * What an adult heir has put by of their own before taking over (review 5 §3.9: 43% of heirs started with nothing,
- * as if a 40-year-old with a job had never saved a penny). A share of a year's pay for each working year (up to
- * twelve), or a small cushion without a job. No RNG; the same on the heir card and at the hand-over.
- */
-export function heirOwnSavings(s: GameState, q: Person): number {
-  const age = ageOf(s, q);
-  if (age < 20) return 0;
-  const country = getCountry(s.player.countryId);
-  const job = q.jobId ? allJobs(s.enabledPacks).find((j) => j.id === q.jobId) : undefined;
-  // plus what the family gave them: starting capital, and their own flat sold when the family home comes with it
-  const gifts = giftsToHeir(s, q);
-  if (job) {
-    const hired = q.npcPlan?.outcome === 'hired' && q.npcPlan.jobId === job.id ? q.npcPlan.completedYear : undefined;
-    const yearsWorked = hired === undefined ? Math.max(1, age - 21) : Math.max(0, s.year - hired);
-    const wagesSaved = salaryFor(job, heirRung(q, job, age), country.wageFactor) * 0.08 * Math.min(12, yearsWorked);
-    return Math.round(wagesSaved + (hired === undefined ? 0 : country.costOfLiving * 0.25)) + gifts;
-  }
-  return Math.round(country.costOfLiving * 0.25) + gifts;
-}
+export { heirOwnSavings } from './context';
 
 /**
  * The heir options with what the picker should show: age, job, closeness, starting money, the home and the

@@ -46,6 +46,7 @@ import { loveNightActivities, loveNightEvents } from './love-nightlife';
 import { fightPanel, fightRibbons, fightSchedule } from './fight';
 import { carOnInherit, carSchedule } from './street-cars';
 import { generationEvents } from './gen-exclusive';
+import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -100,6 +101,7 @@ export const basePack: ContentPack = {
     ...childEvents,
     ...teenEvents,
     ...adultEvents,
+    siblingBusinessRequest, siblingRepayment,
     ...moreEvents,
     ...midlifeEvents,
     ...elderEvents,
@@ -139,6 +141,7 @@ export const basePack: ContentPack = {
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
   schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
+  lateSchedule: (c) => siblingBusinessSchedule(c, null),
   panel: fightPanel,
   ribbons: fightRibbons,
   onYear: (c) => {
@@ -149,6 +152,7 @@ export const basePack: ContentPack = {
     streetOnYear(c);
     abroadOnYear(c);
     kidMilestonesOnYear(c);
+    siblingBusinessOnYear(c);
   },
   onInherit: (prev, next, s) => {
     const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);

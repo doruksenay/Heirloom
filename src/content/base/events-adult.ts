@@ -10,6 +10,10 @@ import { hlCaseTr, isOwnHeirloom, nameOrOwn } from './heirloom-words';
 import { rotateWith } from './lines';
 import { ANNIVERSARY } from './repeat-lines';
 
+// A sibling who still owes the player a shop loan does not ask for another personal loan.
+const personalLoanSiblings = (c: Ctx) => c.h.relatives('sibling').filter(({ person }) =>
+  c.h.ageOf(person) <= 78 && !(person.siblingBusiness?.lenderId === c.p.id && person.siblingBusiness.remaining > 0));
+
 const TOPICS_EN = ['the dishes', 'your phone screen time', 'whose family to visit for the holidays', 'money', 'the thermostat'];
 const TOPICS_TR = ['bulaşıklar', 'telefona gömülmen', 'bayramda kimin ailesine gidileceği', 'para', 'kombinin derecesi'];
 const topicTr = (c: Ctx, en: string) => (!trHome(c) && en === TOPICS_EN[2] ? 'yılbaşında kimin ailesine gidileceği' : TOPICS_TR[TOPICS_EN.indexOf(en)] ?? en);
@@ -304,9 +308,9 @@ export const adultEvents: EventDef[] = [
     category: 'family',
     minAge: 20,
     maxAge: 75,
-    when: (c) => c.h.relatives('sibling').some((s) => c.h.ageOf(s.person) <= 78) && c.p.money > wage(c, 2000),
+    when: (c) => personalLoanSiblings(c).length > 0 && c.p.money > wage(c, 2000),
     setup: (c) => {
-      c.vars.pid = c.rng.pick(c.h.relatives('sibling').filter((s) => c.h.ageOf(s.person) <= 78)).person.id;
+      c.vars.pid = c.rng.pick(personalLoanSiblings(c)).person.id;
       c.vars.amt = wage(c, c.rng.int(1000, 6000));
     },
     title: (c) => {

@@ -369,6 +369,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     }
     inn(b.gross > 0 ? T('Low-pay top-up') : b.age >= 65 || p.retired ? T('Pension') : T('Benefits and odd jobs'), b.support);
     inn(T('Small business profit'), x.side ?? 0);
+    inn(T('Family loan repayments received'), x.familyLoanIn ?? 0);
     inn(T('Rent coming in'), x.rentIn ?? 0);
     inn(T('Fund returns'), x.divIn ?? 0);
     rows.push({ k: T('Spending'), v: '', head: true });
@@ -404,6 +405,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
         m: RICH_CUSHION,
       }),
     );
+    out(T('Money lent to family'), -(x.familyLoanOut ?? 0));
     out(T('Property upkeep and tax'), -(x.propCost ?? 0));
     out(T('Property loan instalment'), -(x.propLoan ?? 0));
   } else {

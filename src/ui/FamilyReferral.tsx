@@ -4,6 +4,7 @@ import type { AppApi } from './app-state';
 import { familyReferralView, actOnFamilyReferral, markFamilyReferralSeen, type FamilyReferralAction } from '../engine/family-referral';
 import { uniYearLabel } from '../engine/degree';
 import { T } from '../i18n/ui';
+import type { TradeJobId } from '../engine/types';
 
 type Prompt = 'offer' | 'qualified';
 
@@ -57,36 +58,47 @@ export function FamilyReferral({ app, blocked = false }: { app: AppApi; blocked?
   const isQualified = view.stage === 'studying' && view.actions.some((action) => action.id === 'join');
   const prompt = openPrompt ?? (view.stage === 'offered' ? 'offer' : 'qualified');
   const externallyBlocked = blocked || hasExternalModal(dialogRef.current);
+  const restoreFocus = () => {
+    requestAnimationFrame(() => {
+      const otherDialog = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'))
+        .find((dialog) => dialog !== dialogRef.current && !dialogRef.current?.contains(dialog));
+      const target = otherDialog?.querySelector<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), [tabindex="0"]');
+      (target ?? (reopenRef.current?.disabled ? document.querySelector<HTMLElement>('.age-pill, .age-disc') : reopenRef.current))?.focus();
+    });
+  };
   const close = () => {
     setOpenPrompt(null);
     setArmed(false);
-    requestAnimationFrame(() => reopenRef.current?.focus());
+    restoreFocus();
   };
   const choose = (id: FamilyReferralAction) => {
     if (!armed || externallyBlocked) return;
     setOpenPrompt(null);
     setArmed(false);
     app.act((g) => { actOnFamilyReferral(g, id); });
+    restoreFocus();
   };
   const reopen = () => {
     if (externallyBlocked) return;
     setOpenPrompt(view.stage === 'offered' ? 'offer' : 'qualified');
   };
 
-  if (view.stage === 'office' || view.stage === 'lawyer') {
+  if (view.stage === 'office' || view.stage === 'lawyer' || view.stage === 'apprentice') {
     return (
       <div class="chip-row" role="status">
         <span class="chip accent">
           {view.stage === 'office'
             ? T('You are working with {name} at the law office.', { name: sponsor.firstName })
-            : T('You joined {name}’s law practice.', { name: sponsor.firstName })}
+            : view.stage === 'lawyer'
+              ? T('You joined {name}’s law practice.', { name: sponsor.firstName })
+              : T('You started paid work as a {job} with {name}.', { job: view.jobTitle ?? T('starter job'), name: sponsor.firstName })}
         </span>
       </div>
     );
   }
 
   const body = view.stage === 'offered'
-    ? T('We need a hand at the office. You can start with me tomorrow. If you study law, we can talk about you joining as a lawyer after you graduate.')
+    ? view.tradeJobId ? tradeOfferBody(view.tradeJobId) : T('We need a hand at the office. You can start with me tomorrow. If you study law, we can talk about you joining as a lawyer after you graduate.')
     : isQualified
       ? T('You finished your law degree. {name} has invited you to join the practice.', { name: sponsor.firstName })
       : s.player.school === 'university'
@@ -101,7 +113,7 @@ export function FamilyReferral({ app, blocked = false }: { app: AppApi; blocked?
     <>
       <div class="row between card tight" style={{ gap: '8px' }}>
         <div class="grow">
-          <div class="eyebrow">{T('A family opportunity')}</div>
+          <div class="eyebrow">{view.tradeJobId ? T('From your family: {name}', { name: sponsor.firstName }) : T('Sibling: {name}', { name: sponsor.firstName })}</div>
           <div class="item-title">{view.stage === 'offered' ? T('{name} has an offer for you', { name: sponsor.firstName }) : T('Your law school plan with {name}', { name: sponsor.firstName })}</div>
           {view.stage === 'studying' && <div class="item-sub">{body}</div>}
         </div>
@@ -114,7 +126,7 @@ export function FamilyReferral({ app, blocked = false }: { app: AppApi; blocked?
         <div class="sheet-backdrop" onClick={(event) => event.target === event.currentTarget && close()}>
           <div
             ref={dialogRef}
-            class="sheet"
+            class="sheet family-referral-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="family-referral-dialog-title"
@@ -136,7 +148,7 @@ export function FamilyReferral({ app, blocked = false }: { app: AppApi; blocked?
               }
             }}
           >
-            <div class="eyebrow">{T('A family opportunity')}</div>
+            <div class="eyebrow">{view.tradeJobId ? T('From your family: {name}', { name: sponsor.firstName }) : T('Sibling: {name}', { name: sponsor.firstName })}</div>
             <h2 id="family-referral-dialog-title" class="title-l">
               {prompt === 'offer'
                 ? T('{name} has an offer for you', { name: sponsor.firstName })
@@ -147,7 +159,7 @@ export function FamilyReferral({ app, blocked = false }: { app: AppApi; blocked?
             <p style={{ margin: 0, color: 'var(--text-soft)', lineHeight: 1.5 }}>{body}</p>
             <div class="list" style={{ gap: '8px' }}>
               {visibleActions.map((action) => {
-                const copy = referralChoice(action.id, sponsor.firstName);
+                const copy = referralChoice(action.id, sponsor.firstName, view.jobTitle);
                 const reasonId = `family-referral-reason-${action.id}`;
                 return (
                   <button
@@ -175,7 +187,18 @@ export function FamilyReferral({ app, blocked = false }: { app: AppApi; blocked?
   );
 }
 
-function referralChoice(id: FamilyReferralAction, name: string) {
+function tradeOfferBody(jobId: TradeJobId): string {
+  switch (jobId) {
+    case 'mechanic':
+      return T('I know a garage looking for help. It is paid work, and you can get started right away. Interested?');
+    case 'baker':
+      return T('I know a bakery looking for help. It is paid work, and you can get started right away. Interested?');
+    case 'hairdresser':
+      return T('I know a salon looking for an assistant. It is paid work, and you can start right away. Interested?');
+  }
+}
+
+function referralChoice(id: FamilyReferralAction, name: string, jobTitle?: string) {
   switch (id) {
     case 'office':
       return { label: T('Take the office support job'), detail: T('Start earning now and work alongside {name}.', { name }) };
@@ -185,5 +208,7 @@ function referralChoice(id: FamilyReferralAction, name: string) {
       return { label: T('Join {name}’s law practice', { name }), detail: T('Work with {name} as a lawyer after graduating in law.', { name }) };
     case 'decline':
       return { label: T('Decline the offer'), detail: T('Keep looking for a path that suits you.') };
+    case 'apprentice':
+      return { label: T('Take the paid position'), detail: T('Take a paid {job} position working alongside {name}.', { job: jobTitle ?? T('starter job'), name }) };
   }
 }

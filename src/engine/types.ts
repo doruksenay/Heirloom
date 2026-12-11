@@ -76,6 +76,25 @@ export interface Person {
   invest?: ChildInvest;
   /** The vocational course this person took up, retained on the family record. Older saves have none. */
   npcPlan?: NpcPlan;
+  /** Personal business and loan from a sibling. A declined request never opens books. */
+  siblingBusiness?: SiblingBusiness;
+
+}
+
+export interface SiblingBusiness {
+  lenderId: string;
+  principal: number;
+  remaining: number;
+  /** Working cash net of opening costs and all instalments; never player-owned. */
+  cash: number;
+  state: 'trading' | 'growing' | 'failed';
+  disposition: 'steadfast' | 'evasive';
+  startedYear: number;
+  lastYear: number;
+  reviewAfter: number;
+  pauseUntil?: number;
+  lastPaymentYear?: number;
+  lastOutcome?: 'paid' | 'refused' | 'short';
 }
 
 export interface NpcPlan {
@@ -153,11 +172,13 @@ export interface Mortgage {
   rate?: number;
 }
 
-/** One invitation to a sibling's law office in this life. The job itself uses the normal player career. */
+export type TradeJobId = 'mechanic' | 'baker' | 'hairdresser';
+/** A relative's invitation to a real position. A missing tradeJobId denotes the original law-office offer. */
 export interface FamilyReferral {
   sponsorId: string;
   countryId: string;
-  stage: 'offered' | 'studying' | 'office' | 'lawyer' | 'closed';
+  tradeJobId?: TradeJobId;
+  stage: 'offered' | 'studying' | 'office' | 'lawyer' | 'apprentice' | 'closed';
   offerSeen?: boolean;
   qualifiedSeen?: boolean;
 }

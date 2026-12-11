@@ -476,7 +476,7 @@ export function majorOf(p: Person | Player): MajorId | null {
 export function setMajor(c: Ctx, id: MajorId): void {
   c.p.major = id;
   // Any real placement can take up the sibling's invitation, including the normal school-leaver's tercih.
-  if (c.p.familyReferral?.stage === 'offered') c.p.familyReferral.stage = id === 'law' ? 'studying' : 'closed';
+  if (c.p.familyReferral?.stage === 'offered') c.p.familyReferral.stage = !c.p.familyReferral.tradeJobId && id === 'law' ? 'studying' : 'closed';
   const campus = c.p.ext?.campus as { major?: unknown } | undefined;
   if (campus) campus.major = id;
   c.h.flag(`major:${id}`);

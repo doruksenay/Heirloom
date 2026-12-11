@@ -293,6 +293,7 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
   const person = s.people[personId];
   const rel = s.player.relations.find((r) => r.personId === personId);
   if (!person || !rel) return null;
+  const loan = person.siblingBusiness?.lenderId === s.player.id ? person.siblingBusiness : undefined;
   const options = interactionsFor(s, personId);
   const left = INTERACTIONS_PER_PERSON - usesWith(s, personId);
   const age = ageOf(s, person);
@@ -337,6 +338,18 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
           </div>
         </div>
         <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>
+        {loan && (
+          <section class="card tight" aria-label={T('Repair shop loan')}>
+            <div class="eyebrow">{T('Repair shop loan')}</div>
+            <div>{T('You lent {amount} in {year}.', { amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear })}</div>
+            {loan.remaining > 0 ? (
+              <>
+                <strong>{T('Still owed to you: {amount}', { amount: fmtMoney(loan.remaining, s.player.countryId, app.lang) })}</strong>
+                <div class="item-sub">{loan.state === 'failed' ? T('The repair shop closed.') : loan.state === 'growing' ? T('The repair shop expanded.') : T('The repair shop is open.')}</div>
+              </>
+            ) : <strong>{T('The loan was repaid in full.')}</strong>}
+          </section>
+        )}
         {person.npcPlan && (
           <section class="card tight" aria-label={T('Occupational training')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div class="eyebrow">{T('Occupational training')}</div>

@@ -1,43 +1,51 @@
 import { findActivity } from '../content/registry';
 import type { Ctx } from '../content/types';
-import { gapReason } from '../content/base/job-board';
+import { gapReason, hireLevel } from '../content/base/job-board';
 import { fullTimeStudent, jobGaps, MAX_HIRE_AGE, trRules } from '../content/base/util';
-import { BASE_JOBS, majorOf, MAJOR_INFO, PART_TIME_JOBS, setMajor } from './careers';
+import { BASE_JOBS, majorOf, MAJOR_INFO, PART_TIME_JOBS, setMajor, titleFor } from './careers';
 import { ageOf, makeCtx } from './context';
 import { activityUsesLeft, deadEndKey, doActivity } from './game';
-import type { FamilyReferral, GameState, Person } from './types';
+import type { FamilyReferral, GameState, Relation, TradeJobId } from './types';
 import { gen, wth } from '../i18n/tr-grammar';
 import { stableSeed } from './rng';
 
-export type FamilyReferralAction = 'office' | 'study' | 'join' | 'decline';
+export type FamilyReferralAction = 'office' | 'study' | 'join' | 'apprentice' | 'decline';
 export interface FamilyReferralView {
   sponsorId: string;
+  tradeJobId?: TradeJobId;
+  jobTitle?: string;
   stage: Exclude<FamilyReferral['stage'], 'closed'>;
   prompt?: 'offer' | 'qualified';
   actions: { id: FamilyReferralAction; reason?: string }[];
 }
 
-function localLawyer(s: GameState, id: string): Person | undefined {
-  const q = s.people[id];
-  if (q && q.id !== s.player.id && q.deathYear === undefined && q.jobId === 'lawyer' && ageOf(s, q) >= 22 && ageOf(s, q) <= 65
-      && s.player.flags[`abroad:${id}`] === undefined) return q;
+const TRADE_RELATIONS = new Set<Relation['kind']>(['mother', 'father', 'sibling', 'partner', 'spouse', 'child']);
+
+/** A relative can introduce a new worker to their workplace without owning the business. */
+function sponsorJob(s: GameState, r: Relation): 'lawyer' | TradeJobId | undefined {
+  const q = s.people[r.personId];
+  if (!q || q.id === s.player.id || q.deathYear !== undefined || ageOf(s, q) < 22 || ageOf(s, q) > 65
+      || s.player.flags[`abroad:${q.id}`] !== undefined) return;
+  if (q.jobId === 'lawyer' && r.kind === 'sibling') return 'lawyer';
+  if (TRADE_RELATIONS.has(r.kind) && (q.jobId === 'mechanic' || q.jobId === 'baker' || q.jobId === 'hairdresser')) return q.jobId;
 }
 
 function stageStillFits(c: Ctx, ref: FamilyReferral): boolean {
   const { s, p } = c;
-  if (ref.stage === 'closed' || p.countryId !== ref.countryId || !localLawyer(s, ref.sponsorId)
-      || !p.relations.some((r) => r.kind === 'sibling' && r.personId === ref.sponsorId) || p.retired) return false;
+  const relation = p.relations.find((r) => r.personId === ref.sponsorId);
+  if (ref.stage === 'closed' || p.retired || p.countryId !== ref.countryId || !relation || sponsorJob(s, relation) !== (ref.tradeJobId ?? 'lawyer')) return false;
+  if (ref.stage === 'apprentice') return !!ref.tradeJobId && p.jobId === ref.tradeJobId;
   if (ref.stage === 'office') return p.jobId === 'secretary';
   if (ref.stage === 'lawyer') return p.jobId === 'lawyer';
   if (c.age < 18 || c.age > MAX_HIRE_AGE) return false;
   const studentWork = p.jobId ? PART_TIME_JOBS.has(p.jobId) : !p.jobTitle;
   if (ref.stage === 'studying') return studentWork && (p.school === 'university' || p.education === 'university') && majorOf(p) === 'law';
   // Ordinary university admission may precede the choice of major. Keep the invitation until the declaration.
-  if (p.school === 'university' && !majorOf(p)) return studentWork;
+  if (!ref.tradeJobId && p.school === 'university' && !majorOf(p)) return studentWork;
   return !p.jobId && !p.jobTitle && !fullTimeStudent(c);
 }
 
-/** Each sibling calls in a different calendar phase. If two call that year, the closer sibling offers first. */
+/** Each relative has their own calendar phase. Closeness breaks ties between suitable offers. */
 export function tickFamilyReferral(s: GameState): void {
   if (s.daily || s.dead) return;
   const p = s.player;
@@ -46,19 +54,30 @@ export function tickFamilyReferral(s: GameState): void {
     return;
   }
   if (p.jobId || p.jobTitle || p.retired || p.jailYears || p.school || ageOf(s, p) < 18 || ageOf(s, p) > MAX_HIRE_AGE) return;
-  const sibling = p.relations.filter((r) => {
-    if (r.kind !== 'sibling') return false;
-    const q = localLawyer(s, r.personId);
-    if (!q) return false;
-    const key = `${s.portraitSalt ?? s.dynasty.startYear}:${p.id}:${q.id}:${q.birthYear}:law-office`;
+  const c = makeCtx(s);
+  if (fullTimeStudent(c)) return;
+  const sponsors = p.relations.flatMap((r) => {
+    const job = sponsorJob(s, r);
+    return job ? [{ r, job }] : [];
+  });
+  const hasLawyer = sponsors.some(({ job }) => job === 'lawyer');
+  // Keep the original sibling's calendar in families that already qualify for a law-office invitation.
+  const callers = sponsors.filter(({ r, job }) => {
+    if (hasLawyer && job !== 'lawyer') return false;
+    const q = s.people[r.personId];
+    const role = job === 'lawyer' ? 'law-office' : job;
+    const key = `${s.portraitSalt ?? s.dynasty.startYear}:${p.id}:${q.id}:${q.birthYear}:${role}`;
     return s.year % 3 === stableSeed(key) % 3;
-  }).sort((a, b) => b.closeness - a.closeness)[0];
-  if (sibling && !fullTimeStudent(makeCtx(s))) {
-    p.familyReferral = { sponsorId: sibling.personId, countryId: p.countryId, stage: 'offered' };
+  });
+  callers.sort((a, b) => b.r.closeness - a.r.closeness);
+  const caller = callers.find(({ job }) => job === 'lawyer' || !jobReason(c, job)) ?? callers[0];
+  if (caller) {
+    p.familyReferral = { sponsorId: caller.r.personId, countryId: p.countryId, stage: 'offered' };
+    if (caller.job !== 'lawyer') p.familyReferral.tradeJobId = caller.job;
   }
 }
 
-function jobReason(c: Ctx, id: 'secretary' | 'lawyer'): string | undefined {
+function jobReason(c: Ctx, id: 'secretary' | 'lawyer' | TradeJobId): string | undefined {
   if (c.p.jobId) return c.t('Leave your current job first.', 'Önce çalıştığın işten ayrılmalısın.');
   const job = BASE_JOBS.find((j) => j.id === id)!;
   const gap = jobGaps(c, job)[0];
@@ -82,12 +101,21 @@ export function familyReferralView(s: GameState): FamilyReferralView | undefined
   const c = makeCtx(s);
   if (!stageStillFits(c, ref) || (ref.stage === 'offered' && c.p.school === 'university')) return;
   const view: FamilyReferralView = { sponsorId: ref.sponsorId, stage: ref.stage, actions: [] };
-  if (ref.stage === 'office' || ref.stage === 'lawyer') return view;
+  if (ref.tradeJobId) {
+    const job = BASE_JOBS.find((j) => j.id === ref.tradeJobId)!;
+    view.tradeJobId = ref.tradeJobId;
+    view.jobTitle = titleFor(job, ref.stage === 'apprentice' ? c.p.jobLevel : hireLevel(job, c.age), s.lang);
+  }
+  if (ref.stage === 'office' || ref.stage === 'lawyer' || ref.stage === 'apprentice') return view;
   const busy = s.pending ? c.t('Finish the current decision first.', 'Önce açık kararı sonuçlandır.')
     : c.p.jailYears ? c.t('Available after release.', 'Tahliye olduktan sonra.') : undefined;
-  if (ref.stage === 'offered') view.actions.push({ id: 'office', reason: busy ?? jobReason(c, 'secretary') });
-  if (c.p.education === 'university' && majorOf(c.p) === 'law') view.actions.push({ id: 'join', reason: busy ?? jobReason(c, 'lawyer') });
-  else if (c.p.school !== 'university') view.actions.push({ id: 'study', reason: busy ?? studyReason(c) });
+  if (ref.tradeJobId) {
+    view.actions.push({ id: 'apprentice', reason: busy ?? jobReason(c, ref.tradeJobId) });
+  } else {
+    if (ref.stage === 'offered') view.actions.push({ id: 'office', reason: busy ?? jobReason(c, 'secretary') });
+    if (c.p.education === 'university' && majorOf(c.p) === 'law') view.actions.push({ id: 'join', reason: busy ?? jobReason(c, 'lawyer') });
+    else if (c.p.school !== 'university') view.actions.push({ id: 'study', reason: busy ?? studyReason(c) });
+  }
   if (ref.stage === 'offered' && !ref.offerSeen && view.actions.some((a) => !a.reason)) view.prompt = 'offer';
   if (ref.stage === 'studying' && !ref.qualifiedSeen && view.actions.some((a) => a.id === 'join' && !a.reason)) view.prompt = 'qualified';
   view.actions.push({ id: 'decline', reason: busy });
@@ -111,13 +139,22 @@ export function actOnFamilyReferral(s: GameState, action: FamilyReferralAction):
   if (action === 'decline') {
     ref.stage = 'closed';
     c.h.log(c.t(`You turned down ${name}’s offer to work together.`, `${gen(name)} birlikte çalışma teklifini geri çevirdin.`));
+  } else if (action === 'apprentice' && ref.tradeJobId) {
+    const job = BASE_JOBS.find((j) => j.id === ref.tradeJobId)!;
+    c.h.setJob(job.id);
+    if (hireLevel(job, c.age) > 0) c.h.promote();
+    ref.stage = 'apprentice';
+    // Keep the named introduction in the journal, including when the sponsor is a parent.
+    c.h.log(c.lang === 'tr'
+      ? `${gen(name)} tavsiyesiyle aynı işyerinde ${view.jobTitle!.toLocaleLowerCase('tr')} olarak maaşlı işe başladın.`
+      : `${name} recommended you for the job. You joined the team as a paid ${view.jobTitle!.toLowerCase()}.`, 'good');
   } else if (action === 'study') {
     // Pay the normal activity cost and take the standard admission route, including Turkey's score and fee choices.
     doActivity(s, 'university');
     if (s.player.school === 'university') setMajor(c, 'law');
     else if (s.pending?.eventId !== 'tr.tercih') return false;
     c.h.log(c.t(`${name} offered you a place at the practice once you qualify in law.`, `${name}, hukuk diplomanı alınca seni bürosunda işe almayı teklif etti.`));
-  } else {
+  } else if (action === 'office' || action === 'join') {
     const office = action === 'office';
     c.h.setJob(office ? 'secretary' : 'lawyer');
     ref.stage = office ? 'office' : 'lawyer';

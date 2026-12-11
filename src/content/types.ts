@@ -37,6 +37,8 @@ export interface Helpers {
   addRelation(person: Person, kind: RelationKind, closeness: number): void;
   ageOf(person: Person): number;
   fmt(amount: number): string;
+  /** Earned savings and family gifts, estimated the same way as on the heir card. */
+  ownSavings(q: Person): number;
   job(): JobDef | undefined;
   jobTitle(): string | undefined;
   setJob(jobId: string | null): void;

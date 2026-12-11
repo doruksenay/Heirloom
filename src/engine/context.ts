@@ -5,12 +5,35 @@ import { changeStat } from './stats';
 import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
 import { allJobs } from '../content/registry';
-import { CAREER_TOP_MIN_LEVELS, PART_TIME_JOBS, RANK_RULES, titleFor } from './careers';
+import { CAREER_TOP_MIN_LEVELS, PART_TIME_JOBS, RANK_RULES, salaryFor, titleFor } from './careers';
 import { kinNamesTr } from '../content/base/kin-names';
 import { localizeEn } from '../i18n/dialect';
 import { HEIRLOOMS } from './heirlooms';
+import { giftsToHeir } from './family-invest';
+import { heirRung } from './npc-plans';
 
 export const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
+
+/**
+ * What an adult heir has put by of their own before taking over (review 5 §3.9: 43% of heirs started with nothing,
+ * as if a 40-year-old with a job had never saved a penny). A share of a year's pay for each working year (up to
+ * twelve), or a small cushion without a job. No RNG; the same on the heir card and at the hand-over.
+ */
+export function heirOwnSavings(s: GameState, q: Person): number {
+  const age = ageOf(s, q);
+  if (age < 20) return 0;
+  const country = getCountry(s.player.countryId);
+  const job = q.jobId ? allJobs(s.enabledPacks).find((j) => j.id === q.jobId) : undefined;
+  // plus what the family gave them: starting capital, and their own flat sold when the family home comes with it
+  const gifts = giftsToHeir(s, q);
+  if (job) {
+    const hired = q.npcPlan?.outcome === 'hired' && q.npcPlan.jobId === job.id ? q.npcPlan.completedYear : undefined;
+    const yearsWorked = hired === undefined ? Math.max(1, age - 21) : Math.max(0, s.year - hired);
+    const wagesSaved = salaryFor(job, heirRung(q, job, age), country.wageFactor) * 0.08 * Math.min(12, yearsWorked);
+    return Math.round(wagesSaved + (hired === undefined ? 0 : country.costOfLiving * 0.25)) + gifts;
+  }
+  return Math.round(country.costOfLiving * 0.25) + gifts;
+}
 
 const formatters = new Map<string, Intl.NumberFormat>();
 function formatter(countryId: string, compact: boolean, lang: Lang = 'en'): Intl.NumberFormat {
@@ -382,6 +405,9 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     },
     ageOf: (person) => ageOf(s, person),
     fmt: (n) => fmtMoney(n, p.countryId, s.lang),
+    ownSavings(q) {
+      return heirOwnSavings(s, q);
+    },
     job() {
       return p.jobId ? allJobs(s.enabledPacks).find((j) => j.id === p.jobId) : undefined;
     },
@@ -392,7 +418,7 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     setJob(jobId) {
       // Leaving or taking another position ends an invitation, even when the next job has the same title.
       if (p.familyReferral && (p.jobId || jobId)) {
-        const onStudyPath = p.familyReferral.stage === 'studying' || (p.familyReferral.stage === 'offered' && p.school === 'university');
+        const onStudyPath = p.familyReferral.stage === 'studying' || (p.familyReferral.stage === 'offered' && !p.familyReferral.tradeJobId && p.school === 'university');
         const studentWork = onStudyPath && (!jobId || PART_TIME_JOBS.has(jobId));
         if (!studentWork) p.familyReferral.stage = 'closed';
       }

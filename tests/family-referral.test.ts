@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ageUp, choose, doActivity, lastYearMoney, newGame } from '../src/engine/game';
 import { jobGaps } from '../src/content/base/util';
 import { trState } from '../src/content/culture-tr/common';
-import { BASE_JOBS, MAJOR_INFO, salaryFor } from '../src/engine/careers';
+import { BASE_JOBS, MAJOR_INFO, salaryFor, titleFor } from '../src/engine/careers';
 import { makeCtx } from '../src/engine/context';
 import { actOnFamilyReferral, familyReferralView, markFamilyReferralSeen, tickFamilyReferral } from '../src/engine/family-referral';
-import type { GameState, Person, Profile } from '../src/engine/types';
+import type { GameState, Person, Profile, RelationKind, TradeJobId } from '../src/engine/types';
 import { getCountry } from '../src/engine/world';
 import { checkGame } from '../src/platform/save-guard';
 
@@ -20,7 +20,7 @@ function addLawyerSibling(s: GameState, closeness = 85): Person {
   return sibling;
 }
 
-function beforeOffer(turkey = false, seed = 11): { s: GameState; sibling: Person } {
+function unemployedAdult(turkey = false, seed = 11): GameState {
   const profile: Profile = {
     entitlements: turkey ? ['pack.culture_tr'] : [],
     settings: { themeId: 'evening', adultContent: false, sound: false, language: turkey ? 'tr' : 'en' },
@@ -34,6 +34,11 @@ function beforeOffer(turkey = false, seed = 11): { s: GameState; sibling: Person
   s.player.money = 200_000;
   s.player.stats.health = 100;
   s.player.stats.smarts = 90;
+  return s;
+}
+
+function beforeOffer(turkey = false, seed = 11): { s: GameState; sibling: Person } {
+  const s = unemployedAdult(turkey, seed);
   return { s, sibling: addLawyerSibling(s) };
 }
 
@@ -55,12 +60,16 @@ function advanceYear(s: GameState): void {
   expect(s.dead).toBeNull();
 }
 
-function offered(turkey = false): { s: GameState; sibling: Person } {
-  const { s, sibling } = beforeOffer(turkey);
+function advanceToOffer(s: GameState): void {
   for (let i = 0; i < 3 && !s.player.familyReferral; i++) {
     advanceYear(s);
     settleEvents(s);
   }
+}
+
+function offered(turkey = false): { s: GameState; sibling: Person } {
+  const { s, sibling } = beforeOffer(turkey);
+  advanceToOffer(s);
   expect(familyReferralView(s)).toMatchObject({ sponsorId: sibling.id, stage: 'offered' });
   return { s, sibling };
 }
@@ -303,5 +312,110 @@ describe('a lawyer sibling’s referral', () => {
     expect(actOnFamilyReferral(s, 'study')).toBe(false);
     expect(s.player.jobId).toBe('barista');
     expect(s.player.school).toBeNull();
+  });
+});
+
+function addTradesperson(s: GameState, jobId: TradeJobId, kind: RelationKind, age = 34): Person {
+  const { h } = makeCtx(s);
+  const worker = h.newPerson({ age });
+  worker.stats.health = 100;
+  worker.education = 'highschool';
+  worker.jobId = jobId;
+  h.addRelation(worker, kind, 85);
+  return worker;
+}
+
+describe('a family trade referral', () => {
+  it.each([
+    { jobId: 'mechanic', kind: 'mother', age: 53, turkey: true, playerAge: 29, level: 0 },
+    { jobId: 'baker', kind: 'sibling', age: 34, turkey: false, playerAge: 29, level: 0 },
+    { jobId: 'hairdresser', kind: 'spouse', age: 34, turkey: true, playerAge: 29, level: 0 },
+    { jobId: 'mechanic', kind: 'spouse', age: 54, turkey: false, playerAge: 50, level: 1 },
+  ] as const)('offers paid work as a $jobId through a $kind from age $playerAge', ({ jobId, kind, age, turkey, playerAge, level }) => {
+    const original = unemployedAdult(turkey);
+    original.player.birthYear = original.year - playerAge;
+    const worker = addTradesperson(original, jobId, kind, age);
+    const job = BASE_JOBS.find((entry) => entry.id === jobId)!;
+    const entryTitle = titleFor(job, level, original.lang);
+    advanceToOffer(original);
+
+    expect(familyReferralView(original)).toMatchObject({
+      sponsorId: worker.id, stage: 'offered', prompt: 'offer', tradeJobId: jobId, jobTitle: entryTitle,
+    });
+    markFamilyReferralSeen(original);
+    const s = reload(original);
+    const restored = familyReferralView(s);
+    expect(restored).toMatchObject({ sponsorId: worker.id, stage: 'offered', tradeJobId: jobId });
+    expect(restored?.prompt).toBeUndefined();
+    expect(restored?.actions.map((action) => action.id)).toEqual(['apprentice', 'decline']);
+    expect(jobGaps(makeCtx(s), job)).toEqual([]);
+
+    expect(actOnFamilyReferral(s, 'apprentice')).toBe(true);
+    expect(s.player).toMatchObject({ jobId, jobTitle: entryTitle, jobLevel: level, school: null });
+    expect(s.player.log[s.player.log.length - 1].text).toContain(worker.firstName);
+    expect(actOnFamilyReferral(s, 'apprentice')).toBe(false);
+
+    const employed = reload(s);
+    expect(familyReferralView(employed)).toMatchObject({ sponsorId: worker.id, stage: 'apprentice', tradeJobId: jobId });
+    advanceYear(employed);
+    const expectedSalary = salaryFor(job, level, getCountry(s.player.countryId).wageFactor);
+    expect(employed.player).toMatchObject({ jobId, jobYears: 1, lastSalary: expectedSalary });
+    expect(lastYearMoney(employed.player)).toMatchObject({ gross: expectedSalary });
+    expect(lastYearMoney(employed.player)?.pay).toBeGreaterThan(0);
+  });
+
+  it('uses the existing training requirements for the mechanic job', () => {
+    const s = unemployedAdult(true);
+    const worker = addTradesperson(s, 'mechanic', 'sibling');
+    s.player.education = 'none';
+    advanceToOffer(s);
+
+    const mechanic = BASE_JOBS.find((entry) => entry.id === 'mechanic')!;
+    expect(jobGaps(makeCtx(s), mechanic)).toContain('education');
+    const view = familyReferralView(s);
+    expect(view).toMatchObject({ sponsorId: worker.id, stage: 'offered', tradeJobId: 'mechanic' });
+    expect(view?.prompt).toBeUndefined();
+    expect(view?.actions.find((action) => action.id === 'apprentice')?.reason).toBeTruthy();
+    expect(actOnFamilyReferral(s, 'apprentice')).toBe(false);
+    expect(s.player.jobId).toBeNull();
+
+    s.player.education = 'primary';
+    expect(jobGaps(makeCtx(s), mechanic)).toEqual([]);
+    expect(actOnFamilyReferral(s, 'apprentice')).toBe(true);
+    expect(s.player.jobId).toBe('mechanic');
+  });
+
+  it.each(['changed trade', 'died', 'retired'] as const)('withdraws a saved apprenticeship when the sponsor has %s', (change) => {
+    const s = unemployedAdult();
+    const worker = addTradesperson(s, 'mechanic', 'sibling');
+    advanceToOffer(s);
+    const reopened = reload(s);
+    expect(familyReferralView(reopened)).toMatchObject({ sponsorId: worker.id, tradeJobId: 'mechanic' });
+
+    const sponsor = reopened.people[worker.id];
+    if (change === 'changed trade') sponsor.jobId = 'baker';
+    if (change === 'died') sponsor.deathYear = reopened.year;
+    if (change === 'retired') sponsor.birthYear = reopened.year - 66;
+    expect(familyReferralView(reopened)).toBeUndefined();
+    expect(actOnFamilyReferral(reopened, 'apprentice')).toBe(false);
+    expect(reopened.player.jobId).toBeNull();
+
+    advanceYear(reopened);
+    expect(familyReferralView(reopened)).toBeUndefined();
+  });
+
+  it('keeps the existing lawyer offer in a family that also has an artisan', () => {
+    const { s, sibling } = beforeOffer();
+    addTradesperson(s, 'baker', 'spouse');
+    advanceToOffer(s);
+
+    const reopened = reload(s);
+    const offer = familyReferralView(reopened);
+    expect(offer).toMatchObject({ sponsorId: sibling.id, stage: 'offered' });
+    expect(offer?.tradeJobId).toBeUndefined();
+    expect(offer?.actions.map((action) => action.id)).toEqual(['office', 'study', 'decline']);
+    expect(actOnFamilyReferral(reopened, 'apprentice')).toBe(false);
+    expect(actOnFamilyReferral(reopened, 'office')).toBe(true);
+    expect(reopened.player.jobId).toBe('secretary');
   });
 });
