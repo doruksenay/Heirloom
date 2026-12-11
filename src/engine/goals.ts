@@ -5,7 +5,7 @@ import { PACKS, enabledPacks, packNetWorth } from '../content/registry';
 import { fmtMoney } from './context';
 import { homeEquity } from './economy';
 import { peekFame } from '../content/base/fame-state';
-import { companyOf } from '../content/boss/state';
+import { companyOf } from '../content/shared/boss-state';
 
 /** Life goals: each life gets three. Completing one adds legacy; all three earns the Overachiever ribbon. */
 export interface GoalDef {

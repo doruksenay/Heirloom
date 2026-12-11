@@ -1,0 +1,117 @@
+{
+ "note": "tests/packs/_baseline.ts: free families on fixed seeds, whole-save hashes",
+ "lives": [
+  {
+   "seed": 1001,
+   "hash": "b0e1cdf586814498",
+   "generation": 2,
+   "year": 2110,
+   "events": 103
+  },
+  {
+   "seed": 1038,
+   "hash": "0fb0a217cbca6e60",
+   "generation": 2,
+   "year": 2136,
+   "events": 161
+  },
+  {
+   "seed": 1075,
+   "hash": "f6a6bb3ab0e08f81",
+   "generation": 2,
+   "year": 2117,
+   "events": 120
+  },
+  {
+   "seed": 1112,
+   "hash": "36671506283a0843",
+   "generation": 2,
+   "year": 2114,
+   "events": 129
+  },
+  {
+   "seed": 1149,
+   "hash": "baeff464c68dfef2",
+   "generation": 2,
+   "year": 2123,
+   "events": 135
+  },
+  {
+   "seed": 1186,
+   "hash": "efe7ea2e287fbe98",
+   "generation": 2,
+   "year": 2098,
+   "events": 104
+  },
+  {
+   "seed": 1223,
+   "hash": "152212682fa85cd8",
+   "generation": 2,
+   "year": 2113,
+   "events": 133
+  },
+  {
+   "seed": 1260,
+   "hash": "80578ece1f4ccd20",
+   "generation": 2,
+   "year": 2105,
+   "events": 115
+  },
+  {
+   "seed": 1297,
+   "hash": "6ccd0aeff6d06404",
+   "generation": 2,
+   "year": 2126,
+   "events": 149
+  },
+  {
+   "seed": 1334,
+   "hash": "0b7a10f1f6dd759a",
+   "generation": 2,
+   "year": 2110,
+   "events": 121
+  },
+  {
+   "seed": 1371,
+   "hash": "d3810434d74be4a5",
+   "generation": 2,
+   "year": 2129,
+   "events": 162
+  },
+  {
+   "seed": 1408,
+   "hash": "dbe205ee07a01a76",
+   "generation": 2,
+   "year": 2137,
+   "events": 150
+  },
+  {
+   "seed": 1445,
+   "hash": "d2ddd0486e33fc09",
+   "generation": 2,
+   "year": 2135,
+   "events": 156
+  },
+  {
+   "seed": 1482,
+   "hash": "92fbb44fb1cfedc8",
+   "generation": 2,
+   "year": 2126,
+   "events": 147
+  },
+  {
+   "seed": 1519,
+   "hash": "75670541cc7a5b60",
+   "generation": 2,
+   "year": 2133,
+   "events": 160
+  },
+  {
+   "seed": 1556,
+   "hash": "beaaef09e40de670",
+   "generation": 2,
+   "year": 2119,
+   "events": 140
+  }
+ ]
+}

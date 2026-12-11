@@ -15,8 +15,9 @@ import { healthPack } from './health';
  * require the player to opt in to adult content (with an 18+ confirmation).
  * New expansions: create a folder next to base/ and crime/, export a ContentPack, add it here.
  */
-// The paid packs come from ./paid-packs. The public web build (`vite build --mode web`) swaps that module for
-// ./paid-packs.web.ts, so their events, jobs and texts are not in the files a browser downloads (scripts/web-guard.mjs).
+// The paid packs come from ./paid-packs. Channel builds swap that module for a generated list of the packs the channel
+// ships (src/content/pack-status.ts): the public web build gets none, so their events, jobs and texts are not in the
+// files a browser downloads (scripts/web-guard.mjs, scripts/pack-graph.mjs).
 export const PACKS: ContentPack[] = [basePack, ...PAID_EARLY, cultureTrPack, cultureEnPack, cultureWorldPack, ...PAID_LATE, healthPack]; // health last: its schedule() only takes a slot nobody else wanted
 
 export function getPack(id: string): ContentPack | undefined {

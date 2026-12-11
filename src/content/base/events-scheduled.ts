@@ -9,7 +9,7 @@ import { tuitionFor } from '../../engine/economy';
 import { atParents, inTr, livesWith } from './events-flavour';
 import { firstNames } from '../../engine/world';
 import { EDUCATION_RANK, titleFor, type JobDef } from '../../engine/careers';
-import { MAJORS, peekCampus } from '../campus/state';
+import { MAJORS, peekCampus } from '../shared/campus-state';
 import { moveTo } from './activities-home';
 import { homeEquity } from '../../engine/economy';
 import { adoptChild, adoptTone, canAdopt } from './adoption';
