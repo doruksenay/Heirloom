@@ -287,9 +287,14 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .money-rows { display: flex; flex-direction: column; gap: 10px; margin: 0; }
 .money-rows > div { display: flex; justify-content: space-between; gap: 12px; }
 .money-rows dt { color: var(--text-soft); }
-.money-rows dd { margin: 0; font-weight: 700; }
+.money-rows dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.money-rows dt { flex: 1 1 auto; min-width: 0; }
 .money-rows dd.bad { color: var(--text-bad); }
 .money-rows dd.good { color: var(--text-accent); }
+.money-rows > .money-head { margin-top: 4px; }
+.money-rows > .money-head:first-child { margin-top: 0; }
+.money-rows > .money-note dt, .money-rows > .money-note dd { color: var(--text-soft); font-weight: 600; }
+.money-sub { display: block; font-size: calc(12px * var(--fs, 1)); color: var(--text-soft); font-weight: 400; margin-top: 2px; line-height: 1.35; }
 .money-total { border-top: 1px solid var(--line); padding-top: 10px; font-size: calc(17px * var(--fs, 1)); }
 .money-total dt { color: var(--text); font-weight: 700; }
 .ledger-more { flex: 0 0 auto; min-width: 0; padding-left: 10px; padding-right: 10px; border: 1px dashed var(--line); color: inherit; text-align: left; cursor: pointer; }

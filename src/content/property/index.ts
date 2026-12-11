@@ -5,6 +5,7 @@ import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
 import { wage } from '../base/util';
 import { getCountry } from '../../engine/world';
+import { bookYearLine } from '../../engine/economy';
 import { propertyEvents } from './events';
 
 // "Property" expansion: a flat to let, a few shares, a plot of land and the decisions around money that sits still.
@@ -28,6 +29,7 @@ function onYear(c: Ctx): void {
   const shop = letsShop(c.p) ? Math.round(wage(c, 700) * k) : 0;
   if (!flat && !shop) return;
   c.h.money(flat + shop);
+  bookYearLine(c.p, c.s.year, 'rentIn', flat + shop);
   // a line the first year and then every fourth year is enough to remember the income exists
   const last = c.p.flags.prop_income_shown;
   if (last === undefined || c.s.year - last >= 4) {

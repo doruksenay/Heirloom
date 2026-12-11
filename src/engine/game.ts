@@ -14,7 +14,7 @@ import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type Lifestyle } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
@@ -624,7 +624,8 @@ function yearlyTick(c: Ctx): string | null {
     const net = safetyNet(p, age, b);
     h.money(b.pay + b.support + net - b.cost);
     const level = lifestyleOf(p);
-    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost };
+    const lines = b.lines ? (Object.fromEntries(Object.entries(b.lines).map(([key, v]) => [key, Math.round(v)])) as unknown as BudgetLines) : undefined;
+    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned };
     // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
     if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
       if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
@@ -852,6 +853,15 @@ export interface YearMoney {
   lifestyle?: number;
   level?: Lifestyle;
   saved: number;
+  /** `cost` split by what it pays for, rounded (money P0, 2026-12-11; older saves have none). */
+  lines?: BudgetLines;
+  /** Whether the home was owned that year (rent or upkeep on the Housing line). */
+  owned?: boolean;
+  /**
+   * Yearly money the packs paid outside the budget right after it (economy.ts bookYearLine): rent of a bigger home or
+   * a home's tier upkeep, a small business's profit, rent from let property. Positive = money in.
+   */
+  extra?: Partial<Record<YearLineKey, number>>;
 }
 /** Yearly happiness cost of a frugal life and gain of a lavish one. */
 export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };

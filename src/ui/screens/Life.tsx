@@ -334,15 +334,57 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
   const level = lifestyleOf(p);
   const b = lastYearMoney(p)!;
   const f = (v: number) => fmtShort(Math.abs(v), p.countryId, app.lang);
-  const rows: { k: string; v: string; tone?: 'bad' | 'good' }[] = [];
-  if (b.gross > 0) {
-    rows.push({ k: T('Salary (gross)'), v: f(b.gross) });
-    rows.push({ k: T('Taxes and deductions'), v: `−${f(b.gross - b.pay)}`, tone: 'bad' });
+  type Row = { k: string; v: string; tone?: 'bad' | 'good'; sub?: string; head?: boolean; note?: boolean };
+  const rows: Row[] = [];
+  const out = (k: string, v: number, sub?: string) => v > 0.5 && rows.push({ k, v: `−${f(v)}`, tone: 'bad', sub });
+  const inn = (k: string, v: number) => v > 0.5 && rows.push({ k, v: `+${f(v)}`, tone: 'good' });
+  const x = b.extra ?? {};
+  const l = b.lines;
+  let total = b.saved;
+  if (l) {
+    // money P0 (Doruk, 2026-12-11): every kind of income and cost on its own line, the automatic ones included
+    rows.push({ k: T('Income'), v: '', head: true });
+    if (b.gross > 0) {
+      rows.push({ k: T('Salary (gross)'), v: f(b.gross) });
+      rows.push({ k: T('Taxes and deductions'), v: `−${f(b.gross - b.pay)}`, tone: 'bad' });
+      rows.push({ k: T('Salary (net)'), v: f(b.pay), note: true });
+    }
+    inn(b.gross > 0 ? T('Low-pay top-up') : b.age >= 65 || p.retired ? T('Pension') : T('Benefits and odd jobs'), b.support);
+    inn(T('Small business profit'), x.side ?? 0);
+    inn(T('Rent coming in'), x.rentIn ?? 0);
+    rows.push({ k: T('Spending'), v: '', head: true });
+    out(T('Food, bills and getting about'), l.living);
+    out(T('Children'), l.kids);
+    // the tier's rent above the baseline (or a cheap room's saving) and an owned tier's upkeep come from the Home pack
+    const tierHome = -(x.home ?? 0);
+    const owned = b.owned ?? p.home.owned;
+    const rentPaid = l.rent + (owned ? 0 : tierHome);
+    const upkeep = l.upkeep + (owned ? tierHome : 0);
+    const home = rentPaid + l.instalment + upkeep;
+    const parts = [
+      rentPaid > 0.5 ? `${T('rent')} ${f(rentPaid)}` : '',
+      l.instalment > 0.5 ? `${T('loan instalment')} ${f(l.instalment)}` : '',
+      upkeep > 0.5 ? `${T('upkeep and tax')} ${f(upkeep)}` : '',
+    ].filter(Boolean);
+    out(T('Housing'), home, parts.length > 1 ? parts.join(' · ') : undefined);
+    out(T('Care and medicine'), l.care);
+    out(T('Debt interest'), l.interest);
+    if (l.plan < -0.5) rows.push({ k: T('Repayment plan savings'), v: `+${f(-l.plan)}`, tone: 'good' });
+    out(T('Lifestyle spending'), l.lifestyle);
+    out(T('Spending that grows with savings'), l.wealth, l.wealth > 0.5 ? T('Each year, part of the savings above three years of living costs goes on a better car, trips, helping out.') : undefined);
+    out(T('Property upkeep and tax'), -(x.propCost ?? 0));
+    total += (x.side ?? 0) + (x.rentIn ?? 0) + (x.home ?? 0) + (x.propCost ?? 0);
+  } else {
+    // a year booked before the detailed statement (older saves): the short version
+    if (b.gross > 0) {
+      rows.push({ k: T('Salary (gross)'), v: f(b.gross) });
+      rows.push({ k: T('Taxes and deductions'), v: `−${f(b.gross - b.pay)}`, tone: 'bad' });
+    }
+    if (b.support > 0) rows.push({ k: T('Pension, benefits and top-ups'), v: `+${f(b.support)}` });
+    const style = b.lifestyle ?? 0;
+    rows.push({ k: T('Living costs'), v: `−${f(b.cost - style)}`, tone: 'bad' });
+    if (style > 0) rows.push({ k: T('Lifestyle spending'), v: `−${f(style)}`, tone: 'bad' });
   }
-  if (b.support > 0) rows.push({ k: T('Pension, benefits and top-ups'), v: `+${f(b.support)}` });
-  const style = b.lifestyle ?? 0;
-  rows.push({ k: T('Living costs'), v: `−${f(b.cost - style)}`, tone: 'bad' });
-  if (style > 0) rows.push({ k: T('Lifestyle spending'), v: `−${f(style)}`, tone: 'bad' });
   return (
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="money-title">
@@ -353,15 +395,24 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
           </button>
         </div>
         <dl class="money-rows">
-          {rows.map((r) => (
-            <div key={r.k}>
-              <dt>{r.k}</dt>
-              <dd class={`num${r.tone ? ` ${r.tone}` : ''}`}>{r.v}</dd>
-            </div>
-          ))}
+          {rows.map((r) =>
+            r.head ? (
+              <div key={r.k} class="money-head">
+                <dt class="eyebrow">{r.k}</dt>
+              </div>
+            ) : (
+              <div key={r.k} class={r.note ? 'money-note' : undefined}>
+                <dt>
+                  {r.k}
+                  {r.sub && <span class="money-sub">{r.sub}</span>}
+                </dt>
+                <dd class={`num${r.tone ? ` ${r.tone}` : ''}`}>{r.v}</dd>
+              </div>
+            ),
+          )}
           <div class="money-total">
             <dt>{T('Left for savings')}</dt>
-            <dd class={`num ${b.saved < 0 ? 'bad' : 'good'}`}>{b.saved < 0 ? '−' : '+'}{f(b.saved)}</dd>
+            <dd class={`num ${total < 0 ? 'bad' : 'good'}`}>{total < 0 ? '−' : '+'}{f(total)}</dd>
           </div>
         </dl>
         <div class="eyebrow">{T('Your lifestyle')}</div>
