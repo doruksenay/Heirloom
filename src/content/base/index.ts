@@ -39,6 +39,7 @@ import { echoEvents } from './events-echoes';
 import { fixedWeight } from './quick-event';
 import { expansionEvents } from './events-expansion';
 import { growingEvents } from './events-growing';
+import { softwareDecisions, softwareReviewDue } from './software-decisions';
 import { jobEvents } from './events-jobs';
 import { lifeEvents } from './events-life';
 import { lifestageEvents } from './events-lifestage';
@@ -133,6 +134,7 @@ export const basePack: ContentPack = {
     ...fixedWeight(expansionEvents, 20),
     ...fixedWeight(growingEvents, 20),
     ...jobEvents,
+    ...softwareDecisions,
     ...fixedWeight(lifeEvents, 20),
     ...fixedWeight(lifestageEvents, 20),
     ...loveNightEvents,
@@ -141,7 +143,7 @@ export const basePack: ContentPack = {
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
   schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
-  lateSchedule: (c) => siblingBusinessSchedule(c, null),
+  lateSchedule: (c) => softwareReviewDue(c) ?? siblingBusinessSchedule(c, null),
   panel: fightPanel,
   ribbons: fightRibbons,
   onYear: (c) => {

@@ -3,7 +3,7 @@ import type { Ctx } from '../content/types';
 import { gapReason, hireLevel } from '../content/base/job-board';
 import { fullTimeStudent, jobGaps, MAX_HIRE_AGE, trRules } from '../content/base/util';
 import { BASE_JOBS, majorOf, MAJOR_INFO, PART_TIME_JOBS, setMajor, titleFor } from './careers';
-import { ageOf, makeCtx } from './context';
+import { ageOf, makeCtx, promoteAnyway } from './context';
 import { activityUsesLeft, deadEndKey, doActivity } from './game';
 import type { FamilyReferral, GameState, Relation, TradeJobId } from './types';
 import { gen, wth } from '../i18n/tr-grammar';
@@ -104,7 +104,7 @@ export function familyReferralView(s: GameState): FamilyReferralView | undefined
   if (ref.tradeJobId) {
     const job = BASE_JOBS.find((j) => j.id === ref.tradeJobId)!;
     view.tradeJobId = ref.tradeJobId;
-    view.jobTitle = titleFor(job, ref.stage === 'apprentice' ? c.p.jobLevel : hireLevel(job, c.age), s.lang);
+    view.jobTitle = ref.stage === 'apprentice' ? c.h.jobTitle() : titleFor(job, hireLevel(job, c.age), s.lang);
   }
   if (ref.stage === 'office' || ref.stage === 'lawyer' || ref.stage === 'apprentice') return view;
   const busy = s.pending ? c.t('Finish the current decision first.', 'Önce açık kararı sonuçlandır.')
@@ -142,7 +142,7 @@ export function actOnFamilyReferral(s: GameState, action: FamilyReferralAction):
   } else if (action === 'apprentice' && ref.tradeJobId) {
     const job = BASE_JOBS.find((j) => j.id === ref.tradeJobId)!;
     c.h.setJob(job.id);
-    if (hireLevel(job, c.age) > 0) c.h.promote();
+    if (hireLevel(job, c.age) > 0) promoteAnyway(c);
     ref.stage = 'apprentice';
     // Keep the named introduction in the journal, including when the sponsor is a parent.
     c.h.log(c.lang === 'tr'

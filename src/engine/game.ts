@@ -13,6 +13,7 @@ import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
+import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
@@ -598,7 +599,7 @@ function yearlyTick(c: Ctx): string | null {
     salary = salaryFor(job, p.jobLevel, country.wageFactor, p.jobYears);
     p.lastSalary = salary;
     const peak = engineExt(p).peakJob;
-    if (!job.partTime && (!peak || salary >= peak.salary)) engineExt(p).peakJob = { id: job.id, level: p.jobLevel, salary };
+    if (!job.partTime && (!peak || salary >= peak.salary)) engineExt(p).peakJob = { id: job.id, level: p.jobLevel, salary, ...(p.careerDistinction && { distinction: p.careerDistinction }) };
     p.jobYears++;
     if (!job.partTime) addServiceYear(p, age); // round 7: the pension follows the years of service (economy.ts)
     // ranked jobs (soldier, officer) climb by years of service in their own yearly logic instead.
@@ -829,7 +830,7 @@ interface EngineExt {
    * The best-paid job of this life (id, rung, salary), kept when the job ends: quitting, a firing, prison or a later
    * odd job cleared the title, and a surgeon's life record read "University graduate". Older saves lack it.
    */
-  peakJob?: { id: string; level: number; salary: number };
+  peakJob?: { id: string; level: number; salary: number; distinction?: Person['careerDistinction'] };
   /** The year in which the yearly draw opened a decision; once it is resolved the year may get a second one (see choose). */
   follow?: number;
   /** Year of the last warning about a worn-down body (bodyAndMind). */
@@ -1820,13 +1821,13 @@ export function careerLine(s: GameState, c: Ctx = makeCtx(s)): string {
   const p = s.player;
   const jobs = allJobs(s.enabledPacks);
   const cur = p.jobId ? jobs.find((j) => j.id === p.jobId) : undefined;
-  if (cur) return titleFor(cur, p.jobLevel, c.lang);
+  if (cur) return careerTitle(cur, p.jobLevel, c.lang, p.careerDistinction);
   if (p.jobId && p.jobTitle) return p.jobTitle;
   const peak = engineExt(p).peakJob;
   const peakDef = peak ? jobs.find((j) => j.id === peak.id) : undefined;
   const lvl = peakDef ? Math.min(peak!.level, peakDef.titles.length - 1) : 0;
-  const peakEn = peakDef ? titleFor(peakDef, lvl, 'en') : undefined;
-  const peakTr = peakDef ? titleFor(peakDef, lvl, 'tr') : undefined;
+  const peakEn = peakDef ? careerTitle(peakDef, lvl, 'en', peak?.distinction) : undefined;
+  const peakTr = peakDef ? careerTitle(peakDef, lvl, 'tr', peak?.distinction) : undefined;
   const last = lastJobOf(p);
   const lastDef = last ? jobs.find((j) => j.id === last.id) : undefined;
   if (p.retired && p.jobTitle) {
@@ -1945,6 +1946,7 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
     stats: { ...p.stats },
     jobTitle: p.retired && p.jobTitle ? c.t(`Retired ${p.jobTitle}`, `Emekli ${p.jobTitle}`) : p.jobTitle,
     kids: children.length,
+    ...(p.careerDistinction && { careerDistinction: p.careerDistinction, jobId: p.jobId, education: p.education, major: p.major }),
     ...(p.npcPlan && { npcPlan: { ...p.npcPlan }, jobId: p.jobId, education: p.education, major: p.major }),
     // the portrait keeps its tone once the life is a relative of the heir (engine/skin.ts)
     skin: skinTone(s, p),
@@ -1999,7 +2001,7 @@ function growUpHeirs(c: Ctx): void {
     const age = ageOf(s, q);
     if (age < 22) continue;
     // The career a former course participant actually played is final when they pass the torch.
-    if (q.npcPlan && q.estate !== undefined) continue;
+    if ((q.npcPlan || q.careerDistinction) && q.estate !== undefined) continue;
     // a relative created with only a title (the player's parents): find the job behind it, no RNG
     if (q.jobId === undefined && q.jobTitle) {
       const j = jobs.find((x) => x.titles.includes(q.jobTitle!) || !!x.titlesTr?.includes(q.jobTitle!));

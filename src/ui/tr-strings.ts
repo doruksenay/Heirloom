@@ -92,6 +92,14 @@ export const TR_UI4: Record<string, string> = {
   'I know a salon looking for an assistant. It is paid work, and you can start right away. Interested?': 'Bir kuaförde yardımcı arıyorlar. Ücretli bir iş; hemen başlayabilirsin. İlgilenir misin?',
   'Take the paid position': 'Ücretli işi kabul et',
   'Take a paid {job} position working alongside {name}.': '{name} ile birlikte maaşlı {job} pozisyonunda çalışmaya başla.',
+  'Career progress': 'Kariyer ilerlemesi',
+  'Current title: {title}': 'Mevcut unvan: {title}',
+  'Next title: {title}': 'Sonraki unvan: {title}',
+  'Career requirement: {name}': 'Kariyer koşulu: {name}',
+  'Current {value} · goal {needed}': 'Şu an {value} · hedef {needed}',
+  'Apply for {title}': '{title} olmak için başvur',
+  'Choose the {title} path': '{title} yolunu seç',
+  'Ways to build experience': 'Deneyim kazanma yolları',
 
   // settings
   'For {name} in this life. Each heir finds their own way.': 'Bu hayatta {name} için geçerli. Her varis kendi yolunu bulur.',

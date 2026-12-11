@@ -35,7 +35,12 @@ export interface Presentation {
   beardFrom?: number;
 }
 
+export type CareerActionId = 'deliver' | 'mentor' | 'design' | 'leadership';
+export type CareerDistinction = 'craft' | 'technical' | 'management';
+
 export interface Person {
+  /** An earned title on a player-directed career path, retained when this person enters the family archive. */
+  careerDistinction?: CareerDistinction;
   id: string;
   firstName: string;
   lastName: string;
@@ -184,6 +189,8 @@ export interface FamilyReferral {
 }
 
 export interface Player extends Person {
+  /** Evidence for the current position only. A new employer or promotion starts a fresh record. */
+  careerPractice?: { jobId: string; level: number; evidence: Partial<Record<CareerActionId, number>> };
   familyReferral?: FamilyReferral;
   countryId: string;
   city: string;

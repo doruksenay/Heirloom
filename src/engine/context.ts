@@ -2,6 +2,7 @@ import type { Ctx, Helpers } from '../content/types';
 import type { Gender, GameState, Lang, LogEntry, Person, RelationKind, Tone } from './types';
 import { createRng } from './rng';
 import { changeStat } from './stats';
+import { careerTitle, hasCareerPath, translatedCareerTitle } from './career-paths';
 import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
 import { allJobs } from '../content/registry';
@@ -289,6 +290,12 @@ export function localTitle(s: GameState, title: string | undefined, hintId?: str
   const lang = s.lang ?? 'en';
   const m = PREFIX.exec(title);
   const bare = m ? title.slice(m[0].length) : title;
+  const earned = translatedCareerTitle(bare, lang);
+  if (earned) {
+    if (!m) return earned;
+    const retired = /Retired|Emekli/.test(m[0]);
+    return lang === 'tr' ? `${retired ? 'Emekli' : 'Eski'} ${earned}` : `${retired ? 'Retired' : 'Former'} ${earned}`;
+  }
   const jobs = allJobs(s.enabledPacks);
   const ordered = hintId ? [...jobs.filter((j) => j.id === hintId), ...jobs.filter((j) => j.id !== hintId)] : jobs;
   for (const j of ordered) {
@@ -310,7 +317,7 @@ export function localTitle(s: GameState, title: string | undefined, hintId?: str
 export function relocaliseJobs(s: GameState): void {
   const p = s.player;
   const cur = p.jobId ? allJobs(s.enabledPacks).find((j) => j.id === p.jobId) : undefined;
-  if (cur) p.jobTitle = titleFor(cur, p.jobLevel, s.lang ?? 'en');
+  if (cur) p.jobTitle = careerTitle(cur, p.jobLevel, s.lang, p.careerDistinction);
   else if (p.jobTitle) p.jobTitle = localTitle(s, p.jobTitle, lastJobOf(p)?.id);
   for (const q of Object.values(s.people)) if (q.jobTitle) q.jobTitle = localTitle(s, q.jobTitle, q.jobId);
   for (const life of s.dynasty.lives) if (life.career) life.career = localTitle(s, life.career) ?? life.career;
@@ -413,9 +420,11 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     },
     jobTitle() {
       const j = h.job();
-      return j ? titleFor(j, p.jobLevel, s.lang ?? 'en') : undefined;
+      return j ? careerTitle(j, p.jobLevel, s.lang, p.careerDistinction) : undefined;
     },
     setJob(jobId) {
+      delete p.careerPractice;
+      delete p.careerDistinction;
       // Leaving or taking another position ends an invitation, even when the next job has the same title.
       if (p.familyReferral && (p.jobId || jobId)) {
         const onStudyPath = p.familyReferral.stage === 'studying' || (p.familyReferral.stage === 'offered' && !p.familyReferral.tradeJobId && p.school === 'university');
@@ -438,6 +447,9 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     promote() {
       const j = h.job();
       if (!j || p.jobLevel >= j.titles.length - 1) return false;
+      // These employees earn an internal promotion through a reviewed portfolio. An outside offer can hire
+      // an experienced worker one rung up. All ordinary event and annual promotions use this same guard.
+      if (!s.daily && hasCareerPath(j.id) && !rankPass && !structural) return false;
       // at most one promotion per calendar year, however many events, activities and yearly rolls ask
       const ext = extOf(p);
       if (ext.promotedYear === s.year) return false;
@@ -513,6 +525,7 @@ export function rankPromote(c: Ctx): boolean {
 
 export function promoteAnyway(c: Ctx): boolean {
   const ext = extOf(c.p);
+  if (!c.s.daily && hasCareerPath(c.p.jobId) && (c.p.jobLevel !== 0 || ext.hiredYear !== c.s.year)) return false;
   delete ext.promotedYear;
   // skips the minimum time at the level too: these jumps are not ladder promotions
   const since = ext.levelYear;
