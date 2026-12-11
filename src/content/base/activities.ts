@@ -3,7 +3,7 @@ import type { ActivityDef } from '../types';
 import type { Ctx } from '../types';
 import type { Person } from '../../engine/types';
 import { cityName, isCoastal } from '../../engine/places';
-import { MAX_HIRE_AGE, PART_TIME_JOBS, abl, acc, atAcademy, cap, dat, gen, kin, loc, single, wage, wth } from './util';
+import { MAX_HIRE_AGE, PART_TIME_JOBS, abl, acc, atAcademy, cap, dat, gen, kin, loc, single, wage, wth, earn } from './util';
 import { workKey, workPool } from './work-lines';
 import { JOB_BOARD_EVENT } from './job-board';
 import { addPerformance } from '../../engine/context';
@@ -1344,7 +1344,7 @@ export const baseActivities: ActivityDef[] = [
         return c.t(`YOU WON THE JACKPOT! ${c.h.fmt(prize)}!`, `BÜYÜK İKRAMİYE ÇIKTI! ${c.h.fmt(prize)}!`);
       }
       if (c.rng.chance(1 / 30)) {
-        c.h.money(wage(c, 30));
+        c.h.money(earn(c, 30));
         return c.t('You won a small prize. Enough for a takeaway.', 'Küçük bir ikramiye çıktı. Bir paket yemeğe yeter.');
       }
       return say(c, 'lottery', LOTTERY_LOSE);

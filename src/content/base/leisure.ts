@@ -1,6 +1,6 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
-import { wage } from './util';
+import { wage, earnOrPay } from './util';
 import { rotateIndex, say, type Pair } from './lines';
 
 // Holidays, hobbies and nice things (content plan batch 9, free).
@@ -191,7 +191,7 @@ const HOLIDAY: EventDef = {
           const tw = TWISTS[Math.floor(r * 4 * TWISTS.length) % TWISTS.length];
           if (r < 0.25 && (h.abroad || !tw.abroad)) {
             stats(c, tw.stats);
-            if (tw.usd) c.h.money(wage(c, tw.usd));
+            if (tw.usd) c.h.money(earnOrPay(c, tw.usd));
             return `${line} ${c.t(...tw.line)}`;
           }
           return line;
@@ -586,7 +586,7 @@ function sold(c: Ctx, name: string, v: number, price: number): string {
 
 const stake = (c: Ctx, o: Opt) => {
   stats(c, o.stats);
-  if (o.usd) c.h.money(wage(c, o.usd));
+  if (o.usd) c.h.money(earnOrPay(c, o.usd));
   return c.t(...o.result);
 };
 

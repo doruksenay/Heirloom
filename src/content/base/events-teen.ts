@@ -1,6 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person, RelationKind } from '../../engine/types';
-import { acc, cap, dat, eligibleJobs, gen, kinWord, nm, olderThanPlayer, single, wage, who, wth, quietInMourning } from './util';
+import { acc, cap, dat, eligibleJobs, gen, kinWord, nm, olderThanPlayer, single, wage, who, wth, quietInMourning, earn } from './util';
 import { atParents, he, him, his, inTr, settled } from './events-flavour';
 import { homeTitle } from './activities-home';
 import { houseState } from '../../engine/home';
@@ -2048,7 +2048,7 @@ export const teenEvents: EventDef[] = [
         id: 'gas',
         label: (c) => c.t('Ask for gas money', 'Benzin parası iste'),
         resolve: (c) => {
-          c.h.money(wage(c, 60));
+          c.h.money(earn(c, 60));
           friends(c).forEach((f) => c.h.closeness(f.person.id, -2));
           return c.t('They paid, grumbling, in coins.', 'Ödediler. Söylene söylene, bozuk parayla.');
         },

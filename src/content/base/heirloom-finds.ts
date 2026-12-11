@@ -3,7 +3,7 @@ import { getCountry } from '../../engine/world';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { registerHeirlooms, type HeirloomDef } from '../../engine/heirlooms';
 import { inPrison, rotateWith, say, type Pair } from './lines';
-import { dat, gen, wage } from './util';
+import { dat, gen, wage, earn } from './util';
 import { inTr } from './events-flavour';
 import { T, ch, deadParents, friends, noMourn, all, afford, num, nmv } from './adult-kit';
 import { MORE_HEIRLOOM_TYPES, type MoreHeirloomType } from './heirloom-words';
@@ -45,7 +45,7 @@ export function heirloomEffectsOnYear(c: Ctx): void {
   if (has('kilim')) c.h.relatives('child').forEach((k) => c.h.closeness(k.person.id, 1));
   if (has('typewriter') && c.age >= 18 && c.age <= 64 && c.s.year % 2 === 1) c.h.stat('smarts', 1);
   if (has('tavla') && c.age >= 60) c.h.stat('smarts', 1);
-  if (has('toolbox') && c.age >= 20 && !inPrison(c)) c.h.money(wage(c, 120));
+  if (has('toolbox') && c.age >= 20 && !inPrison(c)) c.h.money(earn(c, 120));
 }
 
 // ------------------------------------------------ helpers

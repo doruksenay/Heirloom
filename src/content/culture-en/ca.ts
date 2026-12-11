@@ -1,6 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import { getCountry } from '../../engine/world';
-import { loc, wage } from '../base/util';
+import { loc, wage, earn } from '../base/util';
 import { inCA, line } from './common';
 
 // Canada: everyday life for characters living in Canada (country id 'ca').
@@ -113,7 +113,7 @@ export const caEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           const tipped = c.rng.chance(0.3);
-          c.h.money(wage(c, 1300));
+          c.h.money(earn(c, 1300));
           c.h.stat('health', 3);
           if (tipped) {
             c.h.stat('happiness', 1);
@@ -128,7 +128,7 @@ export const caEvents: EventDef[] = [
         label: (c) => c.t('Work the kitchen', 'Mutfakta çalış'),
         badge: 'Safe',
         resolve: (c) => {
-          c.h.money(wage(c, 1500));
+          c.h.money(earn(c, 1500));
           c.h.stat('happiness', 1);
           return c.t('You made four hundred grilled cheese sandwiches by Friday. You have opinions about bread now.', 'Cumaya kadar dört yüz kaşarlı tost yaptın. Artık ekmek hakkında fikirlerin var.');
         },
@@ -137,7 +137,7 @@ export const caEvents: EventDef[] = [
         id: 'night',
         label: (c) => c.t('Run the campfire nights', 'Kamp ateşi gecelerini yönet'),
         resolve: (c) => {
-          c.h.money(wage(c, 1000));
+          c.h.money(earn(c, 1000));
           c.h.stat('happiness', 5);
           c.h.stat('smarts', 1);
           return c.t('Your ghost story about the lake was so good that nobody went to the washroom alone until August.', 'Gölle ilgili hayalet hikâyen o kadar iyiydi ki ağustosa kadar kimse tuvalete tek başına gitmedi.');
@@ -251,7 +251,7 @@ export const caEvents: EventDef[] = [
         label: (c) => c.t('Take the holiday shift for extra pay', 'Tatil mesaisini al, fazla ücret kazan'),
         badge: 'Big money',
         resolve: (c) => {
-          c.h.money(wage(c, 160));
+          c.h.money(earn(c, 160));
           c.h.stat('happiness', -2);
           return c.t('Double time on a quiet Monday. You ate leftover stuffing from a plastic container and felt oddly professional.', 'Sessiz bir pazartesi günü çift ücret. Plastik kapta artık hindi dolgusu yedin ve tuhaf biçimde kendini ciddi hissettin.');
         },
@@ -303,7 +303,7 @@ export const caEvents: EventDef[] = [
         resolve: (c) => {
           const win = c.rng.chance(0.5);
           if (win) {
-            c.h.money(wage(c, 2200));
+            c.h.money(earn(c, 2200));
             c.h.stat('happiness', 3);
             return c.t('Your boss discovered a budget you had not known existed. You stayed, and the couch approved.', 'Patronun, varlığından haberin olmayan bir bütçe buldu. Kaldın, kanepe de onayladı.');
           }
@@ -373,7 +373,7 @@ export const caEvents: EventDef[] = [
         label: (c) => c.t('Check email "just once"', 'E-postalara "sadece bir kez" bak'),
         badge: 'Big money',
         resolve: (c) => {
-          c.h.money(wage(c, 250));
+          c.h.money(earn(c, 250));
           c.h.stat('happiness', -3);
           return c.t('The only signal was at the far end of the dock. You answered work emails with your feet in the water. The loons judged you.', 'Tek çekim iskelenin ucundaydı. İş e-postalarını ayakların suda yanıtladın. Dalgıç kuşları seni yargıladı.');
         },

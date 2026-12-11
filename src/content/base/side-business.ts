@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
-import { inYears, wage } from './util';
+import { inYears, wage, earnOrPay } from './util';
 import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
@@ -147,7 +147,7 @@ interface Opt {
 
 function act(c: Ctx, o: Omit<Opt, 'id' | 'label' | 'roll'>): void {
   for (const [k, d] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
-  if (o.usd) c.h.money(wage(c, o.usd));
+  if (o.usd) c.h.money(earnOrPay(c, o.usd));
   const b = peek(c.p);
   if (b && o.rep) b.rep = clampRep(b.rep + o.rep);
   if (b && o.level) b.level = Math.max(0, Math.min(3, b.level + o.level));

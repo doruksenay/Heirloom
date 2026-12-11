@@ -1,6 +1,6 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from "../types";
 import type { Player, StatKey } from "../../engine/types";
-import { affords, payFor, wage } from "./util";
+import { affords, earnOrPay, payFor, wage } from "./util";
 import { rotate, say, type Pair } from "./lines";
 import { inTr } from "./events-flavour";
 import { SCHOOL_GROUP, grades, inSchool, nudgeGrades } from "./young-kit";
@@ -177,7 +177,7 @@ function apply(c: Ctx, r: Partial<Res>): void {
   if (r.grades) nudgeGrades(c, r.grades);
   // a pupil's school costs are the parents' (playtest round 2, P1); money a pupil earns stays theirs
   if (r.usd && r.usd < 0) payFor(c, wage(c, -r.usd));
-  else if (r.usd) c.h.money(wage(c, r.usd));
+  else if (r.usd) c.h.money(earnOrPay(c, r.usd));
 }
 const fill = (c: Ctx, s: string) => s.replace(/\{team\}/g, teamName(c));
 
