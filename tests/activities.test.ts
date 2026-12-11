@@ -110,7 +110,8 @@ describe('activity lines', () => {
     const st = SETUPS[2];
     for (const age of [75, 88]) {
       const lines = runMany(build('en', age, st, 3), gym, 40);
-      expect(lines.length).toBe(40);
+      // one of the 40 visits opens the over-55 milestone "train differently" instead of a line (progress-beats.ts)
+      expect(lines.length).toBe(39);
       expect(lines.filter((t) => /5 km|ran |run /i.test(t))).toEqual([]);
     }
     // every child is 30+: no homework, blanket forts or playgrounds

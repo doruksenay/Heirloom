@@ -4,6 +4,7 @@ import { inYears, wage } from './util';
 import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
+import { lemonadeBeat } from './progress-beats';
 
 // A small business of your own (content plan batch 8, free): a market stall, an online craft shop, tutoring, home
 // baking, a repair bench or a plant nursery. One at a time, run beside a job or instead of one. It earns a profit
@@ -487,8 +488,9 @@ const LEMONADE: Pair[] = [
   ['A lemonade stand on the corner: you made a small fortune in coins and drank half the stock.', 'Köşede bir limonata tezgâhı: bozuk para olarak küçük bir servet kazandın, malın yarısını da kendin içtin.'],
   ['You sold lemonade all afternoon. A neighbour paid double "for the business plan".', 'Bütün öğleden sonra limonata sattın. Bir komşu "iş planı için" iki katını ödedi.'],
   ['It rained. You sold three cups, all to your own family, at a discount.', 'Yağmur yağdı. Üç bardak sattın, hepsini indirimle kendi ailene.'],
-  ['You added ice this summer and raised your prices. Nobody complained; it was very hot.', 'Bu yaz buz ekledin ve fiyatları artırdın. Kimse şikâyet etmedi; hava çok sıcaktı.'],
-  ['A rival stand opened across the street. You won with a better sign and a free biscuit.', 'Karşı kaldırımda rakip bir tezgâh açıldı. Daha güzel bir tabela ve bedava bir bisküviyle kazandın.'],
+  // the price choice and the rival are decisions of the second and third summer now (progress-beats.ts)
+  ['You painted the sign yourself. "LEMONADE" had two Ms, and people stopped to point it out, and then they bought a cup.', 'Tabelayı kendin boyadın. "LİMONATA"da bir harf eksikti; insanlar bunu söylemek için durdu, sonra da bir bardak aldı.'],
+  ['Your first customer was the postman. He drank it in one go and told you to charge more.', 'İlk müşterin postacıydı. Bir dikişte içti ve daha pahalıya satmanı söyledi.'],
 ];
 
 export const sideActivities: ActivityDef[] = [
@@ -504,7 +506,10 @@ export const sideActivities: ActivityDef[] = [
     available: (c) => lemonadeSummers(c.p) < LEMONADE_SUMMERS,
     hideWhenUnavailable: true,
     run: (c) => {
-      (c.p.ext ??= {}).lemonade = lemonadeSummers(c.p) + 1;
+      const summer = ((c.p.ext ??= {}).lemonade = lemonadeSummers(c.p) + 1);
+      // the second and third summers ask something new (progress-beats.ts); the first is a plain line
+      const next = lemonadeBeat(c, summer);
+      if (next) return { event: next };
       c.h.money(wage(c, c.rng.int(3, 20)));
       c.h.stat('happiness', 3);
       c.h.stat('smarts', 1);

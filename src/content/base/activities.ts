@@ -11,6 +11,7 @@ import { RANK_RULES } from '../../engine/careers';
 import { inPrison, say, sayWith, type Pair } from './lines';
 import { ABROAD_CITIES, aNum, isAbroad } from './events-flavour';
 import { gkAge, grandkids } from './events-elder';
+import { gymBeat } from './progress-beats';
 import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-scheduled';
 
 // Every repeatable line here must fit every age (and place) it can fire at: lines are split into
@@ -894,6 +895,9 @@ export const baseActivities: ActivityDef[] = [
     run: (c) => {
       const jail = inPrison(c);
       const senior = c.age >= 65;
+      // regulars meet new choices: a training partner, a contest, a beginner, a change of programme (progress-beats.ts)
+      const beat = gymBeat(c, jail);
+      if (beat) return { event: beat };
       if (c.rng.chance(0.06)) {
         c.h.stat('health', -4);
         if (jail)

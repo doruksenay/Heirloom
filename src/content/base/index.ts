@@ -34,6 +34,7 @@ import { moralWaveEvents } from './events-w-moral';
 import { bodyWaveEvents } from './events-w-body';
 import { loveWaveEvents } from './events-w-love';
 import { echoWaveEvents } from './events-w-echo';
+import { progressBeatEvents } from './progress-beats';
 import { echoEvents } from './events-echoes';
 import { fixedWeight } from './quick-event';
 import { expansionEvents } from './events-expansion';
@@ -123,6 +124,7 @@ export const basePack: ContentPack = {
     ...scaled(bodyWaveEvents),
     ...scaled(loveWaveEvents),
     ...echoWaveEvents,
+    ...progressBeatEvents,
     // round 12: the base events written on feat/heirloom-catalog that never reached this branch
     ...echoEvents,
     ...fixedWeight(expansionEvents, 20),
