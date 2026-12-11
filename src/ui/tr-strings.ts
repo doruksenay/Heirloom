@@ -123,6 +123,7 @@ export const TR_UI4: Record<string, string> = {
   'Most recent detailed budget · {year}': 'En son ayrıntılı bütçe · {year}',
   'No detailed annual budget is available yet.': 'Henüz ayrıntılı yıllık bütçe kaydı yok.',
   'Your lifestyle this year': 'Bu yılki yaşam tarzın',
+  'Bank: open money statement': 'Banka dökümünü aç',
 
   // settings
   'For {name} in this life. Each heir finds their own way.': 'Bu hayatta {name} için geçerli. Her varis kendi yolunu bulur.',

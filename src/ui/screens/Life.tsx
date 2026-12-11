@@ -211,7 +211,7 @@ export function Life({ app }: { app: AppApi }) {
         {shownTiles.map((t, i) =>
           i === 0 ? (
             // the Bank tile: tap for last year's budget (friend playtest: "the salary is 612k but my money does not grow")
-            <button type="button" class="ledger-item ledger-bank" key={t.k} aria-label={T("Bank: see last year's budget")} onClick={() => setMoneyOpen(true)}>
+            <button type="button" class="ledger-item ledger-bank" key={t.k} aria-label={T('Bank: open money statement')} onClick={() => setMoneyOpen(true)}>
               <span class="k">{t.k} ⓘ</span>
               <span class={`v num${t.tone ? ` ${t.tone}` : ''}`}>{t.v}</span>
             </button>
