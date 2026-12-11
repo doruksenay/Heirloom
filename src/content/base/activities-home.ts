@@ -3,7 +3,7 @@ import type { GameState, Mortgage, Player, StatKey } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { salaryFor } from '../../engine/careers';
 import { addPerformance, nameClashesWithFamily } from '../../engine/context';
-import { canBorrow, mortgagePayoff, newMortgage, yearBudget, yearlyIncome } from '../../engine/economy';
+import { bookYearLine, canBorrow, mortgagePayoff, newMortgage, yearBudget, yearlyIncome } from '../../engine/economy';
 import { COMFORT_BARE, COMFORT_COSY, COMFORT_OK, FURNITURE, STYLE_SETS, comfortOf, currentTier, goodBed, goodDesk, goodKitchen, salonReady, setProgress, homeTier, houseState, type HomeTier, type HomeTierDef } from '../../engine/home';
 import {
   MAX_PETS,
@@ -444,11 +444,17 @@ function houseOnYear(c: Ctx): void {
   const def = homeTier(st.tier);
   if (!def || c.age < 18 || p.jailYears > 0) return;
   if (p.home.owned) {
-    if (def.upkeep) c.h.money(-Math.round(col(c) * def.upkeep));
+    if (def.upkeep) {
+      c.h.money(-Math.round(col(c) * def.upkeep));
+      bookYearLine(p, c.s.year, 'home', -Math.round(col(c) * def.upkeep));
+    }
   } else if (st.tier !== 'parents') {
     const extra = Math.round(col(c) * def.rent);
     // a cheap room only saves money for someone the engine is already charging full living costs
-    if (extra > 0 || p.jobId) c.h.money(-extra);
+    if (extra > 0 || p.jobId) {
+      c.h.money(-extra);
+      bookYearLine(p, c.s.year, 'home', -extra);
+    }
   }
   if (def.happiness) c.h.stat('happiness', def.happiness);
 }

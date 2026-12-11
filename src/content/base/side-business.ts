@@ -1,6 +1,7 @@
 import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { inYears, wage } from './util';
+import { bookYearLine } from '../../engine/economy';
 import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
@@ -119,6 +120,7 @@ export function sideOnYear(c: Ctx): void {
   const profit = yearProfit(c, b, luck);
   b.last = profit;
   c.h.money(profit);
+  bookYearLine(c.p, c.s.year, 'side', profit);
   b.rep = clampRep(b.rep + (luck > 1.1 ? 3 : luck < 0.8 ? -3 : 0) - 1);
   if (luck > 1.2 || luck < 0.78) {
     const lines = luck > 1.2 ? LINE_GOOD : LINE_BAD;
