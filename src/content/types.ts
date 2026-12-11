@@ -204,6 +204,11 @@ export interface ContentPack {
   goals?: GoalDef[];
   /** Extra wealth this pack holds for the player (e.g. company shares); counts toward net worth. */
   netWorth?: (s: GameState) => number;
+  /**
+   * The part of that wealth that goes to the heir in kind, like the home (the Property pack's flats): it counts towards
+   * the heir's part of the estate, so brothers and sisters get the cash beyond it. No RNG.
+   */
+  inKind?: (s: GameState) => number;
   /** Called when the next generation takes over; move anything that should be inherited. */
   onInherit?: (prev: Player, next: Player, s: GameState) => string | void;
 }

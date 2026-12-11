@@ -79,6 +79,11 @@ export function packNetWorth(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.netWorth ? p.netWorth(s) : 0), 0);
 }
 
+/** What the packs hand to the heir in kind (ContentPack.inKind). */
+export function packInKind(s: GameState): number {
+  return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.inKind ? p.inKind(s) : 0), 0);
+}
+
 export function packPanels(s: GameState): PackPanel[] {
   return enabled(s.enabledPacks).flatMap((p) => (p.panel ? [p.panel(s)].filter((x): x is PackPanel => !!x) : []));
 }

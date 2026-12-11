@@ -114,6 +114,8 @@ export const TR: Record<string, string> = {
   'Tap a ribbon to see how to earn it.': 'Nasıl kazanılacağını görmek için bir kurdeleye dokun.',
   Free: 'Ücretsiz',
   'Bank loan': 'Banka kredisi',
+  'The bank will not lend': 'Banka kredi vermiyor',
+  'Needs your own house': 'Kendi evin olmalı',
   Illegal: 'Yasa dışı',
 
   // activities
