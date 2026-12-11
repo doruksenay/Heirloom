@@ -424,6 +424,9 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .furn-name { font-weight: 700; font-size: calc(14px * var(--fs, 1)); line-height: 1.25; min-height: 2.5em; }
 .furn-sub { font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
 .furn-buy { margin-top: 6px; min-height: 36px; width: 100%; font-size: calc(13px * var(--fs, 1)); }
+.furn.trying { border-color: var(--accent); border-style: dashed; }
+.furn-acts { display: flex; flex-direction: column; gap: 0; margin-top: auto; }
+.try-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 
 /* ---- accessibility (ui/a11y.ts) ---- */
 html[data-easyfont] *:not(.wordmark) { font-family: 'Lexend', system-ui, sans-serif !important; letter-spacing: 0.01em; }

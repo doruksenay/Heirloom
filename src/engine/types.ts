@@ -113,6 +113,12 @@ export interface Home {
   value: number;
   owned: boolean;
   furniture: string[];
+  /**
+   * Friend playtest (2026-12-11): pieces the family owns but has not placed (one piece per spot). Buying a new piece
+   * for a taken spot stores the old one instead of selling it; a stored piece goes back in for free or is sold.
+   * Older saves have none.
+   */
+  stored?: string[];
   /** A mortgage on the owned home (economy.ts). Older saves carried the loan as negative money instead. */
   loan?: Mortgage;
 }

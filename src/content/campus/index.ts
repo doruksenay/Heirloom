@@ -1526,7 +1526,14 @@ export const campusPack: ContentPack = {
     return [];
   },
   goals: [
-    { id: 'campus_honors', label: 'Graduate with honors', labelTr: 'Onur derecesiyle mezun ol', check: (s) => s.player.achievements.includes('honors') },
+    {
+      id: 'campus_honors',
+      label: 'Graduate with honors',
+      labelTr: 'Onur derecesiyle mezun ol',
+      check: (s) => s.player.achievements.includes('honors'),
+      // friend playtest (2026-12-11): graduated without honors, and the goal stayed open
+      missed: (s) => s.player.education === 'university' && s.player.school !== 'university' && !!peekCampus(s.player)?.gradYear && !s.player.achievements.includes('honors'),
+    },
     { id: 'campus_phd', label: 'Earn a PhD', labelTr: 'Doktoranı tamamla', check: (s) => s.player.achievements.includes('phd') },
     ...campusLaterGoals,
   ],

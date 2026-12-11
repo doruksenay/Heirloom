@@ -55,7 +55,8 @@ describe('UX fixes (playtest round 2)', () => {
     expect(HEIRLOOMS.quilt).toBeDefined();
   });
 
-  it('a second piece for the same spot sells the first second-hand', () => {
+  // friend playtest 2026-12-11: the first piece now goes into storage (kept, no refund) instead of being sold
+  it('a second piece for the same spot puts the first into storage', () => {
     const s = game('us', 11);
     s.player.birthYear = s.year - 30;
     s.player.money = 1_000_000;
@@ -63,7 +64,8 @@ describe('UX fixes (playtest round 2)', () => {
     expect(buyFurniture(s, a.id)).toBe(true);
     const mid = s.player.money;
     expect(buyFurniture(s, b.id)).toBe(true);
-    expect(s.player.money).toBe(mid - b.price + Math.round(a.price / 3));
-    expect(s.player.log[s.player.log.length - 1]!.text).toMatch(/second-hand/);
+    expect(s.player.money).toBe(mid - b.price);
+    expect(s.player.home.stored).toEqual([a.id]);
+    expect(s.player.log[s.player.log.length - 1]!.text).toMatch(/into storage/);
   });
 });

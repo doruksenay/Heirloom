@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { trackActivity } from '../playlog';
 import { activitiesFor, packPanels } from '../../content/registry';
+import { educationPanel } from '../../content/base/job-board';
 import { activityLimit, activityUsesLeft, allowedInJail, deadEndKey, doActivity, grantBonusActions, hasPlus, playerAge } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
 import { AD_REWARDS } from '../../platform/ads';
@@ -100,7 +101,7 @@ export function Activities({ app }: { app: AppApi }) {
       )}
       {s.player.jailYears > 0 && <div class="banner">{T('You are in prison. Most activities are off-limits.')}</div>}
       <GroupedList
-        panels={packPanels(s)}
+        panels={[educationPanel(s), ...packPanels(s)].filter((x): x is NonNullable<typeof x> => !!x)}
         groups={GROUPS.map((g) => ({
           group: g,
           rows: acts

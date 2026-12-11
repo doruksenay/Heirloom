@@ -101,7 +101,10 @@ export function Life({ app }: { app: AppApi }) {
               : p.school
                 ? T('Student')
                 : age >= 18
-                  ? T('Unemployed')
+                  ? // friend playtest (2026-12-11): a graduate without a job still has the degree
+                    p.education === 'university'
+                    ? T('University graduate · unemployed')
+                    : T('Unemployed')
                   : T(lifeStage(age));
   const country = getCountry(p.countryId);
 

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
-import { buyFurniture, furniturePrice } from '../../engine/game';
+import { buyFurniture, furniturePrice, placeFurniture, sellStoredFurniture, storedSalePrice } from '../../engine/game';
 import { FURNITURE, SLOTS, STYLE_SETS, currentTier, furniture, furnitureEffect, homeTier, setProgress, type FurnitureDef } from '../../engine/home';
 import { alivePets, displayName, kindLabel, petAge, petsOf, type Pet, type PetKind } from '../../engine/pets';
 import { homeTitle } from '../../content/base/activities-home';
@@ -155,19 +155,32 @@ function PetIcon({ pet }: { pet: Pet }) {
 
 // ---------------------------------------------------------------- screen
 
-function FurnitureRow({ app, f, garden, showSet }: { app: AppApi; f: FurnitureDef; garden: boolean; showSet: boolean }) {
+/** Which room tab shows a furniture slot (the preview opens it). */
+const roomOf = (slot: string): RoomTab => (Object.keys(ROOM_SLOTS) as RoomTab[]).find((r) => ROOM_SLOTS[r].includes(slot)) ?? 'salon';
+
+/** The placed furniture with `id` standing in its spot instead (the free preview; nothing is bought). */
+export function withPreview(items: string[], id: string | null): string[] {
+  const f = id ? furniture(id) : undefined;
+  if (!f) return items;
+  return [...items.filter((x) => furniture(x)?.slot !== f.slot), f.id];
+}
+
+function FurnitureRow({ app, f, garden, showSet, previewing, onTry }: { app: AppApi; f: FurnitureDef; garden: boolean; showSet: boolean; previewing: boolean; onTry: (id: string | null) => void }) {
   const s = app.game!;
   const p = s.player;
-  const owned = p.home.furniture.includes(f.id);
+  const placed = p.home.furniture.includes(f.id);
+  const stored = !placed && !!p.home.stored?.includes(f.id);
+  const owned = placed || stored;
   const price = furniturePrice(s, f.id);
   const needsGarden = f.slot === 'garden' && !garden;
   const set = STYLE_SETS.find((x) => x.id === f.set);
-  const replaces = owned ? undefined : p.home.furniture.map((id) => furniture(id)).find((x) => x?.slot === f.slot);
+  const replaces = placed ? undefined : p.home.furniture.map((id) => furniture(id)).find((x) => x?.slot === f.slot);
+  const busy = p.jailYears > 0;
   return (
-    <div class={`furn${owned ? ' owned' : ''}`}>
+    <div class={`furn${placed ? ' owned' : ''}${previewing ? ' trying' : ''}`}>
       <div class="furn-pic">
         <FurnitureArt f={f} owned={owned} size={52} />
-        {owned && (
+        {placed && (
           <span class="furn-placed" aria-hidden="true">
             <Icon name="check" size={12} />
           </span>
@@ -179,16 +192,35 @@ function FurnitureRow({ app, f, garden, showSet }: { app: AppApi; f: FurnitureDe
         {furnitureEffect(f, app.lang) && ` · ${furnitureEffect(f, app.lang)}`}
         {set && showSet && ` · ${app.lang === 'tr' ? set.nameTr : set.name}`}
       </div>
-      {/* playtest round 2 (#26): one piece per spot; say which one goes */}
-      {!owned && replaces && <div class="furn-sub muted">{T('Replaces {name}', { name: app.lang === 'tr' ? replaces.nameTr : replaces.name })}</div>}
-      <button
-        type="button"
-        class="btn small furn-buy"
-        disabled={owned || needsGarden || p.money < price || p.jailYears > 0}
-        onClick={() => app.act((g) => void buyFurniture(g, f.id))}
-      >
-        {owned ? T('Placed') : needsGarden ? T('Needs a garden') : fmtMoney(price, p.countryId, app.lang)}
-      </button>
+      {/* friend playtest (2026-12-11): the piece it replaces goes into storage, not away */}
+      {!placed && replaces && <div class="furn-sub muted">{T('{name} goes into storage', { name: app.lang === 'tr' ? replaces.nameTr : replaces.name })}</div>}
+      {stored && <div class="furn-sub">{T('In storage · yours')}</div>}
+      {placed ? (
+        <button type="button" class="btn small furn-buy" disabled>
+          {T('Placed')}
+        </button>
+      ) : stored ? (
+        <div class="furn-acts">
+          <button type="button" class="btn small furn-buy" disabled={needsGarden || busy} onClick={() => { onTry(null); app.act((g) => void placeFurniture(g, f.id)); }}>
+            {needsGarden ? T('Needs a garden') : T('Put it back')}
+          </button>
+          <button type="button" class="btn small ghost furn-buy" disabled={busy} onClick={() => app.act((g) => void sellStoredFurniture(g, f.id))}>
+            {T('Sell {m}', { m: fmtMoney(storedSalePrice(s, f.id), p.countryId, app.lang) })}
+          </button>
+        </div>
+      ) : (
+        <div class="furn-acts">
+          {/* friend playtest (2026-12-11): "let me try it before I buy it": a free look in the room, nothing is spent */}
+          {!needsGarden && (
+            <button type="button" class="btn small ghost furn-buy" aria-pressed={previewing} onClick={() => onTry(previewing ? null : f.id)}>
+              {previewing ? T('Stop trying') : T('Try it')}
+            </button>
+          )}
+          <button type="button" class="btn small furn-buy" disabled={needsGarden || p.money < price || busy} onClick={() => { onTry(null); app.act((g) => void buyFurniture(g, f.id)); }}>
+            {needsGarden ? T('Needs a garden') : fmtMoney(price, p.countryId, app.lang)}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -224,6 +256,17 @@ export function Home({ app }: { app: AppApi }) {
   const p = s.player;
   const [view, setView] = useState<'room' | 'style'>('room');
   const [room, setRoom] = useState<RoomTab>('salon');
+  const [trying, setTrying] = useState<string | null>(null);
+  const tryOn = (id: string | null) => {
+    setTrying(id);
+    const f = id ? furniture(id) : undefined;
+    if (f) {
+      setRoom(roomOf(f.slot));
+      // the room is above the list: bring it into view so the piece is seen in place
+      if (typeof document !== 'undefined') document.querySelector('.house-preview')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+  const tried = trying && !p.home.furniture.includes(trying) ? furniture(trying) : undefined;
   const tierId = currentTier(p);
   const tier = homeTier(tierId);
   const garden = !!tier?.garden;
@@ -268,7 +311,20 @@ export function Home({ app }: { app: AppApi }) {
 
       {p.home.owned && p.home.loan && <MortgageCard app={app} />}
 
-      <House items={p.home.furniture} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} pets={pets.map((x) => x.kind)} garden={garden} tab={room} onTab={setRoom} />
+      <div class="house-preview">
+        {tried && (
+          <div class="banner try-banner" role="status">
+            <span class="grow">{T('Trying: {name}. Nothing is spent until you buy it.', { name: app.lang === 'tr' ? tried.nameTr : tried.name })}</span>
+            <button type="button" class="btn small" disabled={p.money < furniturePrice(s, tried.id) || p.jailYears > 0} onClick={() => { setTrying(null); app.act((g) => void buyFurniture(g, tried.id)); }}>
+              {T('Buy {m}', { m: fmtMoney(furniturePrice(s, tried.id), p.countryId, app.lang) })}
+            </button>
+            <button type="button" class="btn small ghost" onClick={() => setTrying(null)}>
+              {T('Cancel')}
+            </button>
+          </div>
+        )}
+        <House items={withPreview(p.home.furniture, tried ? tried.id : null)} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} pets={pets.map((x) => x.kind)} garden={garden} tab={room} onTab={setRoom} />
+      </div>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="section-head">
@@ -346,7 +402,7 @@ export function Home({ app }: { app: AppApi }) {
             </div>
             <div class="furn-grid">
               {g.items.map((f) => (
-                <FurnitureRow key={f.id} app={app} f={f} garden={garden} showSet={view === 'room'} />
+                <FurnitureRow key={f.id} app={app} f={f} garden={garden} showSet={view === 'room'} previewing={trying === f.id} onTry={tryOn} />
               ))}
             </div>
           </div>

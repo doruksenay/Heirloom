@@ -24,6 +24,11 @@ export interface GoalDef {
    */
   stage?: 'young' | 'mid' | 'late';
   /**
+   * Friend playtest (2026-12-11): true once this goal can no longer happen in this life (graduated without honors).
+   * checkGoals then swaps it for a goal that fits the life now, instead of leaving it open until the next chapter.
+   */
+  missed?: (s: GameState) => boolean;
+  /**
    * Round 7: whether a goal already held stays open at a new chapter (default: `available`). Stat goals are drawn only
    * below their bar, so without this a player close to the bar lost the goal at 30 or 50, and "Health at 50" was
    * always retired at 50 itself, before it could be checked (0% in the bots).
@@ -53,7 +58,7 @@ const closeOnes = (s: GameState) => s.player.relations.filter((r) => r.closeness
  * within reach, and `weight` favours goals that fit the life so far.
  */
 export const BASE_GOALS: GoalDef[] = [
-  { id: 'graduate', label: 'Graduate from university', labelTr: 'Üniversiteden mezun ol', available: (s) => age(s) < 30 && (age(s) < 18 || s.player.education === 'highschool'), weight: (s) => (st(s).smarts >= 50 ? 3 : 1), check: (s) => s.player.education === 'university' },
+  { id: 'graduate', label: 'Graduate from university', labelTr: 'Üniversiteden mezun ol', available: (s) => age(s) < 30 && (age(s) < 18 || s.player.education === 'highschool'), weight: (s) => (st(s).smarts >= 50 ? 3 : 1), check: (s) => s.player.education === 'university', missed: (s) => age(s) > 45 && s.player.school !== 'university' && s.player.education !== 'university' },
   { id: 'homeowner', label: 'Own a home', labelTr: 'Ev sahibi ol', weight: (s) => (age(s) >= 18 && (employed(s) || s.player.money > 0) ? 2 : 1), check: (s) => s.player.home.owned },
   // not for someone already married (review 5 §3.9: an heir with a husband of twenty years was told to get married)
   { id: 'married', label: 'Get married', labelTr: 'Evlen', available: (s) => age(s) < 60 && !married(s), weight: (s) => (s.player.relations.some((r) => r.kind === 'partner') ? 3 : 1.5), check: (s) => has(s, 'married') },
@@ -215,7 +220,7 @@ export function goalChapter(s: GameState): void {
   s.player.log.push({ age: a, year: s.year, text });
 }
 
-/** Marks newly completed goals, logs them and pays out legacy. */
+/** Marks newly completed goals, logs them and pays out legacy; a goal that can no longer happen is swapped for a new one. */
 export function checkGoals(s: GameState): void {
   for (const g of s.player.goals ?? []) {
     if (g.done) continue;
@@ -227,6 +232,42 @@ export function checkGoals(s: GameState): void {
       const text = s.lang === 'tr' ? `Hedef tamam: ${lowerFirst(goalLabel(def, 'tr', s), 'tr')}. +${GOAL_REWARD} miras puanı.` : `Goal complete: ${goalLabel(def, 'en', s)}. +${GOAL_REWARD} legacy.`;
       s.player.log.push({ age: age(s), year: s.year, text, tone: 'good' });
     }
+  }
+  replaceMissed(s);
+}
+
+/**
+ * Friend playtest (2026-12-11): "graduated, but the goal is still there". A goal that can no longer happen (`missed`)
+ * leaves the list at once and a goal that fits the life now takes its place. Like goalChapter, the draw uses its own
+ * generator seeded from the game state, never the game's rng, so no life that was being played changes.
+ */
+function replaceMissed(s: GameState): void {
+  const goals = s.player.goals;
+  if (!goals || s.dead) return;
+  const missed = goals.filter((g) => !g.done && goalDef(g.id)?.missed?.(s));
+  if (!missed.length) return;
+  const held = new Set(goals.map((g) => g.id));
+  const pool = [...BASE_GOALS, ...enabledPacks(s.enabledPacks).flatMap((p) => p.goals ?? [])].filter((g) => !held.has(g.id) && goalAvailable(g, s) && !g.check(s) && !g.missed?.(s) && (g.weight?.(s) ?? 1) > 0);
+  for (const id of held) {
+    const group = OVERLAPS.find((o) => o.includes(id));
+    if (group) for (let i = pool.length - 1; i >= 0; i--) if (group.includes(pool[i].id)) pool.splice(i, 1);
+  }
+  const tr = s.lang === 'tr';
+  for (const m of missed) {
+    const rng = createRng((s.rng ^ Math.imul(s.year, 0x85ebca6b) ^ [...m.id].reduce((h, ch) => Math.imul(h, 31) + ch.charCodeAt(0), 7)) >>> 0);
+    const next = pool.length ? rng.weighted(pool, (g) => g.weight?.(s) ?? 1) : undefined;
+    const i = goals.indexOf(m);
+    if (next) {
+      goals.splice(i, 1, { id: next.id, done: false });
+      const group = OVERLAPS.find((o) => o.includes(next.id)) ?? [next.id];
+      for (let k = pool.length - 1; k >= 0; k--) if (group.includes(pool[k].id)) pool.splice(k, 1);
+    } else goals.splice(i, 1);
+    const was = lowerFirst(goalLabel(goalDef(m.id)!, s.lang, s), s.lang);
+    const now = next ? lowerFirst(goalLabel(next, s.lang, s), s.lang) : '';
+    const text = tr
+      ? `Hayat hedeflerin: ${was} artık mümkün değil.${next ? ` Yeni hedefin: ${now}.` : ''}`
+      : `Life goals: ${was} is out of reach now.${next ? ` New goal: ${now}.` : ''}`;
+    s.player.log.push({ age: age(s), year: s.year, text });
   }
 }
 

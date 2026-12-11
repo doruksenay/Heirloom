@@ -6,7 +6,7 @@ import { createRng, randomSeed, type Rng } from './rng';
 import { getCountry } from './world';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
-import { COMFORT_COSY, COSY_HOME_GROWTH, comfortOf, currentTier, furniture, hasGarden, homeTier } from './home';
+import { COMFORT_COSY, COSY_HOME_GROWTH, comfortOf, currentTier, furniture, hasGarden, homeTier, type FurnitureDef } from './home';
 import { keepSkin, skinTone } from './skin';
 import { keepPortrait, keepPortraits } from './portraits';
 import { ribbonFor } from './ribbons';
@@ -1602,24 +1602,64 @@ export function buyFurniture(s: GameState, id: string): boolean {
   const p = s.player;
   if (!item || p.home.furniture.includes(id) || p.jailYears > 0) return false;
   if (item.slot === 'garden' && !hasGarden(p)) return false; // garden pieces need a home with a garden
+  // a piece already in storage goes back in for free (friend playtest 2026-12-11: it was lost when replaced)
+  if (p.home.stored?.includes(id)) return placeFurniture(s, id);
   const price = Math.round(item.price * getCountry(p.countryId).wageFactor);
   if (p.money < price) return false;
   const c = makeCtx(s);
   c.h.money(-price);
   c.h.stat('happiness', item.happiness);
-  // playtest round 2 (#26): the piece it replaces is sold second-hand, for a third of its price, and the log says so
-  const old = p.home.furniture.map((f) => furniture(f)).find((f) => f?.slot === item.slot);
-  p.home.furniture = p.home.furniture.filter((f) => furniture(f)?.slot !== item.slot);
-  p.home.furniture.push(id);
+  const old = swapIn(p, item);
   c.h.log(c.t(`You bought a ${item.name.toLowerCase()} for ${c.h.fmt(price)}.`, `${c.h.fmt(price)} verip ${item.nameTr.toLocaleLowerCase('tr')} aldın.`));
-  if (old) {
-    const back = Math.round((old.price * getCountry(p.countryId).wageFactor) / 3);
-    c.h.money(back);
-    c.h.log(c.t(`The old ${old.name.toLowerCase()} went second-hand for ${c.h.fmt(back)}.`, `Eski ${old.nameTr.toLocaleLowerCase('tr')} ${c.h.fmt(back)} karşılığında ikinci ele gitti.`));
-  }
+  // friend playtest (2026-12-11): the piece it replaces is kept in storage (it used to go second-hand for a third of
+  // its price, so trying a new look lost money and the old piece was gone); it can be put back or sold from the list
+  if (old) c.h.log(c.t(`The old ${old.name.toLowerCase()} went into storage.`, `Eski ${old.nameTr.toLocaleLowerCase('tr')} depoya kaldırıldı.`));
   checkGoals(s);
   return true;
 }
+
+/** Places `item` in its spot; the piece that was there goes into storage. Returns that piece. No RNG, no money. */
+function swapIn(p: GameState['player'], item: FurnitureDef): FurnitureDef | undefined {
+  const old = p.home.furniture.map((f) => furniture(f)).find((f) => f?.slot === item.slot);
+  p.home.furniture = p.home.furniture.filter((f) => furniture(f)?.slot !== item.slot);
+  p.home.furniture.push(item.id);
+  const stored = (p.home.stored ?? []).filter((f) => f !== item.id);
+  if (old && !stored.includes(old.id)) stored.push(old.id);
+  if (stored.length) p.home.stored = stored;
+  else delete p.home.stored;
+  return old;
+}
+
+/** Puts a stored piece back in its spot, free; whatever stood there goes into storage. No happiness (that came with the purchase). */
+export function placeFurniture(s: GameState, id: string): boolean {
+  const item = furniture(id);
+  const p = s.player;
+  if (!item || !p.home.stored?.includes(id) || p.jailYears > 0) return false;
+  if (item.slot === 'garden' && !hasGarden(p)) return false;
+  swapIn(p, item);
+  return true;
+}
+
+/** What a stored piece fetches second-hand: a third of its price. */
+export function storedSalePrice(s: GameState, id: string): number {
+  return Math.round(furniturePrice(s, id) / 3);
+}
+
+/** Sells a stored piece second-hand, for a third of its price. */
+export function sellStoredFurniture(s: GameState, id: string): boolean {
+  const item = furniture(id);
+  const p = s.player;
+  if (!item || !p.home.stored?.includes(id)) return false;
+  const back = storedSalePrice(s, id);
+  const c = makeCtx(s);
+  c.h.money(back);
+  p.home.stored = p.home.stored.filter((f) => f !== id);
+  if (!p.home.stored.length) delete p.home.stored;
+  c.h.log(c.t(`You sold the ${item.name.toLowerCase()} second-hand for ${c.h.fmt(back)}.`, `${cap1Tr(item.nameTr)} ${c.h.fmt(back)} karşılığında ikinci ele gitti.`));
+  return true;
+}
+
+const cap1Tr = (t: string) => t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
 
 export function furniturePrice(s: GameState, id: string): number {
   const item = furniture(id);
@@ -2054,6 +2094,10 @@ export function continueAsChild(s: GameState, heirId: string): void {
       : // a renting family's furniture still goes to the heir (garden pieces need a garden to stand in)
         { ...np.home, furniture: prev.home.furniture.filter((id) => furniture(id)?.slot !== 'garden') };
   if (!prev.home.owned && ownFlat > 0) np.ext = { ...(np.ext ?? {}), house: { tier: 'flat' } };
+  // stored pieces go to the heir too, and so do garden pieces that have no garden to stand in now (friend playtest 2026-12-11)
+  const keep = [...(prev.home.stored ?? []), ...prev.home.furniture.filter((id) => !np.home.furniture.includes(id))];
+  if (keep.length) np.home.stored = [...new Set(keep)];
+  else delete np.home.stored;
   delete np.invest;
   if (!np.home.loan) delete np.home.loan;
   // the job the heir already had (growUpHeirs, shown on the heir card); older saves and heirs under 22 draw one
