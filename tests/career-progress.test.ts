@@ -3,7 +3,7 @@ import { activityUsesLeft, ageUp, choose, doActivity, lastYearMoney, newGame, op
 import { findEvent } from '../src/content/registry';
 import { applyCareerAction, careerProgressView, requestCareerPromotion } from '../src/engine/career-progress';
 import { BASE_JOBS, salaryFor, titleFor } from '../src/engine/careers';
-import { makeCtx } from '../src/engine/context';
+import { makeCtx, performanceOf } from '../src/engine/context';
 import { newDailyGame } from '../src/engine/daily';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 import { getCountry } from '../src/engine/world';
@@ -153,6 +153,32 @@ describe('career progress through work actions', () => {
     makeCtx(reopened).h.setJob('mechanic');
     expect(reopened.player.careerPractice).toBeUndefined();
     expect(applyCareerAction(reopened, 'deliver')).toBe(false);
+  });
+
+  it('varies the performance from completed work without varying evidence, money or the event stream', () => {
+    const gains = new Set<number>();
+    for (let seed = 11; seed < 27; seed++) {
+      const english = employee('baker', 'en', seed);
+      const turkish = reload(employee('baker', 'tr', seed));
+      const before = performanceOf(english.player);
+      const balance = english.player.money;
+      const rng = english.rng;
+      expect(turkish.rng).toBe(rng);
+
+      for (const s of [english, turkish]) {
+        expect(applyCareerAction(s, 'deliver')).toBe(true);
+        expect(s.player.careerPractice?.evidence.deliver).toBe(1);
+        expect(s.player.money).toBe(balance);
+        expect(s.rng).toBe(rng);
+      }
+
+      const gain = performanceOf(english.player) - before;
+      expect(gain).toBeGreaterThanOrEqual(4);
+      expect(gain).toBeLessThanOrEqual(8);
+      expect(performanceOf(turkish.player)).toBe(performanceOf(english.player));
+      gains.add(gain);
+    }
+    expect(gains.size).toBeGreaterThan(1);
   });
 
   it('splits the engineer’s promotion into architecture and people management through their actual work', () => {

@@ -3,6 +3,7 @@ import { BASE_JOBS, CAREER_TOP_MIN_LEVELS, EDUCATION_RANK, RANK_RULES, titleFor,
 import { ageOf, clamp, INTERACTIONS_PER_PERSON, makeCtx, TOP_RUNG_MIN_AGE, usesWith } from './context';
 import { rungBonus } from './family-invest';
 import { stableSeed } from './rng';
+import { varyInt } from './vary';
 import type { GameState, NpcPlan, Person } from './types';
 
 const MAX_ACTIVE = 4;
@@ -31,7 +32,8 @@ export function heirRung(q: Person, job: JobDef, age: number): number {
 }
 
 function finishCourse(s: GameState, q: Person, plan: NpcPlan): void {
-  q.stats.smarts = clamp(q.stats.smarts + 3);
+  const gain = varyInt(s, 3, `course:${q.id}:${q.birthYear}:${plan.startedYear}`);
+  q.stats.smarts = clamp(q.stats.smarts + gain);
   plan.completedYear = s.year;
   plan.outcome = 'qualification';
 

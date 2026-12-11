@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { fullTimeStudent, loc, wage } from './util';
+import { earn, fullTimeStudent, loc, wage } from './util';
 import { promoteAnyway } from '../../engine/context';
 import { byCountry, cityOf, coastal, inTr, type ByCountry } from './events-flavour';
 import { canEnlist, canTryOut, isJob, ladderPromote } from './activities-careers';
@@ -2669,11 +2669,12 @@ export const careerEvents: EventDef[] = [
         id: 'perfect',
         label: (c) => c.t('Make it perfectly', 'Kusursuz hazırla'),
         resolve: (c) => {
-          c.h.money(wage(c, 150));
+          const tip = earn(c, 150);
+          c.h.money(tip);
           c.h.stat('happiness', 2);
           return c.t(
-            'You nailed it. They tipped well and told their whole office.',
-            'Tam isabet. Güzel bir bahşiş bıraktı ve bütün ofise anlattı.',
+            `You nailed it. They left you a ${c.h.fmt(tip)} tip and told their whole office.`,
+            `Tam isabet. ${c.h.fmt(tip)} bahşiş bıraktı ve bütün ofise anlattı.`,
           );
         },
       },

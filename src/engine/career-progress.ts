@@ -1,6 +1,6 @@
 import { BASE_JOBS, type JobDef } from './careers';
 import { careerTitle, hasCareerPath, recordCareerEvidence, routesFor, type CareerRouteId, type PracticeJob, type Route } from './career-paths';
-import { addPerformance, makeCtx, minYearsAtLevel, performanceOf, rankPromote, TOP_RUNG_MIN_AGE, yearsAtLevel } from './context';
+import { addVariedPerformance, makeCtx, minYearsAtLevel, performanceOf, rankPromote, TOP_RUNG_MIN_AGE, yearsAtLevel } from './context';
 import { activityUsesLeft } from './game';
 import type { CareerActionId, GameState } from './types';
 
@@ -83,7 +83,7 @@ export function applyCareerAction(s: GameState, action: CareerActionId): boolean
   if (!option || option.reason || !hasCareerPath(p.jobId)) return false;
   recordCareerEvidence(s, action);
   p.actionsThisYear[useKey(action)] = 1;
-  addPerformance(p, 6);
+  addVariedPerformance(s, 6);
   const c = makeCtx(s);
   c.h.log(c.t(...WORK[p.jobId][action]!.result));
   return true;

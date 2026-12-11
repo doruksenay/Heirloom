@@ -21,9 +21,9 @@ function prepareAdult(s: GameState, age: number): GameState {
   return s;
 }
 
-function adult(language: Lang = 'en', age = 33): GameState {
+function adult(language: Lang = 'en', age = 33, seed = 11): GameState {
   return prepareAdult(newGame(
-    { firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed: 11 },
+    { firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed },
     profile(language),
   ), age);
 }
@@ -210,6 +210,37 @@ describe('living relatives and friends', () => {
       expect(reopened.rng).toBe(en.rng);
     }
     expect(reopened.people[id].npcPlan?.completedYear).toBeDefined();
+  });
+
+  it('varies the skill earned on completion without consuming the player’s random streams', () => {
+    const gains = new Set<number>();
+    for (let seed = 11; seed < 27; seed++) {
+      const s = adult('en', 33, seed);
+      const friend = addPerson(s, 'friend');
+      friend.npcPlan = { startedYear: s.year - 2, progress: 2, required: 3 };
+      const saved = reload(s);
+      saved.lang = 'tr';
+      const smarts = friend.stats.smarts;
+      const rng = s.rng;
+      const variationCounter = s.player.ext?.vary;
+
+      for (const replay of [s, saved]) {
+        expect(helpNpcPlan(replay, friend.id)).toBe(true);
+        expect(replay.people[friend.id].npcPlan).toMatchObject({ completedYear: s.year, progress: 3, helped: true });
+        expect(replay.rng).toBe(rng);
+        expect(replay.player.ext?.vary).toBe(variationCounter);
+      }
+      expect(saved.people[friend.id].stats.smarts).toBe(friend.stats.smarts);
+      const gain = friend.stats.smarts - smarts;
+      expect(gain).toBeGreaterThanOrEqual(2);
+      expect(gain).toBeLessThanOrEqual(4);
+      gains.add(gain);
+
+      const completed = reload(s);
+      expect(helpNpcPlan(completed, friend.id)).toBe(false);
+      expect(completed.people[friend.id].stats.smarts).toBe(friend.stats.smarts);
+    }
+    expect(gains.size).toBeGreaterThan(1);
   });
 
   it('continues a sibling’s training after handover and ends the selected heir’s unfinished plan', () => {

@@ -7,8 +7,8 @@ import type { GameState, Person, RelationKind } from '../src/engine/types';
 import { getCountry } from '../src/engine/world';
 import { checkGame } from '../src/platform/save-guard';
 
-function adult(): GameState {
-  const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed: 11 }, {
+function adult(seed = 11): GameState {
+  const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed }, {
     entitlements: [],
     settings: { themeId: 'evening', language: 'tr', adultContent: false, sound: false },
   });
@@ -102,8 +102,8 @@ describe('a sibling’s business loan', () => {
     expect(friend.siblingBusiness).toBeUndefined();
   });
 
-  it('withdraws principal once and records the borrower and lender across reload', () => {
-    const initial = adult();
+  it.each([11, 15, 28])('withdraws and records the agreed principal exactly once across reload (seed %i)', (seed) => {
+    const initial = adult(seed);
     const sibling = addRelative(initial, 'sibling');
     const openingBalance = initial.player.money;
     const principal = openRequest(initial, sibling);

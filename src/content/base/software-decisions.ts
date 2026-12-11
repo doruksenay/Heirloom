@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { addPerformance } from '../../engine/context';
+import { addVariedPerformance } from '../../engine/context';
 import { recordCareerEvidence } from '../../engine/career-paths';
 import type { CareerActionId } from '../../engine/types';
 
@@ -18,7 +18,7 @@ function atWork(c: Ctx): boolean {
 function outcome(c: Ctx, flag: string, chance: number, good: Line, bad: Line, evidence?: CareerActionId): string {
   c.h.flag(flag);
   const succeeded = c.rng.chance(chance);
-  addPerformance(c.p, succeeded ? 6 : -5);
+  addVariedPerformance(c.s, succeeded ? 6 : -5);
   if (succeeded && evidence) recordCareerEvidence(c.s, evidence);
   return c.t(...(succeeded ? good : bad));
 }
@@ -34,7 +34,7 @@ function closeReview(c: Ctx, choice: string, chance: number, good: Line, bad: Li
   c.h.flag('work_data_review_' + choice);
   const settled = c.rng.chance(chance);
   c.h.flag(settled ? 'work_data_review_accepted' : 'work_data_review_censure');
-  if (c.p.jobId === 'engineer' && !c.p.retired) addPerformance(c.p, settled ? 6 : -12);
+  if (c.p.jobId === 'engineer' && !c.p.retired) addVariedPerformance(c.s, settled ? 6 : -12);
   c.h.stat('happiness', settled ? 3 : -4);
   return c.t(...(settled ? good : bad));
 }
@@ -54,11 +54,11 @@ export const softwareDecisions: EventDef[] = [
         resolve: (c) => {
           c.h.flag('work_data_raw');
           if (c.rng.chance(0.4)) {
-            addPerformance(c.p, 6);
+            addVariedPerformance(c.s, 6);
             return c.t('The meeting was about calling back customers who had asked for help. The support lead already had approval and thanked you for getting the callbacks moving.',
               'Toplantı, yardım isteyen müşterilere geri dönüş yapmak içinmiş. Destek sorumlusu onayı daha önce almış. Aramalar vaktinde başlayınca sana teşekkür etti.');
           }
-          addPerformance(c.p, -5);
+          addVariedPerformance(c.s, -5);
           c.h.flag('work_data_complaint');
           return c.t('The list ended up in a sales presentation. A customer saw their number on the screen and filed a complaint. The privacy lead asked you to keep your account of what happened for the review.',
             'Liste bir satış sunumuna girdi. Telefon numarasını ekranda gören bir müşteri yazılı şikâyette bulundu. Gizlilik sorumlusu incelemede dinlenmek üzere gördüklerini not etmeni istedi.');

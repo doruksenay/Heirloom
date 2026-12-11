@@ -260,6 +260,11 @@ export function addPerformance(p: GameState['player'], d: number): void {
   ext.perf = clamp((ext.perf ?? 50) + d);
 }
 
+/** Choice-driven performance changes use the same integer spread as relationship changes. */
+export function addVariedPerformance(s: GameState, nominal: number): void {
+  addPerformance(s.player, varyInt(s, nominal));
+}
+
 /**
  * The yearly drift of job performance toward what smarts, health and mood sustain (a third of the way each year).
  * Called once a year for a working player. No RNG.

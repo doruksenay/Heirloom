@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ageUp, choose, maxPerLife, newGame, openEvent } from '../src/engine/game';
+import { ageUp, canRewind, choose, maxPerLife, newGame, openEvent, rewind } from '../src/engine/game';
 import { eventsFor, findEvent } from '../src/content/registry';
+import { applyCareerAction } from '../src/engine/career-progress';
 import { makeCtx, performanceOf } from '../src/engine/context';
 import { newDailyGame } from '../src/engine/daily';
 import type { GameState, Lang, Profile } from '../src/engine/types';
@@ -87,8 +88,9 @@ describe('software engineer decisions', () => {
   });
 
   it.each(DECISIONS)('persists both seeded outcomes for $risky and cannot resolve twice', ({ id, risky, flag, choices }) => {
-    const outcomes = new Set<number>();
-    for (let seed = 1; seed <= 24 && outcomes.size < 2; seed++) {
+    const gains = new Set<number>();
+    const losses = new Set<number>();
+    for (let seed = 1; seed <= 32; seed++) {
       const s = engineer(seed);
       const performance = performanceOf(s.player);
       const balance = s.player.money;
@@ -101,13 +103,20 @@ describe('software engineer decisions', () => {
       const saved = reload(s);
       const previousLogSize = saved.player.log.length;
       choose(saved, risky);
-      const direction = Math.sign(performanceOf(saved.player) - performance);
-      expect(direction).not.toBe(0);
+      const change = performanceOf(saved.player) - performance;
+      if (change > 0) {
+        expect(change).toBeGreaterThanOrEqual(4);
+        expect(change).toBeLessThanOrEqual(8);
+        gains.add(change);
+      } else {
+        expect(change).toBeGreaterThanOrEqual(-7);
+        expect(change).toBeLessThanOrEqual(-3);
+        losses.add(change);
+      }
       expect(saved.player.flags[flag]).toBe(saved.year);
-      if (id === DATA) expect(saved.player.flags.work_data_complaint).toBe(direction < 0 ? saved.year : undefined);
+      if (id === DATA) expect(saved.player.flags.work_data_complaint).toBe(change < 0 ? saved.year : undefined);
       expect(saved.player.log.length).toBeGreaterThan(previousLogSize);
       expect(saved.pending).toBeNull();
-      outcomes.add(direction);
 
       const resolved = reload(saved);
       const after = structuredClone(resolved);
@@ -116,7 +125,33 @@ describe('software engineer decisions', () => {
       expect(resolved.player.flags[flag]).toBe(saved.year);
       expect(performanceOf(resolved.player)).toBe(performanceOf(saved.player));
     }
-    expect([...outcomes].sort()).toEqual([-1, 1]);
+    expect(gains.size).toBeGreaterThan(1);
+    expect(losses.size).toBeGreaterThan(1);
+  });
+
+  it('rewinds a pending choice without consuming the next performance roll', () => {
+    const s = engineer();
+    makeCtx(s).h.stat('smarts', 2);
+    expect(typeof s.player.ext?.vary).toBe('number');
+    s.dynasty.heirlooms.push({ uid: 'test-clock', defId: 'clock', name: 'The Clock', sinceYear: s.year,
+      generations: 1, story: [], holders: [s.player.firstName] });
+    const control = reload(s);
+    expect(openEvent(s, event(DATA))).toBe(true);
+    expect(canRewind(s)).toBe(true);
+    rewind(s);
+
+    expect(s.pending).toBeNull();
+    expect(s.player.rewinds).toBe(1);
+    expect(s.player.flags.work_data_raw).toBeUndefined();
+    expect(performanceOf(s.player)).toBe(performanceOf(control.player));
+    expect(s.rng).toBe(control.rng);
+    expect(s.player.ext?.vary).toBe(control.player.ext?.vary);
+
+    const reopened = reload(s);
+    expect(applyCareerAction(control, 'deliver')).toBe(true);
+    expect(applyCareerAction(reopened, 'deliver')).toBe(true);
+    expect(performanceOf(reopened.player)).toBe(performanceOf(control.player));
+    expect(reopened.player.ext?.vary).toBe(control.player.ext?.vary);
   });
 
   it('credits a successful pilot toward a real career promotion after reload', () => {
@@ -207,5 +242,23 @@ describe('software engineer decisions', () => {
       expect(eligible(closed, PRIVACY_REVIEW)).toBe(false);
       expect(closed.player.eventCount?.[PRIVACY_REVIEW]).toBe(1);
     }
+  });
+
+  it('varies the penalty within its range when a privacy review censures a current engineer', () => {
+    const penalties = new Set<number>();
+    for (let seed = 1; seed <= 24; seed++) {
+      const s = engineer(seed);
+      s.player.flags.work_data_complaint = s.year - 1;
+      const before = performanceOf(s.player);
+      expect(eligible(s, PRIVACY_REVIEW)).toBe(true);
+      openEvent(s, event(PRIVACY_REVIEW));
+      choose(s, 'manager_reply');
+      if (s.player.flags.work_data_review_censure === undefined) continue;
+      const penalty = before - performanceOf(s.player);
+      expect(penalty).toBeGreaterThanOrEqual(7);
+      expect(penalty).toBeLessThanOrEqual(17);
+      penalties.add(penalty);
+    }
+    expect(penalties.size).toBeGreaterThan(1);
   });
 });
