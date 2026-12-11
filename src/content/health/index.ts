@@ -59,6 +59,14 @@ const CHECKUP_CLEAR: Pair[] = [
   ['The results came back so normal that the doctor seemed slightly disappointed. You were not.', 'Sonuçlar o kadar normal çıktı ki doktor biraz hayal kırıklığına uğramış gibiydi. Sen uğramadın.'],
   ['You were nervous all week for nothing. Clean results, a firm handshake and a reminder to drink more water.', 'Bütün hafta boşuna gerildin. Temiz sonuçlar, sıkı bir el sıkışma ve daha çok su içmen gerektiğini hatırlatan bir not.'],
   ['They weighed you, measured you and listened to your chest for a long time. \'Nothing to worry about,\' said the doctor. You finally breathed out.', 'Tarttılar, ölçtüler, göğsünü uzun uzun dinlediler. \'Endişelenecek bir şey yok\' dedi doktor. O gün nihayet rahat bir nefes aldın.'],
+  ['A new doctor, younger than your shoes, read your results twice and said: "Honestly, enviable."', 'Ayakkabılarından genç yeni bir doktor sonuçlarını iki kere okudu ve "Açıkçası, imrenilecek," dedi.'],
+  ['Your blood pressure was perfect, except for the first reading, which was nerves. All clear.', 'Tansiyonun kusursuzdu; ilk ölçüm hariç, o da heyecandandı. Her şey temiz.'],
+  ['All clear, and a leaflet about stretching that you actually read on the bus home.', 'Her şey temiz; bir de eve dönerken otobüste gerçekten okuduğun esneme hareketleri broşürü.'],
+  ['The hearing test made you feel like a spy, pressing a button for tiny beeps. Perfect hearing. All clear.', 'İşitme testi sana kendini casus gibi hissettirdi; minik bip seslerine düğmeye bastın. Kulakların kusursuz. Her şey temiz.'],
+  ['The doctor said your results were "a textbook". You decided to take that as praise.', 'Doktor sonuçlarının "ders kitabı gibi" olduğunu söyledi. Bunu övgü olarak almaya karar verdin.'],
+  ['A long morning of tests and a short, happy phone call a week later. All fine.', 'Uzun bir sabah tahliller ve bir hafta sonra kısa, sevindirici bir telefon. Her şey yolunda.'],
+  ['You fasted for the blood test and thought about breakfast the whole time. All clear, and breakfast was wonderful.', 'Kan tahlili için aç kaldın ve bütün süre kahvaltıyı düşündün. Her şey temiz; kahvaltı da harikaydı.'],
+  ['Your heart, lungs and bones are all doing their jobs quietly. The doctor wished more patients were like you.', 'Kalbin, akciğerlerin ve kemiklerin işlerini sessizce yapıyor. Doktor keşke bütün hastalar senin gibi olsa dedi.'],
 ];
 
 /** A check-up for someone living with a long-term condition (no RNG call: rotated per family). */
@@ -68,6 +76,11 @@ const CHECKUP_MANAGED: Pair[] = [
   ['A long appointment with a doctor who actually listened. You left with a new plan and fewer pills.', 'Gerçekten dinleyen bir doktorla uzun bir randevu. Yeni bir planla ve daha az ilaçla çıktın.'],
   ['Blood tests, a scan and a long chat. Nothing new, which is the best news there is with this.', 'Kan tahlili, bir tarama ve uzun bir sohbet. Yeni bir şey yok; bu durumda alınabilecek en iyi haber bu.'],
   ['The specialist and your doctor finally talked to each other. Your treatment makes more sense now.', 'Uzman ile doktorun sonunda birbiriyle konuştu. Tedavin artık daha mantıklı.'],
+  ['Your doctor compared this year with last year and nodded slowly. Steady is good. Steady is the goal.', 'Doktorun bu yılı geçen yılla karşılaştırdı ve yavaşça başını salladı. İstikrarlı olmak iyi. Amaç da bu.'],
+  ['A new medicine with fewer side effects. You feel more like yourself on it already.', 'Daha az yan etkisi olan yeni bir ilaç. Şimdiden kendin gibi hissediyorsun.'],
+  ['The nurse who has seen you for years asked about your family by name. The numbers were fine too.', 'Yıllardır seni gören hemşire ailenin adını tek tek sorarak hâlini hatırını sordu. Değerler de iyiydi.'],
+  ['Your doctor said you know your condition better than most of the books do. The plan stays as it is.', 'Doktorun durumunu çoğu kitaptan iyi bildiğini söyledi. Plan olduğu gibi kalıyor.'],
+  ['Some numbers up, some down, and a small change to your routine. Under control, the doctor said.', 'Bazı değerler yukarıda, bazıları aşağıda ve düzeninde küçük bir değişiklik. Doktor kontrol altında dedi.'],
 ];
 
 const activities: ActivityDef[] = [

@@ -59,6 +59,12 @@ const SHOPLIFT_LINES: ((v: string) => [string, string])[] = [
   (v) => [`${v} worth of things went home in your sleeves. You now have very interesting sleeves.`, `${v} değerinde eşya kollarının içinde eve gitti. Artık çok ilginç kolların var.`],
   (v) => [`You pocketed ${v} worth of goods while asking an assistant where the toilets were.`, `Görevliye tuvaletin yerini sorarken ${v} değerinde malı cebe indirdin.`],
   (v) => [`You took ${v} worth of things and paid for one packet of chewing gum. It felt like good manners.`, `${v} değerinde eşyayı alıp sadece bir paket sakızın parasını ödedin. Görgü kuralı gibi geldi.`],
+  (v) => [`You took ${v} worth of things in a pram you had borrowed for the purpose. The pram was empty, of course.`, `Bu iş için ödünç aldığın bir bebek arabasında ${v} değerinde eşya çıkardın. Araba boştu, elbette.`],
+  (v) => [`${v} worth of goods walked out with you in a shopping bag from a different shop. Nobody looked twice.`, `${v} değerinde eşya, başka bir dükkânın poşetinde seninle birlikte çıktı. Kimse dönüp bakmadı.`],
+  (v) => [`You swapped price stickers and walked out with ${v} worth of things for the price of a sandwich.`, `Fiyat etiketlerini değiştirdin ve bir sandviç parasına ${v} değerinde eşyayla çıktın.`],
+  (v) => [`You chose the busiest hour and left with ${v} worth of things in your hood. Your neck hurt all evening.`, `En kalabalık saati seçtin ve kapüşonunun içinde ${v} değerinde eşyayla çıktın. Bütün akşam boynun ağrıdı.`],
+  (v) => [`${v} worth of things, and the alarm stayed quiet. You walked very normally for two streets and then ran.`, `${v} değerinde eşya ve alarm sessiz kaldı. İki sokak boyunca çok normal yürüdün, sonra koştun.`],
+  (v) => [`You left with ${v} worth of things and then lay awake wondering if the camera had seen your face.`, `${v} değerinde eşyayla çıktın, sonra kamera yüzünü gördü mü diye uyuyamadın.`],
 ];
 
 const PICKPOCKET_LINES: ((v: string) => [string, string])[] = [
@@ -68,6 +74,11 @@ const PICKPOCKET_LINES: ((v: string) => [string, string])[] = [
   (v) => [`You lifted ${v} from a man arguing on the phone. He is still arguing.`, `Telefonda tartışan bir adamın cebinden ${v} çekip uzaklaştın. Adam hâlâ tartışıyor.`],
   (v) => [`A crowded market, a careless handbag, and you are ${v} richer. You bought a coffee for your nerves.`, `Kalabalık bir pazar, ağzı açık bir çanta ve cebine giren ${v}. Sinirlerini yatıştırmak için bir kahve aldın.`],
   (v) => [`You bumped into a tourist, apologized beautifully and walked off ${v} richer.`, `Bir turiste çarptın, çok güzel bir özür diledin ve yürüyüp gittin. Cebinde fazladan ${v} vardı.`],
+  (v) => [`A packed bus at rush hour. You got off with ${v} and the feeling that everybody was looking at you. Nobody was.`, `Sabah saatinde tıklım tıklım bir otobüs. ${v} ile indin; herkes sana bakıyormuş gibi geldi. Kimse bakmıyordu.`],
+  (v) => [`A wedding crowd outside a hall, everyone hugging. You hugged a few people too, and left ${v} richer.`, `Bir salonun önünde düğün kalabalığı, herkes birbirine sarılıyor. Sen de birkaç kişiye sarıldın ve ${v} zenginleşerek ayrıldın.`],
+  (v) => [`A man asked you for directions and you gave him good ones. He did not notice the ${v} that left with you.`, `Bir adam sana yol sordu, sen de doğru tarif ettin. Seninle birlikte giden ${v} parayı fark etmedi.`],
+  (v) => [`You lifted ${v} at a street concert while everyone was clapping. The band was excellent, by the way.`, `Bir sokak konserinde herkes alkışlarken ${v} araklayıp uzaklaştın. Grup bu arada harikaydı.`],
+  (v) => [`${v} from a coat on the back of a café chair. You finished your coffee first, to look calm.`, `Bir kafe sandalyesinin arkasındaki montun cebinden ${v}. Sakin görünmek için önce kahveni bitirdin.`],
 ];
 
 const PICKPOCKET_CAUGHT: ((x: string) => Pair)[] = [
@@ -76,6 +87,9 @@ const PICKPOCKET_CAUGHT: ((x: string) => Pair)[] = [
   (x) => [`A grandmother grabbed your wrist with a grip of iron and shouted until the police came. Fined ${x}.`, `Yaşlı bir teyze bileğini demir gibi kavradı ve polis gelene kadar bağırdı. Ceza: ${x}.`],
   (x) => [`The wallet was chained to the trousers. You were still pulling when the police arrived. Fined ${x}.`, `Cüzdan pantolona zincirliymiş. Polis geldiğinde hâlâ çekiştiriyordun. Ceza: ${x}.`],
   (x) => [`A shop window showed your reflection with your hand in someone's bag. So did the security camera. Fined ${x}.`, `Vitrin camı, elin birinin çantasındayken seni yansıttı. Güvenlik kamerası da. Ceza: ${x}.`],
+  (x) => [`You picked a pocket full of nothing but receipts, and the owner felt your hand anyway. Fined ${x}.`, `İçi fişten başka bir şeyle dolu olmayan bir cebe girdin ve sahibi yine de elini hissetti. Ceza: ${x}.`],
+  (x) => [`A child pointed at you and shouted "thief!" with great enthusiasm. Fined ${x}.`, `Bir çocuk seni gösterip büyük bir hevesle "Hırsız!" diye bağırdı. Ceza: ${x}.`],
+  (x) => [`The man turned round at exactly the wrong moment. So did the police officer behind him. Fined ${x}.`, `Adam tam yanlış anda döndü. Arkasındaki polis de öyle. Ceza: ${x}.`],
 ];
 
 const BIKE_OK: ((v: string) => Pair)[] = [
@@ -463,6 +477,17 @@ export function settleByPost(c: Ctx): string | null {
 /** Jail is on the table: a record already, and the coin says so. */
 const jailRisk = (c: Ctx, base: number) => c.p.criminalRecord >= 1 && c.rng.chance(base + c.p.criminalRecord * 0.1);
 
+// kept apart from the import block above, so this batch and the fight-line batch merge cleanly
+import { rotate } from './lines';
+
+const GRAFFITI_HOME: Pair[] = [
+  ['You put the can back in your bag. The wall stays grey. So, a little, do you.', 'Spreyi çantana geri koydun. Duvar gri kaldı. Biraz da sen.'],
+  ['You shook the can, heard the rattle and thought of the faces at home. You left it there.', 'Spreyi salladın, tıkırtısını duydun ve aklına evdekilerin yüzü geldi. Eve döndün.'],
+  ['A dog walker came round the corner and nodded at you. The moment had gone. So did you.', 'Köşeden köpeğini gezdiren biri çıktı ve sana başıyla selam verdi. An kaçmıştı. Sen de gittin.'],
+  ['You sketched the idea in your notebook instead. It is safer on paper and still yours.', 'Onun yerine fikri defterine çizdin. Kâğıtta daha güvende ve yine senin.'],
+  ['You stood there a long time, then left the wall for someone braver. Or more foolish.', 'Uzun süre orada durdun, sonra duvarı daha cesur birine bıraktın. Ya da daha akılsız birine.'],
+];
+
 export const streetCrimeEvents: EventDef[] = [
   {
     id: 'base.court_date',
@@ -631,7 +656,7 @@ export const streetCrimeEvents: EventDef[] = [
       {
         id: 'home',
         label: (c) => c.t('Go home', 'Eve dön'),
-        resolve: (c) => c.t('You put the can back in your bag. The wall stays grey. So, a little, do you.', 'Spreyi çantana geri koydun. Duvar gri kaldı. Biraz da sen.'),
+        resolve: (c) => rotate(c, 'street.graffiti.home', GRAFFITI_HOME, c.s.year),
       },
     ],
   },

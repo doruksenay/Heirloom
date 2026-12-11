@@ -220,7 +220,15 @@ const RENT_LINES: [string, string][] = [
   ['You rented the {w}. The previous tenant left a fern and a note: "water it or else".', '{W} kiraladın. Önceki kiracı bir eğrelti otu ve bir not bırakmış: "Sula, yoksa..."'],
   ['You got the keys to the {w}. Three keys, two doors, nobody knows what the third one opens.', '{W} anahtarlarını aldın. Üç anahtar, iki kapı; üçüncüsünün neyi açtığını kimse bilmiyor.'],
   ['You moved into the {w}. The landlord lives next door and already knows your schedule.', '{W} taşındın. Ev sahibi hemen yan tarafta oturuyor ve programını şimdiden ezberledi.'],
+  ['You rented the {w} after seeing it for ten minutes. You knew in two.', '{W} on dakikalık bir bakışın ardından kiraladın. İki dakikada anlamıştın.'],
+  ['The {w} came with a wobbly table and a landlord called {L} who promised to fix it. The table still wobbles.', '{W} sallanan bir masayla ve onu tamir edeceğine söz veren {L} adında bir ev sahibiyle geldi. Masa hâlâ sallanıyor.'],
+  ['You carried the last box into the {w} at midnight and ate cold pizza on the floor.', '{W} son koli gece yarısı girdi; yerde oturup soğuk pizza yedin.'],
+  ['You signed for the {w} with {L}, who handed you a list of house rules longer than the lease.', '{W} için {L} ile sözleşme imzaladın; verdiği ev kuralları listesi sözleşmeden uzundu.'],
+  ['The {w} smells of fresh paint and someone else\'s cooking. Soon it will smell of yours.', '{W} havası taze boya ve başkasının yemekleri kokuyor. Yakında seninkiler kokacak.'],
+  ['You moved into the {w} on a rainy Sunday with two friends and a borrowed van.', '{W} yağmurlu bir pazar günü, iki arkadaşın ve ödünç bir kamyonetle taşındın.'],
 ];
+/** The Turkish case each RENT_LINES entry needs for the home word: 0 nominative, 1 genitive, 2 dative. */
+const RENT_CASE = [0, 0, 1, 2, 0, 0, 2, 0, 1, 2];
 const RENT_TR: Record<string, [string, string, string]> = {
   // [nominative, genitive ("dairenin"), dative ("daireye")]
   oda: ['oda', 'odanın', 'odaya'],
@@ -307,10 +315,10 @@ const LANDLORDS: Record<string, [string, string][]> = {
   ],
 };
 function rentLine(c: Ctx, where: string): string {
-  const i = c.rng.int(0, RENT_LINES.length - 1);
+  const i = pickIndex(c, 'home.rent', RENT_LINES.length);
   const forms = RENT_TR[where] ?? [where, where, where];
   // Turkish needs a different case per line: için (nom.), kiraladın (acc. ≈ nom. here), anahtarları (gen.), taşındın (dat.)
-  const trWord = [forms[0], forms[0], forms[1], forms[2]][i];
+  const trWord = forms[RENT_CASE[i] ?? 0];
   // the landlord follows the lease year (no extra rng call, so old seeds keep their stream)
   const lords = LANDLORDS[c.p.countryId] ?? LANDLORDS.us;
   // step past a landlord who shares a first name with a living relative (playtest 3: "Kemal Bey" was the father)
@@ -704,10 +712,31 @@ function petLine(c: Ctx, pair: [string, string], pet: Pet): string {
 
 const TRICK_KINDS: PetKind[] = ['dog', 'cat', 'bird', 'rabbit'];
 
+// imported here, away from the import block, so this batch merges cleanly with the memory-pick batch
+import { rotateIndex } from './lines';
+
+/** A learned trick: the frame turns per life (no rng draw). */
+const TRICK_WIN: ((t: [string, string]) => [string, string])[] = [
+  (t) => [`{n} learned to ${t[0]}! You showed everyone you know.`, `{n} ${t[1]} öğrendi! Tanıdığın herkese gösterdin.`],
+  (t) => [`After a week of treats, {n} learned to ${t[0]}. You filmed it eleven times.`, `Bir haftalık ödül mamasından sonra {n} ${t[1]} öğrendi. On bir kere videoya çektin.`],
+  (t) => [`It took a month, but {n} learned to ${t[0]}. The whole household cheered.`, `Bir ay sürdü ama {n} ${t[1]} öğrendi. Bütün ev alkışladı.`],
+  (t) => [`{n} learned to ${t[0]} and now does it for everyone, unasked, all day long.`, `{n} ${t[1]} öğrendi ve artık bütün gün, istenmeden herkese yapıyor.`],
+  (t) => [`{n} learned to ${t[0]}, then looked at you as if it had been the plan all along.`, `{n} ${t[1]} öğrendi, sonra sana sanki baştan beri planı buymuş gibi baktı.`],
+  (t) => [`One day it just clicked: {n} learned to ${t[0]}. You were so proud you called someone.`, `Bir gün birden oldu: {n} ${t[1]} öğrendi. O kadar gurur duydun ki birini arayıp anlattın.`],
+];
 const TRICK_FAIL_CAT: [string, string][] = [
   ['You tried to teach {n} a trick. {n} taught you to open the treat cupboard instead.', '{dat} numara öğretmeye çalıştın. O ise sana mama dolabını açmayı öğretti.'],
   ['You held up a treat and said "sit". {n} looked at you, then at the treat, then left the room.', 'Ödülü havaya kaldırıp "Otur" dedin. {n} önce sana, sonra ödüle baktı ve odadan çıktı.'],
   ['A week of training. {n} now ignores you on command. Technically a trick.', 'Bir hafta çalıştınız. {n} artık komutla seni görmezden geliyor. Teknik olarak bu da bir numara.'],
+  ['You spent an evening on "high five". {n} spent it on your keyboard.', 'Bir akşamı "çak bir beşlik" için harcadın. {n} ise klavyende geçirdi.'],
+  ['{n} watched the whole lesson with great interest from the top of the wardrobe.', '{n} bütün dersi dolabın üstünden büyük bir ilgiyle izledi.'],
+  ['{n} learned the trick perfectly, and has decided never to perform it in public.', '{n} numarayı kusursuz öğrendi ve onu asla seyirci önünde yapmamaya karar verdi.'],
+  ['You clicked the clicker. {n} attacked the clicker. Lesson over.', 'Tıklayıcıya bastın. {n} tıklayıcıya saldırdı. Ders bitti.'],
+  ['{n} was far too excited to listen and did every trick except the one you asked for.', '{n} dinleyemeyecek kadar heyecanlıydı; istediğin hariç her numarayı yaptı.'],
+  ['A squirrel walked past in the middle of the lesson. The lesson did not recover.', 'Dersin ortasında bir sincap geçti. Ders bir daha toparlanamadı.'],
+  ['{n} got it right in the kitchen and wrong everywhere else. Progress, of a sort.', '{n} mutfakta doğru, başka her yerde yanlış yaptı. Bir tür ilerleme.'],
+  ['You watched three videos about training. {n} watched them too, from your lap, and learned nothing.', 'Eğitimle ilgili üç video izledin. {n} da kucağından izledi ve hiçbir şey öğrenmedi.'],
+  ['Half a bag of treats later, {n} has learned to look very hopeful. It is a start.', 'Yarım torba ödül mamasından sonra {n} çok umutlu bakmayı öğrendi. Bir başlangıç.'],
 ];
 const TRICK_FAIL: [string, string][] = [
   ['A week of practice. {n} learned that sitting near you produces treats. Close enough.', 'Bir hafta çalıştınız. {n}, yanında oturunca ödül geldiğini öğrendi. O da bir şeydir.'],
@@ -847,7 +876,7 @@ export const homeActivities: ActivityDef[] = [
         pet.tricks = (pet.tricks ?? 0) + 1;
         petCloser(pet, 5);
         c.h.stat('happiness', 4);
-        return petLine(c, [`{n} learned to ${trick[0]}! You showed everyone you know.`, `{n} ${trick[1]} öğrendi! Tanıdığın herkese gösterdin.`], pet);
+        return petLine(c, TRICK_WIN[rotateIndex(c, 'pet_trick.win', TRICK_WIN.length, c.s.year)](trick), pet);
       }
       petCloser(pet, 2);
       const fails = pet.kind === 'cat' ? TRICK_FAIL_CAT : TRICK_FAIL;

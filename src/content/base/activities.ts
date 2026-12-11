@@ -731,6 +731,18 @@ const LOTTERY_LOSE: Pair[] = [
   ['You lost. You had already promised half of it to a cousin, so that conversation will be awkward.', 'Kaybettin. Yarısını bir kuzenine çoktan söz vermiştin; o konuşma tuhaf olacak.'],
   ['Nothing. You wrote a shopping list on the back of the ticket. Small win.', 'Hiçbir şey çıkmadı. Biletin arkasına alışveriş listesi yazdın. Küçük bir zafer.'],
   ['You lost. Somewhere a stranger won, and you are genuinely happy for them. Mostly.', 'Kaybettin. Bir yerlerde bir yabancı kazandı; onun adına içtenlikle sevindin. Eh, aşağı yukarı.'],
+  ['You lost. You had chosen the numbers from a dream. The dream was wrong.', 'Kaybettin. Numaraları bir rüyadan seçmiştin. Rüya yanılmış.'],
+  ['Two numbers matched, which wins nothing at all. You framed it in your mind anyway.', 'İki numara tuttu; bu da hiçbir şey kazandırmıyor. Yine de aklında çerçeveledin.'],
+  ['You lost. The winning numbers were the ones you nearly picked and then changed. Of course they were.', 'Kaybettin. Kazanan numaralar, neredeyse seçip sonra değiştirdiğin numaralardı. Elbette öyleydi.'],
+  ['Nothing. You used the same numbers as last time. Loyalty is not rewarded here.', 'Hiçbir şey. Geçen seferkiyle aynı numaraları oynadın. Burada sadakatin ödülü yok.'],
+  ['You lost, and the shopkeeper gave you a sweet out of sympathy. You will take it.', 'Kaybettin; bakkal teselli için sana bir şeker verdi. Kabul ediyorsun.'],
+  ['You lost. You had planned a house by the sea. The sea will have to wait.', 'Kaybettin. Deniz kenarında bir ev planlamıştın. Deniz bekleyecek.'],
+  ['Not even close. You tore the ticket into very small pieces, which helped a little.', 'Yaklaşamadın bile. Bileti minicik parçalara ayırdın; biraz iyi geldi.'],
+  ['You lost, and told everyone you only buy one for fun. You bought it with great seriousness.', 'Kaybettin ve herkese yalnızca eğlence olsun diye aldığını söyledin. Aslında büyük bir ciddiyetle almıştın.'],
+  ['You forgot to check for a week, which gave you a whole week of being possibly rich. Then you checked.', 'Bir hafta kontrol etmeyi unuttun; bu da sana koca bir hafta belki zengin olma keyfi verdi. Sonra kontrol ettin.'],
+  ['You lost. Your grandmother always said the lottery is a tax on hope. You paid your taxes.', 'Kaybettin. Büyükannen hep piyangonun umuda konan bir vergi olduğunu söylerdi. Vergini ödedin.'],
+  ['The draw was on television and you watched every ball. None of them were yours.', 'Çekiliş televizyondaydı ve her topu izledin. Hiçbiri senin değildi.'],
+  ['You lost. You had told a friend you would buy them a car. They are being very nice about it.', 'Kaybettin. Bir arkadaşına araba alacağını söylemiştin. Bu konuda çok anlayışlı davranıyor.'],
 ];
 
 const BABY_NOT_YET: ((n: string) => Pair)[] = [
