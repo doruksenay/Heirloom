@@ -2,7 +2,7 @@ import type { Ctx, EventDef, ChoiceDef } from '../types';
 import type { Person, Player, StatKey } from '../../engine/types';
 import { inMourning } from '../../engine/context';
 import { abl, acc, da, dat, gen, loc, wth } from '../../i18n/tr-grammar';
-import { officeJob, wage } from './util';
+import { officeJob, wage, earnOrPay } from './util';
 import { type Pair } from './lines';
 
 // The social circle (content plan batch 5, free): the people around a life who are not family. Coworkers and a
@@ -137,7 +137,7 @@ const W = 16;
 
 function apply(c: Ctx, o: Outcome): string {
   for (const [k, d] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
-  if (o.usd) c.h.money(wage(c, o.usd));
+  if (o.usd) c.h.money(earnOrPay(c, o.usd));
   const id = String(c.vars.pid ?? '');
   if (o.close && id && c.p.relations.some((r) => r.personId === id)) c.h.closeness(id, o.close);
   o.apply?.(c, id);

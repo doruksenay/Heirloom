@@ -2,7 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import type { StatKey } from '../../engine/types';
 import type { HeirloomInstance } from '../../engine/types';
 import { inMourning } from '../../engine/context';
-import { cap, wage } from './util';
+import { cap, wage, earnOrPay } from './util';
 import { holdsItYet, owned, words, type HeirloomType } from './heirloom-words';
 import { hasGrandkids } from './events-flavour';
 
@@ -114,7 +114,7 @@ function moment(m: Moment): EventDef {
       requiresLabel: (o.usd ?? 0) < 0 ? 'Not enough money' : undefined,
       resolve: (c: Ctx) => {
         for (const [k, d] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
-        if (o.usd) c.h.money(wage(c, o.usd));
+        if (o.usd) c.h.money(earnOrPay(c, o.usd));
         if (o.legacy) c.s.dynasty.legacyScore = Math.max(0, c.s.dynasty.legacyScore + o.legacy);
         const it = itemOf(c);
         if (o.story && it) it.story.push(fill(c, o.story));

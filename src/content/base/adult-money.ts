@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { gen, wage, wth } from './util';
+import { gen, wage, wth, earn } from './util';
 import { byCountry, inTr, leftRentalRecently } from './events-flavour';
 import { T, ch, num, nmv, noMourn, afford, working, deadParents, recentlyBereaved, siblings } from './adult-kit';
 
@@ -79,7 +79,7 @@ export const moneyEvents: EventDef[] = [
         return c.t('The shop had a camera that showed you looking at your phone. The lawyer stopped returning your calls.', 'Mağazanın kamerası telefonuna bakarken düştüğünü gösteriyordu. Avukat telefonlarına dönmeyi bıraktı.');
       }, { badge: 'Risky' }),
       ch('complain', 'Write a firm complaint', 'Sert bir şikâyet yaz', (c) => {
-        c.h.money(wage(c, 100));
+        c.h.money(earn(c, 100));
         return c.t('They sent an apology and a voucher. You bought a sturdier pair of shoes with it.', 'Bir özür ve bir hediye çeki yolladılar. Onunla daha sağlam bir ayakkabı aldın.');
       }),
       ch('laugh', 'Laugh it off', 'Gülüp geç', (c) => {

@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { RelationKind } from '../../engine/types';
-import { acc, cap, dat, inYears, kin, nm, wage } from './util';
+import { acc, cap, dat, inYears, kin, nm, wage, earn } from './util';
 import { didBefore, markDone, rotate, rotateIndex, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, streetAct, type CrimeKey } from './street-law';
@@ -304,7 +304,7 @@ export const streetCrimeActivities: ActivityDef[] = [
     run: (c) => {
       streetAct(c);
       if (c.rng.chance(0.75)) {
-        c.h.money(wage(c, 3));
+        c.h.money(earn(c, 3));
         c.h.stat('happiness', 1);
         return say(c, 'street_fare', FARE_OK);
       }

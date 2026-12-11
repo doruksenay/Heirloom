@@ -2,6 +2,7 @@ import type { Ctx, Helpers } from '../content/types';
 import type { Gender, GameState, Lang, LogEntry, Person, RelationKind, Tone } from './types';
 import { createRng } from './rng';
 import { changeStat } from './stats';
+import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
 import { allJobs } from '../content/registry';
 import { CAREER_TOP_MIN_LEVELS, RANK_RULES, titleFor } from './careers';
@@ -300,7 +301,8 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
 
   const h: Helpers = {
     stat(k, d) {
-      changeStat(p, k, d, s.year); // round 7: diminishing gains near the top (stats.ts)
+      // round 7: diminishing gains near the top (stats.ts); 2026-12-11: a written number lands in a range (vary.ts)
+      changeStat(p, k, varyStat(s, d), s.year);
     },
     money(d) {
       p.money = Math.round(p.money + d);
@@ -337,7 +339,7 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     },
     closeness(personId, d) {
       const r = p.relations.find((x) => x.personId === personId);
-      if (r) r.closeness = clamp(r.closeness + d);
+      if (r) r.closeness = clamp(r.closeness + varyInt(s, d)); // a hug is not always +2 (vary.ts)
     },
     setKind(personId, kind: RelationKind) {
       const r = p.relations.find((x) => x.personId === personId);
