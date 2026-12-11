@@ -25,6 +25,9 @@ interface Src {
   sample: string;
 }
 const SRC = new Map<string, Src>();
+/** DETAIL=int:hug prints the lines of one source that were read again most often. */
+const DETAIL = process.env.DETAIL;
+const detail = new Map<string, number>();
 
 for (let i = 0; i < N; i++) {
   const lang = i % 2 ? 'tr' : 'en';
@@ -47,7 +50,10 @@ for (let i = 0; i < N; i++) {
     const e = SRC.get(k) ?? { shown: 0, repeats: 0, distinct: new Set(), sample: text.slice(0, 120) };
     const l = life.get(k) ?? new Set();
     e.shown++;
-    if (l.has(n)) e.repeats++;
+    if (l.has(n)) {
+      e.repeats++;
+      if (k === DETAIL || DETAIL === "*") { const t = (DETAIL === "*" ? k + " | " : "") + text.slice(0, 110); detail.set(t, (detail.get(t) ?? 0) + 1); }
+    }
     l.add(n);
     e.distinct.add(n);
     life.set(k, l);
@@ -108,3 +114,7 @@ const rows = [...SRC].filter(([, e]) => e.shown >= 20).sort((a, b) => b[1].repea
 console.log(`${N} lives; sources by lines read again in the same life`);
 console.log('repeats\tshown\trepeat%\tdistinct\tsource\tsample');
 for (const [k, e] of rows.slice(0, TOP)) console.log(`${e.repeats}\t${e.shown}\t${Math.round((100 * e.repeats) / e.shown)}%\t${e.distinct.size}\t${k}\t${e.sample}`);
+if (DETAIL) {
+  console.log(`\nmost repeated lines of ${DETAIL}:`);
+  for (const [t, n] of [...detail].sort((a, b) => b[1] - a[1]).slice(0, Number(process.env.DETAIL_N ?? 25))) console.log(`${n}\t${t}`);
+}

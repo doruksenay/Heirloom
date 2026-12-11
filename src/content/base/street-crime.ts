@@ -1,7 +1,7 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { RelationKind } from '../../engine/types';
 import { acc, cap, dat, inYears, kin, nm, wage, earn } from './util';
-import { didBefore, markDone, rotateIndex, say, sayWith, type Pair } from './lines';
+import { didBefore, markDone, rotate, rotateIndex, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, streetAct, type CrimeKey } from './street-law';
 
@@ -48,6 +48,11 @@ const KID_CAUGHT: Pair[] = [
   ['You were caught and your parents were called. You are grounded until roughly the next century.', 'Yakalandın, ailen arandı. Aşağı yukarı gelecek yüzyıla kadar evden çıkmak yasak.'],
   ['The shopkeeper knew your whole family. That was worse than any police station.', 'Dükkân sahibi bütün aileni tanıyordu. Bu, herhangi bir karakoldan daha kötüydü.'],
   ['You spent an afternoon at the police station drinking juice from a carton while your parents signed papers.', 'Ailen kâğıtları imzalarken bir öğleden sonrayı karakolda kutu meyve suyu içerek geçirdin.'],
+  ['A neighbour saw everything and told your parents before you got home. Dinner was very quiet.', 'Bir komşu her şeyi gördü ve sen eve varmadan ailene anlattı. Akşam yemeği çok sessizdi.'],
+  ['The police officer asked how old you were and then sighed. Your parents came to collect you in slippers.', 'Polis memuru kaç yaşında olduğunu sordu ve iç çekti. Ailen seni almaya terlikle geldi.'],
+  ['You were caught and had to apologise in person, looking the owner in the eye. It was the longest minute of your life.', 'Yakalandın ve sahibinin gözünün içine bakarak bizzat özür dilemek zorunda kaldın. Hayatının en uzun dakikasıydı.'],
+  ['The school found out. You spent a month of lunch breaks helping the caretaker, and learned a lot about mops.', 'Okul öğrendi. Bir ay boyunca öğle aralarında hademeye yardım ettin ve paspaslar hakkında çok şey öğrendin.'],
+  ['Your parents did not shout. They said they were disappointed, which was much worse.', 'Ailen bağırmadı. Hayal kırıklığına uğradıklarını söylediler; bu çok daha kötüydü.'],
 ];
 
 // ------------------------------------------------------------------ line pools (moved from Crime World)
@@ -97,6 +102,10 @@ const BIKE_OK: ((v: string) => Pair)[] = [
   (v) => [`The lock was more of a suggestion. The bike went to a man at the flea market for ${v}.`, `Kilit sadece göstermelikti. Bisiklet bit pazarında bir adama gitti; eline ${v} geçti.`],
   (v) => [`You took a bike from outside the library and sold it for ${v}. Somebody is walking home tonight.`, `Kütüphanenin önünden bir bisiklet aldın ve ${v} karşılığında sattın. Biri bu akşam eve yürüyerek dönecek.`],
   (v) => [`You painted a stolen bike green and sold it for ${v}. The paint was still wet.`, `Çaldığın bisikleti yeşile boyayıp ${v} karşılığında sattın. Boya daha kurumamıştı.`],
+  (v) => [`A rusty bike behind the station, a quick sale to a student: ${v}. You did not look back.`, `İstasyonun arkasında paslı bir bisiklet ve bir öğrenciye hızlı bir satış: ${v}. Arkana bakmadın.`],
+  (v) => [`You rode a stolen bike across town in the rain and sold it for ${v}. You walked home soaked.`, `Çalıntı bir bisikletle yağmurda şehri geçtin ve ${v} karşılığında sattın. Eve sırılsıklam yürüdün.`],
+  (v) => [`The bike had a basket full of flowers. You left the flowers on the bench and sold the bike for ${v}.`, `Bisikletin sepeti çiçek doluydu. Çiçekleri banka bıraktın, bisikleti ${v} karşılığında sattın.`],
+  (v) => [`You sold a stolen bike for ${v} to a man who did not ask where it came from. He knew.`, `Çalıntı bir bisikleti, nereden geldiğini sormayan bir adama ${v} karşılığında sattın. Biliyordu.`],
 ];
 
 const FARE_OK: Pair[] = [
@@ -110,6 +119,11 @@ const FARE_OK: Pair[] = [
   ['A free ride, a window seat and a song in your headphones. You felt like a film character, a slightly guilty one.', 'Bedava bir yolculuk, cam kenarı ve kulaklığında bir şarkı. Kendini bir film karakteri gibi hissettin; biraz suçlu bir karakter.'],
   ['You saw an inspector at the far end and got off just in time. You walked the last kilometre, which cost more than a ticket in effort.', 'Öbür uçta bir kontrolör gördün ve tam zamanında indin. Son kilometreyi yürüdün; emek olarak biletten pahalıya geldi.'],
   ['You rode the whole line without paying. The driver saw you in the mirror and decided it was not his problem.', 'Bütün hattı ödemeden gittin. Şoför seni aynada gördü ve bunun kendi sorunu olmadığına karar verdi.'],
+  ['You hid behind a large man with a larger newspaper for twelve stops. Nobody checked.', 'On iki durak boyunca kocaman gazetesi olan iri bir adamın arkasına saklandın. Kimse kontrol etmedi.'],
+  ['You rode for free and spent the money on a pastry. The pastry tasted slightly of guilt.', 'Bedavaya gittin ve parayı bir poğaçaya harcadın. Poğaçanın biraz vicdan azabı tadı vardı.'],
+  ['You got on through the back door with a crowd of schoolchildren. You were by far the tallest schoolchild.', 'Bir grup öğrenciyle arka kapıdan bindin. Açık ara en uzun öğrenci sendin.'],
+  ['The ticket machine took your coin and gave nothing back. You rode on principle.', 'Bilet makinesi paranı yuttu ve hiçbir şey vermedi. İlke gereği öyle bindin.'],
+  ['A long ride, no ticket, and a book so good you missed your stop. You rode back for free too.', 'Uzun bir yolculuk, bilet yok ve durağını kaçıracak kadar güzel bir kitap. Dönüşü de bedavaya yaptın.'],
 ];
 const FARE_FINED: ((x: string) => Pair)[] = [
   (x) => [`An inspector got on at the next stop. The fine was ${x}, and the whole carriage watched.`, `Bir sonraki durakta kontrolör bindi. Ceza ${x}; bütün vagon da izledi.`],
@@ -147,6 +161,10 @@ const WALK_AWAY: ((n: string) => Pair)[] = [
   (n) => [`You finished your drink slowly, looked at ${n}, and left without a word. It felt better than winning.`, `İçeceğini ağır ağır bitirdin, ${dat(n)} baktın ve tek kelime etmeden çıktın. Kazanmaktan daha iyi hissettirdi.`],
   () => ['You walked away. Your friends called you sensible, which is the worst thing to be called at midnight.', 'Çekip gittin. Arkadaşların sana akıllı dedi; gece yarısı bundan kötü bir laf olamaz.'],
   () => ['You left and went for a long walk. By the end you could not remember what the argument was about.', 'Çıktın ve uzun bir yürüyüşe çıktın. Sonunda tartışmanın ne hakkında olduğunu hatırlayamadın.'],
+  () => [`You laughed it off and bought a round instead. By closing time nobody remembered the argument.`, `Gülüp geçtin ve onun yerine herkese bir içki ısmarladın. Kapanış saatinde kimse tartışmayı hatırlamıyordu.`],
+  () => [`You counted to ten, then to twenty, then went home. Your knuckles thanked you in the morning.`, `Ona kadar saydın, sonra yirmiye kadar, sonra eve gittin. Sabah parmak eklemlerin sana teşekkür etti.`],
+  (n) => [`You told ${n} it was not worth it and walked out into the cold. It was not worth it.`, `${dat(n)} buna değmeyeceğini söyledin ve soğuğa çıktın. Değmezdi de.`],
+  () => [`A friend took your arm and steered you outside. You were annoyed for an hour and grateful for a year.`, `Bir arkadaşın koluna girip seni dışarı çıkardı. Bir saat sinirlendin, bir yıl minnettar kaldın.`],
 ];
 
 // ------------------------------------------------------------------ activities
@@ -477,9 +495,6 @@ export function settleByPost(c: Ctx): string | null {
 /** Jail is on the table: a record already, and the coin says so. */
 const jailRisk = (c: Ctx, base: number) => c.p.criminalRecord >= 1 && c.rng.chance(base + c.p.criminalRecord * 0.1);
 
-// kept apart from the import block above, so this batch and the fight-line batch merge cleanly
-import { rotate } from './lines';
-
 const GRAFFITI_HOME: Pair[] = [
   ['You put the can back in your bag. The wall stays grey. So, a little, do you.', 'Spreyi çantana geri koydun. Duvar gri kaldı. Biraz da sen.'],
   ['You shook the can, heard the rattle and thought of the faces at home. You left it there.', 'Spreyi salladın, tıkırtısını duydun ve aklına evdekilerin yüzü geldi. Eve döndün.'],
@@ -573,10 +588,7 @@ export const streetCrimeEvents: EventDef[] = [
         resolve: (c) => {
           if (c.rng.chance(0.2 + c.p.stats.smarts / 400)) {
             dismissed(c);
-            return c.t(
-              'You told your side of the story so sincerely that the judge let you go with a warning and a long look.',
-              'Hikâyeni öyle içten anlattın ki hâkim seni bir uyarı ve uzun bir bakışla serbest bıraktı.',
-            );
+            return rotate(c, 'court.self.ok', COURT_SELF_OK, c.s.year);
           }
           if (jailRisk(c, 0.3)) return jailed(c, ['Your story had a hole in it big enough to drive a bus through.', 'Hikâyende bir otobüsün geçebileceği kadar büyük bir delik vardı.']);
           return fined(c, ['The judge listened politely and believed none of it.', 'Hâkim seni kibarca dinledi ve tek kelimesine inanmadı.']);
@@ -634,7 +646,7 @@ export const streetCrimeEvents: EventDef[] = [
             c.h.money(-fine);
             return c.t(`The neighbour liked your flowers but called the police anyway. A ${c.h.fmt(fine)} fine for "unauthorised beauty".`, `Komşu çiçeklerini beğendi ama yine de polisi aradı. "İzinsiz güzellik" için ${c.h.fmt(fine)} ceza.`);
           }
-          return c.t('You painted all night. It looks a bit like a cat and a bit like a cloud. You are happy with both.', 'Bütün gece boyadın. Biraz kediye, biraz buluta benziyor. İkisinden de memnunsun.');
+          return rotate(c, 'graffiti.mural', MURAL_OK, c.s.year);
         },
         tone: 'good',
       },
@@ -646,7 +658,7 @@ export const streetCrimeEvents: EventDef[] = [
           streetAct(c);
           if (c.rng.chance(0.55)) {
             c.h.stat('happiness', 6);
-            return c.t('You gave the mayor a magnificent moustache. Half the town agreed it was an improvement.', 'Belediye başkanına muhteşem bir bıyık çizdin. Şehrin yarısı, böylesinin daha iyi olduğu konusunda hemfikir.');
+            return rotate(c, 'graffiti.moustache', MOUSTACHE_OK, c.s.year);
           }
           if (c.age < 18) return caughtKid(c);
           return c.t("A campaign volunteer filmed you mid-moustache. ", 'Bir seçim gönüllüsü seni tam bıyığın ortasındayken kameraya aldı. ') + cite(c, 'vandalism');
@@ -975,4 +987,31 @@ export const streetCrimeEvents: EventDef[] = [
       },
     ],
   },
+];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const MURAL_OK: Pair[] = [
+  ['You painted all night. It looks a bit like a cat and a bit like a cloud. You are happy with both.', 'Bütün gece boyadın. Biraz kediye, biraz buluta benziyor. İkisinden de memnunsun.'],
+  ['You painted a tree with a swing on the bare wall. In the morning a child stood under it and pretended to swing.', 'Çıplak duvara salıncaklı bir ağaç çizdin. Sabah bir çocuk altında durup sallanıyormuş gibi yaptı.'],
+  ['A sunrise in five colours, finished just as the real one came up. It was a close contest.', 'Beş renkli bir gün doğumu; tam gerçeği doğarken bitti. Çekişmeli bir yarıştı.'],
+  ['You painted a window on the wall with a cat sitting in it. People keep checking whether it is real.', 'Duvara içinde bir kedi oturan bir pencere çizdin. İnsanlar gerçek mi diye bakıp duruyor.'],
+  ['Flowers, birds and a small rocket. You are not sure about the rocket. Everyone else likes the rocket best.', 'Çiçekler, kuşlar ve küçük bir roket. Roketten emin değilsin. Herkes en çok roketi sevdi.'],
+  ['You painted the sea, badly, on a wall miles from the sea. The street seems brighter anyway.', 'Denizden kilometrelerce uzaktaki bir duvara denizi çizdin; kötü bir şekilde. Sokak yine de daha aydınlık görünüyor.'],
+];
+
+const MOUSTACHE_OK: Pair[] = [
+  ['You gave the mayor a magnificent moustache. Half the town agreed it was an improvement.', 'Belediye başkanına muhteşem bir bıyık çizdin. Şehrin yarısı, böylesinin daha iyi olduğu konusunda hemfikir.'],
+  ['You gave the mayor glasses and a pirate hat. By lunchtime someone had added a parrot.', 'Belediye başkanına gözlük ve korsan şapkası çizdin. Öğlene kadar biri bir de papağan eklemişti.'],
+  ['You gave the mayor\'s poster a tiny crown. The mayor\'s office said nothing, which was the funniest part.', 'Belediye başkanının afişine minicik bir taç çizdin. Belediye hiçbir şey söylemedi; en komik kısmı buydu.'],
+  ['You drew a speech bubble on the poster saying "I forgot the bins". The bins were collected the next day.', 'Afişe "Çöpleri unuttum" yazan bir konuşma balonu çizdin. Çöpler ertesi gün toplandı.'],
+  ['A neat little moustache and matching eyebrows. Even the poster looked pleased.', 'Düzgün küçük bir bıyık ve ona uygun kaşlar. Afiş bile memnun görünüyordu.'],
+];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const COURT_SELF_OK: Pair[] = [
+  ['You told your side of the story so sincerely that the judge let you go with a warning and a long look.', 'Hikâyeni öyle içten anlattın ki hâkim seni bir uyarı ve uzun bir bakışla serbest bıraktı.'],
+  ['You spoke plainly and did not make excuses. The judge let you go with a warning.', 'Açık açık konuştun ve bahane uydurmadın. Hâkim seni bir uyarıyla serbest bıraktı.'],
+  ['Your voice shook, but your story held. The judge dismissed the case and told you not to come back.', 'Sesin titredi ama hikâyen sağlam kaldı. Hâkim davayı düşürdü ve bir daha gelmemeni söyledi.'],
+  ['You apologised before anyone asked. The judge looked at you over the glasses for a long time, then let you go.', 'Kimse sormadan özür diledin. Hâkim gözlüklerinin üstünden uzun uzun baktı, sonra seni serbest bıraktı.'],
+  ['A witness backed up your story. The judge let you go with a warning and a sigh.', 'Bir tanık hikâyeni doğruladı. Hâkim seni bir uyarı ve bir iç çekişle serbest bıraktı.'],
 ];

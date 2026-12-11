@@ -83,6 +83,10 @@ export const IGNORED_GREW: (() => Pair)[] = [
   () => ['You looked away. It did not.', 'Sen başını çevirdin. O çevirmedi.'],
   () => ['You hoped it would sort itself out. It sorted itself into something worse.', 'Kendi kendine düzelir diye umdun. Kendi kendine kötüleşti.'],
   () => ['A year of "I will see someone next month". It noticed.', '"Önümüzdeki ay bir doktora görünürüm" diye geçen bir yıl. O da bunu fark etti.'],
+  () => [`You kept meaning to book an appointment. Meanwhile it kept making itself at home.`, `Hep randevu almayı düşündün. Bu arada o da kendini evinde hissetmeye devam etti.`],
+  () => [`You treated it like a guest who would leave soon. It unpacked.`, `Ona yakında gidecek bir misafir gibi davrandın. Bavulunu açtı.`],
+  () => [`Another busy year, another year it got worse. Your body sent several reminders.`, `Bir yoğun yıl daha, kötüleştiği bir yıl daha. Vücudun birkaç hatırlatma yolladı.`],
+  () => [`You told everyone it was nothing. It heard you and took it personally.`, `Herkese bir şey olmadığını söyledin. O da duydu ve üstüne alındı.`],
 ];
 
 /** Home remedies for a chronic condition (no effect). C: the condition's name, capitalised. */

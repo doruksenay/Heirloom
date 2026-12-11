@@ -1286,14 +1286,8 @@ export const schoolLifeActivities: ActivityDef[] = [
           .relatives(["mother", "father"])
           .forEach((r) => c.h.closeness(r.person.id, -3));
         return s.caught > 1
-          ? c.t(
-              "Caught again. This time it was a meeting with your parents, the head teacher and a very quiet car ride home.",
-              "Yine yakalandın. Bu sefer ailen ve müdürle bir toplantı ve çok sessiz bir eve dönüş yolculuğu."
-            )
-          : c.t(
-              "The teacher held up your note in front of the whole class. A zero, a detention, and a call home.",
-              "Öğretmen notunu bütün sınıfın önünde havaya kaldırdı. Sıfır, ceza ve eve bir telefon."
-            );
+          ? rotate(c, 'sl.cheat.again', CHEAT_AGAIN, c.s.year)
+          : rotate(c, 'sl.cheat.caught', CHEAT_CAUGHT, c.s.year);
       }
       nudgeGrades(c, 5);
       return say(c, "sl_cheat", CHEAT_OK);
@@ -1329,3 +1323,20 @@ const TRYOUT_FIRST: EventDef = {
 
 export const schoolLifeRandom: EventDef[] = [...EVENTS, CROWD_FIRST, TRYOUT_FIRST];
 export const schoolLifeEvents: EventDef[] = [...schoolLifeScheduled, ...schoolLifeRandom];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const CHEAT_AGAIN: Pair[] = [
+  ['Caught again. This time it was a meeting with your parents, the head teacher and a very quiet car ride home.', 'Yine yakalandın. Bu sefer ailen ve müdürle bir toplantı ve çok sessiz bir eve dönüş yolculuğu.'],
+  ['Caught again. The teacher did not even look surprised, which somehow hurt more.', 'Yine yakalandın. Öğretmen şaşırmış bile görünmedi; bu nedense daha çok acıttı.'],
+  ['Caught again, and this time it went on your record. Your parents read it out loud at dinner.', 'Yine yakalandın ve bu sefer siciline işlendi. Ailen akşam yemeğinde yüksek sesle okudu.'],
+  ['Caught again. A week of detention, and a teacher who now watches you specifically.', 'Yine yakalandın. Bir hafta ceza ve artık özellikle seni izleyen bir öğretmen.'],
+  ['Caught again. You had to retake the test in an empty room with the head teacher. You did better on your own.', 'Yine yakalandın. Sınava boş bir sınıfta müdürle birlikte yeniden girmek zorunda kaldın. Kendi başına daha iyi yaptın.'],
+];
+
+const CHEAT_CAUGHT: Pair[] = [
+  ['The teacher held up your note in front of the whole class. A zero, a detention, and a call home.', 'Öğretmen notunu bütün sınıfın önünde havaya kaldırdı. Sıfır, ceza ve eve bir telefon.'],
+  ['The teacher took your paper and slowly tore it in half. A zero and a call home.', 'Öğretmen kâğıdını aldı ve yavaşça ikiye yırttı. Sıfır ve eve bir telefon.'],
+  ['Your phone lit up in your lap at exactly the wrong moment. A zero, and your phone in the head teacher\'s drawer for a week.', 'Telefonun tam yanlış anda kucağında yandı. Sıfır, bir de telefonun bir hafta müdürün çekmecesinde.'],
+  ['The answers on your hand had smudged into a blue cloud. The teacher saw the cloud. A zero.', 'Elindeki cevaplar mavi bir buluta dönmüştü. Öğretmen bulutu gördü. Sıfır.'],
+  ['Your desk mate whispered the answer too loudly. You both got a zero and a long talk after class.', 'Sıra arkadaşın cevabı fazla yüksek sesle fısıldadı. İkiniz de sıfır aldınız ve dersten sonra uzun bir konuşma.'],
+];

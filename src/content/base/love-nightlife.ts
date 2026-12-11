@@ -1,7 +1,7 @@
 import { lifestyleOf } from '../../engine/economy';
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
-import { pickFrom as pickRecent } from './lines';
+import { pickFrom as pickRecent, rotate } from './lines';
 import { inMourning } from '../../engine/context';
 import { acc, dat, gen, wth } from '../../i18n/tr-grammar';
 import { wage } from './util';
@@ -98,7 +98,7 @@ const APP: EventDef = {
       label: (c) => c.t('Delete the app', 'Uygulamayı sil'),
       resolve: (c) => {
         c.h.stat('happiness', 1);
-        return c.t('You deleted it. You will meet someone the old way, by spilling coffee on them.', 'Sildin. Biriyle eski usul tanışacaksın: üstüne kahve dökerek.');
+        return rotate(c, 'lv.app.delete', APP_DELETE, c.s.year);
       },
     },
   ],
@@ -137,7 +137,7 @@ const BLIND: EventDef = {
       label: (c) => c.t('Politely decline', 'Kibarca reddet'),
       resolve: (c) => {
         if (c.vars.fid) c.h.closeness(String(c.vars.fid), -2);
-        return c.t('You said no. Your friend sighed the sigh of the misunderstood matchmaker.', 'Hayır dedin. Arkadaşın, anlaşılmamış çöpçatanların o iç çekişiyle iç çekti.');
+        return rotate(c, 'lv.blind.no', BLIND_NO, c.s.year);
       },
     },
   ],
@@ -617,7 +617,7 @@ export const loveNightActivities: ActivityDef[] = [
       if (c.rng.chance(0.2)) {
         c.h.money(-wage(c, 100));
         c.h.stat('happiness', 2);
-        return c.t('A great party, until a neighbour complained and someone broke a lamp. You paid for the lamp. Worth it, mostly.', 'Bir komşu şikâyet edip biri lambayı kırana kadar harika bir partiydi. Lambayı sen ödedin. Çoğunlukla değdi.');
+        return rotate(c, 'nl.party.bad', PARTY_BAD, c.s.year);
       }
       c.h.stat('happiness', 6);
       return say(c, 'nl_party', PARTY_GOOD);
@@ -626,3 +626,29 @@ export const loveNightActivities: ActivityDef[] = [
 ];
 
 export const loveNightEvents: EventDef[] = [APP, BLIND, NIGHT, GIFT];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const BLIND_NO: Pair[] = [
+  ['You said no. Your friend sighed the sigh of the misunderstood matchmaker.', 'Hayır dedin. Arkadaşın, anlaşılmamış çöpçatanların o iç çekişiyle iç çekti.'],
+  ['You said no. Your friend said the person was "really very nice" four more times.', 'Hayır dedin. Arkadaşın kişinin "gerçekten çok iyi biri" olduğunu dört kez daha söyledi.'],
+  ['You said you were busy. You were busy on the sofa. Your friend suspected as much.', 'Meşgul olduğunu söyledin. Kanepede meşguldün. Arkadaşın da öyle tahmin etmişti.'],
+  ['You declined politely. Your friend has started looking for someone even better, which is worrying.', 'Kibarca reddettin. Arkadaşın daha da iyisini aramaya başladı; bu endişe verici.'],
+  ['No, thank you. You like to find your own disasters.', 'Hayır, teşekkürler. Felaketlerini kendin bulmayı seviyorsun.'],
+];
+
+const APP_DELETE: Pair[] = [
+  ['You deleted it. You will meet someone the old way, by spilling coffee on them.', 'Sildin. Biriyle eski usul tanışacaksın: üstüne kahve dökerek.'],
+  ['You deleted the app and felt lighter at once. Your thumb kept looking for it for a week.', 'Uygulamayı sildin ve hemen hafifledin. Başparmağın bir hafta boyunca onu aradı.'],
+  ['You uninstalled it at midnight with great ceremony. You told a friend, who did the same.', 'Gece yarısı büyük bir törenle kaldırdın. Bir arkadaşına anlattın, o da aynısını yaptı.'],
+  ['Deleted. You will try a cooking class instead. People there at least bring food.', 'Silindi. Onun yerine bir yemek kursu deneyeceksin. Oradakiler en azından yiyecek getiriyor.'],
+  ['You deleted it after one more look, just to be sure. You were sure.', 'Emin olmak için son bir kez baktıktan sonra sildin. Emindin.'],
+];
+
+const PARTY_BAD: Pair[] = [
+  ['A great party, until a neighbour complained and someone broke a lamp. You paid for the lamp. Worth it, mostly.', 'Bir komşu şikâyet edip biri lambayı kırana kadar harika bir partiydi. Lambayı sen ödedin. Çoğunlukla değdi.'],
+  ['The music was loud, the police were polite, and the party ended at eleven. You paid a fine.', 'Müzik yüksekti, polis kibardı ve parti saat on birde bitti. Ceza ödedin.'],
+  ['Someone spilled red wine on the sofa, and someone else tried to fix it with more wine. You bought a new cover.', 'Biri kanepeye kırmızı şarap döktü, bir başkası da daha fazla şarapla düzeltmeye çalıştı. Yeni bir kılıf aldın.'],
+  ['A guest brought three uninvited friends, who brought a speaker. You paid to fix the door.', 'Bir misafir davetsiz üç arkadaş getirdi, onlar da bir hoparlör getirdi. Kapının tamirini sen ödedin.'],
+  ['The cake fell on the carpet and the dog got there first. The cleaning cost more than the cake.', 'Pasta halıya düştü ve köpek herkesten önce yetişti. Temizlik pastadan pahalıya geldi.'],
+  ['The bathroom flooded at midnight and the party moved to the stairwell. The plumber came at nine. You paid.', 'Gece yarısı banyoyu su bastı ve parti merdiven boşluğuna taşındı. Tesisatçı dokuzda geldi. Sen ödedin.'],
+];

@@ -553,7 +553,7 @@ const SUE: EventDef = {
       resolve: (c) => {
         c.h.money(-wage(c, FILING_USD));
         legalOf(c.p).suit = { k: String(c.vars.sk) as SuitKind, usd: Number(c.vars.usd), year: c.s.year, lawyer: false };
-        return c.t('You filled in the forms, made three copies and filed the case. The hearing is next year.', 'Formları doldurdun, üç kopya çıkardın ve davayı açtın. Duruşma seneye.');
+        return rotate(c, 'lg.sue.self', SUE_FILED, c.s.year);
       },
     },
     {
@@ -565,7 +565,7 @@ const SUE: EventDef = {
       resolve: (c) => {
         c.h.money(-lawyerFee(c) - wage(c, FILING_USD));
         legalOf(c.p).suit = { k: String(c.vars.sk) as SuitKind, usd: Number(c.vars.usd), year: c.s.year, lawyer: true };
-        return c.t('Your lawyer sent a letter on heavy paper. The other side went very quiet. The hearing is next year.', 'Avukatın kalın bir kâğıda bir ihtarname yazdı. Karşı taraf bir anda sustu. Duruşma seneye.');
+        return rotate(c, 'lg.sue.lawyer', SUE_LAWYER, c.s.year);
       },
     },
     {
@@ -791,7 +791,7 @@ export const legalActivities: ActivityDef[] = [
       if (roll < 0.85) {
         c.h.money(-wage(c, 60));
         c.h.stat('happiness', -3);
-        return c.t('The waiter caught you at the door, smiling. You paid, plus a tip you did not choose.', 'Garson seni kapıda gülümseyerek yakaladı. Ödedin, üstüne seçmediğin bir de bahşiş.');
+        return rotate(c, 'st.dine.caught', DINE_CAUGHT, c.s.year);
       }
       if (c.age < 18) {
         c.h.stat('happiness', -5);
@@ -843,7 +843,7 @@ export const legalActivities: ActivityDef[] = [
       }
       c.h.money(-wage(c, 250));
       c.h.stat('happiness', -3);
-      return c.t('A steward took the tickets and a police officer wrote you a fine. The band played on without you.', 'Bir görevli biletlere el koydu, bir polis de ceza yazdı. Grup sensiz çalmaya devam etti.');
+      return rotate(c, 'st.scalp.caught', SCALP_CAUGHT, c.s.year);
     },
   },
   {
@@ -862,7 +862,7 @@ export const legalActivities: ActivityDef[] = [
       }
       c.h.money(-wage(c, 300));
       c.h.stat('happiness', -3);
-      return c.t('An inspector turned up on the second day. You paid a fine instead of being paid.', 'İkinci gün bir müfettiş çıkageldi. Para kazanacağına ceza ödedin.');
+      return rotate(c, 'st.cash.caught', CASH_CAUGHT, c.s.year);
     },
   },
 ];
@@ -880,3 +880,47 @@ export function legalSchedule(c: Ctx, current: string | null): string | null {
   if (due(l?.suit, c)) return 'lg.verdict';
   return current;
 }
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const DINE_CAUGHT: Pair[] = [
+  ['The waiter caught you at the door, smiling. You paid, plus a tip you did not choose.', 'Garson seni kapıda gülümseyerek yakaladı. Ödedin, üstüne seçmediğin bir de bahşiş.'],
+  ['The manager was standing outside having a smoke. He held the door open for you, back inside.', 'Müdür dışarıda sigara içiyordu. Kapıyı senin için açık tuttu; içeriye doğru.'],
+  ['You got as far as the pavement. The waiter was faster, and very polite about it. You paid in full.', 'Kaldırıma kadar gidebildin. Garson daha hızlıydı ve çok kibardı. Hesabın tamamını ödedin.'],
+  ['The owner caught your sleeve and said "forgot something?" You paid, red to the ears.', 'Sahibi kolundan tuttu ve "Bir şey mi unuttun?" dedi. Kulaklarına kadar kızararak ödedin.'],
+  ['A diner at the next table pointed at you helpfully. You paid, and glared at the diner on the way out.', 'Yan masadaki biri yardımsever bir şekilde seni gösterdi. Ödedin ve çıkarken ona ters ters baktın.'],
+  ['You tripped over a chair on the way out. Everyone looked. You went back and paid.', 'Çıkarken bir sandalyeye takıldın. Herkes baktı. Geri dönüp ödedin.'],
+  ['The waiter had seen this before and stood by the door with the bill on a little tray. You paid.', 'Garson bunu daha önce de görmüştü; hesap küçük bir tepside, kapının yanında bekliyordu. Ödedin.'],
+];
+
+const CASH_CAUGHT: Pair[] = [
+  ['An inspector turned up on the second day. You paid a fine instead of being paid.', 'İkinci gün bir müfettiş çıkageldi. Para kazanacağına ceza ödedin.'],
+  ['The neighbour reported the noise, and the noise was you. A fine instead of pay.', 'Komşu gürültüyü şikâyet etti; gürültü de sendin. Ücret yerine ceza.'],
+  ['The man who hired you vanished without paying. Then a letter came with a fine for the work.', 'Seni çalıştıran adam ödemeden ortadan kayboldu. Sonra iş için ceza yazan bir mektup geldi.'],
+  ['Someone took a photo of you on the scaffolding. The photo reached an office. The office sent a fine.', 'Biri iskelede fotoğrafını çekti. Fotoğraf bir daireye ulaştı. Daire de ceza yolladı.'],
+  ['An inspector asked for your papers. You had a sandwich. The fine was larger than the sandwich.', 'Bir müfettiş evraklarını istedi. Sende bir sandviç vardı. Ceza sandviçten büyüktü.'],
+];
+
+const SCALP_CAUGHT: Pair[] = [
+  ['A steward took the tickets and a police officer wrote you a fine. The band played on without you.', 'Bir görevli biletlere el koydu, bir polis de ceza yazdı. Grup sensiz çalmaya devam etti.'],
+  ['Plain-clothes police were buying tickets too. Yours. Then they wrote you a fine.', 'Sivil polisler de bilet alıyordu. Seninkileri. Sonra sana ceza yazdılar.'],
+  ['A steward recognised you from last time and took the tickets without a word. A fine followed by post.', 'Bir görevli seni geçen seferden tanıdı ve tek kelime etmeden biletleri aldı. Arkasından postayla ceza geldi.'],
+  ['You tried to sell to an off-duty steward. Tickets gone, fine written, evening over.', 'İzinli bir görevliye satmaya çalıştın. Biletler gitti, ceza yazıldı, akşam bitti.'],
+  ['The police were doing a sweep outside the gates. You were swept, with a fine.', 'Polis kapıların önünde temizlik yapıyordu. Sen de temizlendin; üstüne ceza.'],
+];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const SUE_FILED: Pair[] = [
+  ['You filled in the forms, made three copies and filed the case. The hearing is next year.', 'Formları doldurdun, üç kopya çıkardın ve davayı açtın. Duruşma seneye.'],
+  ['You filled in the forms at the kitchen table, twice, because of a coffee stain. The case is filed; the hearing is next year.', 'Formları mutfak masasında doldurdun; bir kahve lekesi yüzünden iki kez. Dava açıldı, duruşma seneye.'],
+  ['You queued at the court office for an hour and filed the case. A clerk stamped it with great force. The hearing is next year.', 'Adliyede bir saat sıra bekleyip davayı açtın. Bir memur evrakı büyük bir güçle damgaladı. Duruşma seneye.'],
+  ['You read three guides, filed the case yourself and felt very official. The hearing is next year.', 'Üç rehber okudun, davayı kendin açtın ve kendini çok resmî hissettin. Duruşma seneye.'],
+  ['You put every receipt in a folder with coloured tabs and filed the case. The hearing is next year.', 'Bütün fişleri renkli ayraçlı bir dosyaya koyup davayı açtın. Duruşma seneye.'],
+];
+
+const SUE_LAWYER: Pair[] = [
+  ['Your lawyer sent a letter on heavy paper. The other side went very quiet. The hearing is next year.', 'Avukatın kalın bir kâğıda bir ihtarname yazdı. Karşı taraf bir anda sustu. Duruşma seneye.'],
+  ['Your lawyer listened, nodded and said "we will win this" in a voice you believed. The hearing is next year.', 'Avukatın dinledi, başını salladı ve inandığın bir sesle "Bunu kazanacağız" dedi. Duruşma seneye.'],
+  ['Your lawyer charged for every phone call, including the one about the charges. The hearing is next year.', 'Avukatın her telefon görüşmesi için ücret aldı; ücretlerle ilgili olanı da dahil. Duruşma seneye.'],
+  ['Your lawyer found two things you had missed and one the other side would rather you had. The hearing is next year.', 'Avukatın senin gözden kaçırdığın iki şeyi ve karşı tarafın hiç bulunmamasını isteyeceği bir şeyi buldu. Duruşma seneye.'],
+  ['Your lawyer\'s office smelled of old paper and confidence. The case is filed; the hearing is next year.', 'Avukatının bürosu eski kâğıt ve özgüven kokuyordu. Dava açıldı; duruşma seneye.'],
+];

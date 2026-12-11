@@ -5,7 +5,7 @@ import { MAX_PETS, addPet, displayName, findPet, nextNum, petAge, petDies, petKi
 import { currentTier, homeTier, type HomeTier } from '../../engine/home';
 import { acc, cap, da, dat, gen, officeJob, wage, wth, earn } from './util';
 import { coastal, inFlat, inTr } from './events-flavour';
-import { say as sayLine, type Pair } from './lines';
+import { rotate, say as sayLine, type Pair } from './lines';
 import {
   ADOPT_DECLINED,
   adoptableKinds,
@@ -895,7 +895,7 @@ const homeEvents: EventDef[] = [
         label: (c) => c.t('Back out', 'Vazgeç'),
         resolve: (c) => {
           if (c.p.ext) delete c.p.ext.homeOffer;
-          return c.t('You did the sums on the back of the listing and stayed where you are.', 'İlanın arkasında hesap yaptın ve olduğun yerde kaldın.');
+          return rotate(c, 'home.confirm.back', HOME_BACK_OUT, c.s.year);
         },
       },
     ],
@@ -1140,3 +1140,12 @@ function petMove(c: Ctx): string {
 }
 
 export const petEvents: EventDef[] = [...petEventsOnly, ...homeEvents];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const HOME_BACK_OUT: Pair[] = [
+  ['You did the sums on the back of the listing and stayed where you are.', 'İlanın arkasında hesap yaptın ve olduğun yerde kaldın.'],
+  ['You looked at the numbers again in daylight and backed out. The agent sighed down the phone.', 'Rakamlara gün ışığında bir daha baktın ve vazgeçtin. Emlakçı telefonda iç çekti.'],
+  ['You asked yourself what you would cut to pay for it. The answer was "everything". You stayed.', 'Bunu ödemek için nelerden kısacağını kendine sordun. Cevap "her şeyden"di. Kaldın.'],
+  ['Too much, too soon. You put the listing on the fridge as a goal instead.', 'Çok fazla, çok erken. İlanı hedef olarak buzdolabına astın.'],
+  ['You slept on it and woke up relieved that you had not signed. That said enough.', 'Üstüne bir gece uyudun ve imzalamadığın için rahatlamış uyandın. Bu yeterince şey söylüyordu.'],
+];

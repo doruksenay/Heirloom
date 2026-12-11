@@ -27,6 +27,12 @@ const MARTIAL: Pair[] = [
   ['Cold mats, a quiet hall, and an hour where your head was empty of everything but breathing.', 'Soğuk minderler, sessiz bir salon ve kafanda nefesten başka hiçbir şeyin olmadığı bir saat.'],
   ['You practised the same throw forty times. On the forty-first, it felt like nothing at all. That was the point.', 'Aynı atışı kırk kez çalıştın. Kırk birincide hiçbir şey hissetmedin. Mesele de buydu.'],
   ['The instructor paired you with the strongest person in the room. You lasted longer than you expected, which was not long.', 'Hoca seni salondaki en güçlü kişiyle eşleştirdi. Beklediğinden uzun dayandın; yani pek uzun değil.'],
+  ['You learned a throw and practised it on a very patient partner, forty times.', 'Bir fırlatma tekniği öğrendin ve onu çok sabırlı bir partner üzerinde kırk kez denedin.'],
+  ['A grading day: you forgot the second form halfway through, then remembered it with your feet.', 'Kuşak sınavı günü: ikinci formu yarısında unuttun, sonra ayakların hatırladı.'],
+  ['You held a horse stance until your legs shook. The instructor said "good" once, which is rare.', 'Bacakların titreyene kadar at duruşunda kaldın. Eğitmen bir kez "iyi" dedi; bu nadirdir.'],
+  ['You helped teach the children\'s class. They were fearless, loud and much better at falling than you.', 'Çocuk sınıfının dersine yardım ettin. Korkusuz, gürültücü ve düşmekte senden çok daha iyiydiler.'],
+  ['Sparring went well until you started thinking. Then it went less well.', 'Antrenman maçı sen düşünmeye başlayana kadar iyi gitti. Sonra o kadar iyi gitmedi.'],
+  ['Your kicks got higher this year. So did your confidence, slightly faster.', 'Bu yıl tekmelerin yükseldi. Özgüvenin de, biraz daha hızlı.'],
 ];
 
 const YOGA: Pair[] = [
@@ -44,6 +50,12 @@ const YOGA: Pair[] = [
   ['You did a short session at home with a video. The cat lay on your mat for most of it.', 'Evde bir videoyla kısa bir seans yaptın. Kedi çoğu zaman matının üstünde yattı.'],
   ['For a whole hour your shoulders came down from your ears. You noticed only when they went back up.', 'Omuzların koca bir saat boyunca kulaklarından aşağıda durdu. Ancak geri çıkınca fark ettin.'],
   ['A slow class for stiff people. You were the stiffest. You were also the happiest leaving.', 'Tutuk insanlar için yavaş bir ders. En tutuk olan sendin. Çıkarken en mutlu olan da sendin.'],
+  ['You balanced on one leg for a full minute. Then you looked at the clock and fell over.', 'Tam bir dakika tek ayak üstünde durdun. Sonra saate baktın ve devrildin.'],
+  ['The teacher said to let go of your thoughts. You let go of most of them and kept the one about dinner.', 'Hoca düşüncelerini bırakmanı söyledi. Çoğunu bıraktın, akşam yemeğiyle ilgili olanı tuttun.'],
+  ['An outdoor class in the park. A dog joined in for the stretches and was better at them than you.', 'Parkta açık havada bir ders. Bir köpek esneme hareketlerine katıldı ve senden iyiydi.'],
+  ['You stopped comparing yourself to the person in front. Your back felt better at once.', 'Kendini öndeki kişiyle kıyaslamayı bıraktın. Sırtın hemen rahatladı.'],
+  ['A slow class on a rainy evening. You left lighter than you came, and the rain had stopped.', 'Yağmurlu bir akşam yavaş bir ders. Geldiğinden daha hafif çıktın; yağmur da dinmişti.'],
+  ['You finally managed the pose you had been failing at for months, and nobody saw. You did it again anyway.', 'Aylardır beceremediğin duruşu sonunda yaptın ve kimse görmedi. Yine de bir kez daha yaptın.'],
 ];
 
 const CHECKUP_CLEAR: Pair[] = [
@@ -136,7 +148,7 @@ const activities: ActivityDef[] = [
       // one draw: a rare twisted ankle, otherwise a good class
       if (c.rng.chance(0.06) && !conds(c.p).some((x) => x.id === 'sprained_ankle') && conds(c.p).length < 3) {
         healthOf(c.p).conds.push({ id: 'sprained_ankle', level: 1, since: c.s.year });
-        return c.t('You landed a jump badly. Your ankle swelled up like a lemon.', 'Bir sıçrayıştan kötü düştün. Ayak bileğin limon gibi şişti.');
+        return rotate(c, 'hl.martial.hurt', MARTIAL_HURT, c.s.year);
       }
       c.h.stat('health', 2);
       c.h.stat('looks', 1);
@@ -180,3 +192,13 @@ export const healthPack: ContentPack = {
   schedule: healthSchedule,
   lifeTiles: healthTiles,
 };
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const MARTIAL_HURT: Pair[] = [
+  ['You landed a jump badly. Your ankle swelled up like a lemon.', 'Bir sıçrayıştan kötü düştün. Ayak bileğin limon gibi şişti.'],
+  ['You blocked a kick with your wrist instead of your arm. Two weeks with a bandage.', 'Bir tekmeyi kolunla değil bileğinle karşıladın. İki hafta sargıyla dolaştın.'],
+  ['A partner\'s elbow found your nose. Nothing broken, but a fine black eye.', 'Bir partnerinin dirseği burnunu buldu. Kırık yok ama güzel bir morluk.'],
+  ['You pulled a muscle in your back showing off. You walked like an old man for a week.', 'Hava atarken sırtını incittin. Bir hafta yaşlı biri gibi yürüdün.'],
+  ['You twisted your knee on the mat. The instructor sent you home with ice and a lecture.', 'Minderde dizini burktun. Eğitmen seni buz ve bir nasihatle eve yolladı.'],
+  ['A bad fall in sparring. Sore ribs and a new respect for the mat.', 'Antrenman maçında kötü bir düşüş. Ağrıyan kaburgalar ve mindere yeni bir saygı.'],
+];
