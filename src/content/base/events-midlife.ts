@@ -2,7 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
 import { salaryFor, titleFor } from '../../engine/careers';
 import { getCountry } from '../../engine/world';
-import { abl, acc, cap, dat, eligibleJobs, employee, gen, kin, loc, nm, single, wage, who, wth, officeJob, workKind, quietInMourning } from './util';
+import { abl, acc, cap, dat, eligibleJobs, employee, gen, kin, loc, nm, single, wage, who, wth, officeJob, workKind, quietInMourning, earn } from './util';
 import { divorceTerms, divorcedLine } from './relationships';
 import { ABROAD_CITIES, abroadCity, bringHome, byCountry, cityOf, didFor, foreignCityIdx, he, He, him, his, His, inFlat, inTr, isAbroad, trHome, markFor, sendAbroad, type ByCountry } from './events-flavour';
 
@@ -1745,7 +1745,7 @@ export const midlifeEvents: EventDef[] = [
     weight: 3,
     text: '',
     apply: (c) => {
-      c.h.money(wage(c, 10));
+      c.h.money(earn(c, 10));
       c.h.stat('happiness', -2);
       return c.t(
         "Your New Year's lottery ticket missed the jackpot by one digit. You got your money back. You framed the ticket anyway.",
@@ -2197,7 +2197,7 @@ export const midlifeEvents: EventDef[] = [
         id: 'heating',
         label: (c) => c.t('Argue about the heating bill', 'Kalorifer parası için tartış'),
         resolve: (c) => {
-          c.h.money(wage(c, 150));
+          c.h.money(earn(c, 150));
           c.h.stat('happiness', 2);
           return c.t(
             'You won. Your share of the heating bill went down. The neighbour on the third floor no longer greets you.',
@@ -2229,7 +2229,7 @@ export const midlifeEvents: EventDef[] = [
         id: 'serve',
         label: (c) => c.t('Do your civic duty', 'Vatandaşlık görevini yap'),
         resolve: (c) => {
-          c.h.money(wage(c, 80));
+          c.h.money(earn(c, 80));
           c.h.stat('happiness', 3);
           c.h.stat('smarts', 1);
           return c.t(

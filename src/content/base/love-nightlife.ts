@@ -233,6 +233,10 @@ const GIFTS: Plan[] = [
     ['You chose the flowers {n} had admired in a shop window months ago. {n} noticed at once.', '{gen} aylar önce bir vitrinde beğendiği çiçekleri seçtin. {n} hemen fark etti.'],
     ['A single flower in a jar on the kitchen table, with a note. Small, and exactly right.', 'Mutfak masasında, kavanozda tek bir çiçek ve bir not. Küçük ve tam yerinde.'],
     ['You brought a potted plant, so it would last. {n} named it and talks to it in the mornings.', 'Uzun dayansın diye saksıda bir çiçek getirdin. {n} ona bir isim verdi ve sabahları onunla konuşuyor.'],
+    ['You came home with tulips. {n} pretended not to cry at a bunch of tulips, and failed.', 'Eve lalelerle geldin. {n} bir demet lale yüzünden ağlamıyormuş gibi yapmaya çalıştı ama başaramadı.'],
+    ['A bunch of sunflowers, taller than seemed sensible. {n} laughed and found a bucket for them.', 'Makul görünenden uzun bir demet ayçiçeği. {n} güldü ve onlara bir kova buldu.'],
+    ['You left flowers on {gen} desk at work with no name. {n} knew at once.', 'İşte {gen} masasına isimsiz çiçek bıraktın. {n} hemen anladı.'],
+    ['Flowers from the market at closing time, half price and slightly tired. {n} said they had character.', 'Kapanış saatinde pazardan alınmış, yarı fiyatına ve biraz yorgun çiçekler. {n} karakterli olduklarını söyledi.'],
   ] },
   { id: 'jewel', label: ['Something that sparkles', 'Parıldayan bir şey'], usd: 400, close: 10, hap: 3, lines: [
     ['{n} opened the box and went quiet in the good way. It has not come off since.', '{n} kutuyu açtı ve güzel bir şekilde sessizleşti. O günden beri hiç çıkarmadı.'],
@@ -260,6 +264,10 @@ const GIFTS: Plan[] = [
     ['You wrote down ten small things you love about {acc}. {n} added an eleventh and gave it back.', '{gen} en sevdiğin on küçük huyunu yazdın. {n} on birincisini ekleyip geri verdi.'],
     ['A letter by post, with a real stamp. {n} did not recognise the handwriting at first, then laughed out loud.', 'Gerçek pulu olan, postayla gelen bir mektup. {n} önce el yazısını tanımadı, sonra kahkaha attı.'],
     ['You wrote about the day you met, from your side. {n} said you got two details wrong and the important ones right.', 'Tanıştığınız günü kendi gözünden yazdın. {n} iki ayrıntıyı yanlış, önemli olanları doğru hatırladığını söyledi.'],
+    ['You wrote {n} a letter on the back of a map of the place you went together. {n} framed it.', '{dat} birlikte gittiğiniz yerin haritasının arkasına bir mektup yazdın. {n} onu çerçeveletti.'],
+    ['A letter with a small drawing in the corner. The drawing was bad. {n} loved the drawing most.', 'Köşesinde küçük bir çizim olan bir mektup. Çizim kötüydü. {n} en çok çizimi sevdi.'],
+    ['You wrote the letter in a café and nearly lost your nerve. {n} read it at the same table a week later.', 'Mektubu bir kafede yazdın ve az kalsın cesaretini kaybediyordun. {n} onu bir hafta sonra aynı masada okudu.'],
+    ['A letter full of plans for the next ten years. {n} wrote "yes" in the margin next to every one.', 'Önümüzdeki on yılın planlarıyla dolu bir mektup. {n} her birinin yanına kenar boşluğuna "evet" yazdı.'],
   ] },
 ];
 

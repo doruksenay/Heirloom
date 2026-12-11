@@ -3,7 +3,7 @@ import { baglamaOnYear } from './baglama';
 import type { GameState, Player } from '../../engine/types';
 import { MAJOR_IDS, MAJOR_INFO, setMajor, type MajorId } from '../../engine/careers';
 import { houseState } from '../../engine/home';
-import { PART_TIME_JOBS, atAcademy, wage } from '../base/util';
+import { PART_TIME_JOBS, atAcademy, wage, earn } from '../base/util';
 import { pickFrom, type Pair } from '../base/lines';
 import { renameHighSchool } from '../../engine/common-lines';
 import { classYearsFor, hasPrepProgramme, yearsWord } from '../../engine/degree';
@@ -664,7 +664,7 @@ const askerlik: EventDef = {
       hidden: (c) => c.p.education !== 'university',
       resolve: (c) => {
         trState(c.p).asker = 'subay';
-        c.h.money(wage(c, 3000));
+        c.h.money(earn(c, 3000));
         c.h.stat('smarts', 2);
         c.h.stat('health', 4);
         c.h.stat('happiness', -3);

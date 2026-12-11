@@ -79,6 +79,11 @@ const LANGUAGE: Pair[] = [
   ['You labelled everything in your room with sticky notes in the new language. Your door is now a "porta".', 'Odandaki her şeye yeni dilde yapışkan notlar yapıştırdın. Kapın artık bir "porta".'],
   ['You sang along to songs in the new language and finally understood what they were about. Mostly heartbreak.', 'Yeni dildeki şarkılara eşlik ettin ve sonunda ne anlattıklarını anladın. Çoğunlukla kalp kırıklığı.'],
   ['You read a children\'s book in the new language and felt like a genius. It was about a duck.', 'Yeni dilde bir çocuk kitabı okudun ve kendini dahi gibi hissettin. Bir ördek hakkındaydı.'],
+  ['You dreamed in the new language, badly, with mistakes. It still counts.', 'Yeni dilde rüya gördün; kötü ve hatalı. Yine de sayılır.'],
+  ['You learned how to say "I am sorry, could you repeat that?" You use it a lot.', '"Pardon, tekrar eder misiniz?" demeyi öğrendin. Çok kullanıyorsun.'],
+  ['You wrote a short diary in the new language. Mostly about the weather. The weather was fine.', 'Yeni dilde kısa bir günlük tuttun. Çoğu hava durumu hakkında. Hava iyiydi.'],
+  ['You finally understood a joke in the new language. It was not funny, but you understood it.', 'Sonunda yeni dilde bir şakayı anladın. Komik değildi ama anladın.'],
+  ['A pen pal abroad corrected your letter in red. You corrected theirs back. Friendship.', 'Yurt dışındaki bir mektup arkadaşın mektubunu kırmızı kalemle düzeltti. Sen de onunkini düzelttin. Dostluk.'],
 ];
 
 const TRIP: Pair[] = [
@@ -95,6 +100,10 @@ const TRIP: Pair[] = [
 const TRIP_TR: Pair[] = [
   ['You took the overnight bus to the coast and woke up to the sea. Breakfast with olives and a view.', 'Gece otobüsüyle sahile gittin ve denize uyandın. Zeytinli bir kahvaltı ve manzara.'],
   ['You went to a mountain village with friends and drank tea from a samovar until the stars came out.', 'Arkadaşlarınla bir dağ köyüne gittin ve yıldızlar çıkana kadar semaverden çay içtiniz.'],
+  ['You took the ferry to an island with friends and rode bikes until the last boat back.', 'Arkadaşlarınla vapura binip bir adaya gittin ve dönüşteki son vapura kadar bisiklet sürdünüz.'],
+  ['You went camping by a river with friends. Somebody brought a guitar and nobody could play it. Perfect.', 'Arkadaşlarınla nehir kenarında kamp yaptın. Biri gitar getirdi, kimse çalmayı bilmiyordu. Mükemmeldi.'],
+  ['You took a train to an old town of stone houses and ate gözleme in a village square.', 'Taş evli eski bir kasabaya trenle gittin ve bir köy meydanında gözleme yedin.'],
+  ['You spent a weekend in a seaside town out of season. Empty beaches, cheap fish and a cold, bright sea.', 'Sezon dışında bir sahil kasabasında bir hafta sonu geçirdin. Boş plajlar, ucuz balık ve soğuk, parlak bir deniz.'],
 ];
 
 const VOLUNTEER: Pair[] = [
@@ -117,6 +126,10 @@ const COOK: Pair[] = [
   ['You burned the onions, started again and made the best sauce of your life. Patience.', 'Soğanları yaktın, baştan başladın ve hayatının en güzel sosunu yaptın. Sabır.'],
   ['You cooked for your flatmates. They ate in silence, which you have decided is a compliment.', 'Ev arkadaşlarına yemek yaptın. Sessizce yediler; bunun bir iltifat olduğuna karar verdin.'],
   ['You learned to make pancakes and flipped one onto the ceiling. It is still there, as decoration.', 'Krep yapmayı öğrendin ve birini tavana yapıştırdın. Hâlâ orada, süs olarak.'],
+  ['You made pancakes for everyone. The first batch was a disaster; the rest were perfect.', 'Herkese krep yaptın. İlk tava felaketti, gerisi mükemmeldi.'],
+  ['You cooked pasta with a sauce you invented. You named it after yourself. Nobody objected.', 'Kendi icat ettiğin bir sosla makarna yaptın. Adını kendi adınla koydun. Kimse itiraz etmedi.'],
+  ['You made a salad so colourful that people took photos before eating it.', 'O kadar renkli bir salata yaptın ki insanlar yemeden önce fotoğrafını çekti.'],
+  ['You cooked rice that did not stick to the pot. Small victories are still victories.', 'Tencereye yapışmayan bir pilav yaptın. Küçük zaferler de zaferdir.'],
 ];
 
 const kidAge = (c: Ctx) => c.age >= 3 && c.age <= 12;
