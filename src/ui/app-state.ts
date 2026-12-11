@@ -16,6 +16,8 @@ import { bindCloudHost, cloudTick, startCloudSync, type CloudHost } from '../pla
 import { purchases, setStoreUser, syncStoreEntitlements, STAGING_GRANTS, STAGING_OWNS_ALL } from '../platform/purchases';
 import { newRecoveryCode } from '../platform/recovery';
 import type { Lang } from '../engine/types';
+import { afterAct, applyAudioSettings, beforeAct, installAudio, pauseAudio, playCue, playMusic, resumeAudio } from '../audio';
+import { musicFor } from '../audio/cues';
 
 export type Tab = 'life' | 'activities' | 'home' | 'family' | 'store' | 'settings' | 'daily';
 
@@ -147,6 +149,10 @@ export function useApp(): AppApi {
     purchases.watch(apply);
   }, []);
   useEffect(() => cloudTick());
+  // sound (audio/): wired once for the page; follows the settings and what is on screen. Tab changes keep the music.
+  useEffect(() => installAudio(), []);
+  const st = profile.settings;
+  useEffect(() => applyAudioSettings(st), [st.sound, st.music, st.haptics, st.sfxVolume, st.musicVolume]);
 
   const theme = (() => {
     const t = getTheme(profile.settings.themeId);
@@ -170,7 +176,9 @@ export function useApp(): AppApi {
       if (!game) return;
       const who = game.player.id;
       const dead = !!game.dead;
+      const before = beforeAct(game);
       fn(game);
+      afterAct(before, game);
       // playtest round 2 (#26): a toast from the old life stayed on the heir's first screen and on the summary
       if (game.player.id !== who || !!game.dead !== dead) {
         window.clearTimeout(toastTimer.current);
@@ -218,6 +226,7 @@ export function useApp(): AppApi {
     },
     act,
     start(g) {
+      playCue('life_new_family');
       track('life_start', { country: g.player.countryId, packs: g.enabledPacks.length, pack_ids: g.enabledPacks.join(','), first_family: !(profile.tips ?? []).length });
       saveGame(g);
       setFamily(g);
@@ -301,21 +310,29 @@ export function useApp(): AppApi {
     ad,
     async watchAd(placement) {
       track('ad_start', { placement });
-      const ok = isNative()
-        ? await AdMobProvider.showRewarded(placement)
-        : await new Promise<boolean>((resolve) => {
-            setAd({
-              placement,
-              finish: (done) => {
-                setAd(null);
-                resolve(done);
-              },
+      pauseAudio('ad');
+      let ok = false;
+      try {
+        ok = isNative()
+          ? await AdMobProvider.showRewarded(placement)
+          : await new Promise<boolean>((resolve) => {
+              setAd({
+                placement,
+                finish: (done) => {
+                  setAd(null);
+                  resolve(done);
+                },
+              });
             });
-          });
+      } finally {
+        resumeAudio('ad');
+      }
       track('ad_done', { placement, rewarded: ok });
       return ok;
     },
   };
+  const music = musicFor(game, !!rescue);
+  useEffect(() => playMusic(music), [music]);
   cloudHost.current = { family, daily, profile, updateProfile: api.updateProfile };
   return api;
 }
