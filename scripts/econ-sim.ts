@@ -15,7 +15,7 @@
  * - lifestyle: frugal / normal / lavish (the Bank sheet's choice), the same for every generation of a dynasty.
  * - path: career = a job and nothing on the side; biz = a job and a small business grown and kept (base game);
  *   boss = founds a tea brand at 22 and runs it well (Boss pack); property = a career plus the Property pack: browses
- *   listings every year and takes every purchase it can afford, keeps what it buys.
+ *   listings every year and takes every purchase it can afford (cash first, then a loan), keeps what it buys.
  * Everyone sees a doctor when health < 40 and does one random activity a year (random choices). TR and US alternate.
  *
  * Numbers per life, in US-baseline dollars (game money / country wage factor; ×18 ≈ Turkish lira at the TR scale):
@@ -66,7 +66,8 @@ export interface LifeRow {
   spendKinds: number;
 }
 
-const BUY = new Set(['buy', 'set', 'bid', 'do', 'hold', 'keep', 'invest']);
+/** Property bot: takes every purchase it can afford (cash first, then a bank loan), holds and keeps what it has. */
+const BUY = ['buy', 'set', 'bid', 'do', 'hold', 'keep', 'invest', 'loan'];
 
 function play(seed: number, path: Path, klass: Klass, style: Lifestyle, gens: number): LifeRow[] {
   const country = seed % 2 ? 'tr' : 'us';
@@ -83,7 +84,7 @@ function play(seed: number, path: Path, klass: Klass, style: Lifestyle, gens: nu
         if (ev === 'boss.investors' && ids.includes('accept')) return 'accept';
         if (ev === 'boss.crisis') return ids.includes('bailout') ? 'bailout' : 'loan';
       }
-      if (path === 'property' && ev.startsWith('prop.')) return ids.find((id) => BUY.has(id));
+      if (path === 'property' && ev.startsWith('prop.')) return BUY.find((id) => ids.includes(id));
       return undefined;
     };
     const settle = () => {

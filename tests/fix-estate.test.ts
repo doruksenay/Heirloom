@@ -106,17 +106,18 @@ describe('Property leads somewhere', () => {
     s.player.money = 100;
     expect(ev.when!(makeCtx(s))).toBe(false);
   });
-  it('rents follow the calendar', () => {
-    expect(rentFactor(2026)).toBe(1);
-    expect(rentFactor(2076)).toBeCloseTo(1.6, 5);
-    const income = (year: number) => {
-      const s = owner(year);
-      s.player.flags.prop_flat = year - 2;
+  it('rents grow with the value of what is let (money P0: they used to follow the calendar)', () => {
+    expect(rentFactor(2026)).toBe(1); // kept for old callers
+    const s = owner(2030);
+    s.player.flags.prop_flat = 2028;
+    const income = () => {
       const before = s.player.money;
       propertyPack.onYear!(makeCtx(s));
       return s.player.money - before;
     };
-    expect(income(2076)).toBeGreaterThan(income(2030) * 1.4);
+    const first = income();
+    for (let i = 0; i < 48; i++) income();
+    expect(income()).toBeGreaterThan(first * 1.4);
   });
   it('has money sinks for the rich and old, each with a free way out', () => {
     const s = owner(2040);
