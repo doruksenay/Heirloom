@@ -369,7 +369,6 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     inn(T('Small business profit'), x.side ?? 0);
     inn(T('Rent coming in'), x.rentIn ?? 0);
     inn(T('Fund returns'), x.divIn ?? 0);
-    inn(T('Fund returns'), x.divIn ?? 0);
     rows.push({ k: T('Spending'), v: '', head: true });
     out(T('Food, bills and getting about'), l.living);
     out(T('Children'), l.kids);
