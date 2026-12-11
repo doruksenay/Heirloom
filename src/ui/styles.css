@@ -290,7 +290,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .money-rows dd { margin: 0; font-weight: 700; white-space: nowrap; }
 .money-rows dt { flex: 1 1 auto; min-width: 0; }
 .money-rows dd.bad { color: var(--text-bad); }
-.money-rows dd.good { color: var(--text-accent); }
+.money-rows dd.good { color: var(--text-good); }
 .money-rows > .money-head { margin-top: 4px; }
 .money-rows > .money-head:first-child { margin-top: 0; }
 .money-rows > .money-note dt, .money-rows > .money-note dd { color: var(--text-soft); font-weight: 600; }

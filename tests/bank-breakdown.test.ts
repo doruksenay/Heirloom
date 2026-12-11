@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageUp, choose, lastYearMoney, newGame } from '../src/engine/game';
 import { yearBudget, newMortgage, bookYearLine, type BudgetLines } from '../src/engine/economy';
 import { getCountry } from '../src/engine/world';
+import { fmtShort, shownMoney } from '../src/ui/money';
 import { TR_DAILY as UI_DAILY_TR } from '../src/i18n/ui-daily';
 import type { GameState, Player, Profile } from '../src/engine/types';
 
@@ -92,4 +93,19 @@ describe('Bank sheet: yearly statement', () => {
     for (const key of ['Income', 'Spending', 'Salary (net)', 'Housing', 'Children', 'Spending that grows with savings', 'Debt interest', 'Rent coming in', 'Small business profit', 'Property upkeep and tax'])
       expect(UI_DAILY_TR[key], key).toBeTruthy();
   });
+
+  it('amounts are taken at the precision they are shown with (₺682 bin − ₺171 bin = ₺511 bin)', () => {
+    for (const [country, lang] of [['tr', 'tr'], ['us', 'en'], ['de', 'en']] as const)
+      for (const v of [123.4, 4_321, 12_345.6, 17_040, 99_999, 250_123, 1_234_567, 47_000_000]) {
+        const n = shownMoney(v, country, lang);
+        expect(fmtShort(n, country, lang), `${country} ${v}`).toBe(fmtShort(v, country, lang));
+      }
+    // the example from the review: gross 682 bin, net 511.x bin
+    const gross = shownMoney(17_040, 'tr', 'tr');
+    const net = shownMoney(17_040 * 0.75, 'tr', 'tr');
+    expect(fmtShort(gross, 'tr', 'tr')).toBe('₺682 bin');
+    expect(fmtShort(gross - net, 'tr', 'tr')).toBe('₺171 bin'); // was shown as ₺170 bin, which did not add up
+    expect(fmtShort(net, 'tr', 'tr')).toBe('₺511 bin');
+  });
 });
+
