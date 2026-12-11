@@ -1561,6 +1561,10 @@ const GYM_LINES: Pair[] = [
   ['A shadowboxing round in front of the mirror. You look more like a fighter than you did last year.', 'Aynanın karşısında bir raunt gölge boksu. Geçen yıla göre daha çok dövüşçüye benziyorsun.'],
   ['Ten minutes of skipping without tripping once. The coach nodded. A nod from that coach is a medal.', 'On dakika boyunca bir kez bile takılmadan ip atladın. Hoca başını salladı. O hocadan bir baş selamı madalya demek.'],
   ['You sparred with someone left-handed and everything you knew went backwards. Good lesson. Sore lesson.', 'Solak biriyle sparing yaptın ve bildiğin her şey tersine döndü. İyi bir ders. Acıtan bir ders.'],
+  ['You sparred with someone much taller and learned all about distance, mostly the hard way.', 'Çok daha uzun biriyle antrenman maçı yaptın ve mesafe hakkında her şeyi öğrendin; çoğunu zor yoldan.'],
+  ['An hour of core work. Laughing hurts now. Everything is a little bit funny, which is unfortunate.', 'Bir saat karın çalışması. Artık gülmek acıtıyor. Her şey biraz komik; bu da talihsizlik.'],
+  ['The gym was nearly empty, so the coach gave you a private lesson. You learned more in an hour than in a month.', 'Salon neredeyse boştu, koç sana özel ders verdi. Bir saatte bir ayda öğrendiğinden fazlasını öğrendin.'],
+  ['You wrapped your hands perfectly without help. The rest of the session went just as smoothly.', 'Ellerini yardım almadan mükemmel sardın. Antrenmanın geri kalanı da aynı rahatlıkla geçti.'],
 ];
 
 const CAMP_LINES: Pair[] = [

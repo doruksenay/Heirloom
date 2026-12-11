@@ -94,4 +94,8 @@ export const REMEDY_NOTHING: ((a: { C: [string, string] }) => Pair)[] = [
   ({ C }) => [`Ginger, honey and hope. ${C[0]} did not notice.`, `Zencefil, bal ve umut. ${C[1]} hiç oralı olmadı.`],
   ({ C }) => [`A herbal tea from the market and a lot of optimism. ${C[0]} stayed exactly where it was.`, `Pazardan bir bitki çayı ve bolca iyimserlik. ${C[1]} olduğu yerde kaldı.`],
   ({ C }) => [`Your aunt's recipe smelled wonderful and changed nothing. ${C[0]} is still here.`, `Teyzenin tarifi mis gibi koktu ama hiçbir şey değiştirmedi. ${C[1]} hâlâ burada.`],
+  ({ C }) => [`You read about a miracle cure online and tried it for a month. ${C[0]} did not read the same article.`, `İnternette mucize bir tedavi okudun ve bir ay denedin. ${C[1]} aynı yazıyı okumamıştı.`],
+  ({ C }) => [`Your neighbour swore by a cream made of something unpronounceable. It smelled strong. ${C[0]} did not care.`, `Komşun adı okunmayan bir şeyden yapılmış bir kreme yemin etti. Kokusu ağırdı. ${C[1]} hiç umursamadı.`],
+  ({ C }) => [`Hot baths, cold showers, and a very strict sleep routine. You felt virtuous. ${C[0]} felt the same as ever.`, `Sıcak banyolar, soğuk duşlar ve çok sıkı bir uyku düzeni. Kendini erdemli hissettin. ${C[1]} hep olduğu gibiydi.`],
+  ({ C }) => [`A friend lent you a crystal said to help. It is pretty on the shelf. ${C[0]} is unchanged.`, `Bir arkadaşın iyi geldiği söylenen bir kristal verdi. Rafta güzel duruyor. ${C[1]} değişmedi.`],
 ];
