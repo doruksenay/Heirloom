@@ -20,6 +20,11 @@ const isObj = (x: unknown): x is Record<string, any> => !!x && typeof x === 'obj
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const STATS = ['health', 'happiness', 'smarts', 'looks'] as const;
 
+function isCashPeriod(value: unknown): boolean {
+  if (!isObj(value) || typeof value.countryId !== 'string' || !isNum(value.year) || !isNum(value.opening) || !isNum(value.closing)) return false;
+  return [value.credits, value.debits].every((totals) => isObj(totals) && Object.values(totals).every(isNum));
+}
+
 /**
  * Checks a save read from storage. Only bookkeeping the game rebuilds as it plays (which packs are on, this year's
  * action counts, the open question) is filled in, and named in `repaired`. A save that is missing anything the player
@@ -59,6 +64,9 @@ export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
     if (!isNum(p.money)) problems.push('player.money missing');
     if (!isObj(p.stats) || STATS.some((k) => !isNum(p.stats[k]))) problems.push('player.stats missing');
     if (typeof p.countryId !== 'string') problems.push('player.countryId missing');
+    if (p.cashLedger !== undefined && (!Array.isArray(p.cashLedger) || !p.cashLedger.every(isCashPeriod))) {
+      problems.push('player.cashLedger damaged');
+    }
   }
   const d = g.dynasty;
   if (!isObj(d)) problems.push('dynasty missing');

@@ -31,7 +31,7 @@ const holdsShares = (c: Ctx) => owns(c.p, 'stocks') && since(c, 'prop_stocks') >
 /** A proper renovation: 8% of the value; a let flat lets for more (prop_reno) and is worth 5% more, a home is worth 5% more. */
 function renovate(c: Ctx): void {
   const base = renoBase(c);
-  c.h.money(-Math.round(base * 0.08));
+  c.h.money(-Math.round(base * 0.08), 'upkeep');
   if (landlord(c)) {
     c.h.flag('prop_reno');
     for (const id of ['flat', 'flat2', 'auction'] as HoldingId[]) revalue(c, id, 1.05);
@@ -48,7 +48,7 @@ function downsize(c: Ctx): void {
   const price = Math.round((flat.price ?? 0) * (col(c) / 17000));
   const home = c.p.home;
   if (!home.owned || home.value <= price) return;
-  c.h.money(Math.round((home.value - price) * 0.95));
+  c.h.money(Math.round((home.value - price) * 0.95), 'assetSale');
   home.value = price;
   home.name = c.t('Flat', 'Daire');
   (c.p.ext ??= {}).house = { ...((c.p.ext.house as object | undefined) ?? {}), tier: 'flat' };
@@ -92,7 +92,7 @@ const PROPERTY: QuickEvent[] = [
     text: ['A builder walks through with a clipboard and the cheerful face of someone who has found a great deal of work.', 'Bir müteahhit, elinde bir dosya ve çok iş bulmuş birinin neşeli yüzüyle geziyor.'],
     options: [
       { id: 'do', label: ['Renovate it properly', 'Düzgünce yenile'], requires: (c) => c.p.money >= renoBase(c) * 0.08, apply: renovate, stats: { happiness: 4 }, legacy: 10, tone: 'good', result: ['Six weeks of dust and a kitchen where the drawers close by themselves. The rent went up, and the tenant said it was worth it.', 'Altı hafta toz ve çekmeceleri kendiliğinden kapanan bir mutfak. Kira arttı ve kiracı buna değdiğini söyledi.'] },
-      { id: 'paint', label: ['Just repaint and mend what leaks', 'Sadece boya ve sızanı onar'], requires: (c) => c.p.money >= renoBase(c) * 0.01, apply: (c) => c.h.money(-Math.round(renoBase(c) * 0.01)), stats: { happiness: 1 }, result: ['Fresh paint hides a surprising number of sins. The leak was found, and given a talking-to.', 'Taze boya şaşırtıcı sayıda günahı örter. Sızıntı bulundu ve azarlandı.'] },
+      { id: 'paint', label: ['Just repaint and mend what leaks', 'Sadece boya ve sızanı onar'], requires: (c) => c.p.money >= renoBase(c) * 0.01, apply: (c) => c.h.money(-Math.round(renoBase(c) * 0.01), 'upkeep'), stats: { happiness: 1 }, result: ['Fresh paint hides a surprising number of sins. The leak was found, and given a talking-to.', 'Taze boya şaşırtıcı sayıda günahı örter. Sızıntı bulundu ve azarlandı.'] },
       { id: 'leave', label: ['Leave it as it is', 'Olduğu gibi bırak'], result: ['It is still tired, and still standing. Some places prefer to be old rather than redecorated.', 'Hâlâ yorgun ve hâlâ ayakta. Bazı yerler yeniden döşenmektense yaşlı kalmayı tercih eder.'] },
     ],
   },
@@ -104,7 +104,7 @@ const PROPERTY: QuickEvent[] = [
     options: [
       { id: 'set', label: ['Set it up, with a modest sum', 'Mütevazı bir tutarla kur'], requires: (c) => c.p.money >= 2 * col(c), apply: (c) => {
         const amount = Math.round(2 * col(c));
-        c.h.money(-amount);
+        c.h.money(-amount, 'family');
         const st = propOf(c.p);
         st.trust = (st.trust ?? 0) + amount;
       }, legacy: 90, flags: ['prop_trust'], stats: { happiness: 4, smarts: 1 }, tone: 'big', result: ['Forty pages, two signatures and a very good pen. For the first time you could picture someone you will not meet using the money kindly.', 'Kırk sayfa, iki imza ve çok iyi bir kalem. İlk kez tanışmayacağın birinin parayı nazikçe kullandığını gözünde canlandırabildin.'] },
@@ -219,7 +219,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['A friend finds a run-down flat and wants a partner to renovate and sell it.', 'Bir arkadaş harap bir daire buluyor ve yenileyip satmak için ortak arıyor.'],
     text: ['“Six months, tops,” he says. His last project is still being referred to as “six months, tops”.', '“En fazla altı ay” diyor. Son projesine hâlâ “en fazla altı ay” deniyor.'],
     options: [
-      { id: 'partner', label: ['Go in as partner', 'Ortak ol'], requires: (c) => c.p.money >= priceOf(c.p, 'flat2') * 0.1, apply: (c) => c.h.money(Math.round(priceOf(c.p, 'flat2') * 0.1 * 0.12)), stats: { smarts: 2, happiness: -2 }, flags: ['prop_flip'], result: ['It took eleven months, two plumbers and a quarrel about tile. The flat sold, the profit was small, and you can now say “grout” with authority.', 'On bir ay, iki tesisatçı ve bir fayans kavgası sürdü. Daire satıldı, kâr küçüktü ve artık “derz” kelimesini otoriteyle söyleyebiliyorsun.'] },
+      { id: 'partner', label: ['Go in as partner', 'Ortak ol'], requires: (c) => c.p.money >= priceOf(c.p, 'flat2') * 0.1, apply: (c) => c.h.money(Math.round(priceOf(c.p, 'flat2') * 0.1 * 0.12), 'investment'), stats: { smarts: 2, happiness: -2 }, flags: ['prop_flip'], result: ['It took eleven months, two plumbers and a quarrel about tile. The flat sold, the profit was small, and you can now say “grout” with authority.', 'On bir ay, iki tesisatçı ve bir fayans kavgası sürdü. Daire satıldı, kâr küçüktü ve artık “derz” kelimesini otoriteyle söyleyebiliyorsun.'] },
       { id: 'advise', label: ['Offer advice only', 'Sadece tavsiye ver'], stats: { smarts: 1 }, result: ['You gave opinions about paint and walked away. He sent a photo of the result with “see?” in capitals.', 'Boya hakkında fikir verdin ve çekip gittin. Sonucun fotoğrafını büyük harflerle “gördün mü?” diye gönderdi.'] },
     ],
   },

@@ -1,7 +1,6 @@
 import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { inYears, wage, earnOrPay } from './util';
-import { bookYearLine } from '../../engine/economy';
 import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
@@ -120,8 +119,7 @@ export function sideOnYear(c: Ctx): void {
   const luck = 0.7 + c.rng.next() * 0.6;
   const profit = yearProfit(c, b, luck);
   b.last = profit;
-  c.h.money(profit);
-  bookYearLine(c.p, c.s.year, 'side', profit);
+  c.h.money(profit, 'side');
   b.rep = clampRep(b.rep + (luck > 1.1 ? 3 : luck < 0.8 ? -3 : 0) - 1);
   if (luck > 1.2 || luck < 0.78) {
     const lines = luck > 1.2 ? LINE_GOOD : LINE_BAD;
@@ -150,7 +148,7 @@ interface Opt {
 
 function act(c: Ctx, o: Omit<Opt, 'id' | 'label' | 'roll'>): void {
   for (const [k, d] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
-  if (o.usd) c.h.money(earnOrPay(c, o.usd));
+  if (o.usd) c.h.money(earnOrPay(c, o.usd), 'business');
   const b = peek(c.p);
   if (b && o.rep) b.rep = clampRep(b.rep + o.rep);
   if (b && o.level) b.level = Math.max(0, Math.min(3, b.level + o.level));
@@ -349,7 +347,7 @@ BUY.choices![0] = {
   ...BUY.choices![0],
   label: (c) => c.t(`Sell for ${c.h.fmt(Number(c.vars.price))}`, `${c.h.fmt(Number(c.vars.price))} karşılığında sat`),
   resolve: (c) => {
-    c.h.money(Number(c.vars.price));
+    c.h.money(Number(c.vars.price), 'assetSale');
     if (c.p.ext) delete c.p.ext.side;
     markSold(c);
     c.h.stat('happiness', 3);
@@ -378,7 +376,7 @@ const START: EventDef = {
         requires: (c) => c.p.money >= wage(c, SIDE[k].start),
         requiresLabel: 'Not enough money',
         resolve: (c) => {
-          c.h.money(-wage(c, SIDE[k].start));
+          c.h.money(-wage(c, SIDE[k].start), 'investment');
           (c.p.ext ??= {}).side = { kind: k, since: c.s.year, level: 0, rep: 40, last: 0 } satisfies SideExt;
           c.h.stat('happiness', 5);
           // a second business of the same kind in one life is not "your first order" again (Doruk, 2026-12-10)
@@ -454,7 +452,7 @@ const CLOSE: EventDef = {
       id: 'sell',
       label: (c) => c.t(`Sell it (${c.h.fmt(Number(c.vars.price))})`, `Sat (${c.h.fmt(Number(c.vars.price))})`),
       resolve: (c) => {
-        c.h.money(Number(c.vars.price));
+        c.h.money(Number(c.vars.price), 'assetSale');
         if (c.p.ext) delete c.p.ext.side;
         markSold(c);
         return rotate(c, 'sb.close.sell', CLOSE_SELL, c.s.year);
@@ -512,7 +510,7 @@ export const sideActivities: ActivityDef[] = [
       // the second and third summers ask something new (progress-beats.ts); the first is a plain line
       const next = lemonadeBeat(c, summer);
       if (next) return { event: next };
-      c.h.money(wage(c, c.rng.int(3, 20)));
+      c.h.money(wage(c, c.rng.int(3, 20)), 'lemonade');
       c.h.stat('happiness', 3);
       c.h.stat('smarts', 1);
       return say(c, 'sb_lemonade', LEMONADE);
@@ -566,7 +564,7 @@ export const sideActivities: ActivityDef[] = [
     run: (c) => {
       const b = peek(c.p)!;
       const cost = growCost(c, b);
-      c.h.money(-cost);
+      c.h.money(-cost, 'investment');
       if (c.rng.chance(Math.min(0.9, 0.55 + b.rep / 250))) {
         b.level++;
         c.h.stat('happiness', 5);

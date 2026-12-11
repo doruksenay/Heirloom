@@ -31,6 +31,8 @@ import { FamilyFileNudge } from '../WebAlpha';
 import { openStoreOn } from './Store';
 import { CareerArt } from '../art/CareerArt';
 import { FamilyReferral } from '../FamilyReferral';
+import { cashDisplayAmounts, cashStatements } from '../../engine/cash-ledger';
+import { fmtMoney } from '../../engine/context';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
 /** Categories whose label means nothing to a player ("random" is how the engine files odd moments). */
@@ -82,7 +84,6 @@ export function Life({ app }: { app: AppApi }) {
   };
   const [detailsOpen, setDetails] = useState(() => readFlag(DETAILS_KEY));
   const [moneyOpen, setMoneyOpen] = useState(false);
-  const budget = lastYearMoney(p);
   const setDetailsOpen = (v: boolean) => {
     setDetails(v);
     writeFlag(DETAILS_KEY, v);
@@ -208,7 +209,7 @@ export function Life({ app }: { app: AppApi }) {
 
       <div class="ledger" role="list" data-n={shownTiles.length}>
         {shownTiles.map((t, i) =>
-          i === 0 && budget ? (
+          i === 0 ? (
             // the Bank tile: tap for last year's budget (friend playtest: "the salary is 612k but my money does not grow")
             <button type="button" class="ledger-item ledger-bank" key={t.k} aria-label={T("Bank: see last year's budget")} onClick={() => setMoneyOpen(true)}>
               <span class="k">{t.k} ⓘ</span>
@@ -256,7 +257,7 @@ export function Life({ app }: { app: AppApi }) {
         disabled={!!s.pending}
       />
 
-      {moneyOpen && budget && !pending && <MoneySheet app={app} onClose={() => setMoneyOpen(false)} />}
+      {moneyOpen && !pending && <MoneySheet app={app} onClose={() => setMoneyOpen(false)} />}
       {pending && pending.eventId === JOB_BOARD_EVENT && <JobBoard app={app} />}
       {pending && pending.eventId !== JOB_BOARD_EVENT && (
         <div class="sheet-backdrop">
@@ -332,9 +333,20 @@ const STYLE_HINT: Record<Lifestyle, string> = {
   lavish: 'Lavish: you spend nearly everything that is left. Each year: more happiness, friends and partner closer, better luck on dates, now and then better looks, and more fans if you are famous.',
 };
 function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
+  const s = app.game!;
   const p = app.game!.player;
   const level = lifestyleOf(p);
-  const b = lastYearMoney(p)!;
+  const b = lastYearMoney(p);
+  const statements = cashStatements(s);
+  const [selectedYear, setSelectedYear] = useState<number | null>(() => statements[0]?.year ?? null);
+  const statement = statements.find((entry) => entry.year === selectedYear) ?? statements[0];
+  const statementCountry = getCountry(statement?.countryId ?? p.countryId);
+  const shownStatement = statement ? cashDisplayAmounts(statement, statementCountry.currency.rate) : undefined;
+  const exactAmount = (n: number, countryId = statementCountry.id) => {
+    const currency = getCountry(countryId).currency;
+    return fmtMoney(n / currency.rate, countryId, app.lang);
+  };
+  const signedExact = (n: number) => `${n < 0 ? '−' : '+'}${exactAmount(Math.abs(n))}`;
   const f = (v: number) => fmtShort(Math.abs(v), p.countryId, app.lang);
   // Doruk (2026-12-11): every amount is taken at the precision it is shown with, and the subtotals and the total are
   // sums of what is shown: a gross ₺682 bin and a net ₺511 bin show ₺171 bin of tax, not ₺170 bin
@@ -354,6 +366,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     rows.push({ k, v: `+${f(n)}`, tone: 'good' });
     total += n;
   };
+  if (b) {
   const x = b.extra ?? {};
   const l = b.lines;
   if (l) {
@@ -420,37 +433,119 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     rows.push({ k: T('Living costs'), v: `−${f(b.cost - style)}`, tone: 'bad' });
     if (style > 0) rows.push({ k: T('Lifestyle spending'), v: `−${f(style)}`, tone: 'bad' });
   }
+  }
+  const cashRows = shownStatement?.rows ?? [];
+  const incoming = cashRows.filter((r) => r.amount > 0);
+  const outgoing = cashRows.filter((r) => r.amount < 0);
+  const totalIn = incoming.reduce((sum, row) => sum + row.amount, 0);
+  const totalOut = outgoing.reduce((sum, row) => sum - row.amount, 0);
   return (
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="money-title">
         <div class="row between">
-          <h2 id="money-title" class="title-l">{T('Last year, at {n}', { n: b.age })}</h2>
+          <h2 id="money-title" class="title-l">{T('Money at a glance')}</h2>
           <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>
             ✕
           </button>
         </div>
-        <dl class="money-rows">
-          {rows.map((r) =>
-            r.head ? (
-              <div key={r.k} class="money-head">
-                <dt class="eyebrow">{r.k}</dt>
+        {statements.length > 1 && (
+          <label class="row between" style={{ gap: '10px' }}>
+            <span class="item-sub">{T('Statement year')}</span>
+            <select aria-label={T('Choose statement year')} value={selectedYear ?? statements[0].year} onChange={(event) => setSelectedYear(Number(event.currentTarget.value))}>
+              {statements.map((entry) => (
+                <option key={entry.year} value={entry.year}>
+                  {entry.year} · {getCountry(entry.countryId).currency.code}{entry.partial ? ` · ${T('Partial')}` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {shownStatement && statement ? (
+          <section class="card tight" aria-label={T('Year {year} cash statement', { year: statement.year })} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div class="row between" style={{ gap: '8px' }}>
+              <div>
+                <div class="eyebrow">{statement.current ? T('Current year · {year}', { year: statement.year }) : T('Year {year}', { year: statement.year })}</div>
+                <div class="item-sub">{T('Currency: {code}', { code: statementCountry.currency.code })}</div>
               </div>
-            ) : (
-              <div key={r.k} class={r.note ? 'money-note' : undefined}>
-                <dt>
-                  {r.k}
-                  {r.sub && <span class="money-sub">{r.sub}</span>}
-                </dt>
-                <dd class={`num${r.tone ? ` ${r.tone}` : ''}`}>{r.v}</dd>
+              {statement.partial && <span class="chip">{T('Partial')}</span>}
+            </div>
+            <dl class="money-rows">
+              <div>
+                <dt>{statement.openingKind === 'heirSavings' ? T('Heir’s previous savings') : statement.partial ? T('Balance when tracking began') : T('Opening balance')}</dt>
+                <dd class="num">{exactAmount(shownStatement.opening)}</dd>
               </div>
-            ),
-          )}
-          <div class="money-total">
-            <dt>{total < 0 ? T('Shortfall this year') : T('Left for savings')}</dt>
-            <dd class={`num ${total < 0 ? 'bad' : 'good'}`}>{total < 0 ? '−' : '+'}{f(total)}</dd>
+              {incoming.length > 0 && <div class="money-head"><dt class="eyebrow">{T('Money in')}</dt></div>}
+              {incoming.map((row, i) => (
+                <div key={`in-${row.key}-${i}`}>
+                  <dt>{row.label}</dt>
+                  <dd class="num good">{signedExact(row.amount)}</dd>
+                </div>
+              ))}
+              {incoming.length > 0 && (
+                <div class="money-total"><dt>{T('Total in')}</dt><dd class="num good">{signedExact(totalIn)}</dd></div>
+              )}
+              {outgoing.length > 0 && <div class="money-head"><dt class="eyebrow">{T('Money out')}</dt></div>}
+              {outgoing.map((row, i) => (
+                <div key={`out-${row.key}-${i}`}>
+                  <dt>{row.label}</dt>
+                  <dd class="num bad">{signedExact(row.amount)}</dd>
+                </div>
+              ))}
+              {outgoing.length > 0 && (
+                <div class="money-total"><dt>{T('Total out')}</dt><dd class="num bad">{signedExact(-totalOut)}</dd></div>
+              )}
+              {cashRows.length === 0 && <div class="money-note"><dt>{T('No recorded cash movements this year.')}</dt></div>}
+              <div class="money-total">
+                <dt>{statement.current ? T('Current balance') : T('Closing balance')}</dt>
+                <dd class={`num ${shownStatement.closing < 0 ? 'bad' : 'good'}`}>{exactAmount(shownStatement.closing)}</dd>
+              </div>
+            </dl>
+          </section>
+        ) : (
+          <section class="card tight" aria-label={T('Current balance')}>
+            <div class="item-title">{T('Current balance')} · {getCountry(p.countryId).currency.code}</div>
+            <div class="num" style={{ fontSize: 'calc(22px * var(--fs, 1))', fontWeight: 800 }}>{fmtShort(p.money, p.countryId, app.lang)}</div>
+            <div class="item-sub">{T('Detailed balance history is not available for this older save.')}</div>
+          </section>
+        )}
+        {statement && !statement.current && !s.dead && (
+          <div class="row between card tight" style={{ gap: '10px' }}>
+            <span class="item-title">{T('Current balance today')} · {getCountry(p.countryId).currency.code}</span>
+            <span class="num">{exactAmount(Math.round(p.money * getCountry(p.countryId).currency.rate), p.countryId)}</span>
           </div>
-        </dl>
-        <div class="eyebrow">{T('Your lifestyle')}</div>
+        )}
+        {b ? (
+          <>
+            <div>
+              <div class="eyebrow">{T('Most recent detailed budget · {year}', { year: b.year })}</div>
+              <div class="item-sub">{T('At age {n}', { n: b.age })}</div>
+            </div>
+            <dl class="money-rows">
+              {rows.map((r) =>
+                r.head ? (
+                  <div key={r.k} class="money-head">
+                    <dt class="eyebrow">{r.k}</dt>
+                  </div>
+                ) : (
+                  <div key={r.k} class={r.note ? 'money-note' : undefined}>
+                    <dt>
+                      {r.k}
+                      {r.sub && <span class="money-sub">{r.sub}</span>}
+                    </dt>
+                    <dd class={`num${r.tone ? ` ${r.tone}` : ''}`}>{r.v}</dd>
+                  </div>
+                ),
+              )}
+              <div class="money-total">
+                <dt>{total < 0 ? T('Shortfall this year') : T('Left for savings')}</dt>
+                <dd class={`num ${total < 0 ? 'bad' : 'good'}`}>{total < 0 ? '−' : '+'}{f(total)}</dd>
+              </div>
+            </dl>
+          </>
+        ) : (
+          <div class="card tight muted">{T('No detailed annual budget is available yet.')}</div>
+        )}
+        <div class="eyebrow">{T('Your lifestyle this year')}</div>
         <div class="seg" role="group" aria-label={T('Your lifestyle')}>
           {LIFESTYLES.map((l) => (
             <button type="button" key={l} aria-pressed={level === l} onClick={() => app.act((g) => setLifestyle(g, l))}>

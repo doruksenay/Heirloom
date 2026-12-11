@@ -23,7 +23,7 @@ export type Category =
 
 export interface Helpers {
   stat(k: StatKey, delta: number): void;
-  money(delta: number): void;
+  money(delta: number, source?: import('../engine/cash-ledger').CashCategory | import('../engine/cash-ledger').CashPortion[]): void;
   log(text: string, tone?: Tone): void;
   flag(name: string): void;
   unflag(name: string): void;

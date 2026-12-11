@@ -894,10 +894,10 @@ function onYear(c: Ctx) {
   // income
   if (f.path === 'music') {
     const streams = payingFans(f.fans) * 0.12 + f.albums.reduce((a, al) => a + al.sales * 30, 0);
-    c.h.money(wage(c, streams * (f.label === 'major' ? 0.6 : 1)));
+    c.h.money(wage(c, streams * (f.label === 'major' ? 0.6 : 1)), 'creative');
     f.albums.forEach((al) => (al.sales = Math.round(al.sales * 0.6)));
   } else if (f.path === 'social' && f.fans >= 10000) {
-    c.h.money(wage(c, payingFans(f.fans) * 0.2));
+    c.h.money(wage(c, payingFans(f.fans) * 0.2), 'creative');
   }
   // fans drift away when you stop working. The year has already turned when this runs, so work done last year
   // (lastActiveYear = year - 1) is not idleness (repair PR: every active year used to cost 10% of the fans)

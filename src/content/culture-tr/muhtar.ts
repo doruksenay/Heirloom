@@ -58,7 +58,7 @@ export function muhtarOnYear(c: Ctx): void {
   const st = peek(c.p);
   if (st?.won === undefined) return;
   if (muhtarInOffice(c)) {
-    c.h.money(wage(c, MUHTAR_PAY_USD));
+    c.h.money(wage(c, MUHTAR_PAY_USD), 'work');
     return;
   }
   if (c.s.year - st.won === MUHTAR_TERM) {

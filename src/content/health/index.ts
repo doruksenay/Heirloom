@@ -119,7 +119,7 @@ const activities: ActivityDef[] = [
     minAge: 30,
     available: (c) => c.p.money >= wage(c, careUsd(c, 250)),
     run: (c) => {
-      c.h.money(-wage(c, careUsd(c, 250)));
+      c.h.money(-wage(c, careUsd(c, 250)), 'health');
       const h = healthOf(c.p);
       h.checkup = c.s.year;
       const list = conds(c.p).filter((x) => condDef(x.id)?.kind === 'chronic');

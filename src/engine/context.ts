@@ -2,6 +2,7 @@ import type { Ctx, Helpers } from '../content/types';
 import type { Gender, GameState, Lang, LogEntry, Person, RelationKind, Tone } from './types';
 import { createRng } from './rng';
 import { changeStat } from './stats';
+import { changeCash, type CashCategory } from './cash-ledger';
 import { careerTitle, hasCareerPath, translatedCareerTitle } from './career-paths';
 import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
@@ -335,7 +336,7 @@ export function relocaliseJobs(s: GameState): void {
  */
 export const logTap: { fn?: (s: GameState, e: LogEntry, src: string | undefined) => void; src?: string } = {};
 
-export function makeCtx(s: GameState, vars: Record<string, string | number> = {}): Ctx {
+export function makeCtx(s: GameState, vars: Record<string, string | number> = {}, cashSource: CashCategory = 'other'): Ctx {
   const p = s.player;
   const rng = createRng(s.rng, (v) => (s.rng = v));
   const age = s.year - p.birthYear;
@@ -345,8 +346,8 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
       // round 7: diminishing gains near the top (stats.ts); 2026-12-11: a written number lands in a range (vary.ts)
       changeStat(p, k, varyStat(s, d), s.year);
     },
-    money(d) {
-      p.money = Math.round(p.money + d);
+    money(d, source = cashSource) {
+      changeCash(s, d, source, p);
     },
     log(text, tone?: Tone) {
       // lines written without Ctx.t (the interactions, goals) get the dialect here; a second pass changes nothing

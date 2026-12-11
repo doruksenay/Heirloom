@@ -184,7 +184,7 @@ export const carActivities: ActivityDef[] = [
       const car = carOf(c.p)!;
       const t = CAR_TIERS[car.tier];
       const price = Math.max(0, Math.round(car.value * (0.85 + (car.condition / 100) * 0.15)));
-      c.h.money(price);
+      c.h.money(price, 'assetSale');
       removeCar(c.p);
       const i = c.rng.int(0, 2);
       return c.t(
@@ -214,7 +214,7 @@ function buyTier(tier: number): ChoiceDef {
     requiresLabel: 'Not enough money',
     resolve: (c) => {
       const price = priceOf(c, tier);
-      c.h.money(-price);
+      c.h.money(-price, 'assetPurchase');
       const used = tier <= 1;
       c.p.ext = c.p.ext ?? {};
       c.p.ext[KEY] = { tier, boughtYear: c.s.year, madeYear: c.s.year - USED_AGE[tier], price, value: price, condition: used ? 70 : 100 } satisfies Car;

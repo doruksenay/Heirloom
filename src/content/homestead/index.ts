@@ -18,7 +18,7 @@ function onYear(c: Ctx): void {
   if (!keepsPlot(c.p)) return;
   const usd = 100 + (flag(c.p, 'home_market') ? 150 : 0) + (flag(c.p, 'home_hens') ? 30 : 0) + (flag(c.p, 'home_orchard') ? 60 : 0) + (flag(c.p, 'home_bees') ? 80 : 0);
   const income = wage(c, usd);
-  c.h.money(income);
+  c.h.money(income, 'business');
   c.h.stat('health', 1);
   // the harvest shows up in the log the first year and then every fourth year
   const last = c.p.flags.home_harvest_shown;
@@ -85,7 +85,7 @@ const activities: ActivityDef[] = [
     available: (c) => keepsPlot(c.p) && flag(c.p, 'home_market'),
     hideWhenUnavailable: true,
     run: (c) => {
-      c.h.money(earn(c, 70));
+      c.h.money(earn(c, 70), 'business');
       c.h.stat('happiness', 2);
       return say(c, 'home_sell', SELL);
     },

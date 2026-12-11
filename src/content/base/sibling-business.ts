@@ -1,6 +1,5 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person, SiblingBusiness } from '../../engine/types';
-import { bookYearLine } from '../../engine/economy';
 import { stableSeed } from '../../engine/rng';
 import { getCountry } from '../../engine/world';
 import { dat, gen } from '../../i18n/tr-grammar';
@@ -63,8 +62,7 @@ export const siblingBusinessRequest: EventDef = {
       const q = target(c);
       if (!q || !canLend(c)) return c.t('The loan did not go ahead.', 'Borç verilmedi.');
       const amount = principal(c);
-      c.h.money(-amount);
-      bookYearLine(c.p, c.s.year, 'familyLoanOut', -amount);
+      c.h.money(-amount, 'familyLoanOut');
       q.siblingBusiness = { lenderId: c.p.id, principal: amount, remaining: amount, cash: Math.floor(amount / 2),
         disposition: siblingDisposition(q), state: 'trading', startedYear: c.s.year, lastYear: c.s.year, reviewAfter: c.s.year + 2 };
       markAsked(c, q);
@@ -97,8 +95,7 @@ function collect(c: Ctx, b: SiblingBusiness): number {
   b.remaining -= amount;
   b.lastPaymentYear = c.s.year;
   b.lastOutcome = 'paid';
-  c.h.money(amount);
-  bookYearLine(c.p, c.s.year, 'familyLoanIn', amount);
+  c.h.money(amount, 'familyLoanIn');
   return amount;
 }
 

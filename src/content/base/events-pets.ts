@@ -12,6 +12,9 @@ import {
   hasPet,
   homeBudgetPreview,
   homeMoveRisky,
+  homePurchaseQuote,
+  homeQuoteKey,
+  homeQuoteTerms,
   listingOptions,
   moveTo,
   petById,
@@ -777,14 +780,22 @@ function listingLabel(c: Ctx, tier: HomeTier, mode: string, loan: boolean): stri
 // the move (base.home_confirm). The player can still take it.
 type HomeOffer = { tier: HomeTier; mode: 'rent' | 'buy' };
 const offerOf = (c: Ctx) => (c.p.ext?.homeOffer as HomeOffer | undefined) ?? undefined;
-function moveOrAsk(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
+function moveOrAsk(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy', shownTerms?: string | number): string {
+  if (mode === 'buy') {
+    const quote = homePurchaseQuote(c, tier);
+    if (!quote) return c.t('That purchase is no longer available.', 'Bu satış artık mümkün değil.');
+    if (shownTerms !== homeQuoteKey(c, tier, quote)) {
+      c.vars.refreshListings = 1;
+      return c.t('The agent sent the current offers for you to review.', 'Emlakçı incelemen için güncel teklifleri gönderdi.');
+    }
+  } else if (c.p.home.owned) return c.t('You kept your current home.', 'Mevcut evinde kaldın.');
   if (homeMoveRisky(c, tier, mode)) {
     (c.p.ext ??= {}).homeOffer = { tier, mode } satisfies HomeOffer;
     return '';
   }
   return moveTo(c, tier, mode);
 }
-const askNext = (c: Ctx) => (offerOf(c) ? 'base.home_confirm' : undefined);
+const askNext = (c: Ctx) => c.vars.refreshListings ? 'base.home_listings' : offerOf(c) ? 'base.home_confirm' : undefined;
 
 function listingChoice(i: number) {
   return {
@@ -793,7 +804,7 @@ function listingChoice(i: number) {
     requires: (c: Ctx) => !!c.vars[`t${i}`],
     requiresLabel: 'No opening',
     tone: 'big' as const,
-    resolve: (c: Ctx) => moveOrAsk(c, String(c.vars[`t${i}`]) as HomeTier, String(c.vars[`m${i}`]) as 'rent' | 'buy'),
+    resolve: (c: Ctx) => moveOrAsk(c, String(c.vars[`t${i}`]) as HomeTier, String(c.vars[`m${i}`]) as 'rent' | 'buy', c.vars[`terms${i}`]),
     next: askNext,
   };
 }
@@ -830,12 +841,22 @@ const homeEvents: EventDef[] = [
         const o = plain.splice(c.rng.int(0, plain.length - 1), 1)[0];
         c.vars[`t${i}`] = o.tier;
         c.vars[`m${i}`] = o.mode;
+        if (o.mode === 'buy') c.vars[`terms${i}`] = homeQuoteKey(c, o.tier, homePurchaseQuote(c, o.tier)!);
       }
       const loans = opts.filter((o) => o.loan);
-      if (loans.length) c.vars.loan = loans[c.rng.int(0, loans.length - 1)].tier;
+      if (loans.length) {
+        const tier = loans[c.rng.int(0, loans.length - 1)].tier;
+        c.vars.loan = tier;
+        c.vars.loanTerms = homeQuoteKey(c, tier, homePurchaseQuote(c, tier)!);
+      }
     },
     title: (c) => c.t('The agent sends you three listings.', 'Emlakçı sana üç ilan gönderdi.'),
-    text: (c) => c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.'),
+    text: (c) => {
+      const tier = c.vars.loan as HomeTier | undefined;
+      const quote = tier && homePurchaseQuote(c, tier);
+      if (quote && tier) return c.t(`Mortgage offer for the ${tierWord(c, tier)}. `, `${cap(tierWord(c, tier))} için kredi teklifi. `) + homeQuoteTerms(c, quote);
+      return c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.');
+    },
     choices: [
       listingChoice(0),
       listingChoice(1),
@@ -846,7 +867,7 @@ const homeEvents: EventDef[] = [
         requires: (c) => !!c.vars.loan,
         requiresLabel: 'Not enough savings',
         tone: 'big',
-        resolve: (c) => moveOrAsk(c, String(c.vars.loan) as HomeTier, 'buy'),
+        resolve: (c) => moveOrAsk(c, String(c.vars.loan) as HomeTier, 'buy', c.vars.loanTerms),
         next: askNext,
       },
       {
@@ -864,6 +885,8 @@ const homeEvents: EventDef[] = [
     setup: (c) => {
       const o = offerOf(c);
       if (!o) return;
+      const quote = o.mode === 'buy' && homePurchaseQuote(c, o.tier);
+      if (quote) c.vars.terms = homeQuoteKey(c, o.tier, quote);
       const { now, after } = homeBudgetPreview(c, o.tier, o.mode);
       c.vars.income = after.income;
       c.vars.now = now.costs;
@@ -874,7 +897,11 @@ const homeEvents: EventDef[] = [
     text: (c) => {
       const f = (k: string) => c.h.fmt(Number(c.vars[k] ?? 0));
       const net = Number(c.vars.net ?? 0);
-      return c.t(
+      const o = offerOf(c);
+      const quote = o?.mode === 'buy' && homePurchaseQuote(c, o.tier);
+      const terms = quote ? homeQuoteTerms(c, quote) + ' ' : '';
+      const sale = quote && c.p.home.owned ? c.t('Your current home will be sold. ', 'Mevcut evin satılacak. ') : '';
+      return sale + terms + c.t(
         `Your income: ${f('income')} a year. What you spend now: ${f('now')}. In the new home: ${f('after')}. That leaves ${net < 0 ? '−\u2060' : ''}${c.h.fmt(Math.abs(net))} a year. This move could put you in debt: your income may not cover your living costs.`,
         `Yıllık gelirin: ${f('income')}. Şu anki giderlerin: ${f('now')}. Yeni evde: ${f('after')}. Yılda ${net < 0 ? '−\u2060' : ''}${c.h.fmt(Math.abs(net))} kalıyor. Bu karar seni borca sokabilir: gelirin yaşam giderlerini karşılamayabilir.`,
       );
@@ -886,9 +913,20 @@ const homeEvents: EventDef[] = [
         tone: 'big',
         resolve: (c) => {
           const o = offerOf(c);
+          if (!o) return '';
+          const quote = o.mode === 'buy' && homePurchaseQuote(c, o.tier);
+          if (quote) {
+            const { now, after } = homeBudgetPreview(c, o.tier, o.mode);
+            if (c.vars.terms !== homeQuoteKey(c, o.tier, quote) || c.vars.income !== after.income || c.vars.now !== now.costs || c.vars.after !== after.costs) {
+              c.vars.review = 1;
+              return '';
+            }
+          }
           delete c.p.ext!.homeOffer;
-          return o ? moveTo(c, o.tier, o.mode) : '';
+          if (o.mode === 'rent' && c.p.home.owned) return c.t('You kept your current home.', 'Mevcut evinde kaldın.');
+          return moveTo(c, o.tier, o.mode);
         },
+        next: (c) => c.vars.review ? 'base.home_confirm' : undefined,
       },
       {
         id: 'back',

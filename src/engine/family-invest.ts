@@ -86,7 +86,7 @@ export const INVEST: InvestDef[] = [
     blocked: (c, p) => (usedThisYear(c, p, 'tutor') ? ['Already paid for this year', 'Bu yıl zaten ödendi'] : undefined),
     run: (c, p) => {
       const cost = tutorCost(c.s);
-      c.h.money(-cost);
+      c.h.money(-cost, 'education');
       // more help for a child who is behind than for one already at the top
       const gain = Math.max(1, Math.round((100 - p.stats.smarts) * 0.1));
       p.stats.smarts = Math.min(100, p.stats.smarts + gain);
@@ -114,7 +114,7 @@ export const INVEST: InvestDef[] = [
     blocked: (_c, p) => (p.stats.smarts < ABROAD_MIN_SMARTS ? [`Needs Smarts ${ABROAD_MIN_SMARTS}+`, `Zekâ ${ABROAD_MIN_SMARTS}+ gerekir`] : undefined),
     run: (c, p) => {
       const cost = abroadCost(c.s);
-      c.h.money(-cost);
+      c.h.money(-cost, 'education');
       setInvest(p, { abroad: true });
       p.education = 'university';
       p.stats.smarts = Math.min(100, p.stats.smarts + 6);
@@ -135,7 +135,7 @@ export const INVEST: InvestDef[] = [
     blocked: (c, p) => (usedThisYear(c, p, 'capital') ? ['Already helped this year', 'Bu yıl zaten yardım ettin'] : undefined),
     run: (c, p) => {
       const amt = capitalGift(c.s);
-      c.h.money(-amt);
+      c.h.money(-amt, 'family');
       const total = (investOf(p).capital ?? 0) + amt;
       setInvest(p, { capital: total });
       c.h.closeness(p.id, 6);
@@ -154,7 +154,7 @@ export const INVEST: InvestDef[] = [
     cost: flatPrice,
     run: (c, p) => {
       const price = flatPrice(c.s);
-      c.h.money(-price);
+      c.h.money(-price, 'family');
       setInvest(p, { home: price });
       c.h.closeness(p.id, 15);
       c.h.stat('happiness', 4);

@@ -189,6 +189,8 @@ export interface FamilyReferral {
 }
 
 export interface Player extends Person {
+  /** Cash statements for the twelve most recent tracked years of this life. */
+  cashLedger?: import('./cash-ledger').CashLedger;
   /** Evidence for the current position only. A new employer or promotion starts a fresh record. */
   careerPractice?: { jobId: string; level: number; evidence: Partial<Record<CareerActionId, number>> };
   familyReferral?: FamilyReferral;

@@ -321,7 +321,7 @@ function athleteYear(c: Ctx): void {
   const season = c.rng.next();
   if (season < 0.18) {
     const bonus = wage(c, c.rng.int(4, 20) * 1000 * (p.jobLevel + 1));
-    c.h.money(bonus);
+    c.h.money(bonus, 'work');
     c.h.stat('happiness', 6);
     const up = c.rng.chance(0.5) && c.h.promote();
     c.h.log(
@@ -396,7 +396,7 @@ function artistYear(c: Ctx): void {
     const sale = wage(c, c.rng.int(25, 90) * 1000);
     const i = c.rng.int(0, PAINTINGS.length - 1);
     c.h.flag('breakthrough');
-    c.h.money(sale);
+    c.h.money(sale, 'creative');
     // a structural jump past the one-promotion-a-year rule
     while (p.jobLevel < 2 && promoteAnyway(c));
     promoteAnyway(c);
@@ -426,7 +426,7 @@ function artistYear(c: Ctx): void {
   if (c.rng.chance(0.2)) {
     const sale = wage(c, c.rng.int(3, 25) * 100);
     const i = c.rng.int(0, 3);
-    c.h.money(sale);
+    c.h.money(sale, 'creative');
     const lines: [string, string][] = [
       [
         `A dentist bought a painting for the waiting room. ${c.h.fmt(sale)}.`,
@@ -466,13 +466,13 @@ function seasonYear(
   if (roll < goodOdds) {
     const amt = wage(c, c.rng.int(goodUsd[0], goodUsd[1]) * 100 * scale);
     const [en, tr] = good[c.rng.int(0, good.length - 1)];
-    c.h.money(amt);
+    c.h.money(amt, 'work');
     c.h.stat('happiness', 4);
     c.h.log(c.t(`${en} +${c.h.fmt(amt)}.`, `${tr} Hesabına ${c.h.fmt(amt)} fazladan girdi.`), 'good');
   } else if (roll > 1 - badOdds) {
     const amt = wage(c, c.rng.int(badUsd[0], badUsd[1]) * 100);
     const [en, tr] = bad[c.rng.int(0, bad.length - 1)];
-    c.h.money(-amt);
+    c.h.money(-amt, 'work');
     c.h.stat('happiness', -4);
     c.h.log(c.t(`${en} −${c.h.fmt(amt)}.`, `${tr} Cebinden ${c.h.fmt(amt)} çıktı.`), 'bad');
   }

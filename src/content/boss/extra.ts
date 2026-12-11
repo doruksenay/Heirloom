@@ -63,7 +63,7 @@ function sellOut(c: Ctx, price: number): number {
   const b = bossState(c.p);
   const comp = b.company!;
   const payout = saleShare(price, comp.ownership, comp.cash);
-  c.h.money(payout);
+  c.h.money(payout, 'companySale');
   endCompany(c.p, c.s.year);
   b.exits++;
   c.h.achieve('exit');
@@ -879,7 +879,7 @@ export const moreEvents: EventDef[] = [
         resolve: (c) => {
           const comp = co(c)!;
           const price = Number(c.vars.price);
-          c.h.money(-price);
+          c.h.money(-price, 'companyCapital');
           comp.ownership = Math.min(1, comp.ownership * 1.25);
           comp.cofounderId = undefined;
           return c.t(
@@ -1489,7 +1489,7 @@ export const moreEvents: EventDef[] = [
         resolve: (c) => {
           c.h.flag(`boss_feud:${c.vars.pid}`);
           const price = Number(c.vars.price);
-          c.h.money(-price);
+          c.h.money(-price, 'family');
           c.h.closeness(String(c.vars.pid), 5);
           return c.t(
             `You paid ${nm(c)} ${c.h.fmt(price)} to settle it. Family dinners are polite again. Too polite.`,

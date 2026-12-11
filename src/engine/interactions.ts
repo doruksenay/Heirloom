@@ -586,7 +586,7 @@ const BASE_INTERACTIONS: InteractionDef[] = [
       const { N } = who(p);
       if (c.rng.chance(r.closeness / 140)) {
         const amt = wage(c, young ? c.rng.int(5, 60) : c.rng.int(200, 3000));
-        c.h.money(amt);
+        c.h.money(amt, c.age < 18 ? 'allowance' : 'family');
         c.h.closeness(p.id, -2);
         const m = c.h.fmt(amt);
         const yes: Line[] = young
@@ -995,7 +995,7 @@ export function interact(s: GameState, personId: string, id: string): string | n
   const opt = interactionsFor(s, personId).find((o) => o.id === id);
   const def = INTERACTIONS.find((d) => d.id === id);
   if (!opt || opt.disabled || !def) return null;
-  const c = makeCtx(s);
+  const c = makeCtx(s, {}, 'family');
   const person = s.people[personId];
   const rel = s.player.relations.find((r) => r.personId === personId)!;
   if (!ENDINGS.has(id)) s.player.actionsThisYear[`rel:${personId}`] = usesWith(s, personId) + 1;

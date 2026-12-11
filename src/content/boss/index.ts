@@ -63,7 +63,7 @@ function industryChoice(id: Industry): ChoiceDef {
     resolve: (c) => {
       const cost = wage(c, ind.startCost);
       const loan = c.p.money < cost;
-      c.h.money(-cost); // without savings this becomes a bank loan (negative balance)
+      c.h.money(-cost, 'companyCapital'); // without savings this becomes a bank loan (negative balance)
       // one RNG call picks the row; Turkish flavour (Rize, tavşan kanı) only for lives in Türkiye
       const names = companyNames(id, c.p.countryId);
       const [nameEn, nameTr] = names[c.rng.int(0, names.length - 1)];
@@ -152,7 +152,7 @@ function bankrupt(c: Ctx, reason: string, reasonTr: string): string {
   // round 5 (P2): the title of a company that no longer exists
   if (!c.p.jobId && comp) c.p.jobTitle = undefined;
   if (owed > 0) {
-    c.h.money(-owed);
+    c.h.money(-owed, 'loan');
     const rest = written > 0 ? c.t(` The bank wrote off the other ${c.h.fmt(written)}.`, ` Kalan ${c.h.fmt(written)} bankanın zararı oldu.`) : '';
     return c.t(
       `${name} ${reason}. You declared bankruptcy, and the bank called in the credit you had guaranteed: ${c.h.fmt(owed)} is now your own debt.${rest}`,
@@ -307,7 +307,7 @@ const events: EventDef[] = [
           const b = bossState(c.p);
           const comp = b.company!;
           const payout = saleShare(Number(c.vars.price), comp.ownership, comp.cash);
-          c.h.money(payout);
+          c.h.money(payout, 'companySale');
           endCompany(c.p, c.s.year);
           b.exits++;
           c.h.achieve('exit');
@@ -348,7 +348,7 @@ const events: EventDef[] = [
           const b = bossState(c.p);
           const comp = b.company!;
           const payout = saleShare(Number(c.vars.price), comp.ownership, comp.cash);
-          c.h.money(payout);
+          c.h.money(payout, 'companySale');
           endCompany(c.p, c.s.year);
           b.exits++;
           c.h.achieve('exit');
@@ -391,7 +391,7 @@ const events: EventDef[] = [
         requiresLabel: 'Not enough savings',
         resolve: (c) => {
           const comp = co(c)!;
-          c.h.money(comp.cash);
+          c.h.money(comp.cash, 'companyDistribution');
           comp.cash = 0;
           c.h.stat('happiness', -6);
           return c.t(
@@ -912,7 +912,7 @@ const activities: ActivityDef[] = [
       comp.cash -= take;
       // your share, after dividend tax (the lines show what actually lands in your account)
       const net = Math.round(take * comp.ownership * (1 - DIVIDEND_TAX));
-      c.h.money(net);
+      c.h.money(net, 'companyDistribution');
       return sayWith(c, 'boss_dividend', DIVIDEND, { name: comp.name, x: c.h.fmt(net) });
     },
   },
@@ -926,7 +926,7 @@ const activities: ActivityDef[] = [
     run: (c) => {
       const comp = co(c)!;
       const amt = Math.round(c.p.money * 0.5);
-      c.h.money(-amt);
+      c.h.money(-amt, 'companyCapital');
       comp.cash += amt;
       return sayWith(c, 'boss_invest', INVEST, { name: comp.name, x: c.h.fmt(amt) });
     },

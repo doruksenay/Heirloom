@@ -3,7 +3,7 @@ import type { GameState, Mortgage, Player, StatKey } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { salaryFor } from '../../engine/careers';
 import { addPerformance, nameClashesWithFamily } from '../../engine/context';
-import { bookYearLine, canBorrow, mortgagePayoff, newMortgage, yearBudget, yearlyIncome } from '../../engine/economy';
+import { canBorrow, mortgagePayoff, newMortgage, yearBudget, yearlyIncome } from '../../engine/economy';
 import { COMFORT_BARE, COMFORT_COSY, COMFORT_OK, FURNITURE, STYLE_SETS, comfortOf, currentTier, goodBed, goodDesk, goodKitchen, salonReady, setProgress, homeTier, houseState, type HomeTier, type HomeTierDef } from '../../engine/home';
 import {
   MAX_PETS,
@@ -68,6 +68,48 @@ const salary = (c: Ctx) => {
   return job ? salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor, c.p.jobYears) : 0;
 };
 
+export interface HomePurchaseQuote {
+  price: number;
+  down: number;
+  loan?: Mortgage;
+}
+
+function saleProceeds(p: Player): number {
+  return p.home.owned ? Math.round(p.home.value * 0.95) - mortgagePayoff(p.home.loan) : 0;
+}
+
+/** Cash goes in first, including the net proceeds if moving from another owned home. */
+export function homePurchaseQuote(c: Ctx, tier: HomeTier): HomePurchaseQuote | undefined {
+  const p = c.p;
+  const def = homeTier(tier);
+  if (!def?.price || c.age < 18 || p.jailYears > 0 || (p.home.owned && currentTier(p) === tier)) return;
+  const price = tierPrice(c, def);
+  const funds = p.money + saleProceeds(p);
+  if (funds >= price) return { price, down: price };
+  if (p.retired || funds < price * 0.2 || !canBorrow(c.age, salary(c), price - funds, p.countryId)) return;
+  return { price, down: funds, loan: newMortgage(price - funds, c.age, p.countryId) };
+}
+
+/** A saved offer may authorize only the terms and the house sale that were shown. */
+export function homeQuoteKey(c: Ctx, tier: HomeTier, q: HomePurchaseQuote): string {
+  return [c.p.countryId, tier, c.p.home.owned ? currentTier(c.p) : '', saleProceeds(c.p), q.price, q.down,
+    q.loan?.rate, q.loan?.term, q.loan?.payment].join('|');
+}
+
+export function homeQuoteTerms(c: Ctx, q: HomePurchaseQuote): string {
+  const price = c.h.fmt(q.price);
+  if (!q.loan) return c.t(`${price} in cash`, `peşin ${price}`);
+  const down = c.h.fmt(q.down);
+  const principal = c.h.fmt(q.price - q.down);
+  const payment = c.h.fmt(q.loan.payment);
+  const years = q.loan.term;
+  const rate = ((q.loan.rate ?? 0) * 100).toLocaleString(c.lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: 2 });
+  return c.t(
+    `Price ${price}. Pay ${down} now, borrow ${principal} at ${rate}%. ${payment} a year for ${years} years.`,
+    `Fiyatı ${price}. Bugün ${down} peşinat, ${principal} kredi (yıllık %${rate} faiz). ${years} yıl boyunca yılda ${payment} taksit.`,
+  );
+}
+
 /** A year's money at home: what comes in, what goes out, and what is left (negative: the savings shrink). */
 export interface HomeBudget {
   income: number;
@@ -104,17 +146,11 @@ function budgetOf(c: Ctx, p: Player): HomeBudget {
 export function homeBudgetPreview(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): { now: HomeBudget; after: HomeBudget } {
   const now = budgetOf(c, c.p);
   const p: Player = structuredClone(c.p);
-  const def = homeTier(tier)!;
-  if (p.home.owned) p.money += Math.round(p.home.value * 0.95) - mortgagePayoff(p.home.loan);
-  let loan: Mortgage | undefined;
-  if (mode === 'buy') {
-    const price = tierPrice(c, def);
-    const down = Math.max(0, Math.min(p.money, price));
-    p.money -= down;
-    if (price - down > 0) loan = newMortgage(price - down, c.age, p.countryId);
-    p.home = { name: p.home.name, value: price, owned: true, furniture: [] };
-  } else p.home = { name: p.home.name, value: 0, owned: false, furniture: [] };
-  if (loan) p.home.loan = loan;
+  const quote = mode === 'buy' ? homePurchaseQuote(c, tier) : undefined;
+  if (mode === 'buy' && !quote) return { now, after: now };
+  p.money += saleProceeds(p);
+  p.money -= quote?.down ?? 0;
+  p.home = { name: p.home.name, value: quote?.price ?? 0, owned: mode === 'buy', furniture: [], loan: quote?.loan };
   p.ext = { ...(p.ext ?? {}), house: { tier } };
   const after = budgetOf({ ...c, p } as Ctx, p);
   return { now, after };
@@ -130,7 +166,7 @@ export const SAFE_SAVINGS_YEARS = 10;
 export function homeMoveRisky(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): boolean {
   const { now, after } = homeBudgetPreview(c, tier, mode);
   if (!(after.net < 0 && after.net < now.net)) return false;
-  const left = mode === 'buy' ? Math.max(0, c.p.money - tierPrice(c, homeTier(tier)!)) : c.p.money;
+  const left = c.p.money + saleProceeds(c.p) - (mode === 'buy' ? homePurchaseQuote(c, tier)?.down ?? 0 : 0);
   return left < -after.net * SAFE_SAVINGS_YEARS;
 }
 
@@ -170,27 +206,24 @@ const TIER_ACC: Record<HomeTier, string> = { parents: 'aile evini', room: 'oday�
  */
 export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const p = c.p;
-  const def = homeTier(tier)!;
+  const def = homeTier(tier);
+  const quote = mode === 'buy' ? homePurchaseQuote(c, tier) : undefined;
+  if (!def || (mode === 'buy' && !quote)) return c.t('The purchase did not go ahead.', 'Satın alma gerçekleşmedi.');
   const parts: string[] = [];
   if (p.home.owned) {
     const sale = Math.round(p.home.value * 0.95);
     const owed = mortgagePayoff(p.home.loan); // round 7 balance: the loan's payoff today, not every future instalment
-    c.h.money(sale - owed);
+    c.h.money(sale - owed, 'assetSale');
     parts.push(
       owed > 0
         ? c.t(`You sold your old place for ${c.h.fmt(sale)} and paid off the ${c.h.fmt(owed)} left on its mortgage.`, `Eski evini ${c.h.fmt(sale)} karşılığında sattın; kalan ${c.h.fmt(owed)} kredi borcunu da kapattın.`)
         : c.t(`You sold your old place for ${c.h.fmt(sale)}.`, `Eski evini ${c.h.fmt(sale)} karşılığında sattın.`),
     );
   }
-  let price = 0;
-  let mortgage: Mortgage | undefined;
-  if (mode === 'buy') {
-    price = tierPrice(c, def);
-    // savings go in first; the bank lends the rest as a real loan, paid in yearly instalments (review 5 §3.7)
-    const down = Math.max(0, Math.min(p.money, price));
-    const loan = price - down;
-    c.h.money(-down);
-    if (loan > 0) mortgage = newMortgage(loan, c.age, p.countryId);
+  const price = quote?.price ?? 0;
+  const mortgage = quote?.loan;
+  if (quote) {
+    c.h.money(-quote.down, 'assetPurchase');
     c.h.achieve('homeowner');
   }
   const furniture = def.garden ? p.home.furniture : p.home.furniture.filter((f) => !FURNITURE.some((x) => x.id === f && x.slot === 'garden'));
@@ -445,15 +478,13 @@ function houseOnYear(c: Ctx): void {
   if (!def || c.age < 18 || p.jailYears > 0) return;
   if (p.home.owned) {
     if (def.upkeep) {
-      c.h.money(-Math.round(col(c) * def.upkeep));
-      bookYearLine(p, c.s.year, 'home', -Math.round(col(c) * def.upkeep));
+      c.h.money(-Math.round(col(c) * def.upkeep), 'home');
     }
   } else if (st.tier !== 'parents') {
     const extra = Math.round(col(c) * def.rent);
     // a cheap room only saves money for someone the engine is already charging full living costs
     if (extra > 0 || p.jobId) {
-      c.h.money(-extra);
-      bookYearLine(p, c.s.year, 'home', -extra);
+      c.h.money(-extra, 'home');
     }
   }
   if (def.happiness) c.h.stat('happiness', def.happiness);
@@ -757,8 +788,6 @@ const TRICK_FAIL: [string, string][] = [
 export function listingOptions(c: Ctx): { tier: HomeTier; mode: 'rent' | 'buy'; loan: boolean }[] {
   const p = c.p;
   const now = currentTier(p);
-  const equity = p.home.owned ? Math.round(p.home.value * 0.95) - mortgagePayoff(p.home.loan) : 0;
-  const funds = p.money + equity;
   const income = yearlyIncome(p, salary(c));
   const out: { tier: HomeTier; mode: 'rent' | 'buy'; loan: boolean }[] = [];
   for (const t of ['room', 'studio', 'flat', 'farm', 'house', 'villa'] as HomeTier[]) {
@@ -767,11 +796,8 @@ export function listingOptions(c: Ctx): { tier: HomeTier; mode: 'rent' | 'buy'; 
     // an owner is not offered a rental here: renting would sell the home behind the player's back (review 5 §3.7);
     // "Sell your home" asks first
     if (!p.home.owned && t !== now && (def.rent <= 0 || income >= rent * 1.6 || p.money >= rent * 3)) out.push({ tier: t, mode: 'rent', loan: false });
-    if (def.price != null && !(p.home.owned && t === now)) {
-      const price = tierPrice(c, def);
-      if (funds >= price) out.push({ tier: t, mode: 'buy', loan: false });
-      else if (funds >= price * 0.2 && income > 0 && canBorrow(c.age, salary(c), price - funds, p.countryId)) out.push({ tier: t, mode: 'buy', loan: true });
-    }
+    const quote = homePurchaseQuote(c, t);
+    if (quote) out.push({ tier: t, mode: 'buy', loan: !!quote.loan });
   }
   return out;
 }

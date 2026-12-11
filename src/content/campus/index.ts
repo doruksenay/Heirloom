@@ -1423,8 +1423,8 @@ function onYear(c: Ctx) {
 
   // --- grad school
   if (st.grad && p.jailYears === 0) {
-    if (st.grad === 'masters' && !st.funded) h.money(-wage(c, 4000));
-    if (st.grad === 'phd') h.money(wage(c, 12000)); // stipend
+    if (st.grad === 'masters' && !st.funded) h.money(-wage(c, 4000), 'education');
+    if (st.grad === 'phd') h.money(wage(c, 12000), 'education'); // stipend
     h.stat('smarts', c.rng.int(2, 4));
     st.gradYearsLeft--;
     if (st.gradYearsLeft <= 0) {

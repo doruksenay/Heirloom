@@ -30,6 +30,15 @@ const without = (g: GameState, path: string) => {
 };
 
 describe('save checks', () => {
+  it('accepts pre-statement saves and preserves the rescue path for a damaged bank statement', () => {
+    const s = game();
+    delete s.player.cashLedger;
+    expect(checkGame(s).ok).toBe(true);
+    const saved = { ...s, player: { ...s.player, cashLedger: [{ countryId: 'us', year: s.year, opening: 0, closing: 10, credits: null, debits: {} }] } };
+    expect(checkGame(saved)).toEqual({ ok: false, problems: ['player.cashLedger damaged'] });
+    expect(saved.player.cashLedger[0].credits).toBeNull();
+  });
+
   it('opens a whole save as it is', () => {
     const g = game();
     const c = checkGame(JSON.parse(JSON.stringify(g)));

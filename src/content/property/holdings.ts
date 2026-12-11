@@ -1,7 +1,7 @@
 import type { Ctx } from '../types';
 import type { GameState, Mortgage, Player } from '../../engine/types';
 import { getCountry } from '../../engine/world';
-import { HOME_GROWTH, HOME_UPKEEP, bookYearLine, canBorrow, mortgagePayoff, newMortgage } from '../../engine/economy';
+import { HOME_GROWTH, HOME_UPKEEP, canBorrow, mortgagePayoff, newMortgage } from '../../engine/economy';
 
 /**
  * What the Property pack owns, at the same scale as the Home pack's homes (money P0, Doruk 2026-12-11). Before, a flat
@@ -126,9 +126,9 @@ export function canBuy(c: Ctx, id: HoldingId, withLoan = false): boolean {
 export function buy(c: Ctx, id: HoldingId, withLoan = false, price = priceOf(c.p, id)): void {
   const st = propOf(c.p);
   if (withLoan) {
-    c.h.money(-Math.round(price * DEPOSIT));
+    c.h.money(-Math.round(price * DEPOSIT), 'assetPurchase');
     st.loan = newMortgage(price * (1 - DEPOSIT), c.age, c.p.countryId);
-  } else c.h.money(-price);
+  } else c.h.money(-price, id === 'stocks' ? 'investment' : 'assetPurchase');
   st.v[id] = (st.v[id] ?? 0) + priceOf(c.p, id);
   c.h.flag(FLAG[id]);
 }
@@ -147,7 +147,7 @@ export function sell(c: Ctx, id: HoldingId, share = 1): number {
       delete st.loan;
     }
   } else st.v[id] = Math.round(value * (1 - share));
-  c.h.money(got);
+  c.h.money(got, 'assetSale');
   return got;
 }
 /** Scales a holding's value (a crash, a renovation). */
@@ -173,23 +173,19 @@ export function holdingsOnYear(c: Ctx): { rent: number; costs: number } {
   upkeep = Math.round(upkeep);
   const dividend = Math.round((st.v.stocks ?? 0) * STOCKS_RETURN);
   const instalment = st.loan ? Math.min(st.loan.payment, st.loan.balance) : 0;
-  if (rent) c.h.money(rent);
-  if (dividend) c.h.money(dividend);
-  if (upkeep) c.h.money(-upkeep);
-  if (instalment) c.h.money(-instalment);
+  if (rent) c.h.money(rent, 'rentIn');
+  if (dividend) c.h.money(dividend, 'divIn');
+  if (upkeep) c.h.money(-upkeep, 'propCost');
+  if (instalment) c.h.money(-instalment, 'propLoan');
   if (st.loan) {
     st.loan.balance = Math.max(0, st.loan.balance - instalment);
     st.loan.yearsLeft = Math.max(0, st.loan.yearsLeft - 1);
     if (st.loan.balance <= 0 || st.loan.yearsLeft <= 0) delete st.loan;
   }
-  bookYearLine(c.p, c.s.year, 'rentIn', rent);
-  bookYearLine(c.p, c.s.year, 'divIn', dividend);
-  bookYearLine(c.p, c.s.year, 'propCost', -upkeep);
-  bookYearLine(c.p, c.s.year, 'propLoan', -instalment);
   // a broad fund: a small top-up every year while working and comfortable, then everything grows
   if (st.v.stocks && c.p.jobId && c.p.money > colOf(c.p) && st.v.stocks < STOCKS_FULL * colOf(c.p)) {
     const top = Math.round(STOCKS_TOPUP * colOf(c.p));
-    c.h.money(-top);
+    c.h.money(-top, 'investment');
     st.v.stocks += top;
   }
   for (const [id, value] of Object.entries(st.v) as [HoldingId, number][]) {

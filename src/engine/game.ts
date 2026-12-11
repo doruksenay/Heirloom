@@ -13,6 +13,7 @@ import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
+import { activityCashCategory, budgetCashParts, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear } from './cash-ledger';
 import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
@@ -343,6 +344,7 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
     );
   }
   assignGoals(s, rng);
+  startCashYear(s);
   return s;
 }
 
@@ -574,7 +576,7 @@ function yearlyTick(c: Ctx): string | null {
   } else if (p.school === 'university') {
     p.schoolYears++;
     const fee = tuitionFor(p.countryId);
-    if (!h.has('scholarship') && fee > 0) h.money(-fee); // tuition: none at a Turkish state university
+    if (!h.has('scholarship') && fee > 0) h.money(-fee, 'education'); // tuition: none at a Turkish state university
     // round 6: medicine takes six years, a few majors five, an English prep year one more (degree.ts)
     if (p.schoolYears >= degreeYears(p)) {
       p.school = null;
@@ -619,13 +621,13 @@ function yearlyTick(c: Ctx): string | null {
   // with them; nobody starts adult life with a teenager's debt
   if (p.money < 0 && parentsCover(c)) {
     if (age > 18) h.log(c.t(`Your parents quietly covered your ${h.fmt(-p.money)} overdraft. Nobody mentioned it at dinner.`, `Ailen ${h.fmt(-p.money)} tutarındaki eksi bakiyeni sessizce kapattı. Akşam yemeğinde kimse lafını etmedi.`));
-    p.money = 0;
+    h.money(-p.money, 'family');
   }
   if (age >= 18) {
     const kids = h.relatives('child').filter((k) => h.ageOf(k.person) < 18).length + raisedGrandkids(s).filter((g) => ageOf(s, g) < 18).length;
     const b = yearBudget(p, age, salary, !!h.partner(), kids);
     const net = safetyNet(p, age, b);
-    h.money(b.pay + b.support + net - b.cost);
+    h.money(b.pay + b.support + net - b.cost, budgetCashParts(b, net));
     const level = lifestyleOf(p);
     const lines = b.lines ? (Object.fromEntries(Object.entries(b.lines).map(([key, v]) => [key, Math.round(v)])) as unknown as BudgetLines) : undefined;
     engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned };
@@ -646,7 +648,7 @@ function yearlyTick(c: Ctx): string | null {
     if (p.home.loan && p.jailYears === 0 && payMortgage(p))
       h.log(say(c, 'engine.mortgage_done', MORTGAGE_DONE), 'good');
   } else if (salary) {
-    h.money(salary * 0.75); // a teenager's wages, no bills yet
+    h.money(salary * 0.75, 'pay'); // a teenager's wages, no bills yet
   }
   if (age === 65 && job && !p.retired) scheduled = scheduled ?? 'base.retirement';
   if (p.money >= 0 && h.has('debt_plan')) h.unflag('debt_plan');
@@ -746,7 +748,7 @@ function yearlyTick(c: Ctx): string | null {
       } else if (lucky && rel.kind !== 'grandparent') inheritance = Math.round((ragsFounder(s) ? rng.int(200, 3000) : rng.int(2000, 40000)) * country.wageFactor);
       person.estate = undefined;
       if (inheritance > 0) {
-        h.money(inheritance);
+        h.money(inheritance, 'inheritance');
         h.log(c.t(`You inherited ${h.fmt(inheritance)} from ${person.firstName}.`, `${abl(person.firstName)} sana ${h.fmt(inheritance)} miras kaldı.`));
       }
     }
@@ -1348,7 +1350,7 @@ export function openEvent(s: GameState, def: EventDef): boolean {
 }
 
 function openEventInner(s: GameState, def: EventDef): boolean {
-  const c = makeCtx(s);
+  const c = makeCtx(s, {}, eventCashCategory(def.id, def.category));
   def.setup?.(c);
   s.player.eventLastAge[def.id] = c.age;
   const counts = (s.player.eventCount ??= {});
@@ -1377,7 +1379,9 @@ function openEventInner(s: GameState, def: EventDef): boolean {
 
 export function ageUp(s: GameState): void {
   if (s.pending || s.dead) return;
+  closeCashYear(s);
   s.year++;
+  startCashYear(s);
   s.player.lastChange = undefined;
   s.player.actionsThisYear = {};
   s.player.bonusActions = 0;
@@ -1464,7 +1468,7 @@ export function choose(s: GameState, choiceId: string): void {
   }
   if (!shown || shown.disabled) return;
   s.pending = null;
-  const c = makeCtx(s, { ...pend.vars });
+  const c = makeCtx(s, { ...pend.vars }, eventCashCategory(pend.eventId, found.def.category));
   const logStart = s.player.log.length;
   const before = { money: s.player.money, ...s.player.stats };
   const prevSrc = logTap.src;
@@ -1571,7 +1575,7 @@ export function doActivity(s: GameState, id: string): void {
   if (s.pending || s.dead) return;
   const def = findActivity(s.enabledPacks, id);
   if (!def) return;
-  const c = makeCtx(s);
+  const c = makeCtx(s, {}, activityCashCategory(id, def.group));
   if (c.age < def.minAge || (def.maxAge !== undefined && c.age > def.maxAge)) return;
   if ((s.player.actionsThisYear[id] ?? 0) >= (def.perYear ?? 1)) return;
   if (s.player.actionsThisYear[deadEndKey(id)]) return; // looked at this year, nothing on offer
@@ -1613,7 +1617,7 @@ export function buyFurniture(s: GameState, id: string): boolean {
   const price = Math.round(item.price * getCountry(p.countryId).wageFactor);
   if (p.money < price) return false;
   const c = makeCtx(s);
-  c.h.money(-price);
+  c.h.money(-price, 'assetPurchase');
   c.h.stat('happiness', item.happiness);
   const old = swapIn(p, item);
   c.h.log(c.t(`You bought a ${item.name.toLowerCase()} for ${c.h.fmt(price)}.`, `${c.h.fmt(price)} verip ${item.nameTr.toLocaleLowerCase('tr')} aldın.`));
@@ -1658,7 +1662,7 @@ export function sellStoredFurniture(s: GameState, id: string): boolean {
   if (!item || !p.home.stored?.includes(id)) return false;
   const back = storedSalePrice(s, id);
   const c = makeCtx(s);
-  c.h.money(back);
+  c.h.money(back, 'assetSale');
   p.home.stored = p.home.stored.filter((f) => f !== id);
   if (!p.home.stored.length) delete p.home.stored;
   c.h.log(c.t(`You sold the ${item.name.toLowerCase()} second-hand for ${c.h.fmt(back)}.`, `${cap1Tr(item.nameTr)} ${c.h.fmt(back)} karşılığında ikinci ele gitti.`));
@@ -1866,6 +1870,7 @@ export function challengeLiveScore(s: GameState): number {
 
 /** Ends the player's life (death or hand-over) and records it in the family history. */
 function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
+  closeCashYear(s);
   checkGoals(s);
   const p = s.player;
   const c = makeCtx(s);
@@ -2205,6 +2210,7 @@ export function continueAsChild(s: GameState, heirId: string): void {
     const line = pack.onInherit?.(prev, np, s);
     if (line) c2.h.log(line, 'big');
   }
+  const transferredCash = np.money; // net cash share, including liquidations and trusts settled by the estate hooks
   // the heirlooms go to whoever carries on, whatever the will said
   const lastLife = s.dynasty.lives[s.dynasty.lives.length - 1];
   if (lastLife && s.dynasty.heirlooms.length) {
@@ -2370,6 +2376,7 @@ export function continueAsChild(s: GameState, heirId: string): void {
       ),
     );
   assignGoals(s, c2.rng);
+  startHeirCashYear(s, own, transferredCash, debt.carried, !!handedOver);
 }
 
 // ---------------------------------------------------------------- quiet years
