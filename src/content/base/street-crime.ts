@@ -48,6 +48,11 @@ const KID_CAUGHT: Pair[] = [
   ['You were caught and your parents were called. You are grounded until roughly the next century.', 'Yakalandın, ailen arandı. Aşağı yukarı gelecek yüzyıla kadar evden çıkmak yasak.'],
   ['The shopkeeper knew your whole family. That was worse than any police station.', 'Dükkân sahibi bütün aileni tanıyordu. Bu, herhangi bir karakoldan daha kötüydü.'],
   ['You spent an afternoon at the police station drinking juice from a carton while your parents signed papers.', 'Ailen kâğıtları imzalarken bir öğleden sonrayı karakolda kutu meyve suyu içerek geçirdin.'],
+  ['A neighbour saw everything and told your parents before you got home. Dinner was very quiet.', 'Bir komşu her şeyi gördü ve sen eve varmadan ailene anlattı. Akşam yemeği çok sessizdi.'],
+  ['The police officer asked how old you were and then sighed. Your parents came to collect you in slippers.', 'Polis memuru kaç yaşında olduğunu sordu ve iç çekti. Ailen seni almaya terlikle geldi.'],
+  ['You were caught and had to apologise in person, looking the owner in the eye. It was the longest minute of your life.', 'Yakalandın ve sahibinin gözünün içine bakarak bizzat özür dilemek zorunda kaldın. Hayatının en uzun dakikasıydı.'],
+  ['The school found out. You spent a month of lunch breaks helping the caretaker, and learned a lot about mops.', 'Okul öğrendi. Bir ay boyunca öğle aralarında hademeye yardım ettin ve paspaslar hakkında çok şey öğrendin.'],
+  ['Your parents did not shout. They said they were disappointed, which was much worse.', 'Ailen bağırmadı. Hayal kırıklığına uğradıklarını söylediler; bu çok daha kötüydü.'],
 ];
 
 // ------------------------------------------------------------------ line pools (moved from Crime World)
@@ -97,6 +102,10 @@ const BIKE_OK: ((v: string) => Pair)[] = [
   (v) => [`The lock was more of a suggestion. The bike went to a man at the flea market for ${v}.`, `Kilit sadece göstermelikti. Bisiklet bit pazarında bir adama gitti; eline ${v} geçti.`],
   (v) => [`You took a bike from outside the library and sold it for ${v}. Somebody is walking home tonight.`, `Kütüphanenin önünden bir bisiklet aldın ve ${v} karşılığında sattın. Biri bu akşam eve yürüyerek dönecek.`],
   (v) => [`You painted a stolen bike green and sold it for ${v}. The paint was still wet.`, `Çaldığın bisikleti yeşile boyayıp ${v} karşılığında sattın. Boya daha kurumamıştı.`],
+  (v) => [`A rusty bike behind the station, a quick sale to a student: ${v}. You did not look back.`, `İstasyonun arkasında paslı bir bisiklet ve bir öğrenciye hızlı bir satış: ${v}. Arkana bakmadın.`],
+  (v) => [`You rode a stolen bike across town in the rain and sold it for ${v}. You walked home soaked.`, `Çalıntı bir bisikletle yağmurda şehri geçtin ve ${v} karşılığında sattın. Eve sırılsıklam yürüdün.`],
+  (v) => [`The bike had a basket full of flowers. You left the flowers on the bench and sold the bike for ${v}.`, `Bisikletin sepeti çiçek doluydu. Çiçekleri banka bıraktın, bisikleti ${v} karşılığında sattın.`],
+  (v) => [`You sold a stolen bike for ${v} to a man who did not ask where it came from. He knew.`, `Çalıntı bir bisikleti, nereden geldiğini sormayan bir adama ${v} karşılığında sattın. Biliyordu.`],
 ];
 
 const FARE_OK: Pair[] = [
@@ -110,6 +119,11 @@ const FARE_OK: Pair[] = [
   ['A free ride, a window seat and a song in your headphones. You felt like a film character, a slightly guilty one.', 'Bedava bir yolculuk, cam kenarı ve kulaklığında bir şarkı. Kendini bir film karakteri gibi hissettin; biraz suçlu bir karakter.'],
   ['You saw an inspector at the far end and got off just in time. You walked the last kilometre, which cost more than a ticket in effort.', 'Öbür uçta bir kontrolör gördün ve tam zamanında indin. Son kilometreyi yürüdün; emek olarak biletten pahalıya geldi.'],
   ['You rode the whole line without paying. The driver saw you in the mirror and decided it was not his problem.', 'Bütün hattı ödemeden gittin. Şoför seni aynada gördü ve bunun kendi sorunu olmadığına karar verdi.'],
+  ['You hid behind a large man with a larger newspaper for twelve stops. Nobody checked.', 'On iki durak boyunca kocaman gazetesi olan iri bir adamın arkasına saklandın. Kimse kontrol etmedi.'],
+  ['You rode for free and spent the money on a pastry. The pastry tasted slightly of guilt.', 'Bedavaya gittin ve parayı bir poğaçaya harcadın. Poğaçanın biraz vicdan azabı tadı vardı.'],
+  ['You got on through the back door with a crowd of schoolchildren. You were by far the tallest schoolchild.', 'Bir grup öğrenciyle arka kapıdan bindin. Açık ara en uzun öğrenci sendin.'],
+  ['The ticket machine took your coin and gave nothing back. You rode on principle.', 'Bilet makinesi paranı yuttu ve hiçbir şey vermedi. İlke gereği öyle bindin.'],
+  ['A long ride, no ticket, and a book so good you missed your stop. You rode back for free too.', 'Uzun bir yolculuk, bilet yok ve durağını kaçıracak kadar güzel bir kitap. Dönüşü de bedavaya yaptın.'],
 ];
 const FARE_FINED: ((x: string) => Pair)[] = [
   (x) => [`An inspector got on at the next stop. The fine was ${x}, and the whole carriage watched.`, `Bir sonraki durakta kontrolör bindi. Ceza ${x}; bütün vagon da izledi.`],
@@ -147,6 +161,10 @@ const WALK_AWAY: ((n: string) => Pair)[] = [
   (n) => [`You finished your drink slowly, looked at ${n}, and left without a word. It felt better than winning.`, `İçeceğini ağır ağır bitirdin, ${dat(n)} baktın ve tek kelime etmeden çıktın. Kazanmaktan daha iyi hissettirdi.`],
   () => ['You walked away. Your friends called you sensible, which is the worst thing to be called at midnight.', 'Çekip gittin. Arkadaşların sana akıllı dedi; gece yarısı bundan kötü bir laf olamaz.'],
   () => ['You left and went for a long walk. By the end you could not remember what the argument was about.', 'Çıktın ve uzun bir yürüyüşe çıktın. Sonunda tartışmanın ne hakkında olduğunu hatırlayamadın.'],
+  () => [`You laughed it off and bought a round instead. By closing time nobody remembered the argument.`, `Gülüp geçtin ve onun yerine herkese bir içki ısmarladın. Kapanış saatinde kimse tartışmayı hatırlamıyordu.`],
+  () => [`You counted to ten, then to twenty, then went home. Your knuckles thanked you in the morning.`, `Ona kadar saydın, sonra yirmiye kadar, sonra eve gittin. Sabah parmak eklemlerin sana teşekkür etti.`],
+  (n) => [`You told ${n} it was not worth it and walked out into the cold. It was not worth it.`, `${dat(n)} buna değmeyeceğini söyledin ve soğuğa çıktın. Değmezdi de.`],
+  () => [`A friend took your arm and steered you outside. You were annoyed for an hour and grateful for a year.`, `Bir arkadaşın koluna girip seni dışarı çıkardı. Bir saat sinirlendin, bir yıl minnettar kaldın.`],
 ];
 
 // ------------------------------------------------------------------ activities
