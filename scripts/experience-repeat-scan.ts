@@ -46,6 +46,7 @@ import { createRng, type Rng } from '../src/engine/rng';
 import type { GameState, Profile } from '../src/engine/types';
 import { interact, interactionsFor } from '../src/engine/interactions';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { GX_DECISION_FAMILY } from '../src/content/base/gen-exclusive';
 
 const free: Profile = { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true } };
 const N = Number(process.argv[2] ?? 20);
@@ -87,6 +88,8 @@ const CHOICE_FAMILIES: [RegExp, string][] = [
   [/^go,no$/, 'compete'],
 ];
 function familyOf(id: string, choices: string[]): string {
+  // generation-exclusive decisions carry their own family (content/base/gen-exclusive)
+  if (GX_DECISION_FAMILY[id]) return GX_DECISION_FAMILY[id];
   const bare = id.replace(/^[a-z]+\./, '');
   for (const [re, f] of DECISION_FAMILIES) if (re.test(bare) || re.test(id)) return f;
   const sig = [...choices].sort().join(',');

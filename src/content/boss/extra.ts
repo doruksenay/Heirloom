@@ -1361,7 +1361,7 @@ export const moreEvents: EventDef[] = [
     id: 'boss.crunch',
     category: 'business',
     minAge: 18,
-    weight: 12,
+    weight: 150, // was 12 (the floor made it 40): a narrow event (a games studio with staff) that the 300-dynasty check lost when the generation-exclusive pool took draws
     cooldown: 6,
     when: (c) => isInd(c, 'games') && co(c)!.employees >= 2,
     title: (c) => c.t('The team is in crunch before a deadline.', 'Teslim tarihi yaklaştı, ekip sabahlıyor.'),

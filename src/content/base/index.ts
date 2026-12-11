@@ -45,6 +45,7 @@ import { lifestageEvents } from './events-lifestage';
 import { loveNightActivities, loveNightEvents } from './love-nightlife';
 import { fightPanel, fightRibbons, fightSchedule } from './fight';
 import { carOnInherit, carSchedule } from './street-cars';
+import { generationEvents } from './gen-exclusive';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -133,6 +134,8 @@ export const basePack: ContentPack = {
     ...fixedWeight(lifeEvents, 20),
     ...fixedWeight(lifestageEvents, 20),
     ...loveNightEvents,
+    // generation-exclusive decisions (gen 2+ only, from the family's real history)
+    ...generationEvents,
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
   schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
