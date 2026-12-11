@@ -366,10 +366,9 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     rows.push({ k, v: `+${f(n)}`, tone: 'good' });
     total += n;
   };
-  if (b) {
-  const x = b.extra ?? {};
-  const l = b.lines;
-  if (l) {
+  if (b?.lines) {
+    const x = b.extra ?? {};
+    const l = b.lines;
     // money P0 (Doruk, 2026-12-11): every kind of income and cost on its own line, the automatic ones included
     rows.push({ k: T('Income'), v: '', head: true });
     if (b.gross > 0) {
@@ -421,18 +420,28 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     out(T('Money lent to family'), -(x.familyLoanOut ?? 0));
     out(T('Property upkeep and tax'), -(x.propCost ?? 0));
     out(T('Property loan instalment'), -(x.propLoan ?? 0));
-  } else {
+  } else if (b) {
     // a year booked before the detailed statement (older saves): the short version
-    total = b.saved;
     if (b.gross > 0) {
-      rows.push({ k: T('Salary (gross)'), v: f(b.gross) });
-      rows.push({ k: T('Taxes and deductions'), v: `−${f(b.gross - b.pay)}`, tone: 'bad' });
+      const gross = sh(b.gross);
+      const net = sh(b.pay);
+      rows.push({ k: T('Salary (gross)'), v: f(gross) });
+      rows.push({ k: T('Taxes and deductions'), v: `−${f(gross - net)}`, tone: 'bad' });
+      total += net;
     }
-    if (b.support > 0) rows.push({ k: T('Pension, benefits and top-ups'), v: `+${f(b.support)}` });
-    const style = b.lifestyle ?? 0;
-    rows.push({ k: T('Living costs'), v: `−${f(b.cost - style)}`, tone: 'bad' });
-    if (style > 0) rows.push({ k: T('Lifestyle spending'), v: `−${f(style)}`, tone: 'bad' });
-  }
+    const support = sh(b.support);
+    if (support > 0) {
+      rows.push({ k: T('Pension, benefits and top-ups'), v: `+${f(support)}` });
+      total += support;
+    }
+    const style = sh(b.lifestyle ?? 0);
+    const living = sh(b.cost - (b.lifestyle ?? 0));
+    rows.push({ k: T('Living costs'), v: `−${f(living)}`, tone: 'bad' });
+    total -= living;
+    if (style > 0) {
+      rows.push({ k: T('Lifestyle spending'), v: `−${f(style)}`, tone: 'bad' });
+      total -= style;
+    }
   }
   const cashRows = shownStatement?.rows ?? [];
   const incoming = cashRows.filter((r) => r.amount > 0);

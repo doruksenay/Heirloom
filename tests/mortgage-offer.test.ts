@@ -80,6 +80,15 @@ function settleEvents(s: GameState): void {
 }
 
 describe('home mortgage settlement', () => {
+  it('keeps the bank letter targeted while a buyer can qualify directly through a listing', () => {
+    const s = renter('us');
+    s.player.money = 24_000;
+    expect(quoteForFlat(s).down).toBe(24_000);
+    expect(offer.when?.(makeCtx(s))).toBe(false);
+    s.player.money = 30_000;
+    expect(offer.when?.(makeCtx(s))).toBe(true);
+  });
+
   it('turns the Turkish ₺800,000 savings example into a down payment and a real loan', () => {
     const s = renter();
     const oldHome = structuredClone(s.player.home);

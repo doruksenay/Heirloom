@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
-import { titleFor } from '../../engine/careers';
+import { salaryFor, titleFor } from '../../engine/careers';
+import { getCountry } from '../../engine/world';
 import { homeBudgetPreview, homePurchaseQuote, homeQuoteKey, homeQuoteTerms, moveTo } from './activities-home';
 import { abl, acc, cap, dat, eligibleJobs, employee, gen, kin, loc, nm, single, wage, who, wth, officeJob, workKind, quietInMourning, earn } from './util';
 import { divorceTerms, divorcedLine } from './relationships';
@@ -1551,7 +1552,13 @@ export const midlifeEvents: EventDef[] = [
     maxAge: 55,
     once: true,
     weight: 5,
-    when: (c) => !!firstFlatMortgage(c),
+    when: (c) => {
+      // The bank writes to its existing income and savings bracket. Other eligible buyers use the listings.
+      const job = c.h.job();
+      if (!job || c.p.retired || c.p.money < wage(c, 30000) || c.p.money >= wage(c, 120000)) return false;
+      const salary = salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor);
+      return salary >= wage(c, 40000) && !!firstFlatMortgage(c);
+    },
     setup: (c) => {
       const quote = firstFlatMortgage(c);
       if (quote) {
