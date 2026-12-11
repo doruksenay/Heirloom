@@ -25,7 +25,7 @@ import { goalsReached, noteChallengeLife, ragsFounder, scoreLife } from './chall
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
 import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
-import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packNetWorth, resolveEnabledPacks } from '../content/registry';
+import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packInKind, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
 import { RECURRING_EVENTS, rememberEvent, repeatBlocked, repeatFactor } from './event-repeat';
@@ -1095,9 +1095,10 @@ function heirShare(s: GameState, kind: HeirOption['kind']): { money: number; hom
   const splitWays = Math.max(1, livingChildren(s).length + (kind === 'grandchild' ? 1 : 0));
   const cash = handed ? savings * HANDOVER_GIFT : savings;
   const tax = inheritanceTax(cash, wageFactor);
-  const homeValue = homeEquity(prev.home);
+  // money P0 (2026-12-11): let flats and land go to the heir like the home, so they count towards the heir's part too
+  const homeValue = homeEquity(prev.home) + packInKind(s);
   const share = splitWays > 1 ? Math.max(0, (cash - tax + homeValue) / splitWays - homeValue) : cash - tax;
-  return { money: Math.round(share), homeTookShare: splitWays > 1 && homeValue > 0 };
+  return { money: Math.round(share), homeTookShare: splitWays > 1 && homeEquity(prev.home) > 0 };
 }
 
 /**
@@ -2069,9 +2070,10 @@ export function continueAsChild(s: GameState, heirId: string): void {
   const splitWays = Math.max(1, kids.length + (opt.kind === 'grandchild' ? 1 : 0));
   const handed = handedOver ? savings * HANDOVER_GIFT : savings;
   const tax = inheritanceTax(handed, wageFactor);
-  const homeValue = homeEquity(prev.home);
+  // money P0 (2026-12-11): let flats and land go to the heir like the home, so they count towards the heir's part too
+  const homeValue = homeEquity(prev.home) + packInKind(s);
   const share = splitWays > 1 ? Math.max(0, (handed - tax + homeValue) / splitWays - homeValue) : handed - tax;
-  const homeTookShare = splitWays > 1 && homeValue > 0;
+  const homeTookShare = splitWays > 1 && homeEquity(prev.home) > 0;
   const prevPerson = s.people[prev.id];
   if (handedOver && prevPerson) prevPerson.estate = Math.round((savings * (1 - HANDOVER_GIFT)) / splitWays);
 
