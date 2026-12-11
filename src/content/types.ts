@@ -194,6 +194,12 @@ export interface ContentPack {
    * No rng calls that depend on the language.
    */
   schedule?: (c: Ctx, current: string | null) => string | null;
+  /**
+   * A milestone that is guaranteed but can wait a year (Fame: the next tour, an award nomination). Runs after every
+   * pack's `schedule`, retirement, the deferred event and court, and only when none of them took this year's slot, so
+   * it never pushes another moment aside; it asks again next year. Not called in prison.
+   */
+  lateSchedule?: (c: Ctx) => string | null;
   /** Extra stat tiles on the Life screen (e.g. fans and fame). */
   lifeTiles?: (s: GameState) => { label: string; value: string }[];
   /** A card at the top of one Activities tab (the Boss pack's company books, round 5). No RNG. */
