@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { continueAsChild, finishLife, newGame } from '../src/engine/game';
 import { makeCtx, performanceOf } from '../src/engine/context';
-import { CLASSIC_AGE, SPORTS_TIER, carAge, carOf, carOnInherit, carSchedule, carsOnYear, scrapAge, type Car } from '../src/content/base/street-cars';
+import { CLASSIC_AGE, CLASSIC_KEEP, SPORTS_TIER, carAge, carOf, carOnInherit, carSchedule, carsOnYear, scrapAge, type Car } from '../src/content/base/street-cars';
 import { streetTiles } from '../src/content/base/street';
 import type { GameState } from '../src/engine/types';
 
@@ -37,19 +37,38 @@ describe('cars age and pay off', () => {
     expect(carSchedule(makeCtx(s), null)).toBeNull();
   });
 
-  it('a sports car becomes a classic at 30 and gains value instead of losing it', () => {
+  it('a sports car becomes a classic at 30: it stops losing value, but never rises by itself', () => {
     const s = start();
     giveCar(s, SPORTS_TIER, CLASSIC_AGE, { value: 1_000 });
     carsOnYear(makeCtx(s));
     const car = carOf(s.player)!;
     expect(car.classic).toBe(true);
     expect(car.scrap).toBeUndefined();
-    expect(car.value).toBeGreaterThan(5_000); // at least half its first price, then growing
-    const v = car.value;
-    s.year += 1;
-    carsOnYear(makeCtx(s));
-    expect(carOf(s.player)!.value).toBeGreaterThan(v);
+    expect(car.value).toBe(5_000); // lifted to half its first price at the switch
     expect(streetTiles(s).find((t) => t.label === 'Araba')!.value).toMatch(/klasik/);
+    // kept up, it holds its value year after year (no automatic +4%/yr: Doruk, 2026-12-14)
+    for (let y = 0; y < 20; y++) {
+      s.year += 1;
+      carOf(s.player)!.condition = 90;
+      carsOnYear(makeCtx(s));
+      expect(carOf(s.player)!.value).toBe(5_000);
+    }
+    // neglected, it slides to the classic floor and stays there; never scrap
+    carOf(s.player)!.condition = 10;
+    for (let y = 0; y < 40; y++) {
+      s.year += 1;
+      carsOnYear(makeCtx(s));
+      expect(carOf(s.player)!.value).toBeLessThanOrEqual(5_000);
+    }
+    expect(carOf(s.player)!.value).toBe(Math.round(10_000 * CLASSIC_KEEP));
+    expect(carOf(s.player)!.scrap).toBeUndefined();
+  });
+
+  it('an old save whose sports classic already grew keeps that value and stops growing', () => {
+    const s = start();
+    giveCar(s, SPORTS_TIER, CLASSIC_AGE + 12, { classic: true, value: 8_100, condition: 80 });
+    carsOnYear(makeCtx(s));
+    expect(carOf(s.player)!.value).toBe(8_100);
   });
 
   it('a car in good shape lifts the mood and helps at work; a car in bad shape does not', () => {
