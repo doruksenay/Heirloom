@@ -28,7 +28,7 @@ const ROOMS: Record<Exclude<RoomTab, 'salon'>, RoomSpec> = {
 };
 const LABEL: Record<RoomTab, string> = { salon: 'Living room', bed: 'Bedroom', kitchen: 'Kitchen', bath: 'Bathroom', garden: 'Garden' };
 
-export function House({ items, heirlooms, pets = [], garden, tab: tabIn, onTab }: { items: string[]; heirlooms: string[]; pets?: string[]; garden: boolean; tab?: RoomTab; onTab?: (t: RoomTab) => void }) {
+export function House({ items, heirlooms, pets = [], garden, finish, tab: tabIn, onTab }: { items: string[]; heirlooms: string[]; pets?: string[]; garden: boolean; finish?: string; tab?: RoomTab; onTab?: (t: RoomTab) => void }) {
   const [own, setOwn] = useState<RoomTab>('salon');
   const tab = tabIn ?? own;
   const setTab = onTab ?? setOwn;
@@ -50,7 +50,7 @@ export function House({ items, heirlooms, pets = [], garden, tab: tabIn, onTab }
       </div>
       <div class="room" role="tabpanel">
         {open === 'salon' ? (
-          <Salon {...salonFrom(owned as Record<string, string>, heirlooms, pets)} tag="home" label={T('Your living room')} />
+          <Salon {...salonFrom(owned as Record<string, string>, heirlooms, pets, finish)} tag={'home' + (finish ?? '')} label={T('Your living room')} />
         ) : (
           <Scene room={ROOMS[open]} owned={owned} tag={'home' + open} />
         )}

@@ -49,6 +49,7 @@ import { fightOnInherit, fightPanel, fightRibbons, fightSchedule } from './fight
 import { carOnInherit, carSchedule } from './street-cars';
 import { garagePanel, garageSchedule } from './garage';
 import { generationEvents } from './gen-exclusive';
+import { homeLivingEvents } from './home-living';
 import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
 import { familyLoanAfterInherit, familyLoanAsk, familyLoanClaims, familyLoanHeir, familyLoanOnInherit, familyLoanOnYear } from './family-loan';
 
@@ -146,6 +147,8 @@ export const basePack: ContentPack = {
     ...loveNightEvents,
     // generation-exclusive decisions (gen 2+ only, from the family's real history)
     ...generationEvents,
+    // living homes pilot: the renovation decision (opened by the activity only)
+    ...homeLivingEvents,
   ],
   // the fitness activities sit right after the gym (Mind & Body list order)
   activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],

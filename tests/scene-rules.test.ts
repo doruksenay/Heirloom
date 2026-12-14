@@ -186,3 +186,27 @@ describe('sahne kural kapısı: salon', () => {
     expect(c15d.surfPets).toContain('fish');
   });
 });
+
+/* Yaşayan evler pilotu (2026-12-14): tadilatın boyası yalnız salonun mevcut kod renklendirmeleridir (yeni görsel yok);
+   hiçbir yerleşimi değiştirmez: aynı eşyalar aynı yerde, aynı gizlenenler. Boya her zaman meşe parkeyle gelir. */
+describe('sahne kural kapısı: tadilat boyası (yaşayan evler)', () => {
+  it('boya yerleşimi değiştirmez, yalnız onaylı renk anahtarlarını kullanır', async () => {
+    const { salonFrom } = await import('../src/ui/scene/Salon');
+    const { WALL_FINISHES } = await import('../src/engine/home-story');
+    const owned = [{}, { sofa: 'sofa_velvet', lamp: 'lamp_brass', art: 'art_botanical', rug: 'rug_kilim', shelf: 'shelf_books', plant: 'plant_tulips' },
+      { sofa: 'sofa_linen', tv: 'tv_flat', lamp: 'lamp_lava', petbed: 'bed_cat' }, { sofa: 'sofa_basic', tv: 'tv_tube', shelf: 'shelf_ladder', plant: 'plant_fig' }];
+    let n = 0;
+    for (const o of owned) for (const pets of PETS) for (const hl of [[], ['clock', 'teaset'], ['clock', 'trophy', 'gramophone', 'baglama']]) {
+      const plain = salonLayout(salonFrom(o, hl, pets));
+      for (const f of WALL_FINISHES) {
+        const cfg = salonFrom(o, hl, pets, f.id);
+        expect(cfg.wall).toBe(f.id);
+        expect(cfg.floor).toBe('oak');
+        const L = salonLayout(cfg);
+        expect(JSON.stringify([L.put, L.pf, L.brd, L.bag, L.hidden])).toBe(JSON.stringify([plain.put, plain.pf, plain.brd, plain.bag, plain.hidden]));
+        n++;
+      }
+    }
+    expect(n).toBe(owned.length * PETS.length * 3 * WALL_FINISHES.length);
+  });
+});

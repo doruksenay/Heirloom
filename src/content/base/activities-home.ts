@@ -21,8 +21,10 @@ import {
 } from '../../engine/pets';
 import { acc, dat, gen, loc, wage, wth } from './util';
 import { cityName, isCoastal } from '../../engine/places';
-import { pickFrom, pickIndex, say } from './lines';
+import { pickIndex, say } from './lines';
 import { kinNamesTr } from './kin-names';
+import { clearStory, inheritStory, notePieces, startStory, syncStory } from '../../engine/home-story';
+import { inheritHomeLine, renovateBlock } from './home-living';
 
 // ---------------------------------------------------------------- helpers shared with the pet and home events
 
@@ -49,11 +51,6 @@ export const petCloser = (pet: Pet | undefined, d: number) => {
   if (pet) pet.closeness = Math.max(0, Math.min(100, Math.round(pet.closeness + d)));
 };
 
-/** Picks one [English, Turkish] line with a single rng call. */
-const line = (c: Ctx, lines: [string, string][]) => {
-  const [en, tr] = pickFrom(c, `home:${lines[0][0].slice(0, 32)}`, lines);
-  return c.t(en, tr);
-};
 
 const col = (c: Ctx) => getCountry(c.p.countryId).costOfLiving;
 
@@ -236,6 +233,9 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const st = houseState(p);
   st.tier = tier;
   st.movedYear = c.s.year;
+  // living homes: a bought home starts its own story; a rented one has none (the sold home's story is gone)
+  if (mode === 'buy') startStory(p, c.s.year);
+  else clearStory(p);
   c.h.stat('happiness', tier === 'room' ? -2 : 5);
   const where = tierWord(c, tier);
   const main =
@@ -544,16 +544,25 @@ export function homeOnYear(c: Ctx): void {
   houseOnYear(c);
   setsOnYear(c);
   comfortOnYear(c);
+  // living homes: who brought each piece in (bought last year: the year has already turned), and the owned home's story
+  notePieces(c.p, c.s.year - 1);
+  syncStory(c.p, c.s.year);
 }
 
 /** Moves pets (and the home tier) to the next generation. Called from the base pack's onInherit. */
 export function homeOnInherit(prev: Player, next: Player, s: GameState): string | void {
   if (prev.home.owned && prev.ext?.house) {
     next.ext = next.ext ?? {};
-    next.ext.house = { tier: currentTier(prev) };
+    // the builders' last visit stays with the house (living homes: no fresh renovation the year after one)
+    const done = (prev.ext.house as { renovatedYear?: number }).renovatedYear;
+    next.ext.house = done === undefined ? { tier: currentTier(prev) } : { tier: currentTier(prev), renovatedYear: done };
   }
+  // living homes: the house's story and who brought each piece go with the family; a family flat starts its own
+  inheritStory(prev, next, s.year);
+  if (next.home.owned) syncStory(next, s.year);
+  const houseLine = inheritHomeLine(s, next);
   const pets = inheritPets(prev, next, s.year);
-  if (!pets.length) return;
+  if (!pets.length) return houseLine;
   const tr = s.lang === 'tr';
   const names = pets.map((x) => displayName(x, s.lang));
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} ${tr ? 've' : 'and'} ${names[names.length - 1]}`;
@@ -564,7 +573,8 @@ export function homeOnInherit(prev: Player, next: Player, s: GameState): string 
     ? `${list} evde kaldı ve artık seninle.`
     : `${list} stayed with the house and ${names.length === 1 ? 'is' : 'are'} yours now.`;
   const line = `${head} ${inheritPetLine(pets, prev.firstName, tr, handedOver, s.year)}`;
-  return tr ? kinNamesTr(s, line, next) : line;
+  const out = tr ? kinNamesTr(s, line, next) : line;
+  return houseLine ? `${houseLine} ${out}` : out;
 }
 
 type PetLine = (n: string, p: string) => [string, string];
@@ -942,33 +952,15 @@ export const homeActivities: ActivityDef[] = [
   {
     id: 'home_renovate',
     label: (c) => c.t('Renovate your home', 'Evini tadilattan geçir'),
-    description: (c) => c.t('Costs money, raises its value', 'Para ister, değerini artırır'),
+    description: (c) => c.t('Paint and floors, or keep the money', 'Boya ve parke ya da para bankada kalsın'),
     group: 'Money',
     minAge: 18,
-    available: (c) => {
-      if (!c.p.home.owned || c.p.jailYears > 0) return false;
-      const last = (c.p.ext?.house as { renovatedYear?: number } | undefined)?.renovatedYear;
-      return (last === undefined || c.s.year - last >= 5) && c.p.money >= renovationCost(c);
-    },
-    run: (c) => {
-      const cost = renovationCost(c);
-      c.h.money(-cost);
-      c.p.home.value += Math.round(cost * 0.9);
-      houseState(c.p).renovatedYear = c.s.year;
-      c.p.eventLastAge['base.renovation'] = c.age; // no kitchen crisis right after the builders leave
-      c.h.stat('happiness', 5);
-      return line(c, [
-        [`You redid the floors and the bathroom for ${c.h.fmt(cost)}. The builders left. Their radio stayed.`, `${c.h.fmt(cost)} harcayıp yerleri ve banyoyu yeniledin. Ustalar gitti, radyoları kaldı.`],
-        [`Fresh paint, new windows, ${c.h.fmt(cost)} gone. The house smells like a new start.`, `Yeni boya, yeni pencereler; ${c.h.fmt(cost)} uçtu gitti. Ev yeni bir başlangıç gibi kokuyor.`],
-        [`You knocked down a wall for ${c.h.fmt(cost)}. It is "open plan" now. You can hear everyone chew.`, `${c.h.fmt(cost)} verip bir duvarı yıktırdın. Artık "açık plan". Herkesin nasıl çiğnediğini duyuyorsun.`],
-      ]);
-    },
+    available: (c) => !renovateBlock(c),
+    lockReason: (c) => renovateBlock(c),
+    // living homes pilot: a decision (paint colour or keep the money) that the living room and the bank statement show
+    run: () => ({ event: 'base.home_renovate' }),
   },
 ];
-
-function renovationCost(c: Ctx): number {
-  return Math.max(wage(c, 6000), Math.round(c.p.home.value * 0.06));
-}
 
 /** Kinds offered for adoption. */
 export const adoptableKinds = (_c: Ctx): PetKind[] => PET_KINDS.map((k) => k.kind);

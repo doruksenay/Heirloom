@@ -1,9 +1,12 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
-import { buyFurniture, furniturePrice, placeFurniture, sellStoredFurniture, storedSalePrice } from '../../engine/game';
+import { activityUsesLeft, buyFurniture, doActivity, furniturePrice, placeFurniture, sellStoredFurniture, storedSalePrice } from '../../engine/game';
 import { FURNITURE, SLOTS, STYLE_SETS, currentTier, furniture, furnitureEffect, homeTier, setProgress, type FurnitureDef } from '../../engine/home';
 import { alivePets, displayName, kindLabel, petAge, petsOf, type Pet, type PetKind } from '../../engine/pets';
 import { homeTitle } from '../../content/base/activities-home';
+import { homeStoryView, renovateBlock } from '../../content/base/home-living';
+import { liveStory } from '../../engine/home-story';
+import { makeCtx } from '../../engine/context';
 import { HeirloomArt } from '../art/HeirloomArt';
 import { heirloomDef } from '../../engine/heirlooms';
 import { fmtMoney } from '../../engine/context';
@@ -311,6 +314,8 @@ export function Home({ app }: { app: AppApi }) {
 
       {p.home.owned && p.home.loan && <MortgageCard app={app} />}
 
+      <HomeStoryCard app={app} />
+
       <div class="house-preview">
         {tried && (
           <div class="banner try-banner" role="status">
@@ -323,7 +328,7 @@ export function Home({ app }: { app: AppApi }) {
             </button>
           </div>
         )}
-        <House items={withPreview(p.home.furniture, tried ? tried.id : null)} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} pets={pets.map((x) => x.kind)} garden={garden} tab={room} onTab={setRoom} />
+        <House items={withPreview(p.home.furniture, tried ? tried.id : null)} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} pets={pets.map((x) => x.kind)} garden={garden} finish={liveStory(p)?.finish} tab={room} onTab={setRoom} />
       </div>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -409,6 +414,51 @@ export function Home({ app }: { app: AppApi }) {
         ))}
       </section>
     </div>
+  );
+}
+
+/**
+ * Living homes pilot (2026-12-14): what kind of home this is (rented, the first family home, done up), who owned it
+ * before, and which pieces came from earlier generations. Owners can open the renovation decision from here.
+ */
+function HomeStoryCard({ app }: { app: AppApi }) {
+  const s = app.game!;
+  const p = s.player;
+  const v = homeStoryView(p, app.lang);
+  if (v.look === 'parents' && !v.lines.length) return null;
+  const c = makeCtx(s);
+  const block = p.home.owned ? renovateBlock(c) : '';
+  const canAct = activityUsesLeft(s) > 0;
+  return (
+    <section class="card tight home-story" aria-label={v.state} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div class="row between">
+        <div class="row" style={{ gap: '8px' }}>
+          <Icon name="home" size={18} />
+          <span class="item-title">{v.state}</span>
+        </div>
+        {p.home.owned && (
+          <button
+            type="button"
+            class="btn small"
+            disabled={!!block || !canAct}
+            onClick={() => {
+              let opened = false;
+              app.act((g) => {
+                doActivity(g, 'home_renovate');
+                opened = !!g.pending;
+              });
+              if (opened) app.go('life');
+            }}
+          >
+            {app.lang === 'tr' ? 'Tadilat' : 'Renovate'}
+          </button>
+        )}
+      </div>
+      {v.lines.map((l) => (
+        <div class="item-sub">{l}</div>
+      ))}
+      {p.home.owned && block && <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))' }}>{block}</div>}
+    </section>
   );
 }
 
