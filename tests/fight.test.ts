@@ -199,6 +199,8 @@ describe('combat sports career (free base pack)', () => {
       s.player.flags.fight_fam = s.year - 30;
       s.player.flags.fight_fam_champ = s.year - 30;
       s.player.flags.fight_fam_boxing = s.year - 30;
+      // boxer pilot: a fighter of an earlier generation with a belt and a night to tell
+      s.player.ext = { ...(s.player.ext ?? {}), fightLegacy: [{ name: 'Ali', disc: 'boxing', peak: 3, record: '20-2', titles: 1, belt: lang === 'tr' ? 'Meridyen Boks Konseyi kemeri' : 'Meridian Boxing Council belt', night: { year: s.year - 30, kind: 'title', nick: 6, sur: 9, style: 1, out: 'koW', comeback: true, score: 5 }, year: s.year - 20 }] };
       return s;
     };
     for (const e of fightEvents) {
