@@ -1,7 +1,7 @@
 import type { AppApi } from './app-state';
 import { T } from '../i18n/ui';
 import { fmtMoney } from '../engine/context';
-import { bookValue, partnershipsOf, playerShare, type Partnership, type PtYear } from '../engine/partnership';
+import { bookValue, partnershipHousehold, partnershipsOf, playerShare, type Partnership, type PtYear } from '../engine/partnership';
 import { shopName } from '../content/base/partnership';
 import { gen } from '../i18n/tr-grammar';
 
@@ -25,13 +25,20 @@ export function PartnershipBooks({ app, pt, year }: { app: AppApi; pt: Partnersh
   const rows: { k: string; v: string; tone?: 'good' | 'bad' }[] = [];
   if (pt.state === 'open') {
     rows.push({ k: T('Your share · {name}’s share', { name: otherGen }), v: pt.solo ? `${pct(100)} · —` : `${pct(sh)} · ${pct(100 - sh)}` });
-    rows.push({ k: T('Capital put in: you · {name}', { name: other }), v: pt.solo ? money(pt.playerPut) : `${money(pt.playerPut)} · ${money(pt.partnerPut)}` });
     rows.push({ k: T('Till · book value'), v: `${money(pt.till)} · ${money(bookValue(pt))}`, tone: pt.till < 0 ? 'bad' : undefined });
   }
+  // capital history: what each side put in over the years, kept apart from who owns the shop now (the share above)
+  rows.push({ k: T('Capital put in over the years: you · {name}', { name: other }), v: `${money(pt.playerPut)} · ${money(pt.partnerPut)}` });
   if (e) {
     if (e.result) rows.push({ k: T('Result in {year}', { year: e.y }), v: signed(e.result), tone: e.result < 0 ? 'bad' : 'good' });
     if (e.toPlayer || e.toPartner) rows.push({ k: T('Paid out in {year}: you · {name}', { year: e.y, name: other }), v: `${money(e.toPlayer)} · ${money(e.toPartner)}`, tone: 'good' });
     if (e.inPlayer || e.inPartner) rows.push({ k: T('Put in in {year}: you · {name}', { year: e.y, name: other }), v: `${money(e.inPlayer)} · ${money(e.inPartner)}` });
+    // share price instalments between the families: they never pass through the till
+    const got = (e.deals ?? []).filter((d) => d.payer === 'partner').reduce((a, d) => a + d.amt, 0);
+    const gave = (e.deals ?? []).filter((d) => d.payer === 'player').reduce((a, d) => a + d.amt, 0);
+    const family = partnershipHousehold(s, pt)?.name ?? other;
+    if (got) rows.push({ k: T('Share price the {family} family paid you in {year}', { year: e.y, family }), v: money(got), tone: 'good' });
+    if (gave) rows.push({ k: T('Share price you paid the {family} family in {year}', { year: e.y, family }), v: money(gave) });
   }
   if (bo)
     rows.push({

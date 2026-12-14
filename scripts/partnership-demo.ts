@@ -68,9 +68,14 @@ export function shopSummary(s: GameState, pt: Partnership, lang: 'tr' | 'en') {
   const hh = partnershipHousehold(s, pt);
   const out: string[] = [];
   out.push(`== ${pt.id} ${shopName(s, pt, lang)} · ${hh?.name} family · since ${pt.since} · state ${pt.state}${pt.closedHow ? ` (${pt.closedHow} ${pt.closedY})` : ''}`);
-  out.push(`   holder ${pt.holderName}${pt.inheritedFrom ? ' (inherited)' : ''} · partner ${pt.partnerName} · capital player ${pt.playerPut} / partner ${pt.partnerPut} · share ${playerShare(pt)}% / ${100 - playerShare(pt)}% · till ${pt.till} · fittings ${pt.fittings} · book ${bookValue(pt)}`);
+  const own = playerShare(pt);
+  const owner = pt.state === 'open' ? `owned now player ${own}% / partner ${100 - own}%` : `owned now: none on the player's side (${pt.closedHow})`;
+  out.push(`   holder ${pt.holderName}${pt.inheritedFrom ? ' (inherited)' : ''} · partner ${pt.partnerName} · capital history player ${pt.playerPut} / partner ${pt.partnerPut} · ${owner} · till ${pt.till} · fittings ${pt.fittings} · book ${bookValue(pt)}`);
   if (pt.buyout) out.push(`   buyout ${JSON.stringify(pt.buyout)}`);
-  for (const e of pt.book) out.push(`   ${e.y} result ${e.result} · toPlayer ${e.toPlayer} · toPartner ${e.toPartner} · inPlayer ${e.inPlayer} · inPartner ${e.inPartner} · till ${e.till} · share ${e.share}%${e.ev ? ` · ${e.ev}` : ''}`);
+  for (const e of pt.book) {
+    const extra = [e.invest ? `invest ${e.invest}` : '', e.disposal ? `disposal ${e.disposal}` : '', e.writeOff ? `writeOff ${e.writeOff}` : '', ...(e.deals ?? []).map((d) => `deal ${d.payer === 'partner' ? 'partner→player' : 'player→partner'} ${d.amt}`)].filter(Boolean);
+    out.push(`   ${e.y} open ${e.open ?? '?'} · result ${e.result} · toPlayer ${e.toPlayer} · toPartner ${e.toPartner} · inPlayer ${e.inPlayer} · inPartner ${e.inPartner}${extra.length ? ` · ${extra.join(' · ')}` : ''} · till ${e.till} · share ${e.share}%${e.ev ? ` · ${e.ev}` : ''}`);
+  }
   if (hh) for (const d of hh.decisions) {
     out.push(`   * ${d.y} ${decisionLine(s, hh, d, lang)}`);
     const o = originLine(s, hh, d, lang);
