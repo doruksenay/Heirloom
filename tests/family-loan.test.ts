@@ -45,8 +45,11 @@ function toHeir(s: GameState): { prevId: string } {
 }
 
 const borrower = (s: GameState): Person => Object.values(s.people).find((q) => q.familyLoan)!;
+/** The shop loan's repayments in a year: the familyLoanIn row less what neighbour households paid back that year (households.ts). */
+const householdsIn = (s: GameState, year: number) =>
+  (s.households?.list ?? []).flatMap((h) => h.log).filter((e) => e.y === year && (e.k === 'paid' || e.k === 'repaid')).reduce((a, e) => a + (e.amt ?? 0), 0);
 const loanIn = (s: GameState, year: number) =>
-  cashStatements(s).find((st) => st.year === year)?.rows.filter((r) => r.key === 'familyLoanIn').reduce((a, r) => a + r.amount, 0) ?? 0;
+  (cashStatements(s).find((st) => st.year === year)?.rows.filter((r) => r.key === 'familyLoanIn').reduce((a, r) => a + r.amount, 0) ?? 0) - householdsIn(s, year);
 
 function play(seed: number, first: 'lend' | 'refuse', heir?: string, years = 3, lang: Lang = 'tr') {
   const s = start(seed, lang);

@@ -1,4 +1,5 @@
 import { TR_FAMILY_LOAN } from './ui-family-loan';
+import { TR_HOUSEHOLDS } from './ui-households';
 import type { Lang } from '../engine/types';
 import { TR_DAILY } from './ui-daily';
 import { TR_UI4 } from '../ui/tr-strings';
@@ -536,7 +537,7 @@ export const TR: Record<string, string> = {
   Men: 'Erkekler',
 };
 
-Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE, TR_PLAYDATA, TR_WEB, TR_FAMILY_LOAN);
+Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE, TR_PLAYDATA, TR_WEB, TR_FAMILY_LOAN, TR_HOUSEHOLDS);
 const DICTS: Partial<Record<Lang, Record<string, string>>> = { tr: TR };
 
 /** Translate an interface string into the current language, filling {placeholders}. */

@@ -1,0 +1,234 @@
+// Living NPC households (Doruk, 2026-12-14, roadmap item 1): families around the player live on their own (study,
+// work, marry, have children, die), the founder's answer to a neighbour's request is remembered, and the heir decides
+// again about it with that family's child. engine/households.ts, content/base/households.ts.
+import { createHash } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ageUp, canPassTorch, choose, continueAsChild, newGame, openEvent, passTorch, torchHeirs } from '../src/engine/game';
+import { cashStatements, changeCash } from '../src/engine/cash-ledger';
+import { checkGame } from '../src/platform/save-guard';
+import { findEvent, packInKind } from '../src/content/registry';
+import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, activeHouseholds, hhPerson, householdClaims, type HhEntry, type Household } from '../src/engine/households';
+import { decisionLine, entryLine, householdLabel, originLine } from '../src/content/base/households';
+import type { GameState, Lang } from '../src/engine/types';
+import { FREE, playFamily } from './packs/_bot';
+import { SEEDS } from './packs/_baseline';
+import { playHouseholds } from '../scripts/households-demo';
+
+/** tests/packs/base-baseline.json as it was before households (main ba36b20). */
+// software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
+// 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
+const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '8e6781bcee15dfab', 'adcbf1be6ec9808c', '64a96f8bc516221e', 'c15baa63f3c6710d', '43a7ded4ed18f7f3', '7510da6b63375c19', '5b1fb5c26277d758', '22e13ae5bcbe5ea5', '77eebc36d156124d', 'c27a0946742774d5', '15d20ea94a98055c', '920f7604b2e42516'];
+
+const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
+const start = (seed: number, lang: Lang = 'tr'): GameState =>
+  newGame({ firstName: 'Nur', lastName: 'Aksoy', gender: seed % 2 ? 'female' : 'male', countryId: lang === 'tr' ? 'tr' : 'us', city: lang === 'tr' ? 'İzmir' : 'Austin', seed }, profile(lang));
+
+/** Answers whatever is open with the first open choice (a household question with `prefer` when given). */
+function answer(s: GameState, prefer: Record<string, string> = {}): string[] {
+  const seen: string[] = [];
+  let guard = 0;
+  while (s.pending && guard++ < 8) {
+    const open = s.pending.choices.filter((c) => !c.disabled);
+    const pick = open.find((c) => c.id === prefer[s.pending!.eventId]) ?? open[0];
+    seen.push(`${s.pending.eventId}:${pick.id}`);
+    choose(s, pick.id);
+  }
+  return seen;
+}
+const toAge = (s: GameState, age: number, prefer: Record<string, string> = {}) => {
+  while (!s.dead && s.year - s.player.birthYear < age) {
+    ageUp(s);
+    answer(s, prefer);
+  }
+};
+const neighbour = (s: GameState) => s.households?.list.find((h) => h.kind === 'neighbour' && !h.far && !h.archived);
+
+/** The neighbour asks now (as if this were their hard year) and the player answers `choice`. */
+function askNow(s: GameState, choice: 'lend' | 'gift' | 'refuse'): Household {
+  const hh = neighbour(s)!;
+  hh.need = s.year;
+  delete hh.askedY;
+  delete s.households!.askedY;
+  if (s.player.money < 1e6) changeCash(s, 1e6, 'inheritance');
+  expect(openEvent(s, findEvent('base.hh_ask')!.def)).toBe(true);
+  expect(s.pending!.choices.map((c) => c.id)).toEqual(['lend', 'gift', 'refuse']);
+  choose(s, choice);
+  answer(s);
+  return hh;
+}
+
+/** Hands the family over at 65 and continues as the first heir. Returns the opening question, if any. */
+function handOver(s: GameState) {
+  toAge(s, 65);
+  expect(canPassTorch(s)).toBe(true);
+  const prev = s.player.id;
+  passTorch(s, torchHeirs(s)[0].person.id);
+  continueAsChild(s, s.dead!.heirId!);
+  return { prev, pending: s.pending ? { id: s.pending.eventId, body: s.pending.body, choices: s.pending.choices.map((c) => c.id) } : null };
+}
+
+/** A new family whose founder has a grown child to hand over to and a neighbour family by 63. */
+function founderAt63(from: number): GameState {
+  for (let seed = from; seed < from + 40; seed++) {
+    const s = start(seed);
+    toAge(s, 63, { 'base.hh_ask': 'refuse' });
+    if (!s.dead && neighbour(s) && s.player.relations.some((r) => r.kind === 'child' && s.people[r.personId]?.deathYear === undefined && s.year - s.people[r.personId].birthYear >= 18)) return s;
+  }
+  throw new Error('no founder with an heir');
+}
+
+afterEach(() => {
+  HOUSEHOLDS.visible = true;
+});
+
+describe('living NPC households', () => {
+  it('with the player-facing parts off, the base families play byte for byte as before (s.rng untouched)', { timeout: 300_000 }, () => {
+    HOUSEHOLDS.visible = false;
+    const lives = SEEDS.map((seed) => {
+      const { s, events } = playFamily(FREE, seed, { heirYears: 30 });
+      expect(s.households?.list.length ?? 0).toBeGreaterThan(0);
+      expect(Object.keys(s.people).some((id) => id.startsWith('n'))).toBe(false);
+      delete s.households;
+      return createHash('sha256').update(JSON.stringify(s)).update(events.join(',')).digest('hex').slice(0, 16);
+    });
+    expect(lives).toEqual(PRE_HOUSEHOLD_HASHES);
+  });
+
+  it('families live on their own: school, work, weddings, babies and deaths, at most five active', () => {
+    const kinds = new Set<HhEntry['k']>();
+    for (const seed of [3, 7, 11, 21, 42]) {
+      const s = start(seed);
+      toAge(s, 64, { 'base.hh_ask': 'refuse' });
+      expect(activeHouseholds(s).length).toBeLessThanOrEqual(MAX_ACTIVE);
+      expect(s.households!.list.some((h) => h.kind === 'neighbour')).toBe(true);
+      for (const hh of s.households!.list) for (const e of hh.log) kinds.add(e.k);
+      // the circle has the parents' and the neighbours' households; a household's own people are not the game's
+      for (const id of Object.keys(s.households!.people)) expect(s.people[id]).toBeUndefined();
+    }
+    for (const k of ['job', 'marry', 'birth', 'death', 'hard', 'grad'] as const) expect(kinds.has(k)).toBe(true);
+  });
+
+  it('a household out of the circle is brought up to date only every few years', () => {
+    const { s } = playHouseholds(5, 'lend', 'extend', 'tr', 3);
+    const far = s.households!.list.filter((h) => h.far && !h.archived);
+    expect(far.length).toBeGreaterThan(0);
+    for (const hh of far) expect(s.year - hh.lastYear).toBeLessThan(FAR_EVERY);
+    for (const hh of activeHouseholds(s)) expect(hh.lastYear).toBe(s.year);
+  });
+
+  it('a loan to the neighbours passes to the heir, who decides about it with their child; the album shows where it came from', () => {
+    const s = founderAt63(7);
+    const hh = askNow(s, 'lend');
+    const lentAt = hh.decisions.length - 1;
+    expect(hh.decisions[lentAt].kind).toBe("lent");
+    expect(hh.claim?.state).toBe('open');
+    const rows = cashStatements(s).flatMap((st) => st.rows.map((r) => r.key));
+    expect(rows).toContain('familyLoanOut');
+    expect(rows).not.toContain('other');
+    ageUp(s);
+    answer(s);
+    const { prev, pending } = handOver(s);
+    expect(hh.claim!.lenderId).toBe(s.player.id);
+    expect(hh.claim!.inheritedFrom).toBe(prev);
+    expect(householdClaims(s)).toBe(hh.claim!.remaining);
+    expect(packInKind(s)).toBeGreaterThanOrEqual(hh.claim!.remaining);
+    expect(pending?.id).toBe('base.hh_heir');
+    expect(pending!.choices).toEqual(['collect', 'extend', 'forgive']);
+    expect(pending!.body).toMatch(/borç verdi/);
+    const inst = hh.claim!.instalment;
+    const kidId = String(s.pending!.vars.kid);
+    choose(s, 'extend');
+    expect(hh.claim!.instalment).toBe(Math.ceil(inst / 2));
+    const d = hh.decisions[hh.decisions.length - 1];
+    expect(d.kind).toBe('extend');
+    expect(d.from).toBe(lentAt);
+    expect(hh.heirDue).toBeUndefined();
+    // the other family's child is now someone the heir knows, and the families' bond did not reset
+    expect(s.player.relations.find((r) => r.personId === kidId)?.kind).toBe('friend');
+    expect(s.people[kidId]).toBeDefined();
+    expect(hh.bond).toBeGreaterThan(40);
+    expect(originLine(s, hh, d, 'tr')).toMatch(/yılındaki karardan doğdu/);
+    expect(originLine(s, hh, d, 'en')).toMatch(/^Came from \d{4}:/);
+    expect(householdLabel(s, hh, 'tr')).toMatch(/ailenin dostları/);
+    // and it is still owed and paid back to the heir over the years, once a year at most
+    toAge(s, s.year - s.player.birthYear + 6);
+    expect(hh.claim!.paidTotal).toBeGreaterThanOrEqual(0);
+    const paidYears = hh.log.filter((e) => e.k === 'paid' || e.k === 'repaid').map((e) => e.y);
+    expect(new Set(paidYears).size).toBe(paidYears.length);
+  });
+
+  it('a refusal and a gift each lead to their own heir decision', () => {
+    const r = founderAt63(11);
+    const hr = askNow(r, 'refuse');
+    const a = handOver(r);
+    expect(a.pending?.id).toBe('base.hh_heir');
+    expect(a.pending!.choices).toEqual(['amends', 'distance']);
+    choose(r, 'amends');
+    expect(hr.decisions[hr.decisions.length - 1].kind).toBe('amends');
+
+    const g = founderAt63(21);
+    const hg = askNow(g, 'gift');
+    const b = handOver(g);
+    expect(b.pending?.id).toBe('base.hh_heir');
+    expect(b.pending!.choices).toEqual(['accept', 'decline']);
+    const money = g.player.money;
+    choose(g, 'accept');
+    expect(g.player.money).toBe(money + hg.decisions[hg.decisions.findIndex((d) => d.kind === 'gift')].amt!);
+  });
+
+  it('five generations with a save and load at every hand-over play exactly as without', { timeout: 120_000 }, () => {
+    const reload = (g: GameState) => {
+      const res = checkGame(JSON.parse(JSON.stringify(g)));
+      if (!res.ok) throw new Error(res.problems.join(', '));
+      expect(res.repaired).not.toContain('households');
+      return res.game;
+    };
+    const a = playHouseholds(13, 'lend', 'extend', 'tr', 5, { reload });
+    const b = playHouseholds(13, 'lend', 'extend', 'tr', 5);
+    expect(a.s.dynasty.generation).toBe(5);
+    expect(a.steps.some((x) => x.includes('base.hh_heir'))).toBe(true);
+    // the same family either way; the one known difference is older than households: in memory the player's stats are
+    // shared with their own people record after a hand-over (continueAsChild copies the heir shallowly), a reload splits them
+    const plain = (g: GameState) => {
+      const x = JSON.parse(JSON.stringify(g));
+      delete x.people[g.player.id].stats;
+      return x;
+    };
+    expect(plain(a.s)).toEqual(plain(b.s));
+    // design doc: about 2 KB a household
+    const book = a.s.households!;
+    expect(JSON.stringify(book).length / book.list.length).toBeLessThan(2500);
+  });
+
+  it('an older save without households loads and builds the circle at the next year', () => {
+    const s = start(3);
+    toAge(s, 40, { 'base.hh_ask': 'refuse' });
+    delete s.households;
+    const res = checkGame(JSON.parse(JSON.stringify(s)));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    ageUp(res.game);
+    answer(res.game);
+    expect(activeHouseholds(res.game).length).toBeGreaterThan(0);
+    // a damaged book is dropped, not a damaged family
+    const bad = JSON.parse(JSON.stringify(res.game));
+    bad.households = { list: 3 };
+    const r2 = checkGame(bad);
+    expect(r2.ok && r2.repaired).toContain('households');
+  });
+
+  it('every history and decision line reads in both languages', () => {
+    const { s } = playHouseholds(8, 'refuse', 'amends', 'tr', 3);
+    let n = 0;
+    for (const hh of s.households!.list) {
+      for (const lang of ['tr', 'en'] as const) {
+        for (const e of hh.log) expect(entryLine(s, hh, e, lang).length).toBeGreaterThan(5);
+        for (const d of hh.decisions) expect(decisionLine(s, hh, d, lang).length).toBeGreaterThan(5);
+        expect(householdLabel(s, hh, lang).length).toBeGreaterThan(3);
+      }
+      n += hh.log.length;
+      for (const id of hh.memberIds) expect(hhPerson(s, id)).toBeDefined();
+    }
+    expect(n).toBeGreaterThan(10);
+  });
+});

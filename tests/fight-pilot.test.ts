@@ -4,8 +4,8 @@ import { makeCtx } from '../src/engine/context';
 import { findEvent } from '../src/content/registry';
 import { cashStatements } from '../src/engine/cash-ledger';
 import { bestTactic, campFee, fightOnInherit, fightSchedule, matchup, roundOdds, REASON } from '../src/content/base/fight';
-import { conditioning, fightCondition } from '../src/content/base/fight-condition';
-import { conditioning as fitnessConditioning, peekFitness } from '../src/content/base/fitness-state';
+import { conditioning, fightCondition, fightTraining } from '../src/content/base/fight-condition';
+import { conditioning as fitnessConditioning, injuryRisk, peekFitness } from '../src/content/base/fitness-state';
 import { fightLegacyOf, fightOf, peekFight, CHAMP, RANKED, type Bout, type Style } from '../src/content/base/fight-state';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 
@@ -342,5 +342,33 @@ describe('fitness + boxing integration: one conditioning model', () => {
       expect(o.fastBox).toBeGreaterThan(o.fastPress);
       expect(o.tankPress).toBeGreaterThan(o.tankBox);
     }
+  });
+});
+
+describe('camp injury risk follows the body (Doruk, 2026-12-14)', () => {
+  // a fighter after an ordinary year: the club's two sessions, as fightOnYear books them (no rng)
+  const atCamp = (age: number, extraLoad = 0, strain = false) => {
+    const s = fighter('tr', 1, 7, age);
+    const c = makeCtx(s);
+    fightTraining(c, 'gym');
+    fightTraining(c, 'gym');
+    const fit = peekFitness(s.player)!;
+    fit.load += extraLoad;
+    if (strain) fit.injury = { kind: 'strain', until: s.year + 1 };
+    return injuryRisk(s.player, s.year);
+  };
+
+  it('a young, fresh boxer is hurt in a hard camp about 4% of the time (was a flat 12%)', () => {
+    expect(atCamp(24)).toBeCloseTo(0.04, 5);
+  });
+
+  it('tired or injured, the same camp is clearly riskier; age adds to it', () => {
+    const fresh = atCamp(24);
+    expect(atCamp(24, 3)).toBeGreaterThanOrEqual(fresh * 5); // one hard session this year
+    expect(atCamp(24, 0, true)).toBeGreaterThanOrEqual(fresh * 5); // a strain that has not healed
+    expect(atCamp(24, 6)).toBeGreaterThan(atCamp(24, 3)); // overloaded
+    expect(atCamp(24, 3, true)).toBeGreaterThan(atCamp(24, 0, true));
+    expect(atCamp(38)).toBeGreaterThan(fresh);
+    expect(atCamp(52)).toBeGreaterThan(atCamp(38));
   });
 });

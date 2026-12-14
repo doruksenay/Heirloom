@@ -4,6 +4,8 @@ import type { ContentPack, EventDef } from '../types';
 import { youngEvents } from './events-young';
 import { adultEvents } from './events-adult';
 import { scheduledEvents } from './events-scheduled';
+import { householdAfterInherit, householdAsk, householdHeir, householdSchedule } from './households';
+import { householdClaims, householdsOnInherit } from '../../engine/households';
 import { legalSchedule } from './street-legal';
 import { moreEvents } from './events-more';
 import { baseActivities } from './activities';
@@ -110,6 +112,8 @@ export const basePack: ContentPack = {
     siblingBusinessRequest, siblingRepayment,
     // family-loan pilot (scheduled only: the optional start and the heir's summary)
     familyLoanAsk, familyLoanHeir,
+    // living NPC households (scheduled only: a household's request for help and the heir's old matter)
+    householdAsk, householdHeir,
     ...moreEvents,
     ...midlifeEvents,
     ...elderEvents,
@@ -155,7 +159,7 @@ export const basePack: ContentPack = {
   ],
   // the fitness activities sit right after the gym (Mind & Body list order)
   activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
-  schedule: (c, current) => softwareSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current))))),
+  schedule: (c, current) => softwareSchedule(c, householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current)))))),
   lateSchedule: (c) => softwareReviewDue(c) ?? softwareLate(c) ?? siblingBusinessSchedule(c, null),
   panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s), softwarePanel(s), startupPanel(s)],
   ribbons: fightRibbons,
@@ -174,14 +178,14 @@ export const basePack: ContentPack = {
     softwareOnYear(c);
   },
   onInherit: (prev, next, s) => {
-    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s), fightOnInherit(prev, next, s), familyLoanOnInherit(prev, next, s), softwareOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
+    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s), fightOnInherit(prev, next, s), familyLoanOnInherit(prev, next, s), householdsOnInherit(prev, next, s), softwareOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
     return lines.length ? lines.join(' ') : undefined;
   },
   lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
-  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s) + swNetWorthOf(s),
-  // a family loan still owed to the player goes to the heir in kind, like the home (family-loan.ts)
-  inKind: (s) => familyLoanClaims(s) + swInKind(s),
-  afterInherit: (s) => familyLoanAfterInherit(s) ?? softwareAfterInherit(s),
+  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s) + householdClaims(s) + swNetWorthOf(s),
+  // a family loan still owed to the player goes to the heir in kind, like the home (family-loan.ts, households.ts)
+  inKind: (s) => familyLoanClaims(s) + householdClaims(s) + swInKind(s),
+  afterInherit: (s) => familyLoanAfterInherit(s) ?? householdAfterInherit(s) ?? softwareAfterInherit(s),
 };
 
 markCostly(basePack.events, COSTLY);
