@@ -498,4 +498,9 @@ export interface GameState {
   portraitRecent?: string[];
   /** Per-save salt for the portrait face order (engine/portraits.ts portraitSalt). Older saves: set on first use. */
   portraitSalt?: string;
+  /**
+   * Living NPC households (engine/households.ts): the families around the player and their own people. Older saves:
+   * unset; the circle is built at the next year's turn from the relations.
+   */
+  households?: import('./households').HouseholdBook;
 }

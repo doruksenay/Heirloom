@@ -1,0 +1,93 @@
+import { useState } from 'preact/hooks';
+import type { AppApi } from './app-state';
+import { T } from '../i18n/ui';
+import { ageOf, fmtMoney } from '../engine/context';
+import { livingMembers, type Household } from '../engine/households';
+import { albumHouseholds, bandWord, decisionLine, entryLine, householdLabel, originLine } from '../content/base/households';
+import { heirJobTitle } from '../engine/game';
+
+/**
+ * Family album: the households around the family (living NPC households, engine/households.ts). Each card shows how
+ * the family stands (a band, never a sum), who lives there, what they owe, the decisions the player's family made
+ * about them with the earlier decision each one came from, and the household's own history.
+ */
+export function HouseholdsSection({ app }: { app: AppApi }) {
+  const s = app.game!;
+  const list = albumHouseholds(s).filter((hh) => !hh.archived || hh.decisions.length > 0);
+  if (!list.length) return null;
+  return (
+    <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} aria-label={T('Families around you')}>
+      <h2 class="title-l">{T('Families around you')}</h2>
+      <div class="muted" style={{ fontSize: 'calc(13px * var(--fs, 1))' }}>{T('They live their own lives, year by year. What your family decides about them is remembered.')}</div>
+      <div class="list">
+        {list.map((hh) => (
+          <HouseholdCard app={app} hh={hh} key={hh.id} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function HouseholdCard({ app, hh }: { app: AppApi; hh: Household }) {
+  const s = app.game!;
+  const lang = app.lang;
+  const [open, setOpen] = useState(false);
+  const money = (n: number) => fmtMoney(n, s.player.countryId, lang);
+  const people = livingMembers(s, hh).sort((a, z) => a.birthYear - z.birthYear);
+  const cl = hh.claim;
+  const history = [...hh.log].reverse();
+  return (
+    <div class="card tight" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div class="row between" style={{ gap: '8px' }}>
+        <div class="item-title">{T('The {name} family', { name: hh.name })}</div>
+        <span class={`chip${hh.band === 'struggling' ? ' bad' : hh.band === 'comfortable' ? ' accent' : ''}`}>{hh.archived ? T('Nobody left') : bandWord(lang, hh.band)}</span>
+      </div>
+      <span class="item-sub">{householdLabel(s, hh, lang)}{hh.far && !hh.archived ? ` · ${T('Far away: news every few years')}` : ''}</span>
+      {people.length > 0 && (
+        <span class="item-sub">
+          {people
+            .map((q) => {
+              const job = q.jobId ? heirJobTitle(s, q) : undefined;
+              return `${q.firstName} ${ageOf(s, q)}${job ? ` · ${job}` : ''}`;
+            })
+            .join(', ')}
+        </span>
+      )}
+      {cl?.state === 'open' && cl.lenderId === s.player.id && (
+        <strong>{T('Owes you {amount} · {inst} a year when they can', { amount: money(cl.remaining), inst: money(cl.instalment) })}</strong>
+      )}
+      {hh.decisions.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <div class="eyebrow">{T('What your family decided')}</div>
+          {hh.decisions.map((d, i) => {
+            const from = originLine(s, hh, d, lang);
+            return (
+              <div key={i} style={{ display: 'flex', flexDirection: 'column' }}>
+                <span>
+                  <strong class="num">{d.y}</strong> · {decisionLine(s, hh, d, lang)}
+                </span>
+                {from && <span class="item-sub">↳ {from}</span>}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {history.length > 0 && (
+        <>
+          <button type="button" class="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(!open)} aria-expanded={open}>
+            {open ? T('Hide their story') : T('Their story')}
+          </button>
+          {open && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+              {history.map((e, i) => (
+                <span class="item-sub" key={i}>
+                  <span class="num">{e.y}</span> · {entryLine(s, hh, e, lang)}
+                </span>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

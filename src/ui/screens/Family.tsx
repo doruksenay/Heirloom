@@ -1,4 +1,5 @@
 import { FamilyStoryShareButton } from '../FamilyStory';
+import { HouseholdsSection } from '../Households';
 import { PRODUCTS } from '../../platform/purchases';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
@@ -253,6 +254,7 @@ export function Family({ app }: { app: AppApi }) {
           </>
         )}
       </section>
+      <HouseholdsSection app={app} />
       {age >= TORCH_AGE && !s.dead && !s.daily && <TorchCard app={app} onOpen={() => setTorchOpen(true)} />}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="section-head">
