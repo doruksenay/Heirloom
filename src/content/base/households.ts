@@ -144,6 +144,21 @@ export function decisionLine(s: GameState, hh: Household, d: HhDecision, lang: L
       return t(`${by} lent ${w} ${a}.`, `${by}, ${dat(w)} ${a} borç verdi.`);
     case 'refuse2':
       return t(`${by} would not lend ${w} ${a}.`, `${by}, ${dat(w)} ${a} borç vermedi.`);
+    // a shop with the household's child (engine/partnership.ts)
+    case 'ptJoin':
+      return t(`${by} opened a shop with ${w}, putting in ${a}.`, `${by}, ${wth(w)} ortak dükkân açtı ve ${a} sermaye koydu.`);
+    case 'ptNo':
+      return t(`${by} turned down ${w}'s offer of a shop together.`, `${by}, ${gen(w)} ortak dükkân teklifini geri çevirdi.`);
+    case 'ptPay':
+      return t(`${by} and ${w} refilled the shop's till by share (${by}: ${a}).`, `${by} ve ${w} dükkânın kasasını payları kadar doldurdu (${by}: ${a}).`);
+    case 'ptCover':
+      return t(`${by} refilled the shop's till alone (${a}) when ${w} could not.`, `${w} koyamayınca ${by} dükkânın kasasını tek başına doldurdu (${a}).`);
+    case 'ptClose':
+      return t(`${by} closed the shop shared with ${w}; ${a} came back.`, `${by}, ${wth(w)} ortak dükkânı kapattı; geriye ${a} döndü.`);
+    case 'ptSell':
+      return t(`${by} sold the family's share of the shop to ${w} for ${a}.`, `${by}, dükkândaki aile payını ${a} karşılığında ${dat(w)} sattı.`);
+    case 'ptBuyout':
+      return t(`${by} bought ${w}'s share of the shop for ${a}.`, `${by}, ${gen(w)} dükkân payını ${a} karşılığında satın aldı.`);
   }
   void hh;
 }

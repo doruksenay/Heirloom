@@ -5,6 +5,8 @@ import { ageOf, fmtMoney } from '../engine/context';
 import { livingMembers, type Household } from '../engine/households';
 import { albumHouseholds, bandWord, decisionLine, entryLine, householdLabel, originLine } from '../content/base/households';
 import { heirJobTitle } from '../engine/game';
+import { householdShops } from '../content/base/partnership';
+import { PartnershipBooks } from './Partnership';
 
 /**
  * Family album: the households around the family (living NPC households, engine/households.ts). Each card shows how
@@ -56,6 +58,9 @@ function HouseholdCard({ app, hh }: { app: AppApi; hh: Household }) {
       {cl?.state === 'open' && cl.lenderId === s.player.id && (
         <strong>{T('Owes you {amount} · {inst} a year when they can', { amount: money(cl.remaining), inst: money(cl.instalment) })}</strong>
       )}
+      {householdShops(s, hh).map((pt) => (
+        <PartnershipBooks app={app} pt={pt} key={pt.id} />
+      ))}
       {hh.decisions.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <div class="eyebrow">{T('What your family decided')}</div>

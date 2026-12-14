@@ -81,7 +81,10 @@ export type DecisionKind =
   // the first generation's answer to a request for help
   | 'lent' | 'gift' | 'refused'
   // the heir's answer, which always comes from an earlier decision (`from`)
-  | 'collect' | 'extend' | 'forgive' | 'amends' | 'distance' | 'accept' | 'decline' | 'lend2' | 'refuse2';
+  | 'collect' | 'extend' | 'forgive' | 'amends' | 'distance' | 'accept' | 'decline' | 'lend2' | 'refuse2'
+  // a shop with the household's child (engine/partnership.ts): opened or turned down, a capital call paid by share or
+  // covered alone, the shop closed, the family's share sold to them, theirs bought
+  | 'ptJoin' | 'ptNo' | 'ptPay' | 'ptCover' | 'ptClose' | 'ptSell' | 'ptBuyout';
 
 /** A choice a player of the family made about this household. Never dropped: the album and the next heir read it. */
 export interface HhDecision {
@@ -689,7 +692,8 @@ export function householdsOnInherit(prev: Player, next: Player, s: GameState): v
     hh.bond = Math.round(hh.bond * 0.85);
     const last = hh.decisions.length - 1;
     // the household of the old player and of the heir's own parents is family, not a matter to take over
-    if (last >= 0 && hh.decisions[last].byId === prev.id && hh.kind !== 'parents' && !hh.memberIds.includes(next.id)) hh.heirDue = last;
+    // a shared shop is not an old matter: the share itself passes to the heir (engine/partnership.ts)
+    if (last >= 0 && hh.decisions[last].byId === prev.id && !hh.decisions[last].kind.startsWith('pt') && hh.kind !== 'parents' && !hh.memberIds.includes(next.id)) hh.heirDue = last;
   }
 }
 

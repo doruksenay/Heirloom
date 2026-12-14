@@ -32,6 +32,7 @@ import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
 import { fullTimeFounder } from '../content/base/software-state';
 import { familyLoanAsk, setupFamilyLoan } from '../content/base/family-loan';
 import { householdsYear } from '../content/base/households';
+import { partnershipsYear } from '../content/base/partnership';
 import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packInKind, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
@@ -765,6 +766,8 @@ function yearlyTick(c: Ctx): string | null {
   tickFamilyReferral(s);
   // living NPC households: their own year, drawn from stableSeed only (s.rng is not touched)
   householdsYear(c);
+  // shops shared with another family (engine/partnership.ts): after the households' year, stableSeed only
+  partnershipsYear(c);
   if (loss) {
     // the grief event takes this year's scheduled slot; whatever it pushed aside opens next year
     h.flag('mourning');

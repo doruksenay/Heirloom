@@ -503,4 +503,9 @@ export interface GameState {
    * unset; the circle is built at the next year's turn from the relations.
    */
   households?: import('./households').HouseholdBook;
+  /**
+   * Shops the family owns with another family (engine/partnership.ts): each side's capital, share, payouts and debts,
+   * kept apart from both families' money. Older saves: unset, read as none.
+   */
+  partnerships?: import('./partnership').Partnership[];
 }
