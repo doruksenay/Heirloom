@@ -15,7 +15,9 @@ import { SEEDS } from './packs/_baseline';
 import { playHouseholds } from '../scripts/households-demo';
 
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
-const PRE_HOUSEHOLD_HASHES = ['d17f91a805fe5eb9', 'a405c7a35b56fe38', '5a5331d8065cd356', '09fad8254251b8b0', '3b11c37c16dd1fe1', 'ed1453051df021d9', '7c52c999deb74cb9', '7efe5b9da16e251b', '06949634b5b48480', 'e56ec023699cbaee', '5f9aa954a52117bb', '6d68925c7fceac29', '9d66c84784150f07', '57ac639c1433f24d', 'ab9ba7e3a35f62d7', '23b561c471505a67'];
+// software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
+// 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
+const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '8e6781bcee15dfab', 'adcbf1be6ec9808c', '64a96f8bc516221e', 'c15baa63f3c6710d', '43a7ded4ed18f7f3', '7510da6b63375c19', '5b1fb5c26277d758', '22e13ae5bcbe5ea5', '77eebc36d156124d', 'c27a0946742774d5', '15d20ea94a98055c', '920f7604b2e42516'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>

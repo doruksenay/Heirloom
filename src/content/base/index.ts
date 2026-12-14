@@ -43,6 +43,7 @@ import { fixedWeight } from './quick-event';
 import { expansionEvents } from './events-expansion';
 import { growingEvents } from './events-growing';
 import { softwareDecisions, softwareReviewDue } from './software-decisions';
+import { softwareActivities, softwareAfterInherit, softwareEvents, softwareLate, softwareOnInherit, softwareOnYear, softwarePanel, softwareSchedule, startupPanel, swInKind, swNetWorthOf } from './software';
 import { jobEvents } from './events-jobs';
 import { lifeEvents } from './events-life';
 import { lifestageEvents } from './events-lifestage';
@@ -146,6 +147,8 @@ export const basePack: ContentPack = {
     ...fixedWeight(growingEvents, 20),
     ...jobEvents,
     ...softwareDecisions,
+    // software engineer pilot: interview, offer, the big project, the small business, the heir (software.ts)
+    ...softwareEvents,
     ...fixedWeight(lifeEvents, 20),
     ...fixedWeight(lifestageEvents, 20),
     ...loveNightEvents,
@@ -155,10 +158,10 @@ export const basePack: ContentPack = {
     ...homeLivingEvents,
   ],
   // the fitness activities sit right after the gym (Mind & Body list order)
-  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
-  schedule: (c, current) => householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current))))),
-  lateSchedule: (c) => softwareReviewDue(c) ?? siblingBusinessSchedule(c, null),
-  panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s)],
+  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
+  schedule: (c, current) => softwareSchedule(c, householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current)))))),
+  lateSchedule: (c) => softwareReviewDue(c) ?? softwareLate(c) ?? siblingBusinessSchedule(c, null),
+  panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s), softwarePanel(s), startupPanel(s)],
   ribbons: fightRibbons,
   onYear: (c) => {
     careerOnYear(c);
@@ -172,16 +175,17 @@ export const basePack: ContentPack = {
     kidMilestonesOnYear(c);
     siblingBusinessOnYear(c);
     familyLoanOnYear(c);
+    softwareOnYear(c);
   },
   onInherit: (prev, next, s) => {
-    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s), fightOnInherit(prev, next, s), familyLoanOnInherit(prev, next, s), householdsOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
+    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s), fightOnInherit(prev, next, s), familyLoanOnInherit(prev, next, s), householdsOnInherit(prev, next, s), softwareOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
     return lines.length ? lines.join(' ') : undefined;
   },
   lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
-  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s) + householdClaims(s),
+  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s) + householdClaims(s) + swNetWorthOf(s),
   // a family loan still owed to the player goes to the heir in kind, like the home (family-loan.ts, households.ts)
-  inKind: (s) => familyLoanClaims(s) + householdClaims(s),
-  afterInherit: (s) => familyLoanAfterInherit(s) ?? householdAfterInherit(s),
+  inKind: (s) => familyLoanClaims(s) + householdClaims(s) + swInKind(s),
+  afterInherit: (s) => familyLoanAfterInherit(s) ?? householdAfterInherit(s) ?? softwareAfterInherit(s),
 };
 
 markCostly(basePack.events, COSTLY);

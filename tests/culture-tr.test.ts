@@ -122,7 +122,9 @@ describe('Türkiye culture pack', () => {
     // whenever the money stream shifts; it has its own test below too
     // job events group B (2026-12-10): the bağlama dinner needs the bağlama heirloom in a Turkish life past 25; it is
     // seed luck in these 200 lives and dropped out when 63 job events shifted the random stream
-    const RARE = new Set(['tr.torun_dugun', 'tr.muhtar', 'tr.tavla_torun', 'tr.baglama_gathering']);
+    // software pilot (2026-12-14): the new 'Start a software business' activity changed the bot's activity picks from
+    // birth; the dorm question (tr.yurt) came in 5 of these 200 lives before and in none after. It has its own test below
+    const RARE = new Set(['tr.torun_dugun', 'tr.muhtar', 'tr.tavla_torun', 'tr.baglama_gathering', 'tr.yurt']);
     const missing = cultureTrPack.events.map((e) => e.id).filter((id) => !fired.has(id) && !RARE.has(id));
     expect(missing).toEqual([]);
     const idle = (cultureTrPack.activities ?? []).map((a) => a.id).filter((id) => !ran.has(id));
@@ -237,6 +239,25 @@ describe('Türkiye culture pack', () => {
         c.h.addRelation(kid, 'child', 80);
         expect(def.when!(makeCtx(s))).toBe(true);
         expect(openEvent(s, def)).toBe(true);
+        const n = s.player.log.length;
+        choose(s, choice.id);
+        const out = s.player.log.slice(n).map((e) => e.text);
+        expect(out.length, choice.id).toBeGreaterThan(0);
+        if (lang === 'tr') for (const t of out) expect(english(t), t).toBe(false);
+      }
+  });
+
+  it('asks a new university student where they will live, in both languages', () => {
+    const def = cultureTrPack.events.find((e) => e.id === 'tr.yurt')!;
+    for (const lang of ['tr', 'en'] as const)
+      for (const choice of def.choices!) {
+        const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'Bursa', seed: 5 }, profile([cultureTrPack.entitlement!], lang));
+        s.year += 19;
+        s.player.school = 'university';
+        s.player.money = 50_000;
+        expect(def.when!(makeCtx(s))).toBe(true);
+        expect(openEvent(s, def)).toBe(true);
+        if (s.pending!.choices.find((x) => x.id === choice.id)?.disabled) continue;
         const n = s.player.log.length;
         choose(s, choice.id);
         const out = s.player.log.slice(n).map((e) => e.text);

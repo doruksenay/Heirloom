@@ -4,6 +4,7 @@ import { promoteAnyway } from '../../engine/context';
 import { byCountry, cityOf, coastal, inTr, type ByCountry } from './events-flavour';
 import { canEnlist, canTryOut, isJob, ladderPromote } from './activities-careers';
 import { jobBoardEvents } from './job-board';
+import { outageFactor } from './software-state';
 import { careerEventsR4 } from './events-careers-r4';
 import { jobEventsD } from './job-events-d';
 import { majorEvents } from './events-careers-majors';
@@ -2593,7 +2594,8 @@ export const careerEvents: EventDef[] = [
     id: 'base.job_engineer_outage',
     category: 'work',
     minAge: 21,
-    weight: 18,
+    // software pilot: tech debt makes the 3 a.m. call likelier (software.ts outageFactor; 18 with no record)
+    weight: (c) => 18 * outageFactor(c.p),
     when: on('engineer'),
     title: (c) => c.t('Production is down. It is 3 a.m.', 'Sistem çöktü. Saat gece üç.'),
     text: (c) =>
