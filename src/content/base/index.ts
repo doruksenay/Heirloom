@@ -48,6 +48,7 @@ import { fightPanel, fightRibbons, fightSchedule } from './fight';
 import { carOnInherit, carSchedule } from './street-cars';
 import { generationEvents } from './gen-exclusive';
 import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
+import { familyLoanAfterInherit, familyLoanAsk, familyLoanClaims, familyLoanHeir, familyLoanOnInherit } from './family-loan';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -103,6 +104,8 @@ export const basePack: ContentPack = {
     ...teenEvents,
     ...adultEvents,
     siblingBusinessRequest, siblingRepayment,
+    // family-loan pilot (scheduled only: the optional start and the heir's summary)
+    familyLoanAsk, familyLoanHeir,
     ...moreEvents,
     ...midlifeEvents,
     ...elderEvents,
@@ -157,11 +160,14 @@ export const basePack: ContentPack = {
     siblingBusinessOnYear(c);
   },
   onInherit: (prev, next, s) => {
-    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
+    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s), familyLoanOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
     return lines.length ? lines.join(' ') : undefined;
   },
   lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
-  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s),
+  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s),
+  // a family loan still owed to the player goes to the heir in kind, like the home (family-loan.ts)
+  inKind: (s) => familyLoanClaims(s),
+  afterInherit: familyLoanAfterInherit,
 };
 
 markCostly(basePack.events, COSTLY);

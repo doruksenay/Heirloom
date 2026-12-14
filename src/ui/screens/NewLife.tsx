@@ -15,6 +15,7 @@ import { Icon } from '../icons';
 import { fmtShort } from '../money';
 import { CLIMB_USD } from '../../engine/challenge';
 import { FeedbackCard } from '../FeedbackSheet';
+import { trackFamilyLoan } from '../playlog';
 
 // a Turkish phone plays the Türkiye daily plan, even when the family screen (not this one) opens first
 setDailyRegion(deviceLang() === 'tr' ? 'tr' : 'global');
@@ -70,6 +71,27 @@ export function NewLife({ app }: { app: AppApi }) {
     );
   };
 
+  /** Family-loan pilot: the optional short story next to the normal start (content/base/family-loan.ts). */
+  const familyStory = () => {
+    const g: Gender = Math.random() < 0.5 ? 'female' : 'male';
+    const c = getCountry(trDevice ? 'tr' : 'us');
+    const fn = firstNames(c.id, g);
+    trackFamilyLoan('start', { country: c.id });
+    app.start(
+      newGame(
+        {
+          firstName: fn[Math.floor(Math.random() * fn.length)],
+          lastName: c.names.last[Math.floor(Math.random() * c.names.last.length)],
+          gender: g,
+          countryId: c.id,
+          city: c.cities[Math.floor(Math.random() * c.cities.length)],
+          scenario: 'family_loan',
+        },
+        app.profile,
+      ),
+    );
+  };
+
   return (
     <div class="screen">
       <div class="row between first-bar">
@@ -94,6 +116,17 @@ export function NewLife({ app }: { app: AppApi }) {
       <button type="button" class="btn primary" onClick={() => quickStart()} style={{ minHeight: '56px' }}>
         {T('Start a random life')}
       </button>
+
+      <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <h2 class="title-l">{T('A family loan')}</h2>
+        <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>
+          {T('Start at 63 with a mortgage still to pay. Your brother or sister asks for money to open a shop. Decide, pass the family on at 65, and live with the result as your child.')}
+        </p>
+        <p class="muted small" style={{ margin: 0 }}>{T('A short story · about 10 minutes')}</p>
+        <button type="button" class="btn" onClick={familyStory}>
+          {T('Start the family story')}
+        </button>
+      </div>
 
       <FeedbackCard app={app} />
 

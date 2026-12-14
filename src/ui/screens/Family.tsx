@@ -21,6 +21,7 @@ import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { familyBookText, familyCardData, shareCardImage } from '../chronicle';
 import { portraitProps } from '../../engine/looks';
+import { shopInstalment } from '../../content/base/sibling-business';
 import { canHelpNpcPlan, helpNpcPlan } from '../../engine/npc-plans';
 import { titleFor } from '../../engine/careers';
 
@@ -34,6 +35,7 @@ const KIN: Record<RelationKind, [string, string]> = {
   child: ['Daughter', 'Son'],
   friend: ['Friend', 'Friend'],
   grandparent: ['Grandmother', 'Grandfather'],
+  aunt: ['Aunt', 'Uncle'],
 };
 /**
  * The label under a relative's name (review 5 §3.10): an older sister is "Abla", a grandmother is "Anneanne" or
@@ -44,10 +46,12 @@ function kinLabel(rel: Relation, person: Person, me: Person, lang: 'en' | 'tr'):
   if (rel.step) return T(f ? 'Stepmother' : 'Stepfather');
   if (rel.kind === 'sibling' && person.birthYear < me.birthYear) return T(f ? 'Big sister' : 'Big brother');
   if (rel.kind === 'grandparent' && f && lang === 'tr' && rel.side) return rel.side === 'mother' ? 'Anneanne' : 'Babaanne';
+  // a parent's brother or sister: Turkish names the side (teyze/dayı on the mother's, hala/amca on the father's)
+  if (rel.kind === 'aunt' && lang === 'tr') return rel.side === 'mother' ? (f ? 'Teyze' : 'Dayı') : f ? 'Hala' : 'Amca';
   return T(KIN[rel.kind][f ? 0 : 1]);
 }
 
-const ORDER: RelationKind[] = ['spouse', 'partner', 'child', 'mother', 'father', 'grandparent', 'sibling', 'friend', 'ex'];
+const ORDER: RelationKind[] = ['spouse', 'partner', 'child', 'mother', 'father', 'grandparent', 'sibling', 'aunt', 'friend', 'ex'];
 
 /** "Engineer · lived 81 (2026–2107)", or for a hand-over "… · handed over at 68, lived 84". */
 function lifeLine(life: LifeRecord): string {
@@ -339,15 +343,36 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
         </div>
         <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>
         {loan && (
-          <section class="card tight" aria-label={T('Repair shop loan')}>
-            <div class="eyebrow">{T('Repair shop loan')}</div>
-            <div>{T('You lent {amount} in {year}.', { amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear })}</div>
+          <section class="card tight" aria-label={loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}>
+            <div class="eyebrow">{loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}</div>
+            <div>
+              {loan.inheritedFrom
+                ? T('{name} lent {amount} in {year}. The claim came to you in {year2}.', { name: s.people[loan.inheritedFrom]?.firstName ?? '', amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear, year2: loan.inheritedYear ?? '' })
+                : T('You lent {amount} in {year}.', { amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear })}
+            </div>
             {loan.remaining > 0 ? (
               <>
                 <strong>{T('Still owed to you: {amount}', { amount: fmtMoney(loan.remaining, s.player.countryId, app.lang) })}</strong>
+                <div class="item-sub">
+                  {loan.fromWages
+                    ? T('Extended terms: {amount} a year from wages', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })
+                    : T('Instalment: up to {amount} a year, when the shop can pay', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })}
+                </div>
                 <div class="item-sub">{loan.state === 'failed' ? T('The repair shop closed.') : loan.state === 'growing' ? T('The repair shop expanded.') : T('The repair shop is open.')}</div>
               </>
             ) : <strong>{T('The loan was repaid in full.')}</strong>}
+          </section>
+        )}
+        {!loan && person.familyLoan?.decision === 'refused' && (
+          <section class="card tight" aria-label={T('The shop loan')}>
+            <div class="eyebrow">{T('The shop loan')}</div>
+            <div>
+              {person.familyLoan.byId === s.player.id
+                ? T('You turned down the shop loan in {year}.', { year: person.familyLoan.year })
+                : T('{name} turned down the shop loan in {year}.', { name: person.familyLoan.byName, year: person.familyLoan.year })}
+            </div>
+            {person.familyLoan.heirChoice === 'help' && <div class="item-sub">{T('You helped out with a gift.')}</div>}
+            {person.familyLoan.heirChoice === 'distance' && <div class="item-sub">{T('You kept your distance.')}</div>}
           </section>
         )}
         {person.npcPlan && (

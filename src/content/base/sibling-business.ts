@@ -8,7 +8,12 @@ const principal = (c: Ctx) => getCountry(c.p.countryId).costOfLiving;
 const asked = (q: Person) => 'sibling_shop_asked:' + q.id;
 const siblings = (c: Ctx) => c.h.relatives('sibling').filter(({ person, rel }) =>
   !rel.step && person.id !== c.p.id && !(person.coParentId && c.p.coParentId && person.coParentId !== c.p.coParentId));
-const target = (c: Ctx) => siblings(c).find(({ person }) => person.id === c.vars.pid)?.person;
+/**
+ * Everyone who owes the player a shop loan: their brothers and sisters, then an aunt or uncle whose loan the player
+ * took over from a parent (family-loan pilot). With no inherited loan this is exactly `siblings`.
+ */
+const borrowers = (c: Ctx) => [...siblings(c), ...c.h.relatives('aunt').filter(({ person }) => person.siblingBusiness?.lenderId === c.p.id)];
+const target = (c: Ctx) => borrowers(c).find(({ person }) => person.id === c.vars.pid)?.person;
 const activeLife = (c: Ctx) => !c.s.daily && !c.s.dead && c.p.jailYears === 0;
 
 /** A financial habit tied to the same identity across years, language changes and save/reload. */
@@ -62,10 +67,7 @@ export const siblingBusinessRequest: EventDef = {
       const q = target(c);
       if (!q || !canLend(c)) return c.t('The loan did not go ahead.', 'Borç verilmedi.');
       const amount = principal(c);
-      c.h.money(-amount, 'familyLoanOut');
-      q.siblingBusiness = { lenderId: c.p.id, principal: amount, remaining: amount, cash: Math.floor(amount / 2),
-        disposition: siblingDisposition(q), state: 'trading', startedYear: c.s.year, lastYear: c.s.year, reviewAfter: c.s.year + 2 };
-      markAsked(c, q);
+      lendForShop(c, q, amount);
       c.h.closeness(q.id, 5);
       return c.t('You lent ' + q.firstName + ' ' + c.h.fmt(amount) + '. Half paid for tools and the deposit. The rest stayed in the till for the first months.',
         dat(q.firstName) + ' ' + c.h.fmt(amount) + ' borç verdin. Yarısıyla aletler ve depozito ödendi. Kalanı ilk aylar için dükkânın kasasında duruyor.');
@@ -82,6 +84,20 @@ export const siblingBusinessRequest: EventDef = {
   }],
 };
 
+/** Pays out the loan and opens the shop's books (the request above and the family-loan pilot's first decision). */
+export function lendForShop(c: Ctx, q: Person, amount: number): void {
+  c.h.money(-amount, 'familyLoanOut');
+  q.siblingBusiness = { lenderId: c.p.id, principal: amount, remaining: amount, cash: Math.floor(amount / 2),
+    disposition: siblingDisposition(q), state: 'trading', startedYear: c.s.year, lastYear: c.s.year, reviewAfter: c.s.year + 2 };
+  markAsked(c, q);
+}
+
+/** Marks the request as answered without a loan, so the yearly request never asks the same relative again. */
+export const markShopAsked = markAsked;
+
+/** The most the borrower pays in one year. */
+export const shopInstalment = (b: SiblingBusiness) => b.instalment ?? Math.ceil(b.principal / 4);
+
 function availableCash(b: SiblingBusiness): number {
   return Math.max(0, b.cash - (b.state === 'failed' ? 0 : Math.round(b.principal * 0.2)));
 }
@@ -89,9 +105,9 @@ function availableCash(b: SiblingBusiness): number {
 /** All payments come from the borrower, are capped by principal still owed, and are booked once per year. */
 function collect(c: Ctx, b: SiblingBusiness): number {
   if (b.lastPaymentYear === c.s.year) return 0;
-  const amount = Math.min(b.remaining, availableCash(b), Math.ceil(b.principal / 4));
+  const amount = Math.min(b.remaining, b.fromWages ? Infinity : availableCash(b), shopInstalment(b));
   if (amount <= 0) return 0;
-  b.cash -= amount;
+  b.cash = Math.max(0, b.cash - amount);
   b.remaining -= amount;
   b.lastPaymentYear = c.s.year;
   b.lastOutcome = 'paid';
@@ -108,7 +124,7 @@ function receipt(c: Ctx, q: Person, paid: number): string {
 
 export function siblingBusinessOnYear(c: Ctx): void {
   if (c.s.daily || c.s.dead) return;
-  for (const { person: q } of siblings(c)) {
+  for (const { person: q } of borrowers(c)) {
     const b = q.siblingBusiness;
     if (!b || b.lenderId !== c.p.id || b.lastYear >= c.s.year || b.remaining === 0) continue;
     b.lastYear = c.s.year;
@@ -129,7 +145,7 @@ export function siblingBusinessOnYear(c: Ctx): void {
       b.cash += Math.min(b.remaining - b.cash, Math.round(b.principal * 0.08));
     }
     if ((b.pauseUntil ?? 0) > c.s.year) continue;
-    if (!availableCash(b)) { b.lastOutcome = 'short'; continue; }
+    if (!b.fromWages && !availableCash(b)) { b.lastOutcome = 'short'; continue; }
     if (b.disposition === 'evasive') {
       if (b.lastOutcome !== 'refused') c.h.log(c.t(q.firstName + ' had enough for an instalment but told you the money was staying put.',
         q.firstName + ' taksiti karşılayacak parası olduğu halde “O para bende kalacak” dedi.'), 'bad');
@@ -146,7 +162,7 @@ function reviewable(c: Ctx, q: Person): boolean {
   return activeLife(c) && !!b && b.lenderId === c.p.id && b.remaining > 0 && c.s.year >= b.reviewAfter &&
     (b.lastOutcome === 'short' || b.lastOutcome === 'refused');
 }
-const reviewTarget = (c: Ctx) => siblings(c).find(({ person }) => reviewable(c, person))?.person;
+const reviewTarget = (c: Ctx) => borrowers(c).find(({ person }) => reviewable(c, person))?.person;
 
 export const siblingRepayment: EventDef = {
   id: 'base.sibling_repayment', category: 'family', scheduled: true,
@@ -168,7 +184,7 @@ export const siblingRepayment: EventDef = {
       if (!q || !reviewable(c, q)) return '';
       const b = q.siblingBusiness!;
       b.reviewAfter = c.s.year + 3;
-      const willing = b.disposition === 'steadfast' || siblings(c).some(({ person, rel }) => person.id === q.id && rel.closeness >= 65);
+      const willing = b.disposition === 'steadfast' || borrowers(c).some(({ person, rel }) => person.id === q.id && rel.closeness >= 65);
       c.h.closeness(q.id, -5);
       if (willing) {
         const paid = collect(c, b);

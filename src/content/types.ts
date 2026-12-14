@@ -140,6 +140,8 @@ export interface EventDef {
    * outside. `'only'`: only inside (prison life).
    */
   inJail?: boolean | 'only';
+  /** The mantel clock cannot wind this moment away (a story's pivotal question, e.g. the family-loan pilot). */
+  noRewind?: boolean;
 }
 
 export type ActivityGroup = 'Mind & Body' | 'School' | 'Love' | 'Family' | 'Campus' | 'Career' | 'Business' | 'Fame' | 'Money' | 'Street' | 'Pets' | 'After dark';
@@ -219,4 +221,10 @@ export interface ContentPack {
   inKind?: (s: GameState) => number;
   /** Called when the next generation takes over; move anything that should be inherited. */
   onInherit?: (prev: Player, next: Player, s: GameState) => string | void;
+  /**
+   * After a hand-over or a death has been settled and the heir is the player: the id of an event to open at once (a
+   * summary of a family matter the heir takes over, content/base/family-loan.ts), or null. The first pack that
+   * answers wins. No RNG.
+   */
+  afterInherit?: (s: GameState) => string | null;
 }

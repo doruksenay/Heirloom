@@ -13,7 +13,7 @@ import { SceneArt } from '../scenes/SceneArt';
 import { cityName } from '../../engine/places';
 import { Icon } from '../icons';
 import { track } from '../../platform/analytics';
-import { wealthBucket } from '../playlog';
+import { familyLoanDecision, trackFamilyLoan, wealthBucket } from '../playlog';
 import { Tip } from '../Tip';
 import { lifeCardData, shareCardImage } from '../chronicle';
 import { CHALLENGE_GENERATIONS, challengeTotal, recordChallenge } from '../../engine/challenge';
@@ -225,6 +225,8 @@ export function Summary({ app }: { app: AppApi }) {
               }
               onPick={() => {
                 track('continue_child', { gen: s.dynasty.generation + 1 });
+                const pilot = familyLoanDecision(s);
+                if (pilot) trackFamilyLoan('handover', { decision: pilot, handed_over: !!s.dead?.handedOver });
                 app.act((g) => continueAsChild(g, k.id));
                 app.go('life');
               }}
