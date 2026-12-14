@@ -66,7 +66,8 @@ function playFameLife(seed: number, lang: Lang, st: Stats): GameState {
       }
       for (let i = 0; i < 5 && !s.dead && !s.pending; i++) {
         const fame = acts.filter((a) => a.group === 'Fame' && a.id !== 'fame_quit' && canDo(s, a.id));
-        const pool = fame.length && bot.chance(0.8) ? fame : acts.filter((a) => a.id !== 'fame_quit' || bot.chance(0.05));
+        // fitness pilot (2026-12-14): the fame bot leaves the conditioning activities alone, so its sample of fame lives stays as before
+        const pool = fame.length && bot.chance(0.8) ? fame : acts.filter((a) => !a.id.startsWith('fit_') && (a.id !== 'fame_quit' || bot.chance(0.05)));
         const a = bot.pick(pool);
         const before = s.player.actionsThisYear[a.id] ?? 0;
         doActivity(s, a.id);
