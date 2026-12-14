@@ -27,6 +27,7 @@ import {
   partnershipsOnYear,
   payCall,
   playerShare,
+  ptOfferId,
   sellShare,
   type Partnership,
   type PartnershipNews,
@@ -185,7 +186,7 @@ export const partnershipOffer: EventDef = {
         const o = offerLive(c);
         c.h.flag('pt_offered');
         if (!o) return '';
-        declineOffer(c.s, o.hh, o.kid);
+        declineOffer(c.s, o.hh, o.kid, ptOfferId(c.s, o.hh, o.kid));
         o.hh.bond = Math.max(0, o.hh.bond - 4);
         return c.t(`You wished ${o.kid.firstName} luck and stayed out of it.`, `${dat(o.kid.firstName)} başarılar diledin ve işe girmedin.`);
       },
@@ -197,7 +198,7 @@ function joinShop(c: Ctx, minor: boolean): string {
   const o = offerLive(c);
   c.h.flag('pt_offered');
   if (!o || c.p.money < joinCapital(c.s, minor)) return '';
-  const pt = openPartnership(c.s, o.hh, o.kid, minor);
+  const pt = openPartnership(c.s, o.hh, o.kid, minor, ptOfferId(c.s, o.hh, o.kid));
   o.hh.bond = Math.min(100, o.hh.bond + 8);
   // the friend becomes someone the player knows (as the heir's old matter does)
   const b = c.s.households!;

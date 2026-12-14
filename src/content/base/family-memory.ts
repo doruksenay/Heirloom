@@ -7,6 +7,7 @@ import { abl, dat, gen, wth } from '../../i18n/tr-grammar';
 import { decide, hhPerson, type DecisionKind, type Household } from '../../engine/households';
 import { familyMemory, ideaOf, isKinHousehold, memoryMeeting, type FamilyMemory, type Idea } from '../../engine/family-memory';
 import { bandWord } from './households';
+import { FAMILY_SHOP_BRIDGE, TERMS_EVENT, termsOffer } from '../../engine/family-shop-bridge';
 
 /**
  * Families remember each other, the player's side (engine/family-memory.ts reads the memory): years after the hand-over
@@ -184,7 +185,8 @@ function meetText(c: Ctx): string {
         ? c.t(` You and ${kid.firstName} have kept your distance.`, ` ${kid.firstName} ile aranız mesafeli.`)
         : ''
     : '';
-  return `${memorySentence(c.s, hh, m, c.lang)}${mended} ${head}${pers} ${quote}`;
+  const faded = m.faded ? ' ' + c.t('It is an old story now; few still talk about it.', 'Artık eski bir hikâye; pek konuşan kalmadı.') : '';
+  return `${memorySentence(c.s, hh, m, c.lang)}${mended}${faded} ${head}${pers} ${quote}`;
 }
 
 /** The answer: one decision in the household's book (from = the root), the person becomes known. No money. */
@@ -197,6 +199,11 @@ function met(c: Ctx, kind: DecisionKind, bond: number, closeness: number): { hh:
   // answered already this year (a double tap): nothing more
   if (hh.decisions.some((d) => d.y === c.s.year && d.byId === c.p.id && (d.kind === 'terms' || d.kind === 'talk' || d.kind === 'pass'))) return undefined;
   decide(c.s, hh, { kind, from: m.source.index, withId: kid.id, withName: kid.firstName });
+  // an ordinary story two generations back weighs half as much (the album still tells it whole)
+  if (m.faded) {
+    bond = Math.round(bond / 2);
+    closeness = Math.round(closeness / 2);
+  }
   hh.bond = Math.max(0, Math.min(100, hh.bond + bond));
   const b = c.s.households!;
   // the person becomes someone the player knows, as close as this meeting made them: their own tie, not the parents'
@@ -237,11 +244,15 @@ export const householdMemory: EventDef = {
       resolve: (c) => {
         const r = met(c, 'terms', 3, 45);
         if (!r) return '';
+        // the shop bridge (lab, off by default): the written terms are the shop's real offer, opened next
+        const draft = termsDraftLine(c, r.hh, r.kid.id);
+        if (draft) return draft;
         return c.t(
           `You agreed to put everything on paper first. ${r.kid.firstName} will bring a draft; nothing is signed yet.`,
           `Her şeyi önce kâğıda dökmeye karar verdiniz. ${r.kid.firstName} bir taslak getirecek; henüz hiçbir şey imzalanmadı.`,
         );
       },
+      next: (c) => termsNext(c, meetHh(c)),
       tone: 'neutral',
     },
     {
@@ -274,6 +285,18 @@ export const householdMemory: EventDef = {
     },
   ],
 };
+
+/** After "ask for the terms in writing": the written terms open at once when the shop bridge has an offer (lab). */
+function termsNext(c: Ctx, hh: Household | undefined): string | undefined {
+  return FAMILY_SHOP_BRIDGE.on && hh && termsOffer(c.s, hh) ? TERMS_EVENT : undefined;
+}
+
+/** The meeting's answer when the written terms are a real offer: the draft is written there and then. */
+function termsDraftLine(c: Ctx, hh: Household | undefined, kidId: string): string | undefined {
+  if (!FAMILY_SHOP_BRIDGE.on || !hh || !termsOffer(c.s, hh)) return undefined;
+  const k = hhPerson(c.s, kidId)?.firstName ?? '';
+  return c.t(`You asked for everything on paper first. ${k} sat down and wrote the draft out there and then.`, `Her şeyin önce kâğıda dökülmesini istedin. ${k} oturdu, taslağı oracıkta yazdı.`);
+}
 
 /** Base pack schedule (after the households' own questions): an old story comes back only into a free slot. */
 export function memorySchedule(c: Ctx, current: string | null): string | null {

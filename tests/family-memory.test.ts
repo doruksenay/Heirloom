@@ -2,7 +2,7 @@
 // decisions and the claim the save already holds, comes back in a later generation as one meeting (base.hh_memory).
 // engine/family-memory.ts, content/base/family-memory.ts.
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ageUp, choose, openEvent } from '../src/engine/game';
 import { cashStatements } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
@@ -13,6 +13,7 @@ import { albumMemoryLine, memorySentence } from '../src/content/base/family-memo
 import { decisionLine } from '../src/content/base/households';
 import { householdsOnInherit, type Household } from '../src/engine/households';
 import type { GameState } from '../src/engine/types';
+import { PARTNERSHIPS } from '../src/engine/partnership';
 import { playMemory } from '../scripts/family-memory-demo';
 import { playHouseholds } from '../scripts/households-demo';
 
@@ -36,6 +37,16 @@ function reopen(s: GameState): boolean {
 }
 
 describe('families remember each other', () => {
+  // these fixed stories (seed 10, 7, 21, 43…) were written before the shared shop (#116): with both branches in one
+  // tree, the neighbour's shop offer comes first for the same household, and a household with a shop gets no meeting
+  // (tests/family-shop-bridge.test.ts covers the two together). Here the memory plays alone, as on its own branch.
+  beforeAll(() => {
+    PARTNERSHIPS.offers = false;
+  });
+  afterAll(() => {
+    PARTNERSHIPS.offers = true;
+  });
+
   it('a refusal comes back to the heir as an old hurt, in the words of the brief (TR)', { timeout: 60_000 }, () => {
     const { s, hh } = atMeeting('refuse');
     const p = s.pending!;

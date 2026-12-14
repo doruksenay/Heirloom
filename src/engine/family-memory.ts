@@ -35,6 +35,13 @@ const COOLS: readonly DecisionKind[] = ['distance', 'refuse2', 'collect'];
  */
 export const FAMILY_MEMORY = { meetings: true };
 
+/**
+ * The bridge from a meeting's written terms to the shop's real offer (engine/family-shop-bridge.ts, Tur 3 task 04). A
+ * lab switch, off by default. It lives here because the shop's own offer (engine/partnership.ts) reads it too: with it
+ * on, a household with an old story makes its offer only through the meeting, never twice.
+ */
+export const FAMILY_SHOP_BRIDGE = { on: false };
+
 /** An open loan with no instalment for this many years counts as a default (the family stopped paying). */
 export const DEFAULT_YEARS = 6;
 /** A meeting about an old story comes at least this many years after the hand-over… */
@@ -78,6 +85,11 @@ export interface FamilyMemory {
   personal?: { personId: string; closeness: number };
   /** The household's band (the only view of its money the player has). */
   band: Household['band'];
+  /**
+   * Two or more generations back and ordinary (not an unpaid debt): a meeting about it weighs half as much (Tur 3,
+   * task 04). The album keeps the story as it was.
+   */
+  faded?: boolean;
   /** The latest meeting about this story (base.hh_memory), if any. */
   meeting?: { y: number; kind: DecisionKind; byName: string; withId?: string; withName?: string };
 }
@@ -183,12 +195,14 @@ export function familyMemory(s: GameState, hh: Household, personId?: string, opt
   const turn = [...chainIdx].reverse().find((i) => MENDS.includes(hh.decisions[i].kind) || COOLS.includes(hh.decisions[i].kind));
   const repaired = turn !== undefined && (inherited === 'grudge' || inherited === 'unpaid') && MENDS.includes(hh.decisions[turn].kind);
   const meetIdx = [...chainIdx].reverse().find((i) => MEMORY_KINDS.includes(hh.decisions[i].kind));
+  const faded = root.gen <= s.dynasty.generation - 2 && inherited !== 'unpaid';
   const out: FamilyMemory = {
     ...base,
     source,
     outcome,
     inherited,
     repaired,
+    ...(faded && { faded }),
     ...(turn !== undefined && { last: { index: turn, y: hh.decisions[turn].y, kind: hh.decisions[turn].kind, byName: hh.decisions[turn].byName } }),
     ...(loan && { loan }),
     ...(meetIdx !== undefined && {
@@ -260,6 +274,9 @@ export function memoryMeeting(s: GameState): MemoryMeeting | undefined {
   if (lastY !== undefined && s.year - lastY < MEMORY_GAP) return undefined;
   for (const hh of b.list) {
     if (hh.archived || hh.far || hh.heirDue !== undefined || isKinHousehold(s, hh)) continue;
+    // a shop with this household (open, sold or closed, or an offer answered) is the story now: no meeting about the
+    // older one (integration Tur 3: the neighbour's offer and then a meeting came from the same person)
+    if ((s.partnerships ?? []).some((p) => p.hhId === hh.id) || hh.decisions.some((d) => typeof d.kind === 'string' && d.kind.startsWith('pt'))) continue;
     // a loan the current player made in this life is their own business with the household, not an old story
     const cl = hh.claim;
     if (cl?.state === 'open' && cl.lenderId === s.player.id && !cl.inheritedFrom && cl.y >= ho) continue;
@@ -280,7 +297,12 @@ export function memoryMeeting(s: GameState): MemoryMeeting | undefined {
 /** The trade the counterpart wants to start (words only; the shop team owns any real deal). Fixed per story. */
 export const IDEAS = ['bakery', 'repair', 'cafe', 'grocer'] as const;
 export type Idea = (typeof IDEAS)[number];
-export const ideaOf = (s: GameState, hh: Household, src: MemorySource): Idea => IDEAS[stableSeed(`${s.households?.salt ?? 0}:${hh.id}:${src.y}:idea`) % IDEAS.length];
+/** With the shop bridge on, the idea is one the shop has books for (the greengrocer is words only). */
+const SHOP_IDEAS: readonly Idea[] = ['bakery', 'repair', 'cafe'];
+export const ideaOf = (s: GameState, hh: Household, src: MemorySource): Idea => {
+  const pool = FAMILY_SHOP_BRIDGE.on ? SHOP_IDEAS : IDEAS;
+  return pool[stableSeed(`${s.households?.salt ?? 0}:${hh.id}:${src.y}:idea`) % pool.length];
+};
 
 /** The household a person of the heir's meeting lives in (by id), or undefined. */
 export const householdOf = (s: GameState, id: string): Household | undefined => (s.households?.list ?? []).find((h) => h.memberIds.includes(id));

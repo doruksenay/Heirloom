@@ -15,7 +15,7 @@ export const HEIR_PICKS = ['extend', 'distance', 'decline', 'refuse2'];
 
 export interface Beat { year: number; event: string; pick: string; title: string; body: string; result: string }
 
-export function playMemory(seed: number, first: string, later = 'refuse', meet = 'talk', lang: 'tr' | 'en' = 'tr', opts: { reload?: (s: GameState) => GameState; stopAt?: string } = {}) {
+export function playMemory(seed: number, first: string, later = 'refuse', meet = 'talk', lang: 'tr' | 'en' = 'tr', opts: { reload?: (s: GameState) => GameState; stopAt?: string; picks?: Record<string, string> } = {}) {
   let s: GameState = newGame(
     { firstName: 'Nur', lastName: 'Aksoy', gender: seed % 2 ? 'female' : 'male', countryId: lang === 'tr' ? 'tr' : 'us', city: lang === 'tr' ? 'İzmir' : 'Austin', seed },
     { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } },
@@ -37,6 +37,7 @@ export function playMemory(seed: number, first: string, later = 'refuse', meet =
       if (ev === 'base.hh_ask') want = asked++ === 0 ? first : later;
       else if (ev === 'base.hh_heir') want = HEIR_PICKS.find((id) => open.some((c) => c.id === id));
       else if (ev === 'base.hh_memory') want = meet;
+      else if (opts.picks?.[ev]) want = opts.picks[ev];
       const pick = (want && open.find((c) => c.id === want)) || open[0];
       const title = s.pending.title;
       const body = s.pending.body;
@@ -44,7 +45,7 @@ export function playMemory(seed: number, first: string, later = 'refuse', meet =
       if (ev === 'base.hh_ask' && asked === 1) firstHh = String(vars?.hh ?? '');
       const year = s.year;
       choose(s, pick.id);
-      if (ev.startsWith('base.hh_')) beats.push({ year, event: ev, pick: pick.id, title, body, result: s.player.log[s.player.log.length - 1]?.text ?? '' });
+      if (ev.startsWith('base.hh_') || ev.startsWith('base.pt_')) beats.push({ year, event: ev, pick: pick.id, title, body, result: s.player.log[s.player.log.length - 1]?.text ?? '' });
     }
   };
   for (let gen = 1; gen <= 2; gen++) {
@@ -70,7 +71,8 @@ export function playMemory(seed: number, first: string, later = 'refuse', meet =
   return { s, beats, firstHh };
 }
 
-if (process.argv[2]) {
+// run as a script, not when another demo imports playMemory (scripts/demo-library.ts)
+if (process.argv[2] && !(globalThis as { __demoLibrary?: boolean }).__demoLibrary) {
   const [seed, first, later, meet, lang] = [Number(process.argv[2]), process.argv[3] ?? 'refuse', process.argv[4] ?? 'refuse', process.argv[5] ?? 'talk', (process.argv[6] ?? 'tr') as 'tr' | 'en'];
   const { s, beats, firstHh } = playMemory(seed, first, later, meet, lang);
   console.log(`seed ${seed} first=${first} later=${later} meet=${meet} · ${s.dynasty.familyName} gen ${s.dynasty.generation} · player ${s.player.firstName} · first household ${firstHh}`);
