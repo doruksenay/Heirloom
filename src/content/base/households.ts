@@ -6,7 +6,7 @@ import { allJobs } from '../registry';
 import { getCountry } from '../../engine/world';
 import { heirJobTitle } from '../../engine/game';
 import { localizeEn } from '../../i18n/dialect';
-import { da, dat, gen, wth } from '../../i18n/tr-grammar';
+import { abl, da, dat, gen, wth } from '../../i18n/tr-grammar';
 import {
   HOUSEHOLDS,
   INSTALMENT_SHARE,
@@ -159,6 +159,13 @@ export function decisionLine(s: GameState, hh: Household, d: HhDecision, lang: L
       return t(`${by} sold the family's share of the shop to ${w} for ${a}.`, `${by}, dükkândaki aile payını ${a} karşılığında ${dat(w)} sattı.`);
     case 'ptBuyout':
       return t(`${by} bought ${w}'s share of the shop for ${a}.`, `${by}, ${gen(w)} dükkân payını ${a} karşılığında satın aldı.`);
+    // a meeting about an old story (content/base/family-memory.ts): no money changed hands
+    case 'terms':
+      return t(`${by} asked ${w} to put the terms in writing.`, `${by}, ${abl(w)} şartları yazılı istedi.`);
+    case 'talk':
+      return t(`${by} talked the old story over with ${w}.`, `${by}, eski hikâyeyi ${wth(w)} konuştu.`);
+    case 'pass':
+      return t(`${by} politely stepped back from ${w}'s idea.`, `${by}, ${gen(w)} teklifinden nazikçe vazgeçti.`);
   }
   void hh;
 }
