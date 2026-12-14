@@ -23,11 +23,34 @@ import type { GameState, Person, RelationKind } from './types';
 /** Decisions that start a story (the founder's answer to a request). */
 export const ROOT_KINDS: readonly DecisionKind[] = ['lent', 'gift', 'refused'];
 /** The answers to a later meeting about an old story (base.hh_memory). Never moved as money. */
-export const MEMORY_KINDS: readonly DecisionKind[] = ['terms', 'talk', 'pass'];
+export const MEMORY_KINDS: readonly DecisionKind[] = ['terms', 'talk', 'pass', 'meet'];
 /** Later decisions that mend a hard memory. */
 const MENDS: readonly DecisionKind[] = ['amends', 'forgive', 'extend', 'decline', 'lend2', 'talk', 'accept'];
 /** Later decisions that keep it cold. */
 const COOLS: readonly DecisionKind[] = ['distance', 'refuse2', 'collect'];
+/** Answers to a meeting of another kind ('meet', `opt` = kind:answer) that mend, or keep it cold. */
+const WARM_OPTS = ['reminder:talk', 'social:go', 'career:yes', 'romance:yes', 'feud:amends'];
+const COOL_OPTS = ['feud:firm'];
+const mends = (d: HhDecision) => MENDS.includes(d.kind) || (d.kind === 'meet' && WARM_OPTS.includes(d.opt ?? ''));
+const cools = (d: HhDecision) => COOLS.includes(d.kind) || (d.kind === 'meet' && COOL_OPTS.includes(d.opt ?? ''));
+
+/**
+ * What a meeting about an old story is (Doruk, 2026-12-14, decision 1: "half of the families may meet, but not every
+ * meeting is a business offer"). Trial weights out of 100, one roll per story per generation (stable: a reload or an
+ * album opened again gives the same answer). Not a balance setting until a simulation has been seen.
+ */
+export type MeetingKind = 'business' | 'reminder' | 'social' | 'career' | 'romance' | 'feud';
+export const MEETING_MIX: Record<MeetingKind | 'none', number> = { none: 50, business: 15, reminder: 10, social: 10, career: 5, romance: 5, feud: 5 };
+
+/**
+ * How much an ordinary story still weighs, by how many generations ago it happened (Doruk, decision 5): the one who
+ * lived it 100%, their children 60%, grandchildren 30%, great-grandchildren 10%, after that nothing. An important story
+ * (an unpaid debt, a debt written off, a shop shared) keeps its full weight: it is family history.
+ */
+export const GEN_WEIGHTS: readonly number[] = [1, 0.6, 0.3, 0.1, 0];
+
+/** The first impression a family's story gives of one of its people (decision 4), before any personal tie. */
+export const FIRST_IMPRESSION = { base: 40, grateful: 15, grudge: -15, unpaid: -10, neutral: 0 } as const;
 
 /**
  * Meetings about old stories happen at all. Only tests/fame.test.ts turns it off: its fixed 300-life sample must keep
@@ -36,11 +59,13 @@ const COOLS: readonly DecisionKind[] = ['distance', 'refuse2', 'collect'];
 export const FAMILY_MEMORY = { meetings: true };
 
 /**
- * The bridge from a meeting's written terms to the shop's real offer (engine/family-shop-bridge.ts, Tur 3 task 04). A
- * lab switch, off by default. It lives here because the shop's own offer (engine/partnership.ts) reads it too: with it
- * on, a household with an old story makes its offer only through the meeting, never twice.
+ * The bridge from a meeting's written terms to the shop's real offer (engine/family-shop-bridge.ts, Tur 3 task 04).
+ * On (Doruk, 2026-12-14, decision 2: "the written terms open; no money moves before the player agrees"). It lives here
+ * because the shop's own offer (engine/partnership.ts) reads it too: with it on, a household with an old story makes
+ * its offer only through a business meeting (MEETING_MIX), never as the neighbour's plain offer as well. Off: the
+ * meeting stays a conversation and the neighbour's offer comes as it did on #116.
  */
-export const FAMILY_SHOP_BRIDGE = { on: false };
+export const FAMILY_SHOP_BRIDGE = { on: true };
 
 /** An open loan with no instalment for this many years counts as a default (the family stopped paying). */
 export const DEFAULT_YEARS = 6;
@@ -85,13 +110,14 @@ export interface FamilyMemory {
   personal?: { personId: string; closeness: number };
   /** The household's band (the only view of its money the player has). */
   band: Household['band'];
-  /**
-   * Two or more generations back and ordinary (not an unpaid debt): a meeting about it weighs half as much (Tur 3,
-   * task 04). The album keeps the story as it was.
-   */
+  /** An important story (unpaid debt, a debt written off, a shop shared): it never fades. */
+  important?: boolean;
+  /** How much the story weighs now (GEN_WEIGHTS by generations since; 1 for an important one). */
+  weight: number;
+  /** Weight 30% or less: an old story few still talk about. The album keeps it whole. */
   faded?: boolean;
   /** The latest meeting about this story (base.hh_memory), if any. */
-  meeting?: { y: number; kind: DecisionKind; byName: string; withId?: string; withName?: string };
+  meeting?: { y: number; kind: DecisionKind; opt?: string; byName: string; withId?: string; withName?: string };
 }
 
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
@@ -168,7 +194,7 @@ const TONE: Record<MemoryOutcome, InheritedTone> = {
  */
 export function familyMemory(s: GameState, hh: Household, personId?: string, opts: { anyGen?: boolean } = {}): FamilyMemory {
   const r = memoryRoot(s, hh, opts);
-  const base: FamilyMemory = { hhId: hh.id, familyName: hh.name, outcome: 'unknown', inherited: 'neutral', repaired: false, band: hh.band };
+  const base: FamilyMemory = { hhId: hh.id, familyName: hh.name, outcome: 'unknown', inherited: 'neutral', repaired: false, band: hh.band, weight: 1 };
   const rel = personId ? s.player.relations.find((x) => x.personId === personId) : undefined;
   if (rel && isNum(rel.closeness)) base.personal = { personId: rel.personId, closeness: rel.closeness };
   if (r === undefined) return Object.freeze(base);
@@ -192,21 +218,26 @@ export function familyMemory(s: GameState, hh: Household, personId?: string, opt
   if (root.kind === 'lent') ({ outcome, loan } = loanOutcome(s, hh, root, chain));
   const inherited = TONE[outcome];
   // the latest later answer that mends or cools it decides whether the old hurt is mended
-  const turn = [...chainIdx].reverse().find((i) => MENDS.includes(hh.decisions[i].kind) || COOLS.includes(hh.decisions[i].kind));
-  const repaired = turn !== undefined && (inherited === 'grudge' || inherited === 'unpaid') && MENDS.includes(hh.decisions[turn].kind);
+  const turn = [...chainIdx].reverse().find((i) => mends(hh.decisions[i]) || cools(hh.decisions[i]));
+  const repaired = turn !== undefined && (inherited === 'grudge' || inherited === 'unpaid') && mends(hh.decisions[turn]);
   const meetIdx = [...chainIdx].reverse().find((i) => MEMORY_KINDS.includes(hh.decisions[i].kind));
-  const faded = root.gen <= s.dynasty.generation - 2 && inherited !== 'unpaid';
+  const important = outcome === 'default' || outcome === 'forgiven' || (s.partnerships ?? []).some((p) => p.hhId === hh.id);
+  const ago = Math.max(0, s.dynasty.generation - root.gen);
+  const weight = important ? 1 : GEN_WEIGHTS[Math.min(ago, GEN_WEIGHTS.length - 1)];
+  const faded = weight <= 0.3;
   const out: FamilyMemory = {
     ...base,
     source,
     outcome,
     inherited,
     repaired,
+    weight,
+    ...(important && { important }),
     ...(faded && { faded }),
     ...(turn !== undefined && { last: { index: turn, y: hh.decisions[turn].y, kind: hh.decisions[turn].kind, byName: hh.decisions[turn].byName } }),
     ...(loan && { loan }),
     ...(meetIdx !== undefined && {
-      meeting: { y: hh.decisions[meetIdx].y, kind: hh.decisions[meetIdx].kind, byName: hh.decisions[meetIdx].byName, withId: hh.decisions[meetIdx].withId, withName: hh.decisions[meetIdx].withName },
+      meeting: { y: hh.decisions[meetIdx].y, kind: hh.decisions[meetIdx].kind, ...(hh.decisions[meetIdx].opt !== undefined && { opt: hh.decisions[meetIdx].opt }), byName: hh.decisions[meetIdx].byName, withId: hh.decisions[meetIdx].withId, withName: hh.decisions[meetIdx].withName },
     }),
   };
   if (out.loan) Object.freeze(out.loan);
@@ -257,6 +288,46 @@ export interface MemoryMeeting {
   hh: Household;
   memory: FamilyMemory;
   kid: Person;
+  /** What kind of meeting it is (MEETING_MIX), fitted to what the save allows. */
+  kind: MeetingKind;
+}
+
+/**
+ * The roll for one story in one generation: 'none' (no meeting this generation) or a kind, then fitted: a feud needs a
+ * hard memory (else a reminder), a career chance needs a player with a job (else a social invitation), a romantic
+ * meeting needs both of them single and of an age (else a social invitation). Stable per save, story and generation.
+ */
+export function meetingKind(s: GameState, hh: Household, m: FamilyMemory, kid: Person): MeetingKind | 'none' {
+  const src = m.source!;
+  const total = Object.values(MEETING_MIX).reduce((a, x) => a + Math.max(0, x), 0);
+  if (total <= 0) return 'none';
+  let r = stableSeed(`${s.households?.salt ?? 0}:${hh.id}:${src.y}:g${s.dynasty.generation}:mix`) % total;
+  let kind: MeetingKind | 'none' = 'none';
+  for (const [k, w] of Object.entries(MEETING_MIX) as [MeetingKind | 'none', number][]) {
+    if (r < Math.max(0, w)) {
+      kind = k;
+      break;
+    }
+    r -= Math.max(0, w);
+  }
+  if (kind === 'feud' && m.inherited !== 'grudge' && m.inherited !== 'unpaid') kind = 'reminder';
+  if (kind === 'career' && !s.player.jobId) kind = 'social';
+  if (kind === 'romance' && !romanceFits(s, hh, kid)) kind = 'social';
+  return kind;
+}
+
+/** Both single, ten years apart at most, the other not a parent in their household, the player 20 to 50. */
+export function romanceFits(s: GameState, hh: Household, kid: Person): boolean {
+  const me = s.player;
+  const age = ageOf(s, me);
+  if (age < 20 || age > 50 || Math.abs(age - ageOf(s, kid)) > 10 || kid.gender === me.gender) return false;
+  if (me.relations.some((r) => (r.kind === 'spouse' || r.kind === 'partner') && s.people[r.personId]?.deathYear === undefined)) return false;
+  return !Object.values(hh.parentsOf).some((ps) => ps.includes(kid.id));
+}
+
+/** The first impression the family's story gives of the person (decision 4); the personal tie grows from there. */
+export function firstImpression(m: FamilyMemory): number {
+  return Math.round(FIRST_IMPRESSION.base + FIRST_IMPRESSION[m.inherited] * m.weight);
 }
 
 /**
@@ -284,12 +355,17 @@ export function memoryMeeting(s: GameState): MemoryMeeting | undefined {
     if (r === undefined) continue;
     const memory = familyMemory(s, hh);
     if (!memory.source || memory.outcome === 'unknown' || memory.outcome === 'lost') continue;
+    // an ordinary story four generations back weighs nothing any more
+    if (memory.weight <= 0) continue;
     // once per story per generation
     if (chainOf(hh, r).some((i) => MEMORY_KINDS.includes(hh.decisions[i].kind) && hh.decisions[i].gen === s.dynasty.generation)) continue;
     if (!livingMembers(s, hh).length) continue;
     const kid = memoryCounterpart(s, hh, memory.source);
     if (!kid || !aliveIn(s, hh, kid.id)) continue;
-    return { hh, memory: familyMemory(s, hh, kid.id), kid };
+    const m = familyMemory(s, hh, kid.id);
+    const kind = meetingKind(s, hh, m, kid);
+    if (kind === 'none') continue;
+    return { hh, memory: m, kid, kind };
   }
   return undefined;
 }

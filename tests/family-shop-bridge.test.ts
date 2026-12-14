@@ -8,7 +8,7 @@ import { cashStatements } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { findEvent } from '../src/content/registry';
 import { fmtMoney } from '../src/engine/context';
-import { familyMemory, memoryMeeting, memoryRoot, rootIndex } from '../src/engine/family-memory';
+import { GEN_WEIGHTS, MEETING_MIX, familyMemory, memoryMeeting, memoryRoot, rootIndex } from '../src/engine/family-memory';
 import { FAMILY_SHOP_BRIDGE, TERMS_YEARS, bridgedOffer } from '../src/engine/family-shop-bridge';
 import { offerAnswered, offerPreview, openPartnership, partnerOffer, partnershipsOf, ptOfferId } from '../src/engine/partnership';
 import { decisionLine } from '../src/content/base/households';
@@ -40,11 +40,15 @@ function at(seed: number, first: 'refuse' | 'lend' | 'gift', lang: 'tr' | 'en', 
 const atTerms = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 54 : 48) => at(seed, first, lang, TERMS);
 const atMeet = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 54 : 48) => at(seed, first, lang, MEET);
 
+const MIX = { ...MEETING_MIX };
 beforeAll(() => {
   FAMILY_SHOP_BRIDGE.on = true;
+  // the written terms come from the business kind of meeting; the mix has its own tests (family-meet.test.ts)
+  Object.assign(MEETING_MIX, { none: 0, business: 100, reminder: 0, social: 0, career: 0, romance: 0, feud: 0 });
 });
 afterAll(() => {
-  FAMILY_SHOP_BRIDGE.on = false;
+  FAMILY_SHOP_BRIDGE.on = true;
+  Object.assign(MEETING_MIX, MIX);
 });
 
 describe('family memory → shop offer bridge', () => {
@@ -306,24 +310,35 @@ describe('family memory → shop offer bridge', () => {
     }
   });
 
-  it('third generation: an ordinary old story weighs half as much, an unpaid debt does not fade, the album keeps both', { timeout: 120_000 }, () => {
-    const norm = atMeet();
-    const b0 = norm.hh.bond;
-    choose(norm.s, 'talk');
-    const full = norm.hh.bond - b0;
+  it('generations: an ordinary story weighs 100/60/30/10/0, an important one never fades, the album keeps both', { timeout: 120_000 }, () => {
+    const effect = (ago: number) => {
+      const { s, hh } = atMeet();
+      const root = hh.decisions[familyMemory(s, hh).source!.index];
+      root.gen = s.dynasty.generation - ago;
+      const m = familyMemory(s, hh);
+      expect(m.weight).toBe(GEN_WEIGHTS[Math.min(ago, 4)]);
+      s.pending = null;
+      if (!openEvent(s, findEvent(MEET)!.def) || (s.pending as GameState['pending'])?.vars.hh !== hh.id) return { s, hh, d: undefined };
+      const b = hh.bond;
+      choose(s, 'talk');
+      return { s, hh, d: hh.bond - b };
+    };
+    // talking over an old hurt: 20 at full weight
+    expect(effect(1).d).toBe(Math.round(20 * 0.6));
+    const g2 = effect(2);
+    expect(g2.d).toBe(Math.round(20 * 0.3));
+    expect(effect(3).d).toBe(Math.round(20 * 0.1));
+    // four generations back: no meeting at all, the album still tells it
+    const g4 = effect(4);
+    expect(g4.d).toBeUndefined();
+    expect(albumMemoryLine(g4.s, g4.hh, 'tr')).toContain('eski bir kırgınlık');
+    // an unpaid debt is family history: full weight however old
     const { s, hh } = atMeet();
     const root = hh.decisions[familyMemory(s, hh).source!.index];
-    root.gen = s.dynasty.generation - 2;
-    expect(familyMemory(s, hh).faded).toBe(true);
-    s.pending = null;
-    expect(openEvent(s, findEvent(MEET)!.def)).toBe(true);
-    expect(s.pending!.body).toContain('Artık eski bir hikâye');
-    const b1 = hh.bond;
-    choose(s, 'talk');
-    expect(hh.bond - b1).toBe(Math.round(full / 2));
-    expect(albumMemoryLine(s, hh, 'tr')).toContain('eski bir kırgınlık');
+    root.gen = s.dynasty.generation - 4;
     root.kind = 'lent';
     hh.claim = { lenderId: s.player.id, y: root.y, principal: root.amt!, remaining: root.amt!, instalment: 1, paidTotal: 0, state: 'open' };
-    expect(familyMemory(s, hh).faded).toBeUndefined();
+    expect(familyMemory(s, hh)).toMatchObject({ important: true, weight: 1 });
   });
+
 });

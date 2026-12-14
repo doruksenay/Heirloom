@@ -5,7 +5,8 @@ import { heirJobTitle } from '../../engine/game';
 import { localizeEn } from '../../i18n/dialect';
 import { abl, dat, gen, wth } from '../../i18n/tr-grammar';
 import { decide, hhPerson, type DecisionKind, type Household } from '../../engine/households';
-import { familyMemory, ideaOf, isKinHousehold, memoryMeeting, type FamilyMemory, type Idea } from '../../engine/family-memory';
+import { MEMORY_KINDS, familyMemory, firstImpression, ideaOf, isKinHousehold, memoryMeeting, type FamilyMemory, type Idea, type MeetingKind } from '../../engine/family-memory';
+import { householdMeet, meetAlbumWords } from './family-meet';
 import { bandWord } from './households';
 import { FAMILY_SHOP_BRIDGE, TERMS_EVENT, termsOffer } from '../../engine/family-shop-bridge';
 
@@ -112,7 +113,9 @@ export function albumMemoryLine(s: GameState, hh: Household, lang: Lang): string
           ? t(`In ${mt.y} ${by} asked ${w} for written terms.`, `${mt.y} yılında ${by}, ${abl(w)} yazılı şart istedi.`)
           : mt.kind === 'talk'
             ? t(`In ${mt.y} ${by} talked it over with ${w}.`, `${mt.y} yılında ${by} bunu ${wth(w)} konuştu.`)
-            : t(`In ${mt.y} ${by} politely stepped back from ${w}'s idea.`, `${mt.y} yılında ${by}, ${gen(w)} teklifinden nazikçe vazgeçti.`))
+            : mt.kind === 'meet'
+              ? meetAlbumWords(lang, s.player.countryId, mt.y, by, w, mt.opt ?? '')
+              : t(`In ${mt.y} ${by} politely stepped back from ${w}'s idea.`, `${mt.y} yılında ${by}, ${gen(w)} teklifinden nazikçe vazgeçti.`))
       : '';
   return `${memorySentence(s, hh, m, lang)} ${t('What it left:', 'Ailede kalan:')} ${memoryState(s, m, lang)}.${meet}`;
 }
@@ -189,32 +192,32 @@ function meetText(c: Ctx): string {
   return `${memorySentence(c.s, hh, m, c.lang)}${mended}${faded} ${head}${pers} ${quote}`;
 }
 
-/** The answer: one decision in the household's book (from = the root), the person becomes known. No money. */
-function met(c: Ctx, kind: DecisionKind, bond: number, closeness: number): { hh: Household; kid: Person; m: FamilyMemory } | undefined {
+/**
+ * The answer: one decision in the household's book (from = the root), the person becomes known. No money.
+ * `bond` (the families) and `closeness` (the two people) are the effect at full weight; an ordinary story weighs less
+ * with every generation (GEN_WEIGHTS). Someone the player did not know starts from the family's first impression.
+ */
+function met(c: Ctx, kind: DecisionKind, bond: number, closeness: number, opt?: string): { hh: Household; kid: Person; m: FamilyMemory } | undefined {
   const hh = meetHh(c);
   const kid = meetKid(c);
   if (!hh || !kid) return undefined;
   const m = familyMemory(c.s, hh, kid.id);
   if (!m.source) return undefined;
   // answered already this year (a double tap): nothing more
-  if (hh.decisions.some((d) => d.y === c.s.year && d.byId === c.p.id && (d.kind === 'terms' || d.kind === 'talk' || d.kind === 'pass'))) return undefined;
-  decide(c.s, hh, { kind, from: m.source.index, withId: kid.id, withName: kid.firstName });
-  // an ordinary story two generations back weighs half as much (the album still tells it whole)
-  if (m.faded) {
-    bond = Math.round(bond / 2);
-    closeness = Math.round(closeness / 2);
-  }
-  hh.bond = Math.max(0, Math.min(100, hh.bond + bond));
+  if (hh.decisions.some((d) => d.y === c.s.year && d.byId === c.p.id && MEMORY_KINDS.includes(d.kind))) return undefined;
+  decide(c.s, hh, { kind, from: m.source.index, withId: kid.id, withName: kid.firstName, ...(opt !== undefined && { opt }) });
+  hh.bond = Math.max(0, Math.min(100, hh.bond + Math.round(bond * m.weight)));
   const b = c.s.households!;
-  // the person becomes someone the player knows, as close as this meeting made them: their own tie, not the parents'
+  // the person becomes someone the player knows: the family's story gives the first impression, the meeting their own
   if (closeness > 0) {
     if (b.people[kid.id] && !c.s.people[kid.id]) {
       c.s.people[kid.id] = kid;
       delete b.people[kid.id];
     }
+    const own = Math.round(closeness / 5);
     const rel = c.p.relations.find((r) => r.personId === kid.id);
-    if (rel) rel.closeness = Math.max(0, Math.min(100, rel.closeness + Math.round(closeness / 5)));
-    else c.p.relations.push({ personId: kid.id, kind: 'friend', closeness, sinceYear: c.s.year });
+    if (rel) rel.closeness = Math.max(0, Math.min(100, rel.closeness + own));
+    else c.p.relations.push({ personId: kid.id, kind: 'friend', closeness: Math.max(5, Math.min(95, firstImpression(m) + own)), sinceYear: c.s.year });
   }
   return { hh, kid, m };
 }
@@ -226,7 +229,7 @@ export const householdMemory: EventDef = {
   noRewind: true,
   repeat: 'contextual',
   maxPerLife: 99,
-  when: (c) => !!memoryMeeting(c.s),
+  when: (c) => memoryMeeting(c.s)?.kind === 'business',
   setup: (c) => {
     const mm = memoryMeeting(c.s);
     c.vars.hh = mm?.hh.id ?? '';
@@ -242,7 +245,7 @@ export const householdMemory: EventDef = {
       id: 'terms',
       label: (c) => c.t('Ask for the terms in writing', 'Şartları yazılı iste'),
       resolve: (c) => {
-        const r = met(c, 'terms', 3, 45);
+        const r = met(c, 'terms', 5, 45);
         if (!r) return '';
         // the shop bridge (lab, off by default): the written terms are the shop's real offer, opened next
         const draft = termsDraftLine(c, r.hh, r.kid.id);
@@ -261,7 +264,7 @@ export const householdMemory: EventDef = {
       resolve: (c) => {
         const hh = meetHh(c);
         const tone = hh ? familyMemory(c.s, hh).inherited : 'neutral';
-        const r = met(c, 'talk', tone === 'grudge' ? 12 : tone === 'unpaid' ? 8 : 5, 55);
+        const r = met(c, 'talk', tone === 'grudge' ? 20 : tone === 'unpaid' ? 13 : 8, 55);
         if (!r) return '';
         const w = r.kid.firstName;
         const line =
@@ -278,7 +281,7 @@ export const householdMemory: EventDef = {
       id: 'pass',
       label: (c) => c.t('Step back politely', 'Nazikçe vazgeç'),
       resolve: (c) => {
-        const r = met(c, 'pass', -2, 0);
+        const r = met(c, 'pass', -3, 0);
         if (!r) return '';
         return c.t(`You thanked ${r.kid.firstName} and said you would not go into it. ${r.kid.firstName} took it well.`, `${dat(r.kid.firstName)} teşekkür edip bu işe girmeyeceğini söyledin. ${r.kid.firstName} anlayışla karşıladı.`);
       },
@@ -301,7 +304,10 @@ function termsDraftLine(c: Ctx, hh: Household | undefined, kidId: string): strin
 /** Base pack schedule (after the households' own questions): an old story comes back only into a free slot. */
 export function memorySchedule(c: Ctx, current: string | null): string | null {
   if (current || c.p.jailYears > 0 || c.s.daily || c.s.dead) return current;
-  return memoryMeeting(c.s) ? householdMemory.id : null;
+  const mm = memoryMeeting(c.s);
+  return mm ? (mm.kind === 'business' ? householdMemory.id : householdMeet.id) : null;
 }
 
 export { memoryMeeting };
+export type { MeetingKind };
+export { met, meetHh, meetKid, tt };

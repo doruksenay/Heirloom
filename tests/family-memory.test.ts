@@ -8,7 +8,7 @@ import { cashStatements } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { findEvent } from '../src/content/registry';
 import { fmtMoney } from '../src/engine/context';
-import { DEFAULT_YEARS, familyMemory, memoryForPerson, memoryMeeting } from '../src/engine/family-memory';
+import { DEFAULT_YEARS, FAMILY_SHOP_BRIDGE, MEETING_MIX, familyMemory, memoryForPerson, memoryMeeting } from '../src/engine/family-memory';
 import { albumMemoryLine, memorySentence } from '../src/content/base/family-memory';
 import { decisionLine } from '../src/content/base/households';
 import { householdsOnInherit, type Household } from '../src/engine/households';
@@ -18,6 +18,8 @@ import { playMemory } from '../scripts/family-memory-demo';
 import { playHouseholds } from '../scripts/households-demo';
 
 const MEET = 'base.hh_memory';
+const MIX = { ...MEETING_MIX };
+const BUSINESS_ONLY = { none: 0, business: 100, reminder: 0, social: 0, career: 0, romance: 0, feud: 0 };
 const hash = (s: GameState) => createHash('sha256').update(JSON.stringify(s)).digest('hex');
 const ledgerSum = (s: GameState, key: string) => cashStatements(s).flatMap((st) => st.rows).filter((r) => r.key === key).reduce((a, r) => a + r.amount, 0);
 
@@ -42,9 +44,15 @@ describe('families remember each other', () => {
   // (tests/family-shop-bridge.test.ts covers the two together). Here the memory plays alone, as on its own branch.
   beforeAll(() => {
     PARTNERSHIPS.offers = false;
+    // and every meeting is the business kind they were written for (the mix has its own tests)
+    Object.assign(MEETING_MIX, BUSINESS_ONLY);
+    // and the written terms stay words, as on that branch (the bridge has its own tests)
+    FAMILY_SHOP_BRIDGE.on = false;
   });
   afterAll(() => {
     PARTNERSHIPS.offers = true;
+    Object.assign(MEETING_MIX, MIX);
+    FAMILY_SHOP_BRIDGE.on = true;
   });
 
   it('a refusal comes back to the heir as an old hurt, in the words of the brief (TR)', { timeout: 60_000 }, () => {

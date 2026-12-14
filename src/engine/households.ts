@@ -87,7 +87,10 @@ export type DecisionKind =
   | 'ptJoin' | 'ptNo' | 'ptPay' | 'ptCover' | 'ptClose' | 'ptSell' | 'ptBuyout'
   // a later generation meeting the household's child about the old story (base.hh_memory, engine/family-memory.ts):
   // ask for written terms, talk the past over, or step back politely. None of them moves money.
-  | 'terms' | 'talk' | 'pass';
+  | 'terms' | 'talk' | 'pass'
+  // a meeting of another kind (Doruk 2026-12-14: not every meeting is a business offer): `opt` says which and the
+  // answer, e.g. 'social:go' (engine/family-memory.ts MEETING_MIX). None of them moves money.
+  | 'meet';
 
 /** A choice a player of the family made about this household. Never dropped: the album and the next heir read it. */
 export interface HhDecision {
@@ -103,6 +106,8 @@ export interface HhDecision {
   /** Who of the household it was with (the head then, the child later). */
   withId?: string;
   withName?: string;
+  /** Which answer, for a meeting of another kind ('meet'): its kind and the answer, e.g. 'social:go'. */
+  opt?: string;
 }
 
 /** Money the household owes the player (one shape for every loan to a household). */

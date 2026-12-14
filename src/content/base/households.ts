@@ -1,3 +1,4 @@
+import { meetAlbumWords } from './family-meet';
 import type { Ctx, EventDef } from '../types';
 import type { GameState, Lang, Person } from '../../engine/types';
 import { ageOf, fmtMoney } from '../../engine/context';
@@ -144,6 +145,8 @@ export function decisionLine(s: GameState, hh: Household, d: HhDecision, lang: L
       return t(`${by} lent ${w} ${a}.`, `${by}, ${dat(w)} ${a} borç verdi.`);
     case 'refuse2':
       return t(`${by} would not lend ${w} ${a}.`, `${by}, ${dat(w)} ${a} borç vermedi.`);
+    case 'meet':
+      return meetAlbumWords(lang, s.player.countryId, d.y, by, w, d.opt ?? '').replace(/^In \d+ |^\d+ yılında /, '').replace(/^./, (x) => x.toLocaleUpperCase(lang === 'tr' ? 'tr' : 'en'));
     // a shop with the household's child (engine/partnership.ts)
     case 'ptJoin':
       return t(`${by} opened a shop with ${w}, putting in ${a}.`, `${by}, ${wth(w)} ortak dükkân açtı ve ${a} sermaye koydu.`);

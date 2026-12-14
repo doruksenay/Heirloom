@@ -6,6 +6,7 @@ import { adultEvents } from './events-adult';
 import { scheduledEvents } from './events-scheduled';
 import { householdAfterInherit, householdAsk, householdHeir, householdSchedule } from './households';
 import { householdClaims, householdsOnInherit } from '../../engine/households';
+import { householdMeet } from './family-meet';
 import { bridgeSchedule, familyShopTerms } from './family-shop-bridge';
 import { partnershipCall, partnershipOffer, partnershipOut, partnershipSchedule } from './partnership';
 import { partnershipWorth, partnershipsOnInherit } from '../../engine/partnership';
@@ -117,7 +118,7 @@ export const basePack: ContentPack = {
     // family-loan pilot (scheduled only: the optional start and the heir's summary)
     familyLoanAsk, familyLoanHeir,
     // living NPC households (scheduled only: a household's request for help and the heir's old matter)
-    householdAsk, householdHeir, householdMemory,
+    householdAsk, householdHeir, householdMemory, householdMeet,
     // a shop shared with an old family friend's child (scheduled only: the offer, a capital call, the friend leaving)
     partnershipOffer, partnershipCall, partnershipOut,
     // the written terms of a memory meeting as the shop's real offer (lab, off by default)
