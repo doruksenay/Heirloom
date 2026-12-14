@@ -29,6 +29,7 @@ import { goalsReached, noteChallengeLife, ragsFounder, scoreLife } from './chall
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
 import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
+import { fullTimeFounder } from '../content/base/software-state';
 import { familyLoanAsk, setupFamilyLoan } from '../content/base/family-loan';
 import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packInKind, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
@@ -994,7 +995,8 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   }
   // work: an adult who has gone without a job for a while sees this week's listings
   // (round 5: the job board with salaries, not the old salary-less 'base.job_search', kept only for old saves)
-  if (!p.jobId && !p.school && !p.retired && age >= 19 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 2 && opened(p, 'base.job_board') < 8) {
+  // software pilot: a full-time founder of their own small business is working, not jobless (content/base/software.ts)
+  if (!p.jobId && !p.school && !p.retired && !fullTimeFounder(p) && age >= 19 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 2 && opened(p, 'base.job_board') < 8) {
     if (rng.chance(0.5)) return 'base.job_board';
   }
   // playtest round 4 (P1): a part-time job taken as a student stayed for life, with no raises and no pension, and the

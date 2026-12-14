@@ -8,6 +8,8 @@ import { getCountry } from '../../engine/world';
 import { allJobs } from '../registry';
 import { aOrAn, careersExt, jobGaps, jobKind, jobShown, kpssScore, kpssStatus, MAX_HIRE_AGE, PART_TIME_JOBS, trRules, type JobGap } from './util';
 import { sayWith, type Pair } from './lines';
+import { INTERVIEW, startInterview, takesInterview } from './software';
+import { peekSw } from './software-state';
 
 // Round 4 job board (review item 9: "the listing shows 3 random jobs, no salary, no requirements").
 //
@@ -388,6 +390,8 @@ const jobChoice = (i: number): ChoiceDef => ({
     const title = String(c.vars[`title${i}`]);
     const titleTr = String(c.vars[`titleTr${i}`] ?? title);
     if (!job) return '';
+    // software pilot: an engineering application is a technical interview, then an offer (software.ts)
+    if (takesInterview(id) && jobGaps(c, job).length === 0) return startInterview(c, Number(c.vars[`lvl${i}`] ?? 0));
     const ok = c.rng.chance(hireChance(c, job));
     if (ok && jobGaps(c, job).length === 0) {
       c.h.setJob(id);
@@ -405,6 +409,7 @@ const jobChoice = (i: number): ChoiceDef => ({
     return rejectLine(c, job, c.lang === 'tr' ? titleTr : title);
   },
   tone: (c) => (c.p.jobId === String(c.vars[`job${i}`]) ? 'good' : 'bad'),
+  next: (c) => (takesInterview(String(c.vars[`job${i}`] ?? '')) && peekSw(c.p)?.apply !== undefined ? INTERVIEW : undefined),
 });
 
 /** Six openings for plain choice screens: three best fits and three others, picked with a language-independent shuffle. */
