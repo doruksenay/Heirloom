@@ -264,7 +264,10 @@ const TRACKS: Record<string, string[]> = {
   industry: ['miner', 'factory', 'warehouse'],
   land: ['farmer', 'shepherd', 'beekeeper', 'gardener', 'ranger'],
   sea: ['fisher', 'sailor'],
-  air: ['pilot', 'cabin_crew', 'atc'],
+  air: ['cabin_crew', 'atc'],
+  // the cockpit is a line of its own: cabin crew and controllers are not headhunted into it, and their years do not
+  // count as flying experience on a pilot application (and a pilot is not poached into the tower)
+  cockpit: ['pilot'],
   care: ['nurse', 'caregiver', 'midwife', 'paramedic', 'physio', 'psychologist', 'social_worker'],
   medicine: ['doctor', 'surgeon', 'dentist', 'pharmacist', 'lab_tech', 'vet'],
   money: ['accountant', 'bank_teller', 'banker'],

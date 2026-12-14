@@ -970,33 +970,8 @@ export const jobBridgeEvents: EventDef[] = [
     ],
   },
 
-  // ================================================================ the air
-  {
-    id: 'base.job_bridge_cabin_crew_pilot',
-    category: 'work',
-    minAge: 21,
-    weight: 14,
-    maxPerLife: 1,
-    when: bridge('cabin_crew', 'pilot'),
-    title: L('The airline\'s cadet scheme is open to its own crew this year.', 'Havayolunun pilot adayı programı bu yıl kendi kabin ekibine açıldı.'),
-    text: L(
-      'You have stood at the cockpit door a thousand times. The captain you fly with most says you have the calm for it, and the airline pays for training if you sign for seven years.',
-      'Kokpit kapısının önünde bin kez durdun. En çok birlikte uçtuğun kaptan, bu iş için gereken sakinliğin sende olduğunu söylüyor. Yedi yıllık sözleşme imzalarsan eğitimi havayolu ödüyor.',
-    ),
-    choices: [
-      {
-        id: 'take',
-        label: L('Apply for the cadet scheme', 'Pilot adaylığına başvur'),
-        resolve: (c) => {
-          const t = move(c, 'pilot', 0, 8);
-          return c.t(
-            `Eighteen months of study, and now you are the one making the announcements. New title: ${t}.`,
-            `On sekiz ay ders çalıştın; artık anonsları yapan sensin. Yeni unvanın: ${t}.`,
-          );
-        },
-        tone: 'big',
-      },
-      stay('stay', ['Stay in the cabin', 'Kabinde kal'], ['You like the passengers more than the instruments. The cockpit door stays closed.', 'Yolcuları göstergelerden daha çok seviyorsun. Kokpit kapısı kapalı kalsın.']),
-    ],
-  },
+  // the air: no bridge into the cockpit. A flight attendant or a controller is never retrained into a pilot (Doruk,
+  // 2026-12-14): becoming a pilot is its own road (degree, smarts, health, age limit) through the job board.
+  // base.job_bridge_cabin_crew_pilot was removed; an old save still holding it as an open question drops it on load
+  // (game.healPending), and someone who already became a pilot that way keeps the job.
 ];
