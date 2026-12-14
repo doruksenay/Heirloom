@@ -17,4 +17,16 @@ export const TR_FAMILY_LOAN: Record<string, string> = {
     '63 yaşında, konut kredin henüz bitmemişken başla. Kardeşin dükkân açmak için borç istiyor. Kararını ver, 65 yaşında bayrağı devret ve sonucunu çocuğun olarak yaşa.',
   'Start the family story': 'Aile hikâyesini başlat',
   'A short story · about 10 minutes': 'Kısa hikâye · yaklaşık 10 dakika',
+  // the family story card (share)
+  'Family story': 'Aile hikâyesi',
+  'Gen {a} → Gen {b} · {from}–{to}': '{a}. kuşak → {b}. kuşak · {from}–{to}',
+  'Start your own family · free in your browser': 'Kendi aileni kur · tarayıcıda ücretsiz',
+  'Play free: {link}': 'Ücretsiz oyna: {link}',
+  'Your family story is ready': 'Aile hikâyen hazır',
+  'A year after your decision, here is how it turned out. Share it as a card.': 'Kararının üzerinden bir yıl geçti; işte nasıl sonuçlandı. Kart olarak paylaşabilirsin.',
+  'Share the card': 'Kartı paylaş',
+  'Making the card…': 'Kart hazırlanıyor…',
+  'Not now': 'Şimdi değil',
+  'Family story card': 'Aile hikâyesi kartı',
+  'The card could not be made on this device.': 'Kart bu cihazda oluşturulamadı.',
 };

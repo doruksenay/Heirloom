@@ -2,6 +2,7 @@ import type { GameState } from '../engine/types';
 import { playerAge } from '../engine/game';
 import { findEvent } from '../content/registry';
 import { bump, track } from '../platform/analytics';
+import { arrivalDecision } from '../platform/campaign';
 
 /**
  * Anonymous play data (sent only when the player said yes to analytics; see platform/analytics.ts).
@@ -16,6 +17,7 @@ export function trackChoice(s: GameState, choiceId: string) {
   const shown = pend.choices.find((c) => c.id === choiceId);
   if (!shown || shown.disabled) return;
   bump('choices');
+  arrivalDecision(pend.eventId, choiceId);
   if (pend.eventId === 'base.fl_ask' || pend.eventId === 'base.fl_heir')
     trackFamilyLoan(pend.eventId === 'base.fl_ask' ? 'first_decision' : 'heir_decision', { choice: choiceId, gen: s.dynasty.generation });
   track('choice', {
@@ -32,7 +34,7 @@ export function trackChoice(s: GameState, choiceId: string) {
  * Family-loan pilot funnel (content/base/family-loan.ts): start, first decision, hand-over, the heir's first decision.
  * Content ids and numbers only; sent only with the player's consent like every other event (analytics.ts).
  */
-export function trackFamilyLoan(step: 'start' | 'first_decision' | 'handover' | 'heir_decision', props: Record<string, string | number | boolean> = {}) {
+export function trackFamilyLoan(step: 'start' | 'first_decision' | 'handover' | 'heir_decision' | 'card_shown' | 'card_generated', props: Record<string, string | number | boolean> = {}) {
   track('pilot_family_loan', { step, ...props });
 }
 

@@ -8,6 +8,7 @@ import { initStorage, loadProfile } from './platform/storage';
 import { WEB_PUBLIC } from './platform/channel';
 import { askPersistentStorage } from './platform/web-alpha';
 import { configureAnalytics, installGlobalHandlers, track } from './platform/analytics';
+import { captureArrival } from './platform/campaign';
 import './ui/fonts/easy.css'; // the optional easy-read font (fetched only when used)
 import './ui/fonts/bloom.css'; // brand fonts: Fredoka + Nunito (also used by the Bloom theme)
 import './ui/styles.css';
@@ -19,6 +20,8 @@ initStorage().finally(() => {
   const profile = loadProfile();
   applyTheme(getTheme(profile.settings.themeId)); // paint the right colors on the very first frame
   applyA11y(profile.settings);
+  // a visit from a shared card is kept before analytics start, so it is counted once they are on (platform/campaign.ts)
+  captureArrival();
   configureAnalytics({ consent: profile.settings.analytics, lang: profile.settings.language ?? 'en' });
   installGlobalHandlers();
   // web: the newest tab owns the saves; older tabs stop writing (platform/tab-lock.ts)

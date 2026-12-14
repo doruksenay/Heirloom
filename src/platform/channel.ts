@@ -12,3 +12,6 @@ export const WEB_PUBLIC = CHANNEL === 'web';
  * time (Cloudflare Pages → Settings → Environment variables). Empty: only the in-game feedback sheet.
  */
 export const WEB_FEEDBACK_URL: string = (import.meta.env?.VITE_FEEDBACK_URL as string | undefined) ?? '';
+
+/** The free web alpha, linked from shared cards (family story card: ui/familyStoryShare.ts). */
+export const WEB_ALPHA_URL = 'https://play.beyond9.studio';

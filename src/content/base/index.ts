@@ -48,7 +48,7 @@ import { fightPanel, fightRibbons, fightSchedule } from './fight';
 import { carOnInherit, carSchedule } from './street-cars';
 import { generationEvents } from './gen-exclusive';
 import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
-import { familyLoanAfterInherit, familyLoanAsk, familyLoanClaims, familyLoanHeir, familyLoanOnInherit } from './family-loan';
+import { familyLoanAfterInherit, familyLoanAsk, familyLoanClaims, familyLoanHeir, familyLoanOnInherit, familyLoanOnYear } from './family-loan';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -158,6 +158,7 @@ export const basePack: ContentPack = {
     abroadOnYear(c);
     kidMilestonesOnYear(c);
     siblingBusinessOnYear(c);
+    familyLoanOnYear(c);
   },
   onInherit: (prev, next, s) => {
     const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s), familyLoanOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);

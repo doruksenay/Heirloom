@@ -1,11 +1,12 @@
 import type { Ctx, EventDef } from '../types';
 import type { GameState, Person, Player } from '../../engine/types';
-import { makeCtx } from '../../engine/context';
+import { fmtMoney, makeCtx } from '../../engine/context';
 import { getCountry } from '../../engine/world';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, salaryFor, titleFor } from '../../engine/careers';
 import { newMortgage } from '../../engine/economy';
 import { da, dat, gen, loc, wth } from '../../i18n/tr-grammar';
 import { cityName } from '../../engine/places';
+import { localizeEn } from '../../i18n/dialect';
 import { lendForShop, markShopAsked, shopInstalment } from './sibling-business';
 
 /**
@@ -220,7 +221,7 @@ export const familyLoanAsk: EventDef = {
         const amt = familyLoanAmount(c.p.countryId);
         lendForShop(c, q, amt);
         c.h.closeness(q.id, 6);
-        q.familyLoan = { decision: 'lent', year: c.s.year, byId: c.p.id, byName: c.p.firstName };
+        q.familyLoan = { decision: 'lent', year: c.s.year, byId: c.p.id, byName: c.p.firstName, amount: amt };
         return c.t(
           `You lent ${q.firstName} ${c.h.fmt(amt)}. Half went on tools and the deposit; the rest stayed in the till for the first months.`,
           `${dat(q.firstName)} ${c.h.fmt(amt)} borç verdin. Yarısı aletlere ve depozitoya gitti, kalanı ilk aylar için dükkânın kasasında duruyor.`,
@@ -236,7 +237,7 @@ export const familyLoanAsk: EventDef = {
         if (!q || !firstAsk(c)) return '';
         markShopAsked(c, q);
         c.h.closeness(q.id, REFUSE_HURT);
-        q.familyLoan = { decision: 'refused', year: c.s.year, byId: c.p.id, byName: c.p.firstName };
+        q.familyLoan = { decision: 'refused', year: c.s.year, byId: c.p.id, byName: c.p.firstName, amount: familyLoanAmount(c.p.countryId) };
         return c.t(
           `You told ${q.firstName} the mortgage had to come first. The shop never opened, and something between you went quiet.`,
           `${dat(q.firstName)} önce konut kredisinin geldiğini söyledin. Dükkân açılmadı ve aranızda bir şey sessizleşti.`,
@@ -399,13 +400,27 @@ function optionsLine(c: Ctx, q: Person): string {
 
 const heirIs = (st: HeirState) => (c: Ctx) => heirState(heirPerson(c)) !== st;
 
-function applyHeir(c: Ctx, q: Person, choice: keyof typeof HEIR_EFFECTS): void {
+function applyHeir(c: Ctx, q: Person, choice: keyof typeof HEIR_EFFECTS, gift?: number): void {
   const e = HEIR_EFFECTS[choice];
+  const start = { remaining: q.siblingBusiness?.remaining ?? 0, ...(gift ? { gift } : {}) };
   c.h.closeness(q.id, e.kin);
   const d = decider(c, q);
   if (d && e.parent) c.h.closeness(d.id, e.parent);
-  if (q.familyLoan) q.familyLoan.heirChoice = choice;
-  else q.familyLoan = { decision: 'lent', year: q.siblingBusiness?.startedYear ?? c.s.year, byId: q.siblingBusiness?.inheritedFrom ?? '', byName: d?.firstName ?? '', heirId: c.p.id, heirYear: c.s.year, heirChoice: choice };
+  if (q.familyLoan) {
+    q.familyLoan.heirChoice = choice;
+    q.familyLoan.heirStart = start;
+  } else
+    q.familyLoan = {
+      decision: 'lent',
+      year: q.siblingBusiness?.startedYear ?? c.s.year,
+      byId: q.siblingBusiness?.inheritedFrom ?? '',
+      byName: d?.firstName ?? '',
+      amount: q.siblingBusiness?.principal,
+      heirId: c.p.id,
+      heirYear: c.s.year,
+      heirChoice: choice,
+      heirStart: start,
+    };
 }
 
 export const familyLoanHeir: EventDef = {
@@ -473,7 +488,7 @@ export const familyLoanHeir: EventDef = {
         if (!q || q.familyLoan?.heirChoice) return '';
         const gift = Math.round(col(c) * HELP_COL);
         c.h.money(-gift, 'family');
-        applyHeir(c, q, 'help');
+        applyHeir(c, q, 'help', gift);
         return c.t(
           `You gave ${q.firstName} ${c.h.fmt(gift)}, no strings. "Your ${decider(c, q)?.gender === 'female' ? 'mother' : 'father'} would not," ${q.firstName} said, and then: "Thank you."`,
           `${dat(q.firstName)} karşılıksız ${c.h.fmt(gift)} verdin. “${decider(c, q)?.gender === 'female' ? 'Annen' : 'Baban'} vermezdi,” dedi ${q.firstName}, sonra ekledi: “Sağ ol.”`,
@@ -506,3 +521,169 @@ export const familyLoanHeir: EventDef = {
     },
   ],
 };
+
+// ---------------------------------------------------------------- the heir's first year, and the family story
+
+/**
+ * Base pack onYear (after the shop's own year): the first year-end after the heir's answer writes what that answer
+ * led to, once (heirOutcome). From then on the family story card can be made; it reads only this record and the
+ * people, so a reloaded save makes the same card. No random numbers.
+ */
+export function familyLoanOnYear(c: Ctx): void {
+  const me = c.p.id;
+  for (const q of Object.values(c.s.people)) {
+    const st = q.familyLoan;
+    if (!st || st.heirId !== me || !st.heirChoice || st.heirOutcome || st.heirYear === undefined || c.s.year <= st.heirYear) continue;
+    const b = q.siblingBusiness;
+    const start = st.heirStart?.remaining ?? b?.remaining ?? 0;
+    const remaining = b?.remaining ?? 0;
+    st.heirOutcome = {
+      year: c.s.year,
+      paid: Math.max(0, start - remaining),
+      remaining,
+      closed: st.decision === 'lent' && remaining === 0,
+      ...(b ? { shop: b.state } : {}),
+      closeness: c.p.relations.find((r) => r.personId === q.id)?.closeness ?? 0,
+    };
+    c.h.log(
+      c.t(`A year since you took over the matter with ${q.firstName}. Your family story card is ready to share.`, `${wth(q.firstName)} ilgili kararının üzerinden bir yıl geçti. Aile hikâyesi kartın paylaşılmaya hazır.`),
+      'good',
+    );
+  }
+}
+
+/** Which of the pilot's endings a story shows (analytics and the card's tag). */
+export type FamilyStoryOutcome = 'lent_collect' | 'lent_extend' | 'repaid' | 'refused_help' | 'refused_distance';
+
+export interface FamilyStory {
+  outcome: FamilyStoryOutcome;
+  familyName: string;
+  /** The generation that decided first and the heir's. */
+  generation: { first: number; heir: number };
+  deciderId?: string;
+  heirId: string;
+  kinId: string;
+  /** First names, for the portrait labels. */
+  names: { decider: string; heir: string; kin: string };
+  /** The relation word of the aunt or uncle to the heir ("Teyze", "Uncle"). */
+  kinWord: string;
+  /** The two sentences: the first generation's decision, and what the heir lived. */
+  first: string;
+  heir: string;
+  /** The ending in two or three words ("Vade uzatıldı"). */
+  tag: string;
+  /** Short facts under the story: money back and still owed, closeness. */
+  facts: string[];
+  year: number;
+}
+
+/** The relative whose story this player can tell, once the heir's first year is written. */
+export function familyStoryPerson(s: GameState): Person | undefined {
+  return Object.values(s.people).find((q) => q.familyLoan?.heirId === s.player.id && !!q.familyLoan.heirOutcome);
+}
+
+/**
+ * The family story card's words, from the game itself: the first generation's answer to the shop loan (lent or not)
+ * and the heir's first year after their own answer (kept the terms, extended them, paid off, helped, kept away). In
+ * the save's language. Null until the heir's first year is over.
+ */
+export function familyStory(s: GameState): FamilyStory | null {
+  const q = familyStoryPerson(s);
+  const st = q?.familyLoan;
+  const o = st?.heirOutcome;
+  if (!q || !st || !o || !st.heirChoice || st.heirYear === undefined) return null;
+  const p = s.player;
+  // third person on a card for strangers: names, never "annen" (Ctx.t would turn a parent's name into a kin word)
+  const tt = (en: string, tr: string) => (s.lang === 'tr' ? tr : localizeEn(en, p.countryId));
+  const money = (n: number) => fmtMoney(n, p.countryId, s.lang);
+  const d = s.people[st.byId];
+  const by = d?.firstName ?? st.byName;
+  const heir = p.firstName;
+  const kin = q.firstName;
+  const f = q.gender === 'female';
+  const older = !!d && q.birthYear < d.birthYear;
+  const sib = older ? (f ? ['older sister', 'ablası'] : ['older brother', 'ağabeyi']) : f ? ['sister', 'kız kardeşi'] : ['brother', 'kardeşi'];
+  const amount = st.amount ?? q.siblingBusiness?.principal ?? familyLoanAmount(p.countryId);
+  const first =
+    st.decision === 'lent'
+      ? tt(`In ${st.year}, ${by} lent their ${sib[0]} ${kin} ${money(amount)} to open a repair shop.`, `${st.year} yılında ${by}, ${sib[1]} ${dat(kin)} tamir dükkânı açması için ${money(amount)} borç verdi.`)
+      : tt(`In ${st.year}, ${by} would not lend ${kin} ${money(amount)} for a repair shop: the mortgage came first.`, `${st.year} yılında ${by}, ${sib[1]} ${dat(kin)} dükkân için ${money(amount)} borç vermedi: önce konut kredisi geldi.`);
+  // the story as it stands today (a later share tells the later truth); a save reloaded tells the same one
+  const b = q.siblingBusiness;
+  const closeness = p.relations.find((r) => r.personId === q.id)?.closeness ?? o.closeness;
+  const start = st.heirStart?.remaining ?? 0;
+  const remaining = b?.remaining ?? 0;
+  const paid = Math.max(0, start - remaining);
+  const warm = closeness >= 65;
+  const cold = closeness < 45;
+  const since = st.heirYear;
+  const ch = st.heirChoice;
+  let outcome: FamilyStoryOutcome;
+  let line: string;
+  let tag: string;
+  if (st.decision === 'refused') {
+    const gift = st.heirStart?.gift ?? 0;
+    if (ch === 'help') {
+      outcome = 'refused_help';
+      tag = tt('Not lent · helped later', 'Borç verilmedi · sonra destek');
+      line = warm
+        ? tt(`${heir} gave ${money(gift)} anyway, and ${kin} is back at the family table.`, `${heir} yine de ${money(gift)} destek oldu ve ${kin} yeniden aile sofrasında.`)
+        : tt(`${heir} gave ${money(gift)} anyway, and the door between them opened a crack.`, `${heir} yine de ${money(gift)} destek oldu; aradaki kapı biraz aralandı.`);
+    } else {
+      outcome = 'refused_distance';
+      tag = tt('Not lent', 'Borç verilmedi');
+      line = tt(`${heir} kept their distance too: ${kin} and the family meet only at holidays.`, `${da(heir)} mesafesini korudu: ${kin} ile aile yalnızca bayramlarda görüşüyor.`);
+    }
+  } else if (remaining === 0) {
+    outcome = 'repaid';
+    tag = tt('Repaid in full', 'Borç kapandı');
+    const last = b?.lastPaymentYear ?? o.year;
+    line =
+      start === 0
+        ? tt(`The shop paid it all back before ${heir} took over, and ${kin} still tells the story at family dinners.`, `Dükkân borcun tamamını ${heir} devralmadan ödedi; ${kin} bu hikâyeyi hâlâ aile yemeklerinde anlatıyor.`)
+        : ch === 'extend'
+          ? tt(`${heir} extended the term, and in ${last} the last instalment came back: ${money(paid)} in all, the debt is closed.`, `${heir} vadeyi uzattı ve ${last} yılında son taksit geldi: toplam ${money(paid)} döndü, borç kapandı.`)
+          : tt(`${heir} kept the terms, and in ${last} the last instalment came back: ${money(paid)} in all, the debt is closed.`, `${heir} şartları korudu ve ${last} yılında son taksit geldi: toplam ${money(paid)} döndü, borç kapandı.`);
+  } else if (ch === 'extend') {
+    outcome = 'lent_extend';
+    tag = tt('Term extended', 'Vade uzatıldı');
+    line = tt(
+      `${heir} extended the term: since ${since}, ${money(paid)} has come back from ${kin}'s wages, ${money(remaining)} is still to go, and the family ${warm ? 'is closer than ever' : 'breathes easier'}.`,
+      `${heir} vadeyi uzattı: ${since} yılından beri ${gen(kin)} maaşından ${money(paid)} geri geldi, ${money(remaining)} kaldı ve aile ${warm ? 'hiç olmadığı kadar yakın' : 'rahat bir nefes aldı'}.`,
+    );
+  } else {
+    outcome = 'lent_collect';
+    tag = tt('Terms kept', 'Şartlar korundu');
+    line =
+      paid > 0
+        ? tt(
+            `${heir} kept the terms: ${money(paid)} has come back since ${since} and ${money(remaining)} is still owed${cold ? `, but ${kin} no longer smiles at family dinners` : ''}.`,
+            `${heir} şartları korudu: ${since} yılından beri ${money(paid)} geri geldi, ${money(remaining)} hâlâ alacak${cold ? `; ama ${kin} artık aile yemeklerinde gülümsemiyor` : ''}.`,
+          )
+        : tt(
+            `${heir} kept the terms, but ${b?.state === 'failed' ? 'the shop had closed' : 'the shop could not pay'}: nothing has come back since ${since} and ${money(remaining)} is still owed.`,
+            `${heir} şartları korudu ama ${b?.state === 'failed' ? 'dükkân kapanmıştı' : 'dükkân ödeyemedi'}: ${since} yılından beri hiçbir şey geri gelmedi, ${money(remaining)} hâlâ alacak.`,
+          );
+  }
+  const facts: string[] = [];
+  if (st.decision === 'lent') facts.push(remaining > 0 ? tt(`Back so far: ${money(paid)} · still owed: ${money(remaining)}`, `Geri dönen: ${money(paid)} · kalan: ${money(remaining)}`) : tt(`Back in all: ${money(paid)} · nothing owed`, `Toplam dönen: ${money(paid)} · borç kalmadı`));
+  else if (st.heirStart?.gift) facts.push(tt(`Given in ${since}: ${money(st.heirStart.gift)}`, `${since} yılında verilen destek: ${money(st.heirStart.gift)}`));
+  facts.push(tt(`Closeness with ${kin}: ${closeness}/100`, `${kin} ile yakınlık: ${closeness}/100`));
+  const fromMother = d ? d.gender === 'female' : p.relations.find((r) => r.personId === q.id)?.side === 'mother';
+  const kinWord = s.lang === 'tr' ? (fromMother ? (f ? 'Teyze' : 'Dayı') : f ? 'Hala' : 'Amca') : f ? 'Aunt' : 'Uncle';
+  return {
+    outcome,
+    familyName: s.dynasty.familyName,
+    generation: { first: Math.max(1, s.dynasty.generation - 1), heir: s.dynasty.generation },
+    deciderId: d?.id,
+    heirId: p.id,
+    kinId: q.id,
+    names: { decider: by, heir, kin },
+    kinWord,
+    first,
+    heir: line,
+    tag,
+    facts,
+    year: s.year,
+  };
+}

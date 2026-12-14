@@ -102,6 +102,17 @@ export interface FamilyLoanStory {
   heirId?: string;
   heirYear?: number;
   heirChoice?: 'collect' | 'extend' | 'help' | 'distance' | 'thank';
+  /** The amount asked for (lent or refused), in base money. */
+  amount?: number;
+  /** What stood when the heir decided: the claim still owed and the gift given (help). */
+  heirStart?: { remaining: number; gift?: number };
+  /**
+   * The heir's first year after the decision, written once at the next year's turn: what came back, what is still
+   * owed, the shop and the closeness with the aunt or uncle. The family story card (share) is built from it.
+   */
+  heirOutcome?: { year: number; paid: number; remaining: number; closed: boolean; shop?: 'trading' | 'growing' | 'failed'; closeness: number };
+  /** The story card was offered to the player once (the Life screen opens it by itself only then). */
+  cardSeen?: boolean;
 }
 
 export interface SiblingBusiness {

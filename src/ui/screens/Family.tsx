@@ -1,3 +1,4 @@
+import { FamilyStoryShareButton } from '../FamilyStory';
 import { PRODUCTS } from '../../platform/purchases';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
@@ -373,6 +374,12 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
             </div>
             {person.familyLoan.heirChoice === 'help' && <div class="item-sub">{T('You helped out with a gift.')}</div>}
             {person.familyLoan.heirChoice === 'distance' && <div class="item-sub">{T('You kept your distance.')}</div>}
+          </section>
+        )}
+        {person.familyLoan?.heirOutcome && person.familyLoan.heirId === s.player.id && (
+          <section class="card tight" aria-label={T('Family story card')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div class="eyebrow">{T('Family story card')}</div>
+            <FamilyStoryShareButton app={app} surface="family" primary={false} />
           </section>
         )}
         {person.npcPlan && (

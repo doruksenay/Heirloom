@@ -537,3 +537,9 @@ html[data-text='xlarge'] .tile .k, html[data-text='large'] .tile .k { letter-spa
 .books-rows dd.good { color: var(--text-good, var(--good)); }
 .room-tabs { overflow-x: auto; scrollbar-width: none; gap: 2px; }
 .room-tabs button { flex: 1 1 auto; min-width: 0; padding: 0 6px; font-size: calc(13px * var(--fs, 1)); line-height: 1.1; }
+
+/* family story card (family-loan pilot): the 9:16 card as a preview, small enough to leave the buttons on screen */
+.family-story-sheet { gap: 12px; }
+.family-story-preview { display: flex; justify-content: center; }
+.family-story-preview img, .family-story-wait { height: min(46vh, 420px); aspect-ratio: 9 / 16; border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+.family-story-wait { background: linear-gradient(#1B1446, #0C0B26); }
