@@ -1,4 +1,5 @@
 import type { Ctx, EventDef } from '../types';
+import { conditioning } from './fitness-state';
 import { allParents, befriend, friendsOf, gamble, near, newAdult, newKid, nmc, opt, out, siblingsOf, tt } from './young-kit';
 
 // Progress beats (Doruk + GPT, 2026-12-11, "deneyim tekrarı"): an activity done often enough opens a decision the
@@ -8,6 +9,13 @@ import { allParents, befriend, friendsOf, gamble, near, newAdult, newKid, nmc, o
 // scripts/experience-repeat-scan.ts counts them as progress-gated decisions.
 // The beats are opened only by their activity (weight 0: the yearly draw never picks them), so the family history
 // (dynasty.eventLives) still remembers them and the gym prefers a beat the family has not had yet.
+
+/** Fitness pilot (2026-12-14): the contest is won on conditioning, less fatigue and injury, not on the health stat. */
+export function contestOdds(c: Ctx): number {
+  const k = conditioning(c.p, c.s.year);
+  const x = 0.15 + (k.value - 30) / 60 - (k.overloaded ? 0.15 : 0) - (k.injured ? 0.25 : 0);
+  return Math.max(0.1, Math.min(0.85, x));
+}
 
 const beat = { category: 'random' as const, weight: 0, once: true };
 
@@ -170,12 +178,16 @@ const gymEvents: EventDef[] = [
     minAge: 18,
     maxAge: 50,
     title: tt('A contest at your gym', 'Salonunda bir yarışma'),
-    text: tt('A fitness course for members: rope, rowing, sled, a small cup and your name on the board.', 'Üyeler için bir kondisyon parkuru: halat, kürek, kızak; küçük bir kupa ve panoda adın.'),
+    text: (c) =>
+      c.t(
+        `A fitness course for members: rope, rowing, sled, a small cup and your name on the board. Your conditioning: ${Math.round(conditioning(c.p, c.s.year).value)}/100.`,
+        `Üyeler için bir kondisyon parkuru: halat, kürek, kızak; küçük bir kupa ve panoda adın. Kondisyonun: ${Math.round(conditioning(c.p, c.s.year).value)}/100.`,
+      ),
     choices: [
       opt('enter', ['Enter', 'Katıl'], (c) =>
         gamble(
           c,
-          Math.max(0.15, Math.min(0.8, c.p.stats.health / 120)),
+          contestOdds(c),
           (c) => out(c, { usd: 150, hap: 6, loo: 2 }, 'Third place, and a photo on the board for a whole year. You walk past it slower than you need to.', 'Üçüncülük ve bir yıl boyunca panoda bir fotoğraf. Önünden gereğinden yavaş geçiyorsun.'),
           (c) => out(c, { hap: -2, hea: 1 }, 'Your breath ran out at the last station. Everyone clapped anyway; you did not feel like clapping.', 'Son istasyonda nefesin bitti. Herkes yine de alkışladı; senin alkışlayacak halin yoktu.'),
         ),

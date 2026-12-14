@@ -1,4 +1,5 @@
 import type { ChoiceDef, Ctx, EventDef, PackPanel } from '../types';
+import { PHYSICAL_JOBS, conditioning, physicalEdge } from './fitness-state';
 import { uniYearLabel } from '../../engine/degree';
 import type { GameState } from '../../engine/types';
 import { EDUCATION_RANK, KPSS_JOBS, MAJOR_INFO, jobMajors, majorOf, majorReason, salaryFor, sameTrack, titleFor, type JobDef } from '../../engine/careers';
@@ -196,6 +197,8 @@ export function hireChance(c: Ctx, j: JobDef): number {
   // Türkiye: a KPSS post goes by the score's margin over the post's minimum
   const need = KPSS_JOBS[j.id];
   if (need !== undefined && trRules(c)) x = 0.25 + ((kpssScore(c) ?? 0) - need) / 25;
+  // fitness pilot (2026-12-14): uniformed and athletic intakes have a physical test; conditioning moves the odds ±12 points
+  if (PHYSICAL_JOBS.has(j.id)) x += physicalEdge(p, c.s.year);
   return Math.max(0.05, Math.min(0.9, x));
 }
 
@@ -337,6 +340,11 @@ const REJECT: Record<string, Reject[]> = {
     (t) => [`Someone with more connections got the ${t} job.`, `${t} işini çevresi daha geniş biri kaptı.`],
   ],
 };
+const REJECT_FITNESS: Reject[] = [
+  (t) => [`You finished the ${t} fitness run well over the limit. The examiner wrote down your time without looking up.`, `${t} alımındaki koşu testini sürenin epey üstünde bitirdin. Görevli başını kaldırmadan süreni yazdı.`],
+  (t) => [`The ${t} physical test: the pull-ups went fine, the shuttle run did not.`, `${t} fiziki yeterlilik testi: barfiksler iyi geçti, mekik koşusu geçmedi.`],
+  (t) => [`You stopped at the wall on the ${t} obstacle course. Next intake, with more training behind you.`, `${t} engel parkurunda duvarda kaldın. Bir sonraki alıma daha çok antrenmanla.`],
+];
 /** Türkiye's KPSS posts are not interviews: the appointment list decides. */
 const REJECT_KPSS: Reject[] = [
   (t) => [`The appointment results came out. Your KPSS score fell just short of this year's ${t} posts.`, `Atama sonuçları açıklandı. KPSS puanın bu yılki ${t} kadrolarına az farkla yetmedi.`],
@@ -346,6 +354,9 @@ const REJECT_KPSS: Reject[] = [
 function rejectLine(c: Ctx, job: JobDef, title: string): string {
   if (KPSS_JOBS[job.id] !== undefined && trRules(c)) return sayWith(c, 'job_board.reject.kpss', REJECT_KPSS, title);
   const kind = jobKind(job.id, job.field);
+  // fitness pilot: an unfit applicant to a physical job hears why (the odds were shown on the board)
+  if (PHYSICAL_JOBS.has(job.id) && conditioning(c.p, c.s.year).value < 45)
+    return sayWith(c, 'job_board.reject.fitness', REJECT_FITNESS, title) + c.t(` (Conditioning ${Math.round(conditioning(c.p, c.s.year).value)}/100.)`, ` (Kondisyon ${Math.round(conditioning(c.p, c.s.year).value)}/100.)`);
   return sayWith(c, `job_board.reject.${kind}`, [...REJECT_ANY, ...(REJECT[kind] ?? [])], title);
 }
 
