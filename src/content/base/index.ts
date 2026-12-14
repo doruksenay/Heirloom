@@ -1,5 +1,5 @@
 import { estateNetWorth, estateOnInherit, estateTiles } from './estate';
-import type { ContentPack, EventDef } from '../types';
+import type { ContentPack, EventDef, PackPanel } from '../types';
 import { youngEvents } from './events-young';
 import { adultEvents } from './events-adult';
 import { scheduledEvents } from './events-scheduled';
@@ -46,6 +46,7 @@ import { lifestageEvents } from './events-lifestage';
 import { loveNightActivities, loveNightEvents } from './love-nightlife';
 import { fightPanel, fightRibbons, fightSchedule } from './fight';
 import { carOnInherit, carSchedule } from './street-cars';
+import { garagePanel, garageSchedule } from './garage';
 import { generationEvents } from './gen-exclusive';
 import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
 
@@ -142,9 +143,9 @@ export const basePack: ContentPack = {
     ...generationEvents,
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
-  schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
+  schedule: (c, current) => garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current)))),
   lateSchedule: (c) => softwareReviewDue(c) ?? siblingBusinessSchedule(c, null),
-  panel: fightPanel,
+  panel: (s) => [fightPanel(s), garagePanel(s)].filter((x) => !!x) as PackPanel[],
   ribbons: fightRibbons,
   onYear: (c) => {
     careerOnYear(c);

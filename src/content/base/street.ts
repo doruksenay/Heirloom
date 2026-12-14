@@ -10,8 +10,9 @@ import { peekCrime } from './street-law';
 import { legalActivities, legalEvents } from './street-legal';
 import { streetEchoEvents } from './street-echo';
 import { fightActivities, fightEvents, fightOnYear, fightTiles } from './fight';
+import { garageEvents, garageOnYear } from './garage';
 
-export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents, ...fightEvents, ...streetEchoEvents];
+export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents, ...fightEvents, ...streetEchoEvents, ...garageEvents];
 export const streetActivities: ActivityDef[] = [...streetCrimeActivities, ...streetFameActivities, ...carActivities, ...legalActivities, ...fightActivities];
 
 export function streetOnYear(c: Ctx): void {
@@ -28,6 +29,7 @@ export function streetOnYear(c: Ctx): void {
   if (post) c.h.log(post, 'bad');
   streetFameOnYear(c);
   carsOnYear(c);
+  garageOnYear(c);
   fightOnYear(c);
 }
 

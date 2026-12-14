@@ -205,7 +205,7 @@ export interface ContentPack {
   /** Extra stat tiles on the Life screen (e.g. fans and fame). */
   lifeTiles?: (s: GameState) => { label: string; value: string }[];
   /** A card at the top of one Activities tab (the Boss pack's company books, round 5). No RNG. */
-  panel?: (s: GameState) => PackPanel | null;
+  panel?: (s: GameState) => PackPanel | PackPanel[] | null;
   /** End-of-life ribbons added by this pack; checked before the base ribbons. */
   ribbons?: RibbonDef[];
   /** Life goals this pack adds to the pool. */
