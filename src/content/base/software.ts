@@ -878,7 +878,8 @@ export function softwareOnYear(c: Ctx): void {
   // the business: revenue and costs into its own account; the founder covers a deficit only when they decide
   const b = sw.startup;
   if (b && year > b.founded && c.p.jailYears === 0) {
-    b.cash += revenueOf(c, b) - costOf(c, b);
+    b.last = revenueOf(c, b) - costOf(c, b);
+    b.cash += b.last;
     // the bills are paid: a deficit comes out of the founder's pocket (or, for a child heir, the family's)
     if (b.cash < 0) {
       const gap = -b.cash;

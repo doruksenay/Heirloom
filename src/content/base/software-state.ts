@@ -52,6 +52,11 @@ export interface SwStartup {
   heirAsked?: boolean;
   /** The best number of customers it ever had (for the family story). */
   peak: number;
+  /**
+   * Last year's profit (revenue minus costs, before anything was paid out or topped up). The means test reads it
+   * (engine/economy.ts companyIncome), like a Boss company's lastProfit. Older saves lack it: 0 until the next year.
+   */
+  last?: number;
   /** Years in a row the founder had to cover a loss from their own pocket. */
   lossYears?: number;
 }
