@@ -217,7 +217,8 @@ describe('garage pilot: the heir', () => {
     expect(s.player.log.some((l) => /Kredisi de seninle/.test(l.text))).toBe(true);
     const panel = garagePanel(s)!;
     expect(panel.rows.find((r) => r.label === 'Kalan kredi')).toBeDefined();
-    expect(panel.rows.find((r) => r.label === 'Aileden')!.value).toBe('Ayşe');
+    expect(panel.rows.find((r) => r.label === 'Ailede')!.value).toBe('2. kuşak');
+    expect(panel.note).toContain('Ayşe');
     expect(streetNetWorth(s)).toBe(mine.value - carLoanPayoff(mine));
     // and pays it
     const owed = mine.loan!.balance;
@@ -327,8 +328,8 @@ describe('garage pilot: older saves and the bank card', () => {
     const json = JSON.parse(JSON.stringify(s)) as GameState;
     const panel = garagePanel(json)!;
     expect(panel.title).toBe('Garage');
-    expect(panel.rows.find((r) => r.label === 'Running cost a year')!.value).toMatch(/^\$/);
-    expect(panel.rows.find((r) => r.label === 'Loan still owed')).toBeUndefined();
+    expect(panel.rows.find((r) => r.label === 'Yearly cost')!.value).toMatch(/^\$/);
+    expect(panel.rows.find((r) => r.label === 'Loan owed')).toBeUndefined();
     expect(carValue(json)).toBe(2_000);
     expect(packPanels(json).some((p) => p.title === 'Garage')).toBe(true);
     ageUp(json);

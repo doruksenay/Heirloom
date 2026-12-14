@@ -18,6 +18,7 @@ import {
   CAR_LOAN_TERM,
   CAR_TIERS,
   CLASSIC_TIER,
+  SPORTS_TIER,
   carAge,
   carLoanPayoff,
   carLoanQuote,
@@ -44,6 +45,15 @@ const salary = (c: Ctx) => {
   const job = c.h.job();
   return job ? salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor, c.p.jobYears) : 0;
 };
+/** Short names for the garage card (one line in half a phone width). */
+const SHORT: [string, string][] = [
+  ['Old hatchback', 'Eski hatchback'],
+  ['Family car', 'Aile arabası'],
+  ['Sedan', 'Sedan'],
+  ['Electric car', 'Elektrikli'],
+  ['Sports car', 'Spor araba'],
+  ['Classic coupé', 'Klasik kupe'],
+];
 const tierName = (tier: number, tr: boolean) => {
   const t = CAR_TIERS[tier];
   return tr ? t.tr.replace(/ bir /, ' ').replace(/^bir /, '') : t.en.replace(/^an? /, '');
@@ -496,38 +506,41 @@ export function garagePanel(s: GameState): PackPanel | null {
   const lang = s.lang ?? 'en';
   const f = (n: number) => fmtMoney(n, p.countryId, lang);
   const rows: PackPanel['rows'] = [];
+  // the card is a two-column grid of one-line values (styles.css .books-rows): every value stays short
   if (car) {
-    const note = car.classic ? (tr ? ' · klasik' : ' · classic') : car.scrap ? (tr ? ' · hurda' : ' · scrap') : '';
-    rows.push({ label: tr ? 'Araç' : 'Car', value: cap(tierName(car.tier, tr)) + note });
-    rows.push({ label: tr ? 'Alış fiyatı' : 'Bought for', value: `${f(car.price)} (${car.boughtYear})` });
+    const name = car.classic && car.tier === SPORTS_TIER ? (tr ? 'Klasik spor' : 'Classic sports') : SHORT[car.tier]?.[tr ? 1 : 0] ?? '';
+    rows.push({ label: tr ? 'Araç' : 'Car', value: name });
+    rows.push({ label: tr ? 'Durumu' : 'Condition', value: car.scrap ? (tr ? 'Hurda' : 'Scrap') : `${Math.round(car.condition)}/100`, tone: car.scrap || car.condition < CAR_GOOD ? 'bad' : undefined });
+    rows.push({ label: tr ? 'Alış fiyatı' : 'Bought for', value: f(car.price) });
     rows.push({ label: tr ? 'Bugünkü değeri' : 'Worth today', value: f(car.value), tone: car.value >= car.price ? 'good' : undefined });
-    rows.push({ label: tr ? 'Yıllık gider' : 'Running cost a year', value: f(carRunningCost(p, car)) });
-    if (car.loan) {
-      rows.push({ label: tr ? 'Kalan kredi' : 'Loan still owed', value: f(carLoanPayoff(car)), tone: 'bad' });
-      rows.push({ label: tr ? 'Taksit' : 'Instalment', value: tr ? `yılda ${f(car.loan.payment)} · ${car.loan.yearsLeft} yıl` : `${f(car.loan.payment)} a year · ${car.loan.yearsLeft} yr` });
-    }
+    rows.push({ label: tr ? 'Yıllık gider' : 'Yearly cost', value: f(carRunningCost(p, car)) });
     const net = carOffer(car) - carLoanPayoff(car);
-    rows.push({ label: tr ? 'Satarsan eline geçen' : 'Yours if sold today', value: f(net), tone: net < 0 ? 'bad' : undefined });
-    rows.push({ label: tr ? 'Durumu' : 'Condition', value: `${Math.round(car.condition)}/100`, tone: car.condition < CAR_GOOD ? 'bad' : undefined });
-    if (car.family?.length) rows.push({ label: tr ? 'Aileden' : 'In the family', value: car.family.join(' → ') });
+    rows.push({ label: tr ? 'Satarsan eline' : 'Net if sold', value: f(net), tone: net < 0 ? 'bad' : undefined });
+    if (car.loan) {
+      rows.push({ label: tr ? 'Kalan kredi' : 'Loan owed', value: f(carLoanPayoff(car)), tone: 'bad' });
+      rows.push({ label: tr ? 'Yıllık taksit' : 'Yearly instalment', value: tr ? `${f(car.loan.payment)} · ${car.loan.yearsLeft} yıl` : `${f(car.loan.payment)} · ${car.loan.yearsLeft} yr` });
+    }
+    if (car.family?.length) rows.push({ label: tr ? 'Ailede' : 'In the family', value: tr ? `${car.family.length + 1}. kuşak` : `gen ${car.family.length + 1}` });
   }
   if (garageOf(p)?.commute && p.jobId === garageOf(p)!.commute!.jobId)
-    rows.push({ label: tr ? 'İşe yol' : 'Commute', value: commute ? (tr ? 'Otobüsle günde 4 saat' : '4 hours a day by bus') : tr ? 'Arabayla 40 dakika' : '40 minutes by car', tone: commute ? 'bad' : 'good' });
+    rows.push({ label: tr ? 'İşe yol' : 'Commute', value: commute ? (tr ? 'Otobüsle 4 saat' : '4 h by bus') : tr ? 'Arabayla 40 dk' : '40 min by car', tone: commute ? 'bad' : 'good' });
+  const first = car?.family?.[0];
+  const since = first ? (tr ? ` İlk sahibi ${first}.` : ` First owner: ${first}.`) : '';
   const note = !car
     ? tr
       ? 'Uzaktaki işe her gün otobüsle gidiyorsun: yorgunluk ve mutsuzluk birikiyor. Bir araba bunu bitirir.'
       : 'The job across town is a long bus ride every day: it wears you down. A car would end it.'
     : car.classic
       ? tr
-        ? 'Klasik araba bakıldıkça değerini korur; ihmal edilirse kaybeder. Kendiliğinden değerlenmez.'
-        : 'A classic holds its value while it is looked after and loses it when neglected. It does not grow by itself.'
+        ? 'Klasik araba bakıldıkça değerini korur; ihmal edilirse kaybeder. Kendiliğinden değerlenmez.' + since
+        : 'A classic holds its value while it is looked after and loses it when neglected. It does not grow by itself.' + since
       : car.scrap
         ? tr
           ? 'Hurda araba bir şey kazandırmaz; hurdacıya vermek seçeneğin.'
           : 'A scrap car gives nothing; the scrapyard is an option.'
         : tr
-          ? 'Araba her yıl değer kaybeder. Satarken önce kalan kredi kapanır; varis arabayı kredisiyle birlikte alır.'
-          : 'A car loses value every year. A sale pays off the loan first; an heir takes the car with its loan.';
+          ? 'Araba her yıl değer kaybeder. Satarken önce kalan kredi kapanır; varis arabayı kredisiyle birlikte alır.' + since
+          : 'A car loses value every year. A sale pays off the loan first; an heir takes the car with its loan.' + since;
   return { group: 'Money', title: tr ? 'Garaj' : 'Garage', rows, note };
 }
 
