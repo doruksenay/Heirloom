@@ -192,7 +192,7 @@ describe('sahne kural kapısı: salon', () => {
 describe('sahne kural kapısı: tadilat boyası (yaşayan evler)', () => {
   it('boya yerleşimi değiştirmez, yalnız onaylı renk anahtarlarını kullanır', async () => {
     const { salonFrom } = await import('../src/ui/scene/Salon');
-    const { WALL_FINISHES } = await import('../src/engine/home-story');
+    const { ALL_WALL_FINISHES: WALL_FINISHES } = await import('../src/engine/home-story');   // retired dusty blue too: old saves still draw it
     const owned = [{}, { sofa: 'sofa_velvet', lamp: 'lamp_brass', art: 'art_botanical', rug: 'rug_kilim', shelf: 'shelf_books', plant: 'plant_tulips' },
       { sofa: 'sofa_linen', tv: 'tv_flat', lamp: 'lamp_lava', petbed: 'bed_cat' }, { sofa: 'sofa_basic', tv: 'tv_tube', shelf: 'shelf_ladder', plant: 'plant_fig' }];
     let n = 0;

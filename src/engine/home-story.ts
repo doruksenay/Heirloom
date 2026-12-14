@@ -7,13 +7,17 @@ import { currentTier, houseState, type HomeTier } from './home';
 
 /** Wall paint a renovation can choose. Each is an existing code tint of the locked salon art (Salon.tsx WALLS). */
 export type WallFinish = 'sage' | 'dustyblue' | 'cream';
-export const WALL_FINISHES: { id: WallFinish; en: string; tr: string }[] = [
+/** Every paint a save can hold. Dusty blue was offered in the first pilot build only (Doruk, 2026-12-14: the wall read
+ *  flat and the window's orange light harsh); a home already painted with it keeps it and still loads and draws. */
+export const ALL_WALL_FINISHES: { id: WallFinish; en: string; tr: string }[] = [
   { id: 'sage', en: 'sage green walls', tr: 'adaçayı yeşili duvarlar' },
-  { id: 'dustyblue', en: 'dusty blue walls', tr: 'toz mavisi duvarlar' },
   { id: 'cream', en: 'cream walls', tr: 'krem duvarlar' },
+  { id: 'dustyblue', en: 'dusty blue walls', tr: 'toz mavisi duvarlar' },
 ];
+/** The paints a new renovation offers (Doruk, 2026-12-14): sage green and cream. */
+export const WALL_FINISHES = ALL_WALL_FINISHES.filter((f) => f.id === 'sage' || f.id === 'cream');
 export const finishWords = (f: WallFinish, lang: 'en' | 'tr' | undefined) => {
-  const w = WALL_FINISHES.find((x) => x.id === f)!;
+  const w = ALL_WALL_FINISHES.find((x) => x.id === f) ?? ALL_WALL_FINISHES[0];
   return lang === 'tr' ? w.tr : w.en;
 };
 

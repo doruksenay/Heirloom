@@ -95,7 +95,7 @@ describe('living homes: three readable states', () => {
 
   it('the scandi sofa’s cream wall gives way to the chosen paint; the layout is unchanged by the paint', () => {
     expect(salonFrom({ sofa: 'sofa_linen' }, [], []).wall).toBe('cream');
-    expect(salonFrom({ sofa: 'sofa_linen' }, [], [], 'dustyblue').wall).toBe('dustyblue');
+    expect(salonFrom({ sofa: 'sofa_linen' }, [], [], 'sage').wall).toBe('sage');
     const a = salonLayout(salonFrom({ sofa: 'sofa_velvet', lamp: 'lamp_brass' }, ['clock'], ['cat']));
     const b = salonLayout(salonFrom({ sofa: 'sofa_velvet', lamp: 'lamp_brass' }, ['clock'], ['cat'], 'sage'));
     expect(JSON.stringify(b.put)).toBe(JSON.stringify(a.put));
@@ -126,7 +126,7 @@ describe('living homes: the heir moves into the same house', () => {
     ageUp(s); // the pieces are noted at the turn of the year
     while (s.pending) choose(s, s.pending.choices.find((x) => !x.disabled)!.id);
     s.player.money = 50_000_000;
-    renovateWith(s, 'dustyblue');
+    renovateWith(s, 'sage');
     die(s);
     continueAsChild(s, heir.id);
     const p = s.player;
@@ -216,5 +216,42 @@ describe('living homes: older saves', () => {
     const story = liveStory(t.player)!;
     expect(story.since).toBe(s.year - 6);
     expect(houseState(t.player).tier).toBe('flat');
+  });
+});
+
+describe('living homes: paint choices (Doruk, 2026-12-14)', () => {
+  it('offers sage green and cream, not dusty blue', () => {
+    const s = adult();
+    buy(s);
+    doActivity(s, 'home_renovate');
+    expect(s.pending!.choices.map((x) => x.id)).toEqual(['sage', 'cream', 'keep']);
+  });
+
+  it('a pilot save already painted dusty blue still loads, reads and draws', () => {
+    const s = adult();
+    buy(s);
+    renovateWith(s, 'sage');
+    const story = liveStory(s.player)!;
+    story.finish = 'dustyblue';
+    story.changes[story.changes.length - 1].finish = 'dustyblue';
+    const t = roundTrip(s);
+    expect(checkGame(t).ok).toBe(true);
+    expect(homeLook(t.player)).toBe('improved');
+    expect(homeStoryView(t.player, 'tr').lines.join(' ')).toMatch(/toz mavisi duvarlar/);
+    expect(salonFrom({ sofa: 'sofa_velvet' }, [], [], liveStory(t.player)!.finish).wall).toBe('dustyblue');
+    ageUp(t);
+    expect(liveStory(t.player)!.finish).toBe('dustyblue');
+  });
+
+  it('a renovation card already open with dusty blue still resolves it once', () => {
+    const s = adult();
+    buy(s);
+    doActivity(s, 'home_renovate');
+    const money = s.player.money;
+    const cost = Number(s.pending!.vars.cost);
+    s.pending!.choices.push({ id: 'dustyblue', label: 'Yenile: toz mavisi duvarlar' } as never);
+    choose(s, 'dustyblue');
+    expect(s.player.money).toBe(money - cost);
+    expect(liveStory(s.player)!.finish).toBe('dustyblue');
   });
 });

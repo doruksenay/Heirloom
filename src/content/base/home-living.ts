@@ -3,7 +3,7 @@
 import type { Ctx, EventDef } from '../types';
 import type { GameState, Player } from '../../engine/types';
 import { furniture, houseState } from '../../engine/home';
-import { WALL_FINISHES, familyPieces, finishWords, homeLook, liveStory, noteRenovation, type HomeStory, type WallFinish } from '../../engine/home-story';
+import { ALL_WALL_FINISHES, WALL_FINISHES, familyPieces, finishWords, homeLook, liveStory, noteRenovation, type HomeStory, type WallFinish } from '../../engine/home-story';
 import { abl, gen, wage } from './util';
 
 /** Years between two renovations. */
@@ -61,8 +61,10 @@ export const homeLivingEvents: EventDef[] = [
       );
     },
     choices: [
-      ...WALL_FINISHES.map((f) => ({
+      // a retired paint stays as a hidden choice, so a save with this card already open still resolves it
+      ...ALL_WALL_FINISHES.map((f) => ({
         id: f.id,
+        hidden: () => !WALL_FINISHES.includes(f),
         label: (c: Ctx) => c.t(`Do it up: ${f.en}`, `Yenile: ${f.tr}`),
         resolve: (c: Ctx) => renovate(c, f.id),
         tone: 'good' as const,
