@@ -8,7 +8,8 @@ import { didBefore, markDone, say, type Pair } from './lines';
 import { demote, inCareer } from './activities-careers';
 import { compact } from './fame-state';
 import { healthOf } from '../health/state';
-import { conditionWord, fightCondition, fightTraining } from './fight-condition';
+import { conditioning, conditionWord, fightCondition, fightTraining } from './fight-condition';
+import { tiredForHard } from './fitness-state';
 import {
   AM,
   ARENA,
@@ -679,7 +680,14 @@ const card: EventDef = {
     const traits = T(c, TRAITS[b.opp.style]);
     const k = fightCondition(c.p, c.s.year);
     const word = conditionWord(k.value, c.lang === 'tr');
-    const hurt = k.injured ? c.t(' You are carrying a strain into camp.', ' Kampa sakatlıkla giriyorsun.') : k.overloaded ? c.t(' You are overtrained and tired.', ' Fazla yüklendin, yorgunsun.') : '';
+    // warn whenever the body makes a hard camp riskier than for a fresh one: injured, tired or overtrained (Doruk, 2026-12-14)
+    const hurt = k.injured
+      ? c.t(' You are carrying a strain into camp: a conditioning camp could hurt you again.', ' Kampa sakatlıkla giriyorsun: kondisyon kampı seni yeniden sakatlayabilir.')
+      : k.overloaded
+        ? c.t(' You are overtrained and tired: a conditioning camp is a big injury risk.', ' Fazla yüklendin, yorgunsun: kondisyon kampında sakatlanma riskin çok yüksek.')
+        : tiredForHard(c.p, c.s.year)
+          ? c.t(' You are tired this year: a conditioning camp raises your injury risk.', ' Bu yıl yorgunsun: kondisyon kampı sakatlanma riskini artırır.')
+          : '';
     return c.t(
       `Record ${b.opp.w}-${b.opp.l}. The tape says this one ${style}. Profile: ${prof} (${traits}). Your conditioning: ${word}.${hurt}${purse}`,
       `Rekoru ${b.opp.w}-${b.opp.l}. Maç kayıtlarına göre bu rakip ${style}. Profil: ${prof} (${traits}). Senin kondisyonun: ${word}.${hurt}${purse}`,
@@ -1984,7 +1992,12 @@ const activities: ActivityDef[] = [
   {
     id: 'fx_camp',
     label: (c) => c.t('Hard training camp', 'Sert hazırlık kampı'),
-    description: (c) => c.t('Skill and an edge in your next fight; injury risk', 'Beceri ve sıradaki maçta avantaj; sakatlık riski'),
+    description: (c) => {
+      const k = conditioning(c.p, c.s.year);
+      if (k.injured) return c.t('Skill and an edge in your next fight; you are injured: high injury risk', 'Beceri ve sıradaki maçta avantaj; sakatsın: sakatlık riski yüksek');
+      if (tiredForHard(c.p, c.s.year)) return c.t('Skill and an edge in your next fight; you are tired: high injury risk', 'Beceri ve sıradaki maçta avantaj; yorgunsun: sakatlık riski yüksek');
+      return c.t('Skill and an edge in your next fight; injury risk', 'Beceri ve sıradaki maçta avantaj; sakatlık riski');
+    },
     group: 'Career',
     minAge: 16,
     hideWhenUnavailable: true,

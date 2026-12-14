@@ -204,10 +204,80 @@ export function takeTrust(p: Player): number {
   return t;
 }
 
-/** What goes to the heir in kind (the holdings less their loan), counted in the heir's share like the home. */
-export const inKindOf = (s: GameState): number => {
-  const st = raw(s.player) || Object.values(FLAG).some((f) => s.player.flags[f] !== undefined) ? propOf(s.player) : undefined;
+/** The holdings less their loan: what passes to the heir before the inheritance tax. */
+function netHeld(p: Player): number {
+  const st = raw(p) || Object.values(FLAG).some((f) => p.flags[f] !== undefined) ? propOf(p) : undefined;
   if (!st) return 0;
   const sum = Object.values(st.v ?? {}).reduce<number>((a, b) => a + (b ?? 0), 0);
   return Math.max(0, Math.round(sum - mortgagePayoff(st.loan)));
-};
+}
+
+/**
+ * Inheritance tax on the holdings (Doruk, 2026-12-14: the Property pack's inheritance is taxed, not split between
+ * brothers and sisters). Holdings escaped the yearly spending from savings (WEALTH_SPEND reads cash only), so a
+ * property family compounded from one generation to the next: ten-generation sims put its median wealth at 5.5× a
+ * career family's. The holdings less their loan pay PROPERTY_TAX above an allowance of about one small flat to let
+ * (PROPERTY_ALLOWANCE_USD at the property price scale): a single flat passes almost untaxed, a portfolio pays.
+ * Rate and allowance chosen with scripts/econ-sim.ts (PR description). The trust is cash and is not counted here.
+ */
+export const PROPERTY_TAX = 0.4;
+export const PROPERTY_ALLOWANCE_USD = 70_000;
+/** The order in which holdings are sold when the heir's cash cannot pay the tax: the most liquid first. */
+const SELL_ORDER: HoldingId[] = ['stocks', 'parking', 'land', 'shop', 'summer', 'auction', 'flat2', 'flat'];
+const LET: HoldingId[] = ['flat', 'flat2', 'auction', 'shop', 'parking'];
+
+/** The tax due on this player's holdings if they passed to an heir now, game money. No RNG. */
+export function propertyTaxOf(p: Player): number {
+  const allowance = PROPERTY_ALLOWANCE_USD * (colOf(p) / 17000);
+  return Math.round(Math.max(0, netHeld(p) - allowance) * PROPERTY_TAX);
+}
+
+/**
+ * What goes to the heir in kind (the holdings less their loan and the tax on them), counted in the heir's share like
+ * the home, so brothers and sisters are not paid for value the tax office takes.
+ */
+export const inKindOf = (s: GameState): number => Math.max(0, netHeld(s.player) - propertyTaxOf(s.player));
+
+/**
+ * Pays the inheritance tax on holdings that have just passed to `next` (their values are already on next.ext.prop):
+ * from the heir's inherited cash first, then by selling holdings in SELL_ORDER (the part needed, at the sale cost; a
+ * loan goes with the last let property, as in sell()). Money moves only inside the inheritance settlement, so the
+ * Bank statement shows it in the existing inheritance line. Returns what was paid and what was sold. No RNG.
+ */
+export function payPropertyTax(next: Player, tax: number, year: number): { tax: number; fromCash: number; sold: HoldingId[] } {
+  const st = raw(next);
+  if (!st || tax <= 0) return { tax: 0, fromCash: 0, sold: [] };
+  const fromCash = Math.min(tax, Math.max(0, next.money));
+  next.money -= fromCash;
+  let need = tax - fromCash;
+  const sold: HoldingId[] = [];
+  for (const id of SELL_ORDER) {
+    const value = st.v[id] ?? 0;
+    if (need <= 0) break;
+    if (value <= 0) continue;
+    const rate = id === 'stocks' ? 0.99 : 1 - SALE_COST;
+    const whole = Math.round(value * rate);
+    const lastLet = LET.includes(id) && !!st.loan && !LET.some((k) => k !== id && (st.v[k] ?? 0) > 0);
+    const proceeds = lastLet ? whole - mortgagePayoff(st.loan) : whole;
+    sold.push(id);
+    if (!lastLet && proceeds > need) {
+      // sell only the part the tax needs
+      st.v[id] = Math.round(value - need / rate);
+      need = 0;
+      break;
+    }
+    delete st.v[id];
+    if (lastLet) delete st.loan;
+    need -= proceeds;
+  }
+  // a holding sold in part stays the family's; one sold whole is gone for the heir too (as with sell())
+  // (its flag stays for the family story, so it must not be filled in again from the flag: propOf skips `migrated`)
+  for (const id of sold)
+    if (!st.v[id]) {
+      if (SOLD[id]) next.flags[SOLD[id]!] = year;
+      if (!st.migrated?.includes(id)) (st.migrated ??= []).push(id);
+    }
+  // what the holdings could not cover (a crash left less than the loan) is written off with the estate
+  if (need < 0) next.money += -need;
+  return { tax: tax - Math.max(0, need), fromCash, sold };
+}

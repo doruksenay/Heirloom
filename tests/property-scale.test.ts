@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageUp, choose, lastYearMoney, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { propertyPack } from '../src/content/property';
-import { DEPOSIT, PRICE_USD, RENT_YIELD, SALE_COST, STOCKS_FULL, STOCKS_RETURN, VALUE_CAP, buy, canBuy, inKindOf, priceOf, propOf, propertyWorth, sell } from '../src/content/property/holdings';
+import { DEPOSIT, PRICE_USD, RENT_YIELD, SALE_COST, STOCKS_FULL, STOCKS_RETURN, VALUE_CAP, buy, canBuy, inKindOf, priceOf, propOf, propertyTaxOf, propertyWorth, sell } from '../src/content/property/holdings';
 import { tierPrice, tierRent } from '../src/content/base/activities-home';
 import { homeTier } from '../src/engine/home';
 import { getCountry } from '../src/engine/world';
@@ -96,12 +96,15 @@ describe('Property pack at the home scale', () => {
     buy(c, 'flat2');
     buy(c, 'land');
     propOf(s.player).trust = 15_000;
-    expect(inKindOf(s)).toBe(propOf(s.player).v.flat2! + propOf(s.player).v.land!);
+    // net of the inheritance tax on the holdings (2026-12-14, tests/property-inheritance-tax.test.ts)
+    const gross = propOf(s.player).v.flat2! + propOf(s.player).v.land!;
+    expect(inKindOf(s)).toBe(gross - propertyTaxOf(s.player));
     const next = structuredClone(s.player);
     next.ext = {};
     next.money = 0;
     const line = propertyPack.onInherit!(s.player, next, s) as string;
-    expect(next.money).toBe(15_000);
+    // the trust pays part of the tax; the rest sells part of the most liquid holding (the land)
+    expect(next.money).toBe(Math.max(0, 15_000 - propertyTaxOf(s.player)));
     expect((next.ext!.prop as { v: Record<string, number> }).v.flat2).toBe(propOf(s.player).v.flat2);
     expect(line).toMatch(/property|mülk/i);
   });
