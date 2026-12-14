@@ -4,7 +4,7 @@ import { makeCtx } from '../src/engine/context';
 import { findEvent } from '../src/content/registry';
 import { cashStatements } from '../src/engine/cash-ledger';
 import { bestTactic, campFee, fightOnInherit, fightSchedule, matchup, roundOdds, REASON } from '../src/content/base/fight';
-import { conditioning, fightCondition } from '../src/content/base/fight-condition';
+import { conditioning, fightCondition, fightTraining } from '../src/content/base/fight-condition';
 import { conditioning as fitnessConditioning, peekFitness } from '../src/content/base/fitness-state';
 import { fightLegacyOf, fightOf, peekFight, CHAMP, RANKED, type Bout, type Style } from '../src/content/base/fight-state';
 import type { GameState, Lang, Profile } from '../src/engine/types';
@@ -342,5 +342,27 @@ describe('fitness + boxing integration: one conditioning model', () => {
       expect(o.fastBox).toBeGreaterThan(o.fastPress);
       expect(o.tankPress).toBeGreaterThan(o.tankBox);
     }
+  });
+});
+
+describe('the fight card warns a tired or injured boxer before camp (Doruk, 2026-12-14)', () => {
+  const cardText = (extraLoad: number, strain = false, lang: Lang = 'tr') => {
+    const s = fighter(lang, 1, 7, 24);
+    const c = makeCtx(s);
+    fightTraining(c, 'gym');
+    fightTraining(c, 'gym');
+    const fit = peekFitness(s.player)!;
+    fit.load += extraLoad;
+    if (strain) fit.injury = { kind: 'strain', until: s.year + 1 };
+    openCard(s);
+    return s.pending!.body;
+  };
+
+  it('fresh: no warning; tired, overtrained or injured: a warning that names the camp risk', () => {
+    expect(cardText(0)).not.toMatch(/yorgun|sakat/);
+    expect(cardText(3)).toMatch(/Bu yıl yorgunsun: kondisyon kampı sakatlanma riskini artırır\./);
+    expect(cardText(6)).toMatch(/Fazla yüklendin, yorgunsun: kondisyon kampında sakatlanma riskin çok yüksek\./);
+    expect(cardText(0, true)).toMatch(/Kampa sakatlıkla giriyorsun: kondisyon kampı seni yeniden sakatlayabilir\./);
+    expect(cardText(3, false, 'en')).toMatch(/You are tired this year: a conditioning camp raises your injury risk\./);
   });
 });
