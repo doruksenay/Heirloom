@@ -236,7 +236,7 @@ const LIFE: QuickEvent[] = [
   {
     ...R, id: 'life.language_app', ages: [18, 70], cooldown: 10,
     title: ['You download an app to learn a language.', 'Bir dil öğrenmek için uygulama indiriyorsun.'],
-    text: ['A green bird congratulates you on your first day. You feel it has high hopes.', 'Yeşil bir kuş ilk gününü kutluyor. Büyük beklentileri olduğunu hissediyorsun.'],
+    text: ['A green bird greets you with great enthusiasm. You feel it has high hopes.', 'Yeşil bir kuş seni büyük bir coşkuyla karşılıyor. Büyük beklentileri olduğunu hissediyorsun.'],
     options: [
       { id: 'stick', label: ['Do ten minutes every day', 'Her gün on dakika çalış'], stats: { smarts: 3, happiness: 1 }, tone: 'good', result: ['By the autumn you could order a coffee and apologise for the weather. The bird sent a message that you chose to read as pride.', 'Sonbahara doğru kahve söyleyip hava için özür dileyebiliyordun. Kuş, gurur olarak okumayı seçtiğin bir mesaj gönderdi.'] },
       { id: 'bursts', label: ['Learn in occasional bursts', 'Arada bir hamleyle öğren'], stats: { smarts: 1 }, result: ['You know forty nouns and no verbs. A perfectly good beginning to an interesting sentence.', 'Kırk ismin var ve hiç fiilin yok. İlginç bir cümle için gayet iyi bir başlangıç.'] },

@@ -1,3 +1,4 @@
+import { FamilyStoryPrompt } from '../FamilyStory';
 import type { AppApi } from '../app-state';
 import { uniYearLabel } from '../../engine/degree';
 import { TORCH_AGE, ageUp, canPassTorch, canRewind, choose, lifeStage, playerAge, rewind, rewindsLeft, salaryOf } from '../../engine/game';
@@ -247,6 +248,7 @@ export function Life({ app }: { app: AppApi }) {
       <Stats stats={p.stats} compact={!statsOpen} onToggle={() => setStatsOpen(!statsOpen)} />
       </div>
       <FamilyReferral app={app} blocked={!!s.pending || moneyOpen || !!app.ad || !!app.rescue} />
+      <FamilyStoryPrompt app={app} blocked={!!s.pending || moneyOpen || !!app.ad || !!app.rescue} />
       <AgeButton
         onClick={() => {
           app.act(ageUp);

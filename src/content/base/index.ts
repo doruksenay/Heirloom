@@ -1,3 +1,4 @@
+import { fitnessActivities, fitnessEvents, fitnessOnYear, fitnessPanel } from './fitness';
 import { estateNetWorth, estateOnInherit, estateTiles } from './estate';
 import type { ContentPack, EventDef } from '../types';
 import { youngEvents } from './events-young';
@@ -44,10 +45,13 @@ import { jobEvents } from './events-jobs';
 import { lifeEvents } from './events-life';
 import { lifestageEvents } from './events-lifestage';
 import { loveNightActivities, loveNightEvents } from './love-nightlife';
-import { fightPanel, fightRibbons, fightSchedule } from './fight';
+import { fightOnInherit, fightPanel, fightRibbons, fightSchedule } from './fight';
 import { carOnInherit, carSchedule } from './street-cars';
+import { garagePanel, garageSchedule } from './garage';
 import { generationEvents } from './gen-exclusive';
+import { homeLivingEvents } from './home-living';
 import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
+import { familyLoanAfterInherit, familyLoanAsk, familyLoanClaims, familyLoanHeir, familyLoanOnInherit, familyLoanOnYear } from './family-loan';
 
 /**
  * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
@@ -103,6 +107,8 @@ export const basePack: ContentPack = {
     ...teenEvents,
     ...adultEvents,
     siblingBusinessRequest, siblingRepayment,
+    // family-loan pilot (scheduled only: the optional start and the heir's summary)
+    familyLoanAsk, familyLoanHeir,
     ...moreEvents,
     ...midlifeEvents,
     ...elderEvents,
@@ -129,6 +135,7 @@ export const basePack: ContentPack = {
     ...scaled(loveWaveEvents),
     ...echoWaveEvents,
     ...progressBeatEvents,
+    ...fitnessEvents,
     // round 12: the base events written on feat/heirloom-catalog that never reached this branch
     ...echoEvents,
     ...fixedWeight(expansionEvents, 20),
@@ -140,28 +147,37 @@ export const basePack: ContentPack = {
     ...loveNightEvents,
     // generation-exclusive decisions (gen 2+ only, from the family's real history)
     ...generationEvents,
+    // living homes pilot: the renovation decision (opened by the activity only)
+    ...homeLivingEvents,
   ],
-  activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
-  schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
+  // the fitness activities sit right after the gym (Mind & Body list order)
+  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
+  schedule: (c, current) => garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current)))),
   lateSchedule: (c) => softwareReviewDue(c) ?? siblingBusinessSchedule(c, null),
-  panel: fightPanel,
+  panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s)],
   ribbons: fightRibbons,
   onYear: (c) => {
     careerOnYear(c);
     homeOnYear(c);
     youngMoreOnYear(c);
     adultMoreOnYear(c);
+    // the fitness year turns before the street systems: fightOnYear (in streetOnYear) books this year's training
+    fitnessOnYear(c);
     streetOnYear(c);
     abroadOnYear(c);
     kidMilestonesOnYear(c);
     siblingBusinessOnYear(c);
+    familyLoanOnYear(c);
   },
   onInherit: (prev, next, s) => {
-    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
+    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s), fightOnInherit(prev, next, s), familyLoanOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
     return lines.length ? lines.join(' ') : undefined;
   },
   lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
-  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s),
+  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s),
+  // a family loan still owed to the player goes to the heir in kind, like the home (family-loan.ts)
+  inKind: (s) => familyLoanClaims(s),
+  afterInherit: familyLoanAfterInherit,
 };
 
 markCostly(basePack.events, COSTLY);

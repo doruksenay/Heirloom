@@ -229,7 +229,8 @@ describe('activities in prison', () => {
       const prison = new Set(pool.map((p) => localizeEn(p[0], 'us')));
       const s = build('en', 30, SETUPS[0], 9);
       s.player.jailYears = 5;
-      const lines = runMany(s, def, 20).filter((t) => !/twisted an ankle/.test(t));
+      // fitness pilot: the gym adds a conditioning note after the line
+      const lines = runMany(s, def, 20).filter((t) => !/twisted an ankle/.test(t)).map((t) => t.replace(/ Conditioning .*$/, ''));
       expect(lines.length).toBeGreaterThan(10);
       expect(lines.filter((t) => !prison.has(t))).toEqual([]);
       // and free players never see them

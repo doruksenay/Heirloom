@@ -1,3 +1,4 @@
+import { startStory } from '../../engine/home-story';
 import type { EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { wage } from '../base/util';
@@ -52,6 +53,7 @@ function downsize(c: Ctx): void {
   home.value = price;
   home.name = c.t('Flat', 'Daire');
   (c.p.ext ??= {}).house = { ...((c.p.ext.house as object | undefined) ?? {}), tier: 'flat' };
+  startStory(c.p, c.s.year); // living homes: another home, its own story
   const garden = home.furniture.filter((id) => furniture(id)?.slot === 'garden');
   if (garden.length) {
     home.furniture = home.furniture.filter((id) => !garden.includes(id));

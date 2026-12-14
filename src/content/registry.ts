@@ -85,7 +85,7 @@ export function packInKind(s: GameState): number {
 }
 
 export function packPanels(s: GameState): PackPanel[] {
-  return enabled(s.enabledPacks).flatMap((p) => (p.panel ? [p.panel(s)].filter((x): x is PackPanel => !!x) : []));
+  return enabled(s.enabledPacks).flatMap((p) => (p.panel ? [p.panel(s)].flat().filter((x): x is PackPanel => !!x) : []));
 }
 
 export function packTiles(s: GameState): { label: string; value: string }[] {

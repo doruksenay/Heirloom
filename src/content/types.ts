@@ -140,6 +140,8 @@ export interface EventDef {
    * outside. `'only'`: only inside (prison life).
    */
   inJail?: boolean | 'only';
+  /** The mantel clock cannot wind this moment away (a story's pivotal question, e.g. the family-loan pilot). */
+  noRewind?: boolean;
 }
 
 export type ActivityGroup = 'Mind & Body' | 'School' | 'Love' | 'Family' | 'Campus' | 'Career' | 'Business' | 'Fame' | 'Money' | 'Street' | 'Pets' | 'After dark';
@@ -204,8 +206,8 @@ export interface ContentPack {
   lateSchedule?: (c: Ctx) => string | null;
   /** Extra stat tiles on the Life screen (e.g. fans and fame). */
   lifeTiles?: (s: GameState) => { label: string; value: string }[];
-  /** A card at the top of one Activities tab (the Boss pack's company books, round 5). No RNG. */
-  panel?: (s: GameState) => PackPanel | null;
+  /** Cards at the top of Activities tabs (the Boss pack's company books, round 5); one or several. No RNG. */
+  panel?: (s: GameState) => PackPanel | (PackPanel | null)[] | null;
   /** End-of-life ribbons added by this pack; checked before the base ribbons. */
   ribbons?: RibbonDef[];
   /** Life goals this pack adds to the pool. */
@@ -219,4 +221,10 @@ export interface ContentPack {
   inKind?: (s: GameState) => number;
   /** Called when the next generation takes over; move anything that should be inherited. */
   onInherit?: (prev: Player, next: Player, s: GameState) => string | void;
+  /**
+   * After a hand-over or a death has been settled and the heir is the player: the id of an event to open at once (a
+   * summary of a family matter the heir takes over, content/base/family-loan.ts), or null. The first pack that
+   * answers wins. No RNG.
+   */
+  afterInherit?: (s: GameState) => string | null;
 }

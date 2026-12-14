@@ -1,3 +1,4 @@
+import { startStory } from '../../engine/home-story';
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
 import { firstNames } from '../../engine/world';
@@ -1521,6 +1522,7 @@ export const elderEvents: EventDef[] = [
           c.p.home.value = Number(c.vars.flat);
           c.p.home.name = c.t('Your small flat', 'Küçük dairen');
           houseState(c.p).tier = 'flat';
+          startStory(c.p, c.s.year); // living homes: another home, its own story
           c.h.money(amt);
           c.h.stat('happiness', 2);
           return c.t(

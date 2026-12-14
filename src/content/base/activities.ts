@@ -12,6 +12,8 @@ import { inPrison, rotateIndex, say, sayWith, type Pair } from './lines';
 import { ABROAD_CITIES, aNum, isAbroad } from './events-flavour';
 import { gkAge, grandkids } from './events-elder';
 import { gymBeat } from './progress-beats';
+import { gymOpen, gymSession, payMembership } from './fitness';
+import { isMember, memberUsd } from './fitness-state';
 import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-scheduled';
 
 // Every repeatable line here must fit every age (and place) it can fire at: lines are split into
@@ -905,32 +907,45 @@ export const baseActivities: ActivityDef[] = [
   {
     id: 'gym',
     label: (c) => (inPrison(c) ? c.t('Work out in the yard', 'Havalandırmada spor yap') : c.t('Go to the gym', 'Spor salonuna git')),
-    description: (c) => c.t('+Health, +Looks', '+Sağlık, +Görünüş'),
+    description: (c) => {
+      // fitness pilot (2026-12-14): an adult pays a yearly membership on the first visit of the year (fitness.ts)
+      if (inPrison(c) || c.age < 18 || isMember(c.p, c.s.year)) return c.t('+Conditioning, +Health, +Looks', '+Kondisyon, +Sağlık, +Görünüş');
+      const fee = c.h.fmt(wage(c, memberUsd(c.age)));
+      return c.t(`Membership ${fee} a year · +Conditioning, +Health`, `Yıllık üyelik ${fee} · +Kondisyon, +Sağlık`);
+    },
     group: 'Mind & Body',
     minAge: 12,
     perYear: 2,
     jailOk: true,
+    available: gymOpen,
+    lockReason: (c) => c.t('Not enough for the membership: work out at home', 'Üyeliğe para yetmiyor: evde spor yapabilirsin'),
     run: (c) => {
       const jail = inPrison(c);
       const senior = c.age >= 65;
+      const paid = payMembership(c);
       // regulars meet new choices: a training partner, a contest, a beginner, a change of programme (progress-beats.ts)
       const beat = gymBeat(c, jail);
-      if (beat) return { event: beat };
+      if (beat) {
+        gymSession(c);
+        if (paid) c.h.log(paid.trim());
+        return { event: beat };
+      }
       if (c.rng.chance(0.06)) {
         c.h.stat('health', -4);
         if (jail)
           return c.t('You twisted an ankle on the uneven yard. The infirmary gave you an aspirin and a shrug.', 'Havalandırmanın bozuk zemininde ayak bileğini burktun. Revirde bir aspirin ve bir omuz silkme verdiler.');
-        if (senior) return say(c, 'gym.hurt.senior', GYM_HURT_SENIOR);
-        return say(c, 'gym.hurt', GYM_HURT);
+        if (senior) return say(c, 'gym.hurt.senior', GYM_HURT_SENIOR) + paid;
+        return say(c, 'gym.hurt', GYM_HURT) + paid;
       }
       c.h.stat('health', c.rng.int(3, 6));
       c.h.stat('looks', 1);
-      if (jail) return say(c, 'gym.jail', GYM_JAIL);
+      const kond = gymSession(c) + paid;
+      if (jail) return say(c, 'gym.jail', GYM_JAIL) + kond;
       // the second visit of the year reads as "again", not as one more random line from the same pool
-      if ((c.p.actionsThisYear.gym ?? 0) >= 2 && c.age < 65) return say(c, 'gym.again', GYM_AGAIN);
-      if (c.age < 18) return say(c, 'gym.teen', GYM_TEEN);
-      if (senior) return say(c, 'gym.senior', GYM_SENIOR);
-      return say(c, 'gym.adult', GYM_ADULT);
+      if ((c.p.actionsThisYear.gym ?? 0) >= 2 && c.age < 65) return say(c, 'gym.again', GYM_AGAIN) + kond;
+      if (c.age < 18) return say(c, 'gym.teen', GYM_TEEN) + kond;
+      if (senior) return say(c, 'gym.senior', GYM_SENIOR) + kond;
+      return say(c, 'gym.adult', GYM_ADULT) + kond;
     },
   },
   {

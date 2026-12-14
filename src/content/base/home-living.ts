@@ -1,0 +1,165 @@
+// Living homes pilot (Doruk, 2026-12-14): the renovation decision and the words that tell a home's story.
+// Engine state: engine/home-story.ts. The living room draws the renovation's paint (ui/scene/Salon.tsx salonFrom).
+import type { Ctx, EventDef } from '../types';
+import type { GameState, Player } from '../../engine/types';
+import { furniture, houseState } from '../../engine/home';
+import { ALL_WALL_FINISHES, WALL_FINISHES, familyPieces, finishWords, homeLook, liveStory, noteRenovation, type HomeStory, type WallFinish } from '../../engine/home-story';
+import { abl, gen, wage } from './util';
+
+/** Years between two renovations. */
+export const RENOVATE_EVERY = 5;
+/** Share of the cost the home's value gains (the rest is the builders' and the mess). */
+export const RENOVATE_VALUE = 0.9;
+
+export function renovationCost(c: Ctx): number {
+  return Math.max(wage(c, 6000), Math.round(c.p.home.value * 0.06));
+}
+
+/** Why the home cannot be renovated now, or '' when it can. */
+export function renovateBlock(c: Ctx): string {
+  const p = c.p;
+  if (!p.home.owned) return c.t('A rented place keeps the landlord’s walls.', 'Kiralık evde duvarlar ev sahibinin.');
+  if (p.jailYears > 0) return c.t('Not from prison.', 'Hapisteyken olmaz.');
+  const last = (p.ext?.house as { renovatedYear?: number } | undefined)?.renovatedYear;
+  if (last !== undefined && c.s.year - last < RENOVATE_EVERY)
+    return c.t(`Next renovation from ${last + RENOVATE_EVERY}.`, `Bir sonraki tadilat ${last + RENOVATE_EVERY} yılından itibaren.`);
+  if (p.money < renovationCost(c)) return c.t(`Needs ${c.h.fmt(renovationCost(c))} in the bank.`, `Bankada ${c.h.fmt(renovationCost(c))} gerekir.`);
+  return '';
+}
+
+/** Pays for the renovation once, raises the value, and writes the paint into the home's story. */
+export function renovate(c: Ctx, finish: WallFinish): string {
+  const cost = Number(c.vars.cost) || renovationCost(c);
+  if (renovateBlock(c)) return c.t('The builders never came.', 'Ustalar hiç gelmedi.');
+  c.h.money(-cost, 'assetPurchase'); // shared ledger contract: no new statement label; the value lands in the home
+  c.p.home.value += Math.round(cost * RENOVATE_VALUE);
+  houseState(c.p).renovatedYear = c.s.year;
+  noteRenovation(c.p, c.s.year, finish, cost);
+  c.p.eventLastAge['base.renovation'] = c.age; // no kitchen crisis right after the builders leave
+  c.h.stat('happiness', 5);
+  const w = finishWords(finish, c.lang);
+  return c.t(
+    `You spent ${c.h.fmt(cost)} on the house: ${w} and a new oak floor in the living room. The builders left. Their radio stayed.`,
+    `Eve ${c.h.fmt(cost)} harcadın: salonda ${w} ve yeni meşe parke. Ustalar gitti, radyoları kaldı.`,
+  );
+}
+
+export const homeLivingEvents: EventDef[] = [
+  {
+    id: 'base.home_renovate',
+    category: 'money',
+    scheduled: true, // opened by "Renovate your home"
+    setup: (c) => {
+      c.vars.cost = renovationCost(c);
+    },
+    title: (c) => c.t('The house could do with some work.', 'Ev biraz elden geçmeyi bekliyor.'),
+    text: (c) => {
+      const cost = Number(c.vars.cost);
+      return c.t(
+        `New paint and an oak floor would cost ${c.h.fmt(cost)}. About ${c.h.fmt(Math.round(cost * RENOVATE_VALUE))} of it shows in the house's value; the rest is dust. Or keep the money in the bank.`,
+        `Yeni boya ve meşe parke ${c.h.fmt(cost)} tutar. Bunun yaklaşık ${c.h.fmt(Math.round(cost * RENOVATE_VALUE))} kadarı evin değerine yansır, gerisi toz olur. Ya da para bankada kalsın.`,
+      );
+    },
+    choices: [
+      // a retired paint stays as a hidden choice, so a save with this card already open still resolves it
+      ...ALL_WALL_FINISHES.map((f) => ({
+        id: f.id,
+        hidden: () => !WALL_FINISHES.includes(f),
+        label: (c: Ctx) => c.t(`Do it up: ${f.en}`, `Yenile: ${f.tr}`),
+        resolve: (c: Ctx) => renovate(c, f.id),
+        tone: 'good' as const,
+      })),
+      {
+        id: 'keep',
+        label: (c) => c.t('Keep the money', 'Para bankada kalsın'),
+        resolve: (c) => c.t('You left the walls as they are. The money stays in the bank, and the crack above the door stays too.', 'Duvarları olduğu gibi bıraktın. Para bankada kaldı, kapının üstündeki çatlak da.'),
+      },
+    ],
+  },
+];
+
+// ---------------------------------------------------------------- the home's story in words
+
+const names = (list: string[], tr: boolean) => (list.length <= 1 ? list.join('') : `${list.slice(0, -1).join(', ')} ${tr ? 've' : 'and'} ${list[list.length - 1]}`);
+const pieceName = (id: string, tr: boolean) => {
+  const f = furniture(id);
+  return f ? (tr ? f.nameTr : f.name) : id;
+};
+
+export interface HomeStoryView {
+  look: ReturnType<typeof homeLook>;
+  /** Short state label: "Rented", "First family home", "Done up in 2031". */
+  state: string;
+  lines: string[];
+}
+
+/** What the home screen says about the home: its state, its owners, its changes and the pieces from the family. */
+export function homeStoryView(p: Player, lang: 'en' | 'tr' | undefined): HomeStoryView {
+  const tr = lang === 'tr';
+  const look = homeLook(p);
+  const story = liveStory(p);
+  const lines: string[] = [];
+  let state = '';
+  if (look === 'parents') state = tr ? 'Ailenin evi' : "Your parents' home";
+  else if (look === 'rented') {
+    state = tr ? 'Kiralık' : 'Rented';
+    lines.push(tr ? 'Duvarlar ev sahibinin: boya ve parke ancak kendi evinde değişir.' : 'The walls are the landlord’s: paint and floors change only in a home of your own.');
+  } else if (story) {
+    const done = [...story.changes].reverse().find((c) => c.kind === 'renovated');
+    state = done ? (tr ? `${done.year} yılında yenilendi` : `Done up in ${done.year}`) : story.owners.length > 1 ? (tr ? 'Aile evi' : 'Family home') : tr ? 'İlk aile evi' : 'First family home';
+    lines.push(ownersLine(story, p, tr));
+    if (done) lines.push(tr ? `${done.by}, ${done.year} yılında ${finishWords(done.finish!, 'tr')} ve meşe parke yaptırdı.` : `${done.by} had it done up in ${done.year}: ${finishWords(done.finish!, 'en')} and an oak floor.`);
+    else lines.push(tr ? 'Duvarlar ilk günkü gibi. Tadilat yapılırsa salonda görünür.' : 'The walls are as they were on day one. A renovation would show in the living room.');
+  }
+  const fam = familyPieces(p);
+  if (fam.length) {
+    const byWho = new Map<string, string[]>();
+    for (const x of fam) byWho.set(x.note.by, [...(byWho.get(x.note.by) ?? []), pieceName(x.id, tr)]);
+    for (const [who, all] of byWho) {
+      // at most three named pieces a person, the rest counted
+      const list = all.length > 3 ? [...all.slice(0, 3), tr ? `${all.length - 3} eşya daha` : `${all.length - 3} more`] : all;
+      const items = tr ? names(list, tr).toLocaleLowerCase('tr') : names(list, tr).toLowerCase();
+      // in the family's own home the pieces are "still here"; in a rented place they came along
+      lines.push(
+        look === 'owned' || look === 'improved'
+          ? tr ? `${gen(who)} aldığı ${items} hâlâ evde.` : `Still here from ${who}: ${items}.`
+          : tr ? `${abl(who)} kalan ${items} seninle taşındı.` : `Moved in with you, from ${who}: ${items}.`,
+      );
+    }
+  }
+  return { look, state, lines };
+}
+
+function ownersLine(story: HomeStory, p: Player, tr: boolean): string {
+  const first = story.owners[0];
+  const before = story.owners.filter((o) => o.id !== p.id).map((o) => o.name);
+  if (story.owners.length === 1) return tr ? `${story.since} yılında aldın. Ailenin ilk kendi evi.` : `You bought it in ${story.since}. The family’s first home of its own.`;
+  if (before.length === 1) return tr ? `${first.name} ${story.since} yılında aldı. Ev artık sende.` : `${first.name} bought it in ${story.since}. Now it is yours.`;
+  return tr
+    ? `${first.name} ${story.since} yılında aldı. Senden önce ${names(before, true)} burada yaşadı.`
+    : `${first.name} bought it in ${story.since}. ${names(before, false)} lived here before you.`;
+}
+
+/** The line in the log when the heir takes over the house (base onInherit). */
+export function inheritHomeLine(s: GameState, next: Player): string | undefined {
+  const story = liveStory(next);
+  const tr = s.lang === 'tr';
+  const fam = familyPieces(next);
+  const piece = fam.length ? fam.sort((a, b) => a.note.year - b.note.year)[0] : undefined;
+  const parts: string[] = [];
+  if (story && story.owners.length > 1) {
+    const first = story.owners[0];
+    parts.push(
+      tr
+        ? `${first.name} ${story.since} yılında aldığından beri ev ailede; artık senin evin.`
+        : `The house has been in the family since ${first.name} bought it in ${story.since}. Now it is yours.`,
+    );
+  }
+  if (piece)
+    parts.push(
+      tr
+        ? `${gen(piece.note.by)} ${piece.note.year} yılında aldığı ${pieceName(piece.id, true).toLocaleLowerCase('tr')} hâlâ evde.`
+        : `${piece.note.by}'s ${pieceName(piece.id, false).toLowerCase()} from ${piece.note.year} is still in the house.`,
+    );
+  return parts.length ? parts.join(' ') : undefined;
+}

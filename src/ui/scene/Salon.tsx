@@ -407,7 +407,9 @@ function Debug({ items, spots }: { items: (B & { kind: string })[]; spots: { id:
 const RUG: Record<string, string> = { rug_kilim: 'rug', rug_wool: 'rug_wool', rug_shag: 'rug_shag' };
 const ART: Record<string, string> = { art_botanical: 'art', art_print: 'art_print', art_calligraphy: 'art_calligraphy', art_sunburst: 'art_sunburst' };
 /** the player's furniture (one id per slot) -> what the living room shows; an empty slot shows nothing */
-export function salonFrom(owned: Record<string, string | undefined>, heirlooms: string[], petKinds: string[] = []): SalonCfg {
+/** finish: a renovation's wall paint (living homes pilot, engine/home-story.ts); it comes with the oak floor and wins over the
+ *  İskandinav sofa's cream wall. Only the existing code tints of the locked art, no new pictures. */
+export function salonFrom(owned: Record<string, string | undefined>, heirlooms: string[], petKinds: string[] = [], finish?: string): SalonCfg {
   const lamp = owned.lamp, plant = owned.plant, sofa = owned.sofa ?? null;
   const scandi = sofa === 'sofa_linen';   // approved İskandinav variant: cream wall + light oak floor (code tint)
   return {
@@ -419,6 +421,6 @@ export function salonFrom(owned: Record<string, string | undefined>, heirlooms: 
     cat: owned.petbed === 'bed_cat', teaset: heirlooms.includes('teaset'),
     clock: heirlooms.includes('clock'), trophy: heirlooms.includes('trophy'), gramophone: heirlooms.includes('gramophone'),
     baglama: heirlooms.includes('baglama'), pets: petKinds,
-    wall: scandi ? 'cream' : undefined, floor: scandi ? 'oak' : undefined,
+    wall: finish && WALLS[finish] ? finish : scandi ? 'cream' : undefined, floor: (finish && WALLS[finish]) || scandi ? 'oak' : undefined,
   };
 }
