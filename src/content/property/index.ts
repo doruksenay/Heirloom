@@ -3,7 +3,7 @@ import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
 import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
-import { holdingCount, holdingsOnYear, inKindOf, owns, propertyWorth, takeTrust, type PropState } from './holdings';
+import { holdingCount, holdingsOnYear, inKindOf, owns, payPropertyTax, propertyTaxOf, propertyWorth, takeTrust, type PropState } from './holdings';
 import { fmtMoneyShort as fmtShort } from '../../engine/context';
 import { propertyEvents } from './events';
 
@@ -125,22 +125,39 @@ const goals: GoalDef[] = [
 
 /**
  * The holdings go to the heir together with the home (the flags through engine/dynasty.ts, the values here); they count
- * towards the heir's part of the estate (inKind). A family trust is paid to the heir on top.
+ * towards the heir's part of the estate (inKind, net of the tax). A family trust is paid to the heir on top. The heir
+ * pays inheritance tax on the holdings (holdings.ts PROPERTY_TAX): from the inherited cash first, then by selling the
+ * part of the holdings the tax needs. Called once per hand-over or death, on the holdings as the old player left them.
  */
 function onInherit(prev: Player, next: Player, s: GameState): string | void {
   const trust = takeTrust(prev);
   if (trust > 0) next.money += trust;
   const st = prev.ext?.prop as PropState | undefined;
+  const due = st ? propertyTaxOf(prev) : 0;
   if (st) next.ext = { ...(next.ext ?? {}), prop: structuredClone({ v: st.v, loan: st.loan, migrated: st.migrated }) };
+  const paid = payPropertyTax(next, due, s.year);
   const n = holdings(next);
   const tr = s.lang === 'tr';
   const fmt = (v: number) => fmtShort(v, next.countryId, s.lang);
   const trustLine = trust > 0 ? (tr ? ` Aile vakfı sana ${fmt(trust)} bıraktı.` : ` The family trust paid you ${fmt(trust)}.`) : '';
-  if (!n) return trustLine.trim() || undefined;
+  const taxLine =
+    paid.tax <= 0
+      ? ''
+      : paid.sold.length
+        ? tr
+          ? ` Mülkün ${fmt(paid.tax)} veraset vergisi için bir kısmı satıldı.`
+          : ` Part of it was sold to pay ${fmt(paid.tax)} in inheritance tax.`
+        : tr
+          ? ` Mülk için ${fmt(paid.tax)} veraset vergisi ödendi.`
+          : ` You paid ${fmt(paid.tax)} in inheritance tax on it.`;
+  if (!n) {
+    const soldAll = paid.tax > 0 ? (tr ? `Aileden kalan mülk ${fmt(paid.tax)} veraset vergisi için satıldı.` : `The family's property was sold to pay ${fmt(paid.tax)} in inheritance tax.`) : '';
+    return [soldAll, trustLine.trim()].filter(Boolean).join(' ') || undefined;
+  }
   const worth = propertyWorth(next);
   return tr
-    ? `Aileden kalan mülk de sana geçti (${n} kalem, değeri ${fmt(worth)}): kira her yıl gelmeye devam edecek.${trustLine}`
-    : `The family's property comes to you too (${n} ${n === 1 ? 'holding' : 'holdings'}, worth ${fmt(worth)}). The rent keeps arriving.${trustLine}`;
+    ? `Aileden kalan mülk de sana geçti (${n} kalem, değeri ${fmt(worth)}): kira her yıl gelmeye devam edecek.${taxLine}${trustLine}`
+    : `The family's property comes to you too (${n} ${n === 1 ? 'holding' : 'holdings'}, worth ${fmt(worth)}). The rent keeps arriving.${taxLine}${trustLine}`;
 }
 
 export const propertyPack: ContentPack = {
