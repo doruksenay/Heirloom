@@ -47,6 +47,7 @@ import { loveNightActivities, loveNightEvents } from './love-nightlife';
 import { fightPanel, fightRibbons, fightSchedule } from './fight';
 import { carOnInherit, carSchedule } from './street-cars';
 import { generationEvents } from './gen-exclusive';
+import { homeLivingEvents } from './home-living';
 import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
 
 /**
@@ -140,6 +141,8 @@ export const basePack: ContentPack = {
     ...loveNightEvents,
     // generation-exclusive decisions (gen 2+ only, from the family's real history)
     ...generationEvents,
+    // living homes pilot: the renovation decision (opened by the activity only)
+    ...homeLivingEvents,
   ],
   activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
   schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
