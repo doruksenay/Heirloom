@@ -109,7 +109,7 @@ const who = (p: Person, c?: Ctx): W => {
 };
 
 /** The relationship group a pool is written for (partners and spouses share the love lines). */
-const relOf = (kind: RelationKind): Rel => (kind === 'partner' || kind === 'spouse' ? 'love' : kind === 'ex' ? 'friend' : (kind as Rel));
+const relOf = (kind: RelationKind): Rel => (kind === 'partner' || kind === 'spouse' ? 'love' : kind === 'ex' || kind === 'aunt' ? 'friend' : (kind as Rel));
 const build = (ls: readonly L[], w: W): Line[] => ls.map((f) => f(w));
 
 /** "big sister" / "ablan", "little brother" / "erkek kardeşin". */
@@ -515,7 +515,8 @@ const BASE_INTERACTIONS: InteractionDef[] = [
     id: 'time',
     label: 'Spend time together',
     labelTr: 'Birlikte vakit geçir',
-    kinds: ALL,
+    // an aunt or uncle on record (family-loan pilot) can be visited; the lines only read the two ages
+    kinds: [...ALL, 'aunt'],
     run: (c, p, r) => {
       c.h.closeness(p.id, c.rng.int(4, 9));
       c.h.stat('happiness', 2);

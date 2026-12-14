@@ -29,6 +29,7 @@ import { goalsReached, noteChallengeLife, ragsFounder, scoreLife } from './chall
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
 import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
+import { familyLoanAsk, setupFamilyLoan } from '../content/base/family-loan';
 import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packInKind, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
@@ -49,7 +50,7 @@ export interface NewLifeOptions {
   city: string;
   seed?: number;
   /** Built-in test scenario with a preset family history. */
-  scenario?: 'sano';
+  scenario?: 'sano' | 'family_loan';
   /** Dynasty Challenge (engine/challenge.ts): a family that starts with nothing, scored over ten lives. */
   challenge?: boolean;
 }
@@ -343,8 +344,11 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
       ),
     );
   }
+  // family-loan pilot: the same family, sixty-three years on, with a sibling about to ask for a loan
+  if (opts.scenario === 'family_loan') setupFamilyLoan(s);
   assignGoals(s, rng);
   startCashYear(s);
+  if (opts.scenario === 'family_loan') openEvent(s, familyLoanAsk);
   return s;
 }
 
@@ -722,11 +726,11 @@ function yearlyTick(c: Ctx): string | null {
       const f = person.gender === 'female';
       const label = rel.step
         ? f ? 'stepmother' : 'stepfather'
-        : { mother: 'mother', father: 'father', sibling: f ? 'sister' : 'brother', spouse: f ? 'wife' : 'husband', partner: 'partner', ex: 'ex', child: f ? 'daughter' : 'son', friend: 'friend', grandparent: f ? 'grandmother' : 'grandfather' }[rel.kind];
+        : { mother: 'mother', father: 'father', sibling: f ? 'sister' : 'brother', spouse: f ? 'wife' : 'husband', partner: 'partner', ex: 'ex', child: f ? 'daughter' : 'son', friend: 'friend', grandparent: f ? 'grandmother' : 'grandfather', aunt: f ? 'aunt' : 'uncle' }[rel.kind];
       if (rel.kind === 'ex' || rel.kind === 'friend') continue;
       const labelTr = rel.step
         ? f ? 'Üvey annen' : 'Üvey baban'
-        : { mother: 'Annen', father: 'Baban', sibling: person.birthYear < p.birthYear ? (f ? 'Ablan' : 'Ağabeyin') : f ? 'Kız kardeşin' : 'Erkek kardeşin', spouse: f ? 'Karın' : 'Kocan', partner: 'Sevgilin', ex: 'Eski sevgilin', child: f ? 'Kızın' : 'Oğlun', friend: 'Arkadaşın', grandparent: f ? (rel.side === 'mother' ? 'Anneannen' : rel.side === 'father' ? 'Babaannen' : 'Büyükannen') : 'Deden' }[rel.kind];
+        : { mother: 'Annen', father: 'Baban', sibling: person.birthYear < p.birthYear ? (f ? 'Ablan' : 'Ağabeyin') : f ? 'Kız kardeşin' : 'Erkek kardeşin', spouse: f ? 'Karın' : 'Kocan', partner: 'Sevgilin', ex: 'Eski sevgilin', child: f ? 'Kızın' : 'Oğlun', friend: 'Arkadaşın', grandparent: f ? (rel.side === 'mother' ? 'Anneannen' : rel.side === 'father' ? 'Babaannen' : 'Büyükannen') : 'Deden', aunt: rel.side === 'mother' ? (f ? 'Teyzen' : 'Dayın') : f ? 'Halan' : 'Amcan' }[rel.kind];
       // round 4 (dynasty repetition): the line turns over for the family, without an RNG call (repeat-lines.ts)
       h.log(rotateWith(c, 'relative_died', RELATIVE_DIED, { L: labelTr, l: labelTr.toLocaleLowerCase('tr'), label, N: person.firstName, a: pa, He: f ? 'She' : 'He' }, s.year), 'bad');
       h.stat('happiness', -Math.round(rel.closeness / 6));
@@ -1529,7 +1533,7 @@ export function rewindsLeft(s: GameState): number {
 }
 
 export function canRewind(s: GameState): boolean {
-  return !!s.pending && rewindsLeft(s) > 0 && s.dynasty.heirlooms.some((x) => x.defId === 'clock');
+  return !!s.pending && rewindsLeft(s) > 0 && s.dynasty.heirlooms.some((x) => x.defId === 'clock') && !findEvent(s.pending.eventId)?.def.noRewind;
 }
 
 export function rewind(s: GameState): void {
@@ -2377,6 +2381,12 @@ export function continueAsChild(s: GameState, heirId: string): void {
     );
   assignGoals(s, c2.rng);
   startHeirCashYear(s, own, transferredCash, debt.carried, !!handedOver);
+  // a family matter the heir takes over (family-loan pilot): one summary of what came to them, why, and what now
+  for (const pack of enabledPacks(s.enabledPacks)) {
+    const id = pack.afterInherit?.(s);
+    const def = id ? findEvent(id)?.def : undefined;
+    if (def && openEvent(s, def)) break;
+  }
 }
 
 // ---------------------------------------------------------------- quiet years

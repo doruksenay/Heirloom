@@ -2,7 +2,11 @@ export type Gender = 'female' | 'male';
 export type StatKey = 'happiness' | 'health' | 'smarts' | 'looks';
 export type Stats = Record<StatKey, number>;
 
-export type RelationKind = 'mother' | 'father' | 'sibling' | 'partner' | 'spouse' | 'ex' | 'child' | 'friend' | 'grandparent';
+/**
+ * 'aunt': a parent's brother or sister (aunt or uncle; `side` says which parent). Added only when an heir takes over a
+ * family matter with them (family-loan pilot, content/base/family-loan.ts); no random content uses it.
+ */
+export type RelationKind = 'mother' | 'father' | 'sibling' | 'partner' | 'spouse' | 'ex' | 'child' | 'friend' | 'grandparent' | 'aunt';
 export type Education = 'none' | 'primary' | 'highschool' | 'university';
 export type Tone = 'good' | 'bad' | 'big' | 'neutral';
 
@@ -83,7 +87,32 @@ export interface Person {
   npcPlan?: NpcPlan;
   /** Personal business and loan from a sibling. A declined request never opens books. */
   siblingBusiness?: SiblingBusiness;
+  /** Family-loan pilot (content/base/family-loan.ts): the first generation's answer and the heir's. Older saves: unset. */
+  familyLoan?: FamilyLoanStory;
+}
 
+export interface FamilyLoanStory {
+  /** The first generation's answer to the shop loan. */
+  decision: 'lent' | 'refused';
+  year: number;
+  /** Player id and first name of the relative who decided. */
+  byId: string;
+  byName: string;
+  /** Set when an heir took the matter over (player id, year) and once they decided. */
+  heirId?: string;
+  heirYear?: number;
+  heirChoice?: 'collect' | 'extend' | 'help' | 'distance' | 'thank';
+  /** The amount asked for (lent or refused), in base money. */
+  amount?: number;
+  /** What stood when the heir decided: the claim still owed and the gift given (help). */
+  heirStart?: { remaining: number; gift?: number };
+  /**
+   * The heir's first year after the decision, written once at the next year's turn: what came back, what is still
+   * owed, the shop and the closeness with the aunt or uncle. The family story card (share) is built from it.
+   */
+  heirOutcome?: { year: number; paid: number; remaining: number; closed: boolean; shop?: 'trading' | 'growing' | 'failed'; closeness: number };
+  /** The story card was offered to the player once (the Life screen opens it by itself only then). */
+  cardSeen?: boolean;
 }
 
 export interface SiblingBusiness {
@@ -100,6 +129,16 @@ export interface SiblingBusiness {
   pauseUntil?: number;
   lastPaymentYear?: number;
   lastOutcome?: 'paid' | 'refused' | 'short';
+  /** Most the borrower pays in one year; unset = a quarter of the principal. An heir who extends the term halves it. */
+  instalment?: number;
+  /**
+   * Extended terms (family-loan pilot): the borrower pays the smaller instalment every year from wages, whatever the
+   * shop's till holds, and never refuses. Unset: payments come from the shop's cash as before.
+   */
+  fromWages?: boolean;
+  /** When the lender's heir took the claim over at a hand-over or a death: the first lender's id and the year. */
+  inheritedFrom?: string;
+  inheritedYear?: number;
 }
 
 export interface NpcPlan {
