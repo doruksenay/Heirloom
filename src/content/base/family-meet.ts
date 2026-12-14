@@ -31,9 +31,14 @@ function meetText(c: Ctx): string {
   if (!hh || !kid) return '';
   const m = familyMemory(c.s, hh, kid.id);
   if (!m.source) return '';
-  const k = kid.firstName;
+  const k0 = kid.firstName;
   const a = ageOf(c.s, kid);
   const p = parentWord(c);
+  // who they are, at first mention: "Can's son Uğur" (the verified child of the one the old story was about)
+  const pn = m.source.withName ?? '';
+  const kf = kid.gender === 'female';
+  const k = pn ? c.t(`${pn}'s ${kf ? 'daughter' : 'son'} ${k0}`, `${gen(pn)} ${kf ? 'kızı' : 'oğlu'} ${k0}`) : k0;
+  const theirParent = p === 'Annem' || p === 'My mother' ? c.t(`${kf ? 'Her' : 'His'} mother`, 'Annesi') : c.t(`${kf ? 'Her' : 'His'} father`, 'Babası');
   const old = m.faded ? ' ' + c.t('It is an old story now; few still talk about it.', 'Artık eski bir hikâye; pek konuşan kalmadı.') : '';
   const tone = m.inherited;
   let now: string;
@@ -67,8 +72,8 @@ function meetText(c: Ctx): string {
     case 'feud':
       now =
         tone === 'unpaid'
-          ? c.t(`Word reached ${k} (${a}) that your family still talks about the old debt. At a wedding, ${k} would not shake your hand.`, `Ailenin eski borcu hâlâ konuştuğu ${dat(k)} (${a}) ulaşmış. Bir düğünde ${k} elini sıkmadı.`)
-          : c.t(`At a wedding, ${k} (${a}) turned away from you. "${p} still remembers that year," someone whispered.`, `Bir düğünde ${k} (${a}) sana sırtını döndü. “${p} o yılı hâlâ hatırlıyor,” diye fısıldadı biri.`);
+          ? c.t(`Word reached ${k} (${a}) that your family still talks about the old debt. At a wedding, ${k0} would not shake your hand.`, `Ailenin eski borcu hâlâ konuştuğu ${dat(k)} (${a}) ulaşmış. Bir düğünde ${k0} elini sıkmadı.`)
+          : c.t(`At a wedding, ${k} (${a}) turned away from you. "${theirParent} never forgot that year," someone whispered.`, `Bir düğünde ${k} (${a}) sana sırtını döndü. “${theirParent} o yılı hiç unutmadı,” diye fısıldadı biri.`);
       break;
     default:
       return '';
