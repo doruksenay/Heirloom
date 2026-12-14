@@ -33,6 +33,7 @@ import { openStoreOn } from './Store';
 import { CareerArt } from '../art/CareerArt';
 import { FamilyReferral } from '../FamilyReferral';
 import { cashDisplayAmounts, cashStatements } from '../../engine/cash-ledger';
+import { PartnershipStatements } from '../Partnership';
 import { fmtMoney } from '../../engine/context';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
@@ -519,6 +520,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
             <div class="item-sub">{T('Detailed balance history is not available for this older save.')}</div>
           </section>
         )}
+        <PartnershipStatements app={app} year={statement?.year} />
         {statement && !statement.current && !s.dead && (
           <div class="row between card tight" style={{ gap: '10px' }}>
             <span class="item-title">{T('Current balance today')} · {getCountry(p.countryId).currency.code}</span>
