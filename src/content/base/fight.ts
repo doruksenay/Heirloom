@@ -8,7 +8,7 @@ import { didBefore, markDone, say, type Pair } from './lines';
 import { demote, inCareer } from './activities-careers';
 import { compact } from './fame-state';
 import { healthOf } from '../health/state';
-import { conditionWord, fightCondition } from './fight-condition';
+import { conditionWord, fightCondition, fightTraining } from './fight-condition';
 import {
   AM,
   ARENA,
@@ -633,9 +633,9 @@ function startBout(c: Ctx, prep: Prep): string {
     b.tip = bestTactic(b.opp.style, false);
     line = c.t('Two sparring partners who fight just like them, every day for six weeks. You know this fight by heart.', 'Altı hafta boyunca her gün tam onun gibi dövüşen iki sparing partneri. Bu maçı ezbere biliyorsun.');
   } else if (prep === 'cardio') {
-    // one rng draw: an older or tired body can break in a hard camp
-    const risk = (c.age >= 32 ? 0.2 : 0.06) + (k.overloaded ? 0.15 : 0) + (k.injured ? 0.15 : 0);
-    if (c.rng.chance(risk)) {
+    // a hard camp: its load and its one injury roll are booked in fitness-state (age, load and an old injury raise the
+    // risk there), so the camp's fatigue is counted once and later readers (the fight's strength) see it
+    if (fightTraining(c, 'camp').injured) {
       c.h.stat('health', -4);
       b.gas = Math.max(0, k.value - 10);
       line = c.t('You pushed too hard in week four and pulled something. You will walk out tired.', 'Dördüncü haftada fazla yüklendin ve bir yerini zorladın. Ringe yorgun çıkacaksın.');
@@ -1992,10 +1992,12 @@ const activities: ActivityDef[] = [
     run: (c) => {
       const st = f(c);
       st.camp = c.s.year;
-      if (c.rng.chance(0.12)) {
+      // the camp's load and its single injury roll are fitness-state's, so its fatigue is counted once
+      const r = fightTraining(c, 'camp');
+      if (r.injured) {
         c.h.stat('health', -6);
         st.edge = (st.edge ?? 0) - 2;
-        if (c.rng.chance(0.3)) injure(c, disc(c) === 'kickboxing' ? 'sprained_ankle' : 'broken_arm');
+        if (r.injured === 'tear') injure(c, disc(c) === 'kickboxing' ? 'sprained_ankle' : 'broken_arm');
         return c.t('A sparring partner caught you with a knee in week three. You finished camp hurt and told nobody.', 'Üçüncü haftada bir sparing partneri sana diz geçirdi. Kampı sakat bitirdin ve kimseye söylemedin.');
       }
       grow(c, st, c.age < 33 ? c.rng.int(1, 2) : 1);
@@ -2102,8 +2104,11 @@ export function fightOnYear(c: Ctx): void {
   if (drift > 0) grow(c, st, drift);
   else st.skill = Math.max(0, st.skill + drift);
   if (st.head >= 8) c.h.stat('smarts', -1);
-  // daily training keeps a fighter's body strong, less so with age
+  // daily training keeps a fighter's body strong, less so with age; it is booked as two gym sessions (no rng), so
+  // the fighter's conditioning, load and habit are the fitness pilot's numbers
   c.h.stat('health', c.age < 30 ? 3 : c.age < 35 ? 2 : 1);
+  fightTraining(c, 'gym');
+  fightTraining(c, 'gym');
   // the smaller fights of the year (no mini-game): amateurs fight often, contenders rarely
   const n = c.p.jobLevel === AM ? 2 : c.p.jobLevel === PRO ? 2 : c.p.jobLevel === RANKED ? 1 : 0;
   if (n > 0) {

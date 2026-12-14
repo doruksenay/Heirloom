@@ -154,11 +154,12 @@ export const basePack: ContentPack = {
     homeOnYear(c);
     youngMoreOnYear(c);
     adultMoreOnYear(c);
+    // the fitness year turns before the street systems: fightOnYear (in streetOnYear) books this year's training
+    fitnessOnYear(c);
     streetOnYear(c);
     abroadOnYear(c);
     kidMilestonesOnYear(c);
     siblingBusinessOnYear(c);
-    fitnessOnYear(c);
   },
   onInherit: (prev, next, s) => {
     const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s), fightOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);

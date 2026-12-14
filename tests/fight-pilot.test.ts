@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ageUp, choose, continueAsChild, finishLife, newGame, openEvent } from '../src/engine/game';
+import { ageUp, choose, continueAsChild, doActivity, finishLife, newGame, openEvent } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { findEvent } from '../src/content/registry';
 import { cashStatements } from '../src/engine/cash-ledger';
 import { bestTactic, campFee, fightOnInherit, fightSchedule, matchup, roundOdds, REASON } from '../src/content/base/fight';
 import { conditioning, fightCondition } from '../src/content/base/fight-condition';
+import { conditioning as fitnessConditioning, peekFitness } from '../src/content/base/fitness-state';
 import { fightLegacyOf, fightOf, peekFight, CHAMP, RANKED, type Bout, type Style } from '../src/content/base/fight-state';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 
@@ -279,5 +280,67 @@ describe('boxer pilot: the family remembers the night', () => {
     expect(fightLegacyOf(kid.player)).toEqual([]);
     kid.year = kid.player.birthYear + 9;
     expect(fightSchedule(makeCtx(kid), null)).toBeNull();
+  });
+});
+
+describe('fitness + boxing integration: one conditioning model', () => {
+  it('the fight career reads the fitness pilot\'s conditioning, not a copy', () => {
+    expect(conditioning).toBe(fitnessConditioning);
+  });
+
+  it('a hard camp books its load once, in the fitness record, starting from what the fighter walked in with', () => {
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = fighter('en', 1, seed);
+      const walkIn = fightCondition(s.player, s.year).value;
+      expect(peekFitness(s.player)).toBeUndefined();
+      doActivity(s, 'fx_camp');
+      const fx = peekFitness(s.player)!;
+      expect(fx.load).toBe(3); // the camp's load, once
+      expect(fx.n).toBe(1);
+      expect(fx.kond).toBeGreaterThanOrEqual(walkIn); // no drop when the record appears
+      // the conditioning camp before the fight is a second camp: its own load, once more
+      openCard(s);
+      choose(s, 'cardio');
+      expect(peekFitness(s.player)!.load).toBe(6);
+      const k = fightCondition(s.player, s.year);
+      expect(k.fatigue).toBe(6);
+      expect(k.overloaded).toBe(true); // 26-year-old: load cap 5
+    }
+  });
+
+  it('a fighter\'s year books the daily training as two gym sessions, and that becomes a habit', () => {
+    const s = fighter('en', 1, 5, 22);
+    s.player.money = 2_000_000;
+    const until = s.year + 3;
+    for (let guard = 0; s.year < until && !s.dead && guard < 200; guard++) {
+      if (s.pending) choose(s, s.pending.choices.find((x) => !x.disabled)!.id);
+      else ageUp(s);
+    }
+    expect(s.player.jobId).toBe('boxer');
+    const fx = peekFitness(s.player)!;
+    expect(fx).toBeDefined();
+    expect(fx.yr).toBe(s.year);
+    expect(fx.n).toBeGreaterThanOrEqual(2);
+    expect(fx.streak).toBeGreaterThanOrEqual(1);
+    expect(fightCondition(s.player, s.year).regular).toBe(fx.streak >= 2);
+  });
+
+  it('camp fatigue moves every tactic the same way; tactic and opponent profile still decide the round', () => {
+    const s = fighter();
+    const c = makeCtx(s);
+    const st = fightOf(s.player);
+    const p = s.player;
+    p.ext = { ...(p.ext ?? {}), fitness: { kond: 70, load: 2, streak: 2, yr: s.year, n: 2, spent: 0, won: 0 } };
+    const b = (style: Style): Bout => ({ kind: 'pro', opp: { nick: 0, sur: 0, style, skill: 66, w: 5, l: 1 }, usd: 5000, round: 1, rounds: 3, me: 0, them: 0, hurt: 0, dealt: 0, tip: 'box', note: -1, gas: 70 });
+    const fresh = { fastBox: roundOdds(c, st, b(0), 'box'), fastPress: roundOdds(c, st, b(0), 'press'), tankPress: roundOdds(c, st, b(1), 'press'), tankBox: roundOdds(c, st, b(1), 'box') };
+    (p.ext.fitness as Record<string, number>).load = 6; // after two camps: overloaded, readiness -3
+    const tired = { fastBox: roundOdds(c, st, b(0), 'box'), fastPress: roundOdds(c, st, b(0), 'press'), tankPress: roundOdds(c, st, b(1), 'press'), tankBox: roundOdds(c, st, b(1), 'box') };
+    // fatigue counted once: -3 readiness = -3/60 on every round, whatever the tactic
+    for (const k of Object.keys(fresh) as (keyof typeof fresh)[]) expect(fresh[k] - tired[k]).toBeCloseTo(0.05, 5);
+    // the right tactic for the profile still wins the comparison, tired or not
+    for (const o of [fresh, tired]) {
+      expect(o.fastBox).toBeGreaterThan(o.fastPress);
+      expect(o.tankPress).toBeGreaterThan(o.tankBox);
+    }
   });
 });
