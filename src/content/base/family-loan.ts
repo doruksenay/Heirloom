@@ -642,14 +642,14 @@ export function familyStory(s: GameState): FamilyStory | null {
       start === 0
         ? tt(`The shop paid it all back before ${heir} took over, and ${kin} still tells the story at family dinners.`, `Dükkân borcun tamamını ${heir} devralmadan ödedi; ${kin} bu hikâyeyi hâlâ aile yemeklerinde anlatıyor.`)
         : ch === 'extend'
-          ? tt(`${heir} extended the term, and in ${last} the last instalment came back: ${money(paid)} in all, the debt is closed.`, `${heir} vadeyi uzattı ve ${last} yılında son taksit geldi: toplam ${money(paid)} döndü, borç kapandı.`)
-          : tt(`${heir} kept the terms, and in ${last} the last instalment came back: ${money(paid)} in all, the debt is closed.`, `${heir} şartları korudu ve ${last} yılında son taksit geldi: toplam ${money(paid)} döndü, borç kapandı.`);
+          ? tt(`${heir} extended the term, and in ${last} the last instalment came in: the debt is closed. The heir collected ${money(paid)}.`, `${heir} vadeyi uzattı ve ${last} yılında son taksit geldi: borç kapandı. Varis ${money(paid)} tahsil etti.`)
+          : tt(`${heir} kept the terms, and in ${last} the last instalment came in: the debt is closed. The heir collected ${money(paid)}.`, `${heir} şartları korudu ve ${last} yılında son taksit geldi: borç kapandı. Varis ${money(paid)} tahsil etti.`);
   } else if (ch === 'extend') {
     outcome = 'lent_extend';
     tag = tt('Term extended', 'Vade uzatıldı');
     line = tt(
-      `${heir} extended the term: since ${since}, ${money(paid)} has come back from ${kin}'s wages, ${money(remaining)} is still to go, and the family ${warm ? 'is closer than ever' : 'breathes easier'}.`,
-      `${heir} vadeyi uzattı: ${since} yılından beri ${gen(kin)} maaşından ${money(paid)} geri geldi, ${money(remaining)} kaldı ve aile ${warm ? 'hiç olmadığı kadar yakın' : 'rahat bir nefes aldı'}.`,
+      `${heir} extended the term and ${warm ? 'family ties grew stronger' : 'the family breathes easier'}. Since ${since} the heir has collected ${money(paid)} from ${kin}'s wages; ${money(remaining)} is still to go.`,
+      `${heir} vadeyi uzattı ve aile ${warm ? 'bağları güçlendi' : 'rahat bir nefes aldı'}. Varis ${since} yılından beri ${gen(kin)} maaşından ${money(paid)} tahsil etti, ${money(remaining)} kaldı.`,
     );
   } else {
     outcome = 'lent_collect';
@@ -657,16 +657,26 @@ export function familyStory(s: GameState): FamilyStory | null {
     line =
       paid > 0
         ? tt(
-            `${heir} kept the terms: ${money(paid)} has come back since ${since} and ${money(remaining)} is still owed${cold ? `, but ${kin} no longer smiles at family dinners` : ''}.`,
-            `${heir} şartları korudu: ${since} yılından beri ${money(paid)} geri geldi, ${money(remaining)} hâlâ alacak${cold ? `; ama ${kin} artık aile yemeklerinde gülümsemiyor` : ''}.`,
+            `${heir} kept the terms${cold ? `, but ${kin} no longer smiles at family dinners` : ''}. Since ${since} the heir has collected ${money(paid)}; ${money(remaining)} is still owed.`,
+            `${heir} şartları korudu${cold ? `; ama ${kin} artık aile yemeklerinde gülümsemiyor` : ''}. Varis ${since} yılından beri ${money(paid)} tahsil etti, ${money(remaining)} hâlâ alacak.`,
           )
         : tt(
-            `${heir} kept the terms, but ${b?.state === 'failed' ? 'the shop had closed' : 'the shop could not pay'}: nothing has come back since ${since} and ${money(remaining)} is still owed.`,
-            `${heir} şartları korudu ama ${b?.state === 'failed' ? 'dükkân kapanmıştı' : 'dükkân ödeyemedi'}: ${since} yılından beri hiçbir şey geri gelmedi, ${money(remaining)} hâlâ alacak.`,
+            `${heir} kept the terms, but ${b?.state === 'failed' ? 'the shop had closed' : 'the shop could not pay'}: since ${since} the heir has collected nothing, and ${money(remaining)} is still owed.`,
+            `${heir} şartları korudu ama ${b?.state === 'failed' ? 'dükkân kapanmıştı' : 'dükkân ödeyemedi'}: varis ${since} yılından beri hiçbir şey tahsil edemedi, ${money(remaining)} hâlâ alacak.`,
           );
   }
   const facts: string[] = [];
-  if (st.decision === 'lent') facts.push(remaining > 0 ? tt(`Back so far: ${money(paid)} · still owed: ${money(remaining)}`, `Geri dönen: ${money(paid)} · kalan: ${money(remaining)}`) : tt(`Back in all: ${money(paid)} · nothing owed`, `Toplam dönen: ${money(paid)} · borç kalmadı`));
+  // what the heir really collected (repayments since the hand-over), never a family total (Doruk, 2026-12-14)
+  if (st.decision === 'lent')
+    facts.push(
+      remaining > 0
+        ? paid === 0
+          ? tt(`The heir has collected nothing · still owed: ${money(remaining)}`, `Varis hiçbir şey tahsil edemedi · kalan: ${money(remaining)}`)
+          : tt(`The heir collected ${money(paid)} · still owed: ${money(remaining)}`, `Varis ${money(paid)} tahsil etti · kalan: ${money(remaining)}`)
+        : start === 0
+          ? tt('Repaid before the heir took over', 'Borç varis devralmadan kapandı')
+          : tt(`The heir collected ${money(paid)} · nothing owed`, `Varis ${money(paid)} tahsil etti · borç kalmadı`),
+    );
   else if (st.heirStart?.gift) facts.push(tt(`Given in ${since}: ${money(st.heirStart.gift)}`, `${since} yılında verilen destek: ${money(st.heirStart.gift)}`));
   facts.push(tt(`Closeness with ${kin}: ${closeness}/100`, `${kin} ile yakınlık: ${closeness}/100`));
   const fromMother = d ? d.gender === 'female' : p.relations.find((r) => r.personId === q.id)?.side === 'mother';

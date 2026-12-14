@@ -72,10 +72,19 @@ describe('family story: when it is ready and what it says', () => {
     expect(extend.first).toMatch(/borç verdi\.$/);
     expect(refused.first).toMatch(/borç vermedi/);
     expect(extend.heir).toMatch(/vadeyi uzattı/);
-    expect(collect.heir).toMatch(/şartları korudu: 2028 yılından beri ₺75\.000 geri geldi/);
+    expect(collect.heir).toMatch(/şartları korudu\. Varis 2028 yılından beri ₺75\.000 tahsil etti/);
+    expect(collect.facts[0]).toBe('Varis ₺75.000 tahsil etti · kalan: ₺75.000');
+    // the card names what the heir really collected, never a family total, and says "Aile bağları güçlendi"
+    expect(extend.heir).toMatch(/^Ecrin vadeyi uzattı ve aile bağları güçlendi\. Varis 2028 yılından beri .+ tahsil etti/);
+    expect(repaid.heir).toMatch(/Varis ₺150\.000 tahsil etti\.$/);
+    expect(repaid.facts[0]).toBe('Varis ₺150.000 tahsil etti · borç kalmadı');
+    expect(stuck.facts[0]).toMatch(/^Varis hiçbir şey tahsil edemedi · kalan: /);
+    for (const x of [extend, collect, repaid, refused, helped, stuck]) {
+      expect([x.heir, ...x.facts].join(' ')).not.toMatch(/döndü|geri geldi|hiç olmadığı kadar yakın/);
+    }
     expect(repaid.heir).toMatch(/borç kapandı/);
     expect(repaid.tag).toBe('Borç kapandı');
-    expect(stuck.heir).toMatch(/hiçbir şey geri gelmedi/);
+    expect(stuck.heir).toMatch(/varis 2028 yılından beri hiçbir şey tahsil edemedi/);
     expect(helped.heir).toMatch(/₺120\.000 destek oldu/);
     expect(refused.heir).toMatch(/^Ecrin de mesafesini korudu/);
     const all = [extend, collect, repaid, refused, helped, stuck].map((x) => x.heir);
@@ -90,7 +99,9 @@ describe('family story: when it is ready and what it says', () => {
   it('works in English', () => {
     const s = familyStory(play(12, 'lend', 'extend', 'en'))!;
     expect(s.first).toBe('In 2026, Nur lent their sister Scarlett $17,000 to open a repair shop.');
-    expect(s.heir).toMatch(/^Mia extended the term: since 2028, \$2,125 has come back from Scarlett's wages/);
+    expect(s.heir).toMatch(/^Mia extended the term and family ties grew stronger\. Since 2028 the heir has collected \$2,125 from Scarlett's wages/);
+    expect(s.facts[0]).toBe('The heir collected $2,125 · still owed: $6,375');
+    expect([s.heir, ...s.facts].join(' ')).not.toMatch(/come back|closer than ever/);
     expect(s.tag).toBe('Term extended');
     expect(familyStory(play(12, 'refuse', 'distance', 'en'))!.tag).toBe('Not lent');
   });
