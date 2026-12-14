@@ -16,6 +16,7 @@ import { fmtShort } from '../money';
 import { CLIMB_USD } from '../../engine/challenge';
 import { FeedbackCard } from '../FeedbackSheet';
 import { trackFamilyLoan } from '../playlog';
+import { WEB_PUBLIC } from '../../platform/channel';
 
 // a Turkish phone plays the Türkiye daily plan, even when the family screen (not this one) opens first
 setDailyRegion(deviceLang() === 'tr' ? 'tr' : 'global');
@@ -71,10 +72,10 @@ export function NewLife({ app }: { app: AppApi }) {
     );
   };
 
-  /** Family-loan pilot: the optional short story next to the normal start (content/base/family-loan.ts). */
+  /** Starts the existing family-loan scenario at its first decision. */
   const familyStory = () => {
     const g: Gender = Math.random() < 0.5 ? 'female' : 'male';
-    const c = getCountry(trDevice ? 'tr' : 'us');
+    const c = getCountry(app.lang === 'tr' ? 'tr' : 'us');
     const fn = firstNames(c.id, g);
     trackFamilyLoan('start', { country: c.id });
     app.start(
@@ -95,38 +96,63 @@ export function NewLife({ app }: { app: AppApi }) {
   return (
     <div class="screen">
       <div class="row between first-bar">
+        {WEB_PUBLIC && <Wordmark size={24} />}
         <LangSwitch app={app} />
         <button type="button" class="btn small ghost icon-btn" aria-label={T('Settings')} onClick={() => app.go('settings')}>
           <Icon name="gear" size={22} />
         </button>
       </div>
-      <Scene height={250} id="nl">
-        <Logo size={92} />
-        <Wordmark size={44} />
-        <div class="tagline">{T('Live a life. Leave a legacy.')}</div>
-      </Scene>
+      {WEB_PUBLIC ? (
+        <>
+          <section class="card family-start" aria-labelledby="family-start-title">
+            <div class="eyebrow">{T('A family loan')} · {T('A short story · about 10 minutes')}</div>
+            <h1 class="title-xl" id="family-start-title">{T('Make a choice. Live with it as your child.')}</h1>
+            <p>{T('Your sibling needs a loan to open a shop. You still have a mortgage. What will you leave your child?')}</p>
+            <button type="button" class="btn primary" onClick={familyStory}>
+              {T('Start the family story')}
+            </button>
+          </section>
+          {!app.profile.alphaNoticeSeen && (
+            <p class="muted small family-start-note">
+              {T('Your family is saved in this browser. To keep a backup, use Family file in Settings.')}
+              {' '}<a href="./privacy.html" target="_blank" rel="noopener">{T('Privacy policy')}</a>
+            </p>
+          )}
+          <button type="button" class="btn" onClick={() => quickStart()}>
+            {T('Start a random life')}
+          </button>
+        </>
+      ) : (
+        <>
+          <Scene height={250} id="nl">
+            <Logo size={92} />
+            <Wordmark size={44} />
+            <div class="tagline">{T('Live a life. Leave a legacy.')}</div>
+          </Scene>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <h1 class="title-xl">{T('Begin a new family')}</h1>
-        <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>
-          {T('Live one life, then continue as your child. Your home, your heirlooms and your choices carry on.')}
-        </p>
-      </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <h1 class="title-xl">{T('Begin a new family')}</h1>
+            <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>
+              {T('Live one life, then continue as your child. Your home, your heirlooms and your choices carry on.')}
+            </p>
+          </div>
 
-      <button type="button" class="btn primary" onClick={() => quickStart()} style={{ minHeight: '56px' }}>
-        {T('Start a random life')}
-      </button>
+          <button type="button" class="btn primary" onClick={() => quickStart()} style={{ minHeight: '56px' }}>
+            {T('Start a random life')}
+          </button>
 
-      <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <h2 class="title-l">{T('A family loan')}</h2>
-        <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>
-          {T('Start at 63 with a mortgage still to pay. Your brother or sister asks for money to open a shop. Decide, pass the family on at 65, and live with the result as your child.')}
-        </p>
-        <p class="muted small" style={{ margin: 0 }}>{T('A short story · about 10 minutes')}</p>
-        <button type="button" class="btn" onClick={familyStory}>
-          {T('Start the family story')}
-        </button>
-      </div>
+          <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <h2 class="title-l">{T('A family loan')}</h2>
+            <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>
+              {T('Start at 63 with a mortgage still to pay. Your brother or sister asks for money to open a shop. Decide, pass the family on at 65, and live with the result as your child.')}
+            </p>
+            <p class="muted small" style={{ margin: 0 }}>{T('A short story · about 10 minutes')}</p>
+            <button type="button" class="btn" onClick={familyStory}>
+              {T('Start the family story')}
+            </button>
+          </div>
+        </>
+      )}
 
       <FeedbackCard app={app} />
 

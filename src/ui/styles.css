@@ -73,6 +73,17 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
   padding: 16px;
 }
 .card.tight { padding: 12px 14px; border-radius: var(--radius-m); }
+.family-start {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--accent-soft), transparent 70%), var(--surface);
+}
+.family-start p, .family-start-note { margin: 0; line-height: 1.5; }
+.family-start button { min-height: 48px; }
+.family-start-note a { color: inherit; text-decoration: underline; }
+
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tile { background: var(--surface); border-radius: var(--radius-m); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tile .v { font-family: var(--font-figures); font-size: calc(18px * var(--fs, 1)); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

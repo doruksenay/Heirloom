@@ -15,6 +15,13 @@ export const TR_FAMILY_LOAN: Record<string, string> = {
   'A family loan': 'Aile borcu',
   'Start at 63 with a mortgage still to pay. Your brother or sister asks for money to open a shop. Decide, pass the family on at 65, and live with the result as your child.':
     '63 yaşında, konut kredin henüz bitmemişken başla. Kardeşin dükkân açmak için borç istiyor. Kararını ver, 65 yaşında bayrağı devret ve sonucunu çocuğun olarak yaşa.',
+  'Make a choice. Live with it as your child.': 'Bir karar ver. Sonucunu çocuğun olarak yaşa.',
+  'Your sibling needs a loan to open a shop. You still have a mortgage. What will you leave your child?':
+    'Kardeşin dükkân açmak için borç istiyor. Senin konut kredin hâlâ bitmedi. Çocuğuna ne bırakacaksın?',
+  'Your family is saved in this browser. To keep a backup, use Family file in Settings.':
+    'Ailen bu tarayıcıya kaydedilir. Yedek almak için Ayarlar’daki Aile dosyası seçeneğini kullan.',
+  'Play the family story free: {link}': 'Aile hikâyesini ücretsiz oyna: {link}',
+  'Play this story · free in your browser': 'Bu hikâyeyi oyna · tarayıcıda ücretsiz',
   'Start the family story': 'Aile hikâyesini başlat',
   'A short story · about 10 minutes': 'Kısa hikâye · yaklaşık 10 dakika',
   // the family story card (share)

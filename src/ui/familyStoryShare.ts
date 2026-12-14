@@ -64,7 +64,7 @@ export function familyStoryCardData(s: GameState, story: FamilyStory, lang: 'en'
     ],
     tag: story.tag,
     facts: story.facts,
-    cta: T('Start your own family · free in your browser'),
+    cta: T('Play this story · free in your browser'),
     link: cardShortLink(WEB_ALPHA_URL, lang),
     footer: '#HeirloomLifeSim',
     locale: lang,
@@ -90,7 +90,7 @@ export async function shareFamilyStory(s: GameState, lang: 'en' | 'tr', surface:
   if (!made) return 'failed';
   const { blob, story } = made;
   const link = cardLink(WEB_ALPHA_URL, story.outcome);
-  const text = `${T('The {name} family', { name: story.familyName })} · ${story.tag}\n${T('Play free: {link}', { link })}\n#HeirloomLifeSim`;
+  const text = `${T('The {name} family', { name: story.familyName })} · ${story.tag}\n${T('Play the family story free: {link}', { link })}\n#HeirloomLifeSim`;
   const res = await shareImage(blob, `heirloom-${story.familyName.toLocaleLowerCase('en').replace(/[^a-z0-9]+/g, '-')}-family-story.png`, text);
   trackFamilyLoan('card_generated', { outcome: story.outcome, result: res, surface, gen: story.generation.heir });
   return res;
