@@ -28,8 +28,8 @@ export interface Car {
   /** The scrapyard question was asked (carSchedule). */
   scrapAsked?: boolean;
   /**
-   * A classic: a sports car that reached CLASSIC_AGE (an icon now, it gains value instead of losing it), or the
-   * garage pilot's classic coupé (CLASSIC_TIER), bought old, whose value only holds while it is looked after.
+   * A classic: a sports car that reached CLASSIC_AGE (an icon now, it stops losing value), or the garage pilot's
+   * classic coupé (CLASSIC_TIER), bought old. Either one's value only holds while it is looked after.
    */
   classic?: boolean;
   /** Garage pilot (2026-12-14): a car loan, equal yearly instalments with interest included, like a home loan. */
@@ -45,14 +45,12 @@ export interface Car {
 }
 
 // Cars age (Doruk, 2026-12-10): an ordinary car becomes scrap somewhere between 20 and 30 years old; a sports car
-// that makes it to 30 becomes a classic that gains value and turns heads, a family car worth handing down. While a
+// that makes it to 30 becomes a classic that keeps its value and turns heads, a family car worth handing down. While a
 // car is in good shape it pays off every year: a nicer car lifts the mood, and getting to work is easier.
 /** The sports car tier: the only one that can become a classic. */
 export const SPORTS_TIER = 4;
 /** Age (years since it was built) at which a sports car becomes a classic. */
 export const CLASSIC_AGE = 30;
-/** A classic gains this share of its value every year. */
-export const CLASSIC_GROWTH = 0.04;
 /** At the switch, a classic is worth at least this share of its first price. */
 export const CLASSIC_FLOOR = 0.5;
 /** Below this condition a car gives nothing (it spends the year at the mechanic's). */
@@ -647,9 +645,9 @@ export const carEvents: EventDef[] = [
 // ------------------------------------------------------------------ yearly tick
 
 /**
- * Every year: the car ages, wears and loses value, except a classic. A sports car that turned classic gains value
- * (PR 76); the garage pilot's classic coupé only holds its value while it is in good shape (no automatic rise: Doruk,
- * 2026-12-14). The car costs its running cost and its loan instalment (garage pilot), both on the bank statement. A car
+ * Every year: the car ages, wears and loses value, except a classic. Any classic (a sports car that turned 30, or the
+ * garage pilot's coupé) only holds its value while it is in good shape; there is no automatic rise (Doruk,
+ * 2026-12-14: the PR 76 +4%/yr for sports classics is gone). The car costs its running cost and its loan instalment (garage pilot), both on the bank statement. A car
  * in good shape pays off: a nicer car lifts the mood (sedan or electric +1, sports car or classic +2), a sports car or
  * a classic turns heads (looks every third year, the closest friends love a ride), and any working car makes getting
  * to work easier (job performance). A scrap car gives nothing. No RNG.
@@ -672,12 +670,12 @@ export function carsOnYear(c: Ctx): void {
     car.scrap = true;
     car.value = Math.round(car.price * 0.03);
   }
-  if (car.classic && car.tier === SPORTS_TIER) car.value = Math.round(car.value * (1 + CLASSIC_GROWTH));
-  else if (car.classic) {
+  if (car.classic) {
     // kept up, a classic holds what it is worth; left to rust, it loses it (never below CLASSIC_KEEP of its price)
     if (car.condition < CAR_GOOD) car.value = Math.max(Math.round(car.price * CLASSIC_KEEP), Math.round(car.value * 0.94));
   } else if (!car.scrap) car.value = Math.max(Math.round(car.price * 0.1), Math.round(car.value * 0.86));
-  car.condition = Math.max(0, car.condition - (car.classic && car.tier === CLASSIC_TIER ? 4 : 6));
+  // a classic is driven little and wears slower (sports classic or coupé alike)
+  car.condition = Math.max(0, car.condition - (car.classic ? 4 : 6));
   payCarYear(c, car);
   if (car.scrap || car.condition < CAR_GOOD || c.age < 18 || c.p.jailYears > 0) return;
   const showy = car.classic || car.tier === SPORTS_TIER;
