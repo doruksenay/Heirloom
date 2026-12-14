@@ -12,6 +12,7 @@ function at(age: number, seed = 4, lang: 'en' | 'tr' = 'en'): GameState {
   s.lang = lang;
   s.player.birthYear = s.year - age;
   s.pending = null;
+  s.player.money = 1e7; // fitness pilot: an adult's gym asks for a yearly membership
   return s;
 }
 

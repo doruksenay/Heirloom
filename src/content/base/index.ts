@@ -1,3 +1,4 @@
+import { fitnessActivities, fitnessEvents, fitnessOnYear, fitnessPanel } from './fitness';
 import { estateNetWorth, estateOnInherit, estateTiles } from './estate';
 import type { ContentPack, EventDef } from '../types';
 import { youngEvents } from './events-young';
@@ -129,6 +130,7 @@ export const basePack: ContentPack = {
     ...scaled(loveWaveEvents),
     ...echoWaveEvents,
     ...progressBeatEvents,
+    ...fitnessEvents,
     // round 12: the base events written on feat/heirloom-catalog that never reached this branch
     ...echoEvents,
     ...fixedWeight(expansionEvents, 20),
@@ -141,10 +143,11 @@ export const basePack: ContentPack = {
     // generation-exclusive decisions (gen 2+ only, from the family's real history)
     ...generationEvents,
   ],
-  activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
+  // the fitness activities sit right after the gym (Mind & Body list order)
+  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
   schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
   lateSchedule: (c) => softwareReviewDue(c) ?? siblingBusinessSchedule(c, null),
-  panel: fightPanel,
+  panel: (s) => [fightPanel(s), fitnessPanel(s)],
   ribbons: fightRibbons,
   onYear: (c) => {
     careerOnYear(c);
@@ -155,6 +158,7 @@ export const basePack: ContentPack = {
     abroadOnYear(c);
     kidMilestonesOnYear(c);
     siblingBusinessOnYear(c);
+    fitnessOnYear(c);
   },
   onInherit: (prev, next, s) => {
     const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
