@@ -4,7 +4,9 @@ import { cap, gen, nm, wage, wth } from './util';
 import { rotate, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { getCountry } from '../../engine/world';
-import { addPerformance } from '../../engine/context';
+import { addPerformance, fmtMoney } from '../../engine/context';
+import { annuity, mortgagePayoff, mortgageRate, NET_PAY } from '../../engine/economy';
+import type { Mortgage } from '../../engine/types';
 
 // Cars (round 4): a driving test, buying a car by budget, selling it, and the car's life: the first car, breakdowns,
 // a small accident, a road trip, a teenager who wants the keys. The car lives in p.ext.car (one car at a time) and
@@ -25,8 +27,21 @@ export interface Car {
   scrap?: boolean;
   /** The scrapyard question was asked (carSchedule). */
   scrapAsked?: boolean;
-  /** A sports car that reached CLASSIC_AGE: an icon now, it gains value instead of losing it. */
+  /**
+   * A classic: a sports car that reached CLASSIC_AGE (an icon now, it gains value instead of losing it), or the
+   * garage pilot's classic coupé (CLASSIC_TIER), bought old, whose value only holds while it is looked after.
+   */
   classic?: boolean;
+  /** Garage pilot (2026-12-14): a car loan, equal yearly instalments with interest included, like a home loan. */
+  loan?: Mortgage;
+  /** Who in the family drove it before, first owner first (the garage and the heir read it). */
+  family?: string[];
+  /** Year the car came to this player from the family. */
+  inheritedYear?: number;
+  /** The heir was asked what to do with the family classic (garage.ts). */
+  heirAsked?: boolean;
+  /** Fixed id of this car, so an offer made for it never sells another car. Older saves: derived (carUid). */
+  uid?: string;
 }
 
 // Cars age (Doruk, 2026-12-10): an ordinary car becomes scrap somewhere between 20 and 30 years old; a sports car
@@ -42,8 +57,10 @@ export const CLASSIC_GROWTH = 0.04;
 export const CLASSIC_FLOOR = 0.5;
 /** Below this condition a car gives nothing (it spends the year at the mechanic's). */
 export const CAR_GOOD = 50;
-/** How old a used car is when it is bought, by tier (only the cheapest two are used). */
-const USED_AGE = [10, 5, 0, 0, 0];
+/** How old a used car is when it is bought, by tier (the cheapest two are used, the classic coupé is old). */
+const USED_AGE = [10, 5, 0, 0, 0, 45];
+/** Garage pilot: the classic coupé bought from a collector. Never scrap; its value holds only while kept up. */
+export const CLASSIC_TIER = 5;
 
 /** Year the car was built (older saves: purchase year minus the tier's used age). */
 export const carBuilt = (car: Car) => car.madeYear ?? car.boughtYear - (USED_AGE[car.tier] ?? 0);
@@ -58,7 +75,46 @@ export const CAR_TIERS: { usd: number; en: string; tr: string; trAcc: string }[]
   { usd: 24000, en: 'a brand-new sedan', tr: 'sıfır kilometre bir sedan', trAcc: 'sedanını' },
   { usd: 38000, en: 'a quiet electric car', tr: 'sessiz bir elektrikli araba', trAcc: 'elektrikli arabanı' },
   { usd: 85000, en: 'a shiny sports car', tr: 'pırıl pırıl bir spor araba', trAcc: 'spor arabanı' },
+  { usd: 16000, en: 'a 1970s classic coupé', tr: "70'lerden kalma klasik bir kupe", trAcc: 'klasik kupeni' },
 ];
+
+// ------------------------------------------------------------------ garage pilot: running costs and car loans
+// Doruk, 2026-12-14 (yol haritası 3): the price is not the whole story. Every car costs something every year
+// (insurance, tax, servicing; fuel is part of the household's getting-about costs), a car can be bought on a loan,
+// and the garage shows price, value, yearly cost and what is still owed. Amounts are US dollars, scaled by wageFactor.
+/** Yearly running cost by tier: insurance, road tax and servicing. The electric car is cheap to run; the classic is driven little. */
+export const RUNNING_USD = [800, 1200, 1500, 1000, 3000, 1400];
+/** A car loan: this share down, the rest over CAR_LOAN_TERM years at the country's home-loan rate plus CAR_LOAN_EXTRA. */
+export const CAR_LOAN_DOWN = 0.25;
+export const CAR_LOAN_TERM = 4;
+export const CAR_LOAN_EXTRA = 0.04;
+/** A bank lends only while the yearly instalment stays within this share of take-home pay. */
+export const CAR_LOAN_MAX_SHARE = 0.25;
+
+const factor = (p: Player) => getCountry(p.countryId).wageFactor;
+/** This car's yearly running cost in game money (0 for a scrap car standing in the yard). */
+export const carRunningCost = (p: Player, car: Car) => (car.scrap ? 0 : Math.round((RUNNING_USD[car.tier] ?? RUNNING_USD[1]) * factor(p)));
+export const carLoanRate = (countryId?: string) => mortgageRate(countryId) + CAR_LOAN_EXTRA;
+/** A new car loan of `principal`: equal yearly instalments; `balance` is what is still to pay, interest included. */
+export function newCarLoan(principal: number, countryId?: string): Mortgage {
+  const rate = carLoanRate(countryId);
+  const payment = Math.ceil(annuity(principal, rate, CAR_LOAN_TERM));
+  return { balance: payment * CAR_LOAN_TERM, payment, yearsLeft: CAR_LOAN_TERM, term: CAR_LOAN_TERM, principal: Math.round(principal), rate };
+}
+/** What it takes to clear the car's loan today (the remaining instalments discounted at its rate). */
+export const carLoanPayoff = (car: Car) => mortgagePayoff(car.loan);
+/** What a buyer pays for the car now: its value, less a little for a tired car. */
+export const carOffer = (car: Car) => Math.max(0, Math.round(car.value * (0.85 + (car.condition / 100) * 0.15)));
+export const carUid = (car: Car) => car.uid ?? `${carBuilt(car)}-${car.tier}-${car.boughtYear}-${car.price}`;
+export interface CarLoanQuote { price: number; down: number; principal: number; payment: number; total: number; term: number; ok: boolean }
+/** The bank's answer for a loan on a car of this price, for a buyer with this yearly salary (0: no job, no loan). */
+export function carLoanQuote(p: Player, price: number, salary: number): CarLoanQuote {
+  const down = Math.round(price * CAR_LOAN_DOWN);
+  const principal = price - down;
+  const loan = newCarLoan(principal, p.countryId);
+  const ok = salary > 0 && p.money >= down && loan.payment <= CAR_LOAN_MAX_SHARE * salary * NET_PAY;
+  return { price, down, principal, payment: loan.payment, total: down + loan.balance, term: CAR_LOAN_TERM, ok };
+}
 
 const KEY = 'car';
 export const carOf = (p: Player): Car | undefined => {
@@ -69,16 +125,35 @@ export const hasCar = (c: Ctx) => !!carOf(c.p);
 export const removeCar = (p: Player) => {
   if (p.ext) delete p.ext[KEY];
 };
+/**
+ * The car leaves the player. A loan does not vanish with it: `settle` pays what is still owed from cash (scrapped,
+ * written off); without it the loan goes with the car (an ex who takes the car takes its loan). One place, so a car
+ * can never leave twice or leave its debt behind unseen.
+ */
+export function clearCar(c: Ctx, settle: boolean): number {
+  const car = carOf(c.p);
+  if (!car) return 0;
+  const owed = settle ? carLoanPayoff(car) : 0;
+  if (owed > 0) c.h.money(-owed, 'loan');
+  removeCar(c.p);
+  return owed;
+}
+/** " The last ₺X of the car loan was paid off too." when a leaving car still had a loan. */
+export const loanClosedLine = (c: Ctx, owed: number) =>
+  owed > 0 ? c.t(` The ${c.h.fmt(owed)} still owed on the car loan was paid off from your savings.`, ` Araba kredisinden kalan ${c.h.fmt(owed)} de birikiminden kapatıldı.`) : '';
 export const hasLicence = (c: Ctx) => c.h.has('license');
-const priceOf = (c: Ctx, tier: number) => wage(c, CAR_TIERS[tier].usd);
+export const priceOf = (c: Ctx, tier: number) => wage(c, CAR_TIERS[tier].usd);
 const free = (c: Ctx) => c.p.jailYears === 0;
 const carName = (c: Ctx) => {
   const t = CAR_TIERS[carOf(c.p)?.tier ?? 0];
   return { en: t.en.replace(/^an? /, ''), tr: t.tr.replace(/ bir /, ' ').replace(/^bir /, '') };
 };
 
-/** Value of the player's car (0 without one). */
-export const carValue = (s: GameState) => carOf(s.player)?.value ?? 0;
+/** What the player's car is worth to them: its value minus what is still owed on it (0 without one). */
+export const carValue = (s: GameState) => {
+  const car = carOf(s.player);
+  return car ? car.value - carLoanPayoff(car) : 0;
+};
 
 // ------------------------------------------------------------------ activities
 
@@ -127,7 +202,7 @@ export const carActivities: ActivityDef[] = [
     description: (c) => c.t('From a rusty hatchback to a sports car', 'Paslı bir hatchback\'ten spor arabaya'),
     group: 'Money',
     minAge: 18,
-    available: (c) => free(c) && hasLicence(c) && !hasCar(c) && c.p.money >= priceOf(c, 0),
+    available: (c) => free(c) && hasLicence(c) && !hasCar(c) && c.p.money >= Math.round(priceOf(c, 0) * CAR_LOAN_DOWN),
     run: () => ({ event: 'base.car_shop' }),
   },
   {
@@ -155,8 +230,8 @@ export const carActivities: ActivityDef[] = [
     lockReason: (c) => (!hasCar(c) ? c.t('No car', 'Araban yok') : carOf(c.p)!.condition >= 80 ? c.t('The car is fine', 'Arabanın bir şeyi yok') : c.t('Not enough money', 'Para yetmiyor')),
     run: (c) => {
       const car = carOf(c.p)!;
-      const cost = wage(c, 150 + (car.tier + 1) * 100);
-      c.h.money(-cost);
+      const cost = wage(c, 150 + (Math.min(car.tier, SPORTS_TIER) + 1) * 100);
+      c.h.money(-cost, 'vehicle');
       car.condition = 100;
       const i = c.rng.int(0, 2);
       return c.t(
@@ -176,61 +251,54 @@ export const carActivities: ActivityDef[] = [
   {
     id: 'car_sell',
     label: (c) => c.t('Sell your car', 'Arabanı sat'),
-    description: (c) => c.t('Cash in what is left of its value', 'Değerinden kalanı nakde çevir'),
+    // the garage pilot: the offer, what is still owed and what is left are shown before anything is sold (garage.ts)
+    description: (c) => c.t('See an offer first', 'Önce teklifi gör'),
     group: 'Money',
     minAge: 18,
     available: (c) => free(c) && hasCar(c),
-    run: (c) => {
-      const car = carOf(c.p)!;
-      const t = CAR_TIERS[car.tier];
-      const price = Math.max(0, Math.round(car.value * (0.85 + (car.condition / 100) * 0.15)));
-      c.h.money(price, 'assetSale');
-      removeCar(c.p);
-      const i = c.rng.int(0, 2);
-      return c.t(
-        [
-          `You sold ${t.en.replace(/^an? /, 'your ')} for ${c.h.fmt(price)}. You waved it goodbye from the pavement.`,
-          `You sold ${t.en.replace(/^an? /, 'your ')} for ${c.h.fmt(price)} to a man who kicked every tyre twice.`,
-          `${c.h.fmt(price)} for ${t.en.replace(/^an? /, 'your ')}. You took the air freshener with you.`,
-        ][i],
-        [
-          `${cap(t.trAcc)} sattın; eline ${c.h.fmt(price)} geçti. Kaldırımdan arkasından el salladın.`,
-          `${cap(t.trAcc)}, her lastiğe iki kez tekme atan bir adama sattın. Hesabına ${c.h.fmt(price)} geçti.`,
-          `${cap(t.trAcc)} sattın ve eline ${c.h.fmt(price)} geçti. Koku ağacını yanında götürdün.`,
-        ][i],
-      );
-    },
+    run: () => ({ event: 'base.car_sell_offer' }),
   },
 ];
 
 // ------------------------------------------------------------------ events
 
+/** Pays nothing yet: the choice of car opens the payment question (garage.ts base.car_pay), cash or a loan. */
 function buyTier(tier: number): ChoiceDef {
   return {
     id: `tier${tier}`,
     label: (c) => c.t(`${cap(CAR_TIERS[tier].en.replace(/^an? /, ''))} (${c.h.fmt(priceOf(c, tier))})`, `${cap(CAR_TIERS[tier].tr.replace(/ bir /, ' ').replace(/^bir /, ''))} (${c.h.fmt(priceOf(c, tier))})`),
-    badge: tier >= 3 ? 'Big money' : undefined,
-    requires: (c) => c.p.money >= priceOf(c, tier),
+    badge: tier >= 3 && tier !== CLASSIC_TIER ? 'Big money' : undefined,
+    requires: (c) => c.p.money >= priceOf(c, tier) || c.p.money >= Math.round(priceOf(c, tier) * CAR_LOAN_DOWN),
     requiresLabel: 'Not enough money',
     resolve: (c) => {
-      const price = priceOf(c, tier);
-      c.h.money(-price, 'assetPurchase');
-      const used = tier <= 1;
       c.p.ext = c.p.ext ?? {};
-      c.p.ext[KEY] = { tier, boughtYear: c.s.year, madeYear: c.s.year - USED_AGE[tier], price, value: price, condition: used ? 70 : 100 } satisfies Car;
-      c.h.stat('happiness', 4 + tier);
-      c.h.flag('car_owner');
-      const t = CAR_TIERS[tier];
-      return [
-        c.t(`You bought ${t.en} for ${c.h.fmt(price)}. It smells of someone else's life and a pine air freshener.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Başka birinin hayatı ve çam kokulu bir koku ağacı kokuyor.`),
-        c.t(`You bought ${t.en} for ${c.h.fmt(price)}. The salesman shook your hand for slightly too long.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Satıcı elini biraz fazla uzun sıktı.`),
-        c.t(`You bought ${t.en} for ${c.h.fmt(price)}. You sat in it in the car park for twenty minutes, just because.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Sırf öyle, otoparkta yirmi dakika içinde oturdun.`),
-        c.t(`You bought ${t.en} for ${c.h.fmt(price)}. It is very quiet. You keep checking it is on.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Çok sessiz; çalışıp çalışmadığını durmadan kontrol ediyorsun.`),
-        c.t(`You bought ${t.en} for ${c.h.fmt(price)}. The whole street came out to look.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Bütün sokak bakmaya çıktı.`),
-      ][tier];
+      c.p.ext.carPick = { tier, price: priceOf(c, tier), year: c.s.year };
+      return '';
     },
-    tone: 'big',
+    next: () => 'base.car_pay',
   };
+}
+
+/** The purchase itself, once paid for (garage.ts base.car_pay): the car, with its loan when there is one. */
+export function takeCar(c: Ctx, tier: number, price: number, loan?: Mortgage): string {
+  const used = tier <= 1;
+  c.p.ext = c.p.ext ?? {};
+  const car: Car = { tier, boughtYear: c.s.year, madeYear: c.s.year - USED_AGE[tier], price, value: price, condition: tier === CLASSIC_TIER ? 75 : used ? 70 : 100 };
+  if (tier === CLASSIC_TIER) car.classic = true;
+  if (loan) car.loan = loan;
+  car.uid = `${car.madeYear}-${tier}-${c.s.year}-${price}`;
+  c.p.ext[KEY] = car;
+  c.h.stat('happiness', 4 + Math.min(tier, SPORTS_TIER));
+  c.h.flag('car_owner');
+  const t = CAR_TIERS[tier];
+  return [
+    c.t(`You bought ${t.en} for ${c.h.fmt(price)}. It smells of someone else's life and a pine air freshener.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Başka birinin hayatı ve çam kokulu bir koku ağacı kokuyor.`),
+    c.t(`You bought ${t.en} for ${c.h.fmt(price)}. The salesman shook your hand for slightly too long.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Satıcı elini biraz fazla uzun sıktı.`),
+    c.t(`You bought ${t.en} for ${c.h.fmt(price)}. You sat in it in the car park for twenty minutes, just because.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Sırf öyle, otoparkta yirmi dakika içinde oturdun.`),
+    c.t(`You bought ${t.en} for ${c.h.fmt(price)}. It is very quiet. You keep checking it is on.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Çok sessiz; çalışıp çalışmadığını durmadan kontrol ediyorsun.`),
+    c.t(`You bought ${t.en} for ${c.h.fmt(price)}. The whole street came out to look.`, `${c.h.fmt(price)} verip ${t.tr} aldın. Bütün sokak bakmaya çıktı.`),
+    c.t(`You bought ${t.en} from a collector for ${c.h.fmt(price)}. It smells of old leather and other people's Sundays.`, `${c.h.fmt(price)} verip bir koleksiyoncudan ${t.tr} aldın. Eski deri ve başkalarının pazar sabahları kokuyor.`),
+  ][tier];
 }
 
 const owner = (c: Ctx) => free(c) && hasCar(c);
@@ -313,7 +381,7 @@ export const carEvents: EventDef[] = [
         badge: 'Costs more',
         resolve: (c) => {
           const cost = Number(c.vars.cost);
-          c.h.money(-cost);
+          c.h.money(-cost, 'vehicle');
           carOf(c.p)!.condition = 95;
           return sayWith(c, 'car_wont_start.fix', BREAKDOWN_FIX, c.h.fmt(cost));
         },
@@ -324,7 +392,7 @@ export const carEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           const car = carOf(c.p)!;
-          c.h.money(-Math.round(Number(c.vars.cost) / 4));
+          c.h.money(-Math.round(Number(c.vars.cost) / 4), 'vehicle');
           if (c.rng.chance(0.6)) {
             car.condition = Math.min(100, car.condition + 25);
             return inTr(c)
@@ -341,10 +409,10 @@ export const carEvents: EventDef[] = [
         resolve: (c) => {
           const car = carOf(c.p)!;
           const got = Math.round(car.value * 0.3);
-          c.h.money(got);
-          removeCar(c.p);
+          c.h.money(got, 'assetSale');
+          const owed = clearCar(c, true);
           c.h.stat('happiness', -3);
-          return c.t(`You sold it for scrap and got ${c.h.fmt(got)}. You took a photo of it before the truck came.`, `Hurdaya sattın; eline ${c.h.fmt(got)} geçti. Kamyon gelmeden önce bir fotoğrafını çektin.`);
+          return c.t(`You sold it for scrap and got ${c.h.fmt(got)}. You took a photo of it before the truck came.`, `Hurdaya sattın; eline ${c.h.fmt(got)} geçti. Kamyon gelmeden önce bir fotoğrafını çektin.`) + loanClosedLine(c, owed);
         },
       },
     ],
@@ -368,7 +436,7 @@ export const carEvents: EventDef[] = [
         label: (c) => c.t('Apologise and swap details', 'Özür dile, bilgileri al ver'),
         resolve: (c) => {
           const cost = Number(c.vars.cost);
-          c.h.money(-cost);
+          c.h.money(-cost, 'vehicle');
           carOf(c.p)!.condition = Math.max(0, carOf(c.p)!.condition - 10);
           return inTr(c)
             ? c.t(`You filled in the accident form together on the bonnet. ${nm(c)} offered you a cigarette and then a simit. Repairs: ${c.h.fmt(cost)}.`, `Kaza tespit tutanağını kaputun üstünde birlikte doldurdunuz. ${nm(c)} sana önce sigara, sonra simit ikram etti. Tamir masrafı: ${c.h.fmt(cost)}.`)
@@ -385,7 +453,7 @@ export const carEvents: EventDef[] = [
             return c.t(`You argued so confidently that ${nm(c)} apologised to you. You still do not know how.`, `O kadar emin konuştun ki ${nm(c)} senden özür diledi. Nasıl olduğunu hâlâ bilmiyorsun.`);
           }
           const cost = Number(c.vars.cost) * 2;
-          c.h.money(-cost);
+          c.h.money(-cost, 'vehicle');
           c.h.stat('happiness', -4);
           return c.t(`${nm(c)} had a dash camera. You paid for both cars: ${c.h.fmt(cost)}.`, `${gen(nm(c))} araç kamerası varmış. İki arabanın masrafını da sen ödedin: ${c.h.fmt(cost)}.`);
         },
@@ -396,7 +464,7 @@ export const carEvents: EventDef[] = [
         resolve: (c) => {
           c.h.stat('health', -2);
           c.h.addRelation(c.h.person(String(c.vars.pid)), 'friend', c.rng.int(25, 45));
-          c.h.money(-Number(c.vars.cost));
+          c.h.money(-Number(c.vars.cost), 'vehicle');
           return c.t(`Everyone was fine, just shaken. You and ${nm(c)} ended up having a tea together while waiting. Repairs: ${c.h.fmt(Number(c.vars.cost))}.`, `Herkes iyiydi, sadece biraz sarsılmıştınız. Beklerken ${wth(nm(c))} birlikte çay içtiniz. Tamir masrafı: ${c.h.fmt(Number(c.vars.cost))}.`);
         },
         tone: 'good',
@@ -473,7 +541,7 @@ export const carEvents: EventDef[] = [
           c.h.closeness(String(c.vars.pid), 8);
           if (c.rng.chance(0.3)) {
             const cost = wage(c, c.rng.int(200, 700));
-            c.h.money(-cost);
+            c.h.money(-cost, 'vehicle');
             carOf(c.p)!.condition = Math.max(0, carOf(c.p)!.condition - 10);
             return c.t(`${nm(c)} came back with the car, a new scratch and a very detailed story about a pillar that moved. ${c.h.fmt(cost)} to fix.`, `${nm(c)} arabayla, yeni bir çizikle ve yerinden oynayan bir direk hakkında çok ayrıntılı bir hikâyeyle döndü. Tamiri ${c.h.fmt(cost)} tuttu.`);
           }
@@ -558,10 +626,10 @@ export const carEvents: EventDef[] = [
         tone: 'good',
         resolve: (c) => {
           const got = carOf(c.p)?.value ?? 0;
-          c.h.money(got);
-          removeCar(c.p);
+          c.h.money(got, 'assetSale');
+          const owed = clearCar(c, true);
           c.h.stat('happiness', -1);
-          return c.t(`The scrapyard paid ${c.h.fmt(got)}. You took the air freshener and one last photo.`, `Hurdacı ${c.h.fmt(got)} verdi. Koku ağacını ve son bir fotoğrafı yanına aldın.`);
+          return c.t(`The scrapyard paid ${c.h.fmt(got)}. You took the air freshener and one last photo.`, `Hurdacı ${c.h.fmt(got)} verdi. Koku ağacını ve son bir fotoğrafı yanına aldın.`) + loanClosedLine(c, owed);
         },
       },
       {
@@ -579,10 +647,12 @@ export const carEvents: EventDef[] = [
 // ------------------------------------------------------------------ yearly tick
 
 /**
- * Every year: the car ages, wears and loses value, except a classic, which gains it. A car in good shape pays off: a
- * nicer car lifts the mood (sedan or electric +1, sports car or classic +2), a sports car or a classic turns heads
- * (looks every third year, the closest friends love a ride), and any working car makes getting to work easier (job
- * performance). A scrap car gives nothing. No RNG.
+ * Every year: the car ages, wears and loses value, except a classic. A sports car that turned classic gains value
+ * (PR 76); the garage pilot's classic coupé only holds its value while it is in good shape (no automatic rise: Doruk,
+ * 2026-12-14). The car costs its running cost and its loan instalment (garage pilot), both on the bank statement. A car
+ * in good shape pays off: a nicer car lifts the mood (sedan or electric +1, sports car or classic +2), a sports car or
+ * a classic turns heads (looks every third year, the closest friends love a ride), and any working car makes getting
+ * to work easier (job performance). A scrap car gives nothing. No RNG.
  */
 export function carsOnYear(c: Ctx): void {
   const car = carOf(c.p);
@@ -598,16 +668,21 @@ export function carsOnYear(c: Ctx): void {
       ),
       'good',
     );
-  } else if (car.tier !== SPORTS_TIER && !car.scrap && age >= scrapAge(car)) {
+  } else if (car.tier !== SPORTS_TIER && !car.classic && !car.scrap && age >= scrapAge(car)) {
     car.scrap = true;
     car.value = Math.round(car.price * 0.03);
   }
-  if (car.classic) car.value = Math.round(car.value * (1 + CLASSIC_GROWTH));
-  else if (!car.scrap) car.value = Math.max(Math.round(car.price * 0.1), Math.round(car.value * 0.86));
-  car.condition = Math.max(0, car.condition - 6);
+  if (car.classic && car.tier === SPORTS_TIER) car.value = Math.round(car.value * (1 + CLASSIC_GROWTH));
+  else if (car.classic) {
+    // kept up, a classic holds what it is worth; left to rust, it loses it (never below CLASSIC_KEEP of its price)
+    if (car.condition < CAR_GOOD) car.value = Math.max(Math.round(car.price * CLASSIC_KEEP), Math.round(car.value * 0.94));
+  } else if (!car.scrap) car.value = Math.max(Math.round(car.price * 0.1), Math.round(car.value * 0.86));
+  car.condition = Math.max(0, car.condition - (car.classic && car.tier === CLASSIC_TIER ? 4 : 6));
+  payCarYear(c, car);
   if (car.scrap || car.condition < CAR_GOOD || c.age < 18 || c.p.jailYears > 0) return;
   const showy = car.classic || car.tier === SPORTS_TIER;
-  const mood = showy ? 2 : car.tier >= 2 ? 1 : 0;
+  // a classic the family has kept for a generation is more than a car (garage pilot)
+  const mood = (showy ? 2 : car.tier >= 2 ? 1 : 0) + (car.classic && car.family?.length ? 1 : 0);
   if (mood) c.h.stat('happiness', mood);
   if (c.p.jobId) addPerformance(c.p, 2);
   if (showy) {
@@ -615,6 +690,29 @@ export function carsOnYear(c: Ctx): void {
     const friends = c.p.relations.filter((r) => r.kind === 'friend').sort((a, b) => b.closeness - a.closeness).slice(0, 3);
     for (const r of friends) r.closeness = Math.min(100, r.closeness + 1);
   }
+}
+
+/** A neglected classic coupé never falls below this share of its price (the garage pilot's classic). */
+export const CLASSIC_KEEP = 0.4;
+
+/**
+ * The car's money for the year (garage pilot): the running cost (not for a child, a prisoner or a scrap car) and the
+ * loan instalment, which is due whatever happens. Each is one line on the bank statement. No RNG.
+ */
+export function payCarYear(c: Ctx, car: Car): void {
+  if (c.age >= 18 && c.p.jailYears === 0) {
+    const run = carRunningCost(c.p, car);
+    if (run > 0) c.h.money(-run, 'vehicle');
+  }
+  const loan = car.loan;
+  if (!loan) return;
+  const due = Math.min(loan.payment, loan.balance);
+  if (due > 0) c.h.money(-due, 'loan');
+  loan.balance = Math.max(0, loan.balance - due);
+  loan.yearsLeft = Math.max(0, loan.yearsLeft - 1);
+  if (loan.balance > 0 && loan.yearsLeft > 0) return;
+  delete car.loan;
+  c.h.log(c.t('You paid the last instalment on the car. It is all yours now.', 'Arabanın son taksitini ödedin. Artık tamamen senin.'), 'good');
 }
 
 /** The scrapyard question, once, the year after an ordinary car became scrap. For the base pack's schedule. */
@@ -625,18 +723,37 @@ export function carSchedule(c: Ctx, current: string | null): string | null {
   return 'base.car_scrap';
 }
 
-/** The family car goes with the family: the heir drives it now (a scrap car stays behind). */
+/**
+ * The family car goes with the family: the heir drives it now, with whatever is still owed on it (a scrap car stays
+ * behind). It leaves the old player in the same step, so it can never be handed on twice. An heir who already has a
+ * car (rare) gets the family car sold for them instead: the buyer's price less the loan, into the heir's cash.
+ */
 export function carOnInherit(prev: Player, next: Player, s: GameState): string | void {
   const car = carOf(prev);
-  if (!car || car.scrap || carOf(next)) return;
-  next.ext = next.ext ?? {};
-  next.ext[KEY] = { ...car };
+  if (!car || car.scrap) return;
   removeCar(prev);
-  const t = CAR_TIERS[car.tier];
   const tr = s.lang === 'tr';
+  const fmt = (n: number) => fmtMoney(n, next.countryId, s.lang ?? 'en');
+  if (carOf(next)) {
+    const net = carOffer(car) - carLoanPayoff(car);
+    next.money += net;
+    return tr
+      ? `${gen(prev.firstName)} arabasını senin araban varken tutamadın; satıldı, krediden kalan ödendikten sonra sana ${fmt(net)} geçti.`
+      : `You already had a car, so ${prev.firstName}'s was sold: after the loan, ${fmt(net)} came to you.`;
+  }
+  next.ext = next.ext ?? {};
+  next.ext[KEY] = { ...car, uid: carUid(car), loan: car.loan ? { ...car.loan } : undefined, family: [...(car.family ?? []), prev.firstName], inheritedYear: s.year, heirAsked: undefined } satisfies Car;
+  if (!car.loan) delete (next.ext[KEY] as Car).loan;
+  const t = CAR_TIERS[car.tier];
   const name = tr ? t.tr.replace(/ bir /, ' ').replace(/^bir /, '') : t.en.replace(/^an? /, '');
-  if (car.classic) return tr ? `${gen(prev.firstName)} klasik spor arabası artık senin. Anahtarı eline alırken ellerin titredi.` : `${prev.firstName}'s classic sports car is yours now. Your hands shook a little as you took the keys.`;
-  return tr ? `${gen(prev.firstName)} arabası (${name}) artık senin.` : `${prev.firstName}'s car (${name}) is yours now.`;
+  const loanLine = car.loan
+    ? tr
+      ? ` Kredisi de seninle: ${fmt(car.loan.balance)} kaldı, yıllık taksit ${fmt(car.loan.payment)}.`
+      : ` Its loan came too: ${fmt(car.loan.balance)} still to pay, ${fmt(car.loan.payment)} a year.`
+    : '';
+  const kind = car.tier === SPORTS_TIER ? (tr ? 'klasik spor arabası' : 'classic sports car') : tr ? 'klasik arabası' : 'classic car';
+  if (car.classic) return (tr ? `${gen(prev.firstName)} ${kind} artık senin. Anahtarı eline alırken ellerin titredi.` : `${prev.firstName}'s ${kind} is yours now. Your hands shook a little as you took the keys.`) + loanLine;
+  return (tr ? `${gen(prev.firstName)} arabası (${name}) artık senin.` : `${prev.firstName}'s car (${name}) is yours now.`) + loanLine;
 }
 
 /** A local-money car price without a Ctx (tests and UI). */

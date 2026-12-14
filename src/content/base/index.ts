@@ -47,6 +47,7 @@ import { lifestageEvents } from './events-lifestage';
 import { loveNightActivities, loveNightEvents } from './love-nightlife';
 import { fightOnInherit, fightPanel, fightRibbons, fightSchedule } from './fight';
 import { carOnInherit, carSchedule } from './street-cars';
+import { garagePanel, garageSchedule } from './garage';
 import { generationEvents } from './gen-exclusive';
 import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
 import { familyLoanAfterInherit, familyLoanAsk, familyLoanClaims, familyLoanHeir, familyLoanOnInherit, familyLoanOnYear } from './family-loan';
@@ -148,9 +149,9 @@ export const basePack: ContentPack = {
   ],
   // the fitness activities sit right after the gym (Mind & Body list order)
   activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
-  schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
+  schedule: (c, current) => garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current)))),
   lateSchedule: (c) => softwareReviewDue(c) ?? siblingBusinessSchedule(c, null),
-  panel: (s) => [fightPanel(s), fitnessPanel(s)],
+  panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s)],
   ribbons: fightRibbons,
   onYear: (c) => {
     careerOnYear(c);

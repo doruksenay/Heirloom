@@ -14,6 +14,7 @@ const LABELS = {
   propCost: ['Investment property upkeep', 'Yatırım mülkü giderleri'], propLoan: ['Investment property loan instalment', 'Yatırım mülkü kredi taksiti'],
   familyLoanIn: ['Family loan repayments received', 'Aileden alınan borç geri ödemesi'], familyLoanOut: ['Loan to family', 'Aileye verilen borç'],
   assetPurchase: ['Asset purchases and down payments', 'Varlık alımları ve peşinatlar'], assetSale: ['Net sale proceeds', 'Net satış geliri'],
+  vehicle: ['Car running costs and repairs', 'Araç giderleri ve tamir'],
   investment: ['Investments', 'Yatırımlar'], loan: ['Borrowing and repayment', 'Borçlanma ve geri ödeme'],
   education: ['Education', 'Eğitim'], inheritance: ['Inheritance', 'Miras'], family: ['Family transfers and gifts', 'Aile içi ödemeler ve hediyeler'],
   inheritedDebt: ['Debt assumed on family transfer', 'Devirde üstlenilen borç'],
