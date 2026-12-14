@@ -80,7 +80,12 @@ export const griefEvents: EventDef[] = [
     scheduled: true,
     setup: (c) => {
       c.vars.pid = lostId(c, ['mother', 'father']) ?? '';
-      c.vars.find = c.rng.int(0, PARENT_FINDS.length - 1);
+      // the second parent's house never gives back what the first one did (the "first drawing" was found twice in one
+      // life once the Tur 3 pilots shifted the bot's dice): same one rng call, then the next find not yet in the log
+      let find = c.rng.int(0, PARENT_FINDS.length - 1);
+      const told = (i: number) => c.s.player.log.some((l) => l.text.includes(PARENT_FINDS[i][0]) || l.text.includes(PARENT_FINDS[i][1]));
+      for (let k = 0; k < PARENT_FINDS.length && told(find); k++) find = (find + 1) % PARENT_FINDS.length;
+      c.vars.find = find;
       if (c.vars.pid) c.h.flag(`lost_parent:${c.vars.pid}`);
     },
     when: (c) => !!lostId(c, ['mother', 'father']),
