@@ -126,6 +126,12 @@ export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
   fill(p, 'eventLastAge', {}, 'player.eventLastAge', isObj);
   fill(p, 'actionsThisYear', {}, 'player.actionsThisYear', isObj);
   fill(d, 'startYear', g.year, 'dynasty.startYear', isNum);
+  // living NPC households (engine/households.ts) are rebuilt from the relations at the next year's turn: a damaged
+  // book is dropped (its open claims with it) rather than block the family
+  if (g.households !== undefined && (!isObj(g.households) || !arr(g.households.list) || !isObj(g.households.people) || !isNum(g.households.salt))) {
+    delete g.households;
+    repaired.push('households');
+  }
   // heirloom types that left the game (2026-12-10: the piano became the gramophone; no players had one yet): old dev saves
   // drop them instead of reaching content tables that no longer know the type
   if (d.heirlooms.some((h: any) => RETIRED_HEIRLOOMS.includes(h?.defId))) {

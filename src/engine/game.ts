@@ -30,6 +30,7 @@ import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
 import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
 import { familyLoanAsk, setupFamilyLoan } from '../content/base/family-loan';
+import { householdsYear } from '../content/base/households';
 import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packInKind, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
@@ -761,6 +762,8 @@ function yearlyTick(c: Ctx): string | null {
   growUpHeirs(c);
   tickNpcPlans(s);
   tickFamilyReferral(s);
+  // living NPC households: their own year, drawn from stableSeed only (s.rng is not touched)
+  householdsYear(c);
   if (loss) {
     // the grief event takes this year's scheduled slot; whatever it pushed aside opens next year
     h.flag('mourning');
