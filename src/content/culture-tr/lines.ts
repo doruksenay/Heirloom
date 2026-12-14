@@ -335,7 +335,7 @@ export function pazarLines(c: Ctx): Pair[] {
       ['You ran into your old teacher at the cheese stall. You both acted as if this was perfectly normal.', 'Peynirci tezgâhında eski öğretmeninle karşılaştın. İkiniz de bu çok normalmiş gibi davrandınız.'],
       ['You went with a list that said "two kilos of tomatoes, not soft ones." You came back with soft ones. A family scandal.', 'Elinde "İki kilo domates, yumuşak olmasın" yazan bir listeyle gittin. Yumuşaklarını getirdin. Aile skandalı.'],
       ['A stallholder dropped an extra handful of strawberries into your bag. "Those are from me."', `Bir pazarcı "Al ${sib}, bunlar da benden" deyip poşetine fazladan bir avuç çilek attı.`],
-      ['You tried haggling for the first time. The stallholder laughed so hard he gave you the discount anyway.', 'İlk kez pazarlık etmeyi denedin. Pazarcı o kadar güldü ki indirimi yine de yaptı.'],
+      ['You tried your hand at haggling. The stallholder laughed so hard he gave you the discount anyway.', 'Pazarlık etmeyi denedin. Pazarcı o kadar güldü ki indirimi yine de yaptı.'],
       ['You ate gözleme at the end of the market and watched the stallholders pack up. Better than television.', 'Pazarın sonunda gözleme yiyip pazarcıların tezgâh toplamasını izledin. Televizyondan iyiydi.'],
       ['You bought a phone case, a scarf and a kilo of cherries. The cherries did not make it home.', 'Bir telefon kılıfı, bir atkı ve bir kilo kiraz aldın. Kirazlar eve varamadı.'],
       ['Rain started and the whole market threw tarps over the stalls in four seconds. So that is teamwork.', 'Yağmur başladı ve bütün pazar dört saniyede tezgâhların üstüne branda çekti. Takım çalışması buymuş.'],

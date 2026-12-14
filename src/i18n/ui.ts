@@ -1,7 +1,10 @@
 import type { Lang } from '../engine/types';
 import { TR_DAILY } from './ui-daily';
 import { TR_UI4 } from '../ui/tr-strings';
+import { TR_WEB } from '../ui/tr-web';
 import { TR_CLOUD } from '../ui/tr-cloud';
+import { TR_CHALLENGE } from './ui-challenge';
+import { TR_PLAYDATA } from './ui-playdata';
 
 /**
  * Interface strings. Keys are the English text, so screens stay readable:
@@ -37,6 +40,7 @@ export const TR: Record<string, string> = {
   'University student': 'Üniversite öğrencisi',
   Student: 'Öğrenci',
   Unemployed: 'İşsiz',
+  'University graduate · unemployed': 'Üniversite mezunu · işsiz',
   Baby: 'Bebek',
   Child: 'Çocuk',
   Teen: 'Genç',
@@ -49,6 +53,7 @@ export const TR: Record<string, string> = {
   'Age up': 'Yaşlan',
   'AGE UP': 'YAŞLAN',
   'Life story': 'Hayat hikâyesi',
+  'What changed': 'Ne değişti',
   Happiness: 'Mutluluk',
   Health: 'Sağlık',
   Smarts: 'Zekâ',
@@ -81,6 +86,7 @@ export const TR: Record<string, string> = {
   'Costs more': 'Daha pahalı',
   'No opening': 'Açık yok',
   'Not enough money': 'Para yetmiyor',
+  'Nothing to sell': 'Satacak bir şey yok',
   'Not enough savings': 'Birikim yetmiyor',
   'Breaks the chain': 'Zinciri kırar',
   'No way back': 'Dönüşü yok',
@@ -88,9 +94,28 @@ export const TR: Record<string, string> = {
   'Needs Smarts {n}+': 'Zekâ {n}+ gerekir',
   'Needs Looks {n}+': 'Görünüş {n}+ gerekir',
   'Needs Health {n}+': 'Sağlık {n}+ gerekir',
+  'Only for a first or second offence': 'Yalnızca ilk ya da ikinci suçta',
   Safe: 'Güvenli',
+  'Business and things': 'İş ve eşyalar',
+  '+{amount} in business and things': '+{amount} iş ve eşya',
+  'Not in prison': 'Hapisteyken olmaz',
+  'Not right now': 'Şu an olmaz',
+  'Replaces {name}': 'Yerine geçer: {name}',
+  '{name} goes into storage': '{name} depoya kaldırılır',
+  'In storage · yours': 'Depoda · senin',
+  'Put it back': 'Yerine koy',
+  'Sell {m}': 'Sat {m}',
+  'Try it': 'Dene',
+  'Stop trying': 'Denemeyi bırak',
+  'Buy {m}': 'Al {m}',
+  'Trying: {name}. Nothing is spent until you buy it.': 'Deniyorsun: {name}. Satın almadıkça para gitmez.',
+  '{pack} pack': '{pack} paketi',
+  Pack: 'Paket',
+  'Tap a ribbon to see how to earn it.': 'Nasıl kazanılacağını görmek için bir kurdeleye dokun.',
   Free: 'Ücretsiz',
   'Bank loan': 'Banka kredisi',
+  'The bank will not lend': 'Banka kredi vermiyor',
+  'Needs your own house': 'Kendi evin olmalı',
   Illegal: 'Yasa dışı',
 
   // activities
@@ -110,6 +135,9 @@ export const TR: Record<string, string> = {
   Fame: 'Şöhret',
   Money: 'Para',
   Pets: 'Evcil Hayvanlar',
+  Conditions: 'Rahatsızlıklar',
+  'Own business': 'Kendi işin',
+  Things: 'Eşyalar',
   'After dark': 'Gece hayatı',
 
   // ad overlay
@@ -122,6 +150,12 @@ export const TR: Record<string, string> = {
 
   // home
   'Your living room': 'Oturma odan',
+  Rooms: 'Odalar',
+  'Living room': 'Salon',
+  Bedroom: 'Yatak odası',
+  Kitchen: 'Mutfak',
+  Bathroom: 'Banyo',
+  Garden: 'Bahçe',
   'An old crate': 'Eski bir kasa',
   'Heirloom clock': 'Yadigâr saat',
   Value: 'Değer',
@@ -177,9 +211,21 @@ export const TR: Record<string, string> = {
   'Who carries on?': 'Bayrağı kim devralacak?',
   'Your life as {me} ends here, at {age}. {name} gets the home, the heirlooms and half your savings; the rest stays with you until you die.':
     '{me} olarak hayatın burada, {age} yaşında bitiyor. Ev, yadigârlar ve birikiminin yarısı {name} adlı varisine geçer; kalanı sen ölene kadar sende kalır.',
+  'You owe {debt}. The debt goes to {name} with the family.': '{debt} borcun var. Borç da aileyle birlikte {name} adlı varisine geçer.',
   'Hand over to {name}': 'Bayrağı {name} devralsın',
   'Pick someone first': 'Önce birini seç',
   'Open Family': 'Aile sekmesini aç',
+  'Open the Album': 'Albümü aç',
+  'See Crime World': 'Suç Dünyası\'na bak',
+  'You are eighteen. The man at the corner of the park said to come and see him then. Where that road goes (gangs, heists, big trials, years inside) is the Crime World pack.':
+    'On sekiz yaşındasın. Parkın köşesindeki adam o zaman uğramanı söylemişti. O yolun gittiği yer (çeteler, soygunlar, büyük davalar, içeride geçen yıllar) Suç Dünyası paketinde.',
+  'You are eighteen, and the street knows your name. Where that road goes (gangs, heists, big trials, years inside) is the Crime World pack.':
+    'On sekiz yaşındasın ve sokak adını biliyor. O yolun gittiği yer (çeteler, soygunlar, büyük davalar, içeride geçen yıllar) Suç Dünyası paketinde.',
+  'Alone at the end': 'Sonunda yalnızdı',
+  'Not possible for you two': 'İkiniz için mümkün değil',
+  'No niece or nephew': 'Yeğenin yok',
+  'No partner': 'Sevgilin yok',
+  'Nothing within reach this year': 'Bu yıl elinin altında bir şey yok',
   'You can now pass the torch: hand the family to an adult child or grandchild and play on as them. You will stay in their life.':
     'Artık bayrağı devredebilirsin: aileyi yetişkin bir çocuğuna ya da torununa bırak ve onunla oyuna devam et. Sen de onun hayatında kalırsın.',
   'Nobody yet. Go out and meet people.': 'Henüz kimse yok. Dışarı çık, insanlarla tanış.',
@@ -214,6 +260,7 @@ export const TR: Record<string, string> = {
   Cause: 'Ölüm nedeni',
   'Never settled down': 'Hiç yuva kurmadı',
   '{name}, {n} years': '{name}, {n} yıl',
+  '{name}, {n} year': '{name}, {n} yıl',
   '{n} child': '{n} çocuk',
   '{n} children': '{n} çocuk',
   '{n} grandchild': '{n} torun',
@@ -231,10 +278,15 @@ export const TR: Record<string, string> = {
   'Handed over at {n}': '{n} yaşında bayrağı devretti',
   'Passing the torch': 'Bayrak devri',
   'Born {year}': 'Doğum: {year}',
+  Grandchildren: 'Torunlar',
+  "{parent}'s child · {n}": 'Ebeveyni: {parent} · {n}',
+  'No children': 'Çocuğu yok',
+  'The family may end with them': 'Aile onunla bitebilir',
+  'Born {year} · lives in {city}': 'Doğum: {year} · yaşadığı yer: {city}',
   'Handed on': 'Devrettiği',
   'Handed on {item}': 'Devrettiği: {item}',
-  'Generation {n}. {name} handed the family over to you and is still around: find them on the Family tab.':
-    '{n}. kuşak. {name} bayrağı sana devretti ve hâlâ hayatta: onu Aile sekmesinde bulabilirsin.',
+  'Generation {n}. {name} handed the family over to you and is still around: find them in the Album.':
+    '{n}. kuşak. {name} bayrağı sana devretti ve hâlâ hayatta: onu Albüm sekmesinde bulabilirsin.',
   'Parting words': 'Veda sözleri',
   '{name} (born {from}) passed the torch at {age} in {city}.': '{name} ({from} doğumlu), {city} şehrinde {age} yaşında bayrağı devretti.',
   'Continue as your grandchild {name}, {n}': 'Torunun {name} olarak devam et ({n})',
@@ -247,6 +299,31 @@ export const TR: Record<string, string> = {
     '{name} ailesini sürdürecek çocuk yok. Hikâye burada bitiyor ama yeni bir aile başlayabilir.',
   // end of a dynasty (engine, round 2)
   'The {name} family story ends here': '{name} ailesinin hikâyesi burada bitiyor',
+  'Share the family book': 'Aile defterini paylaş',
+  'Share as a card': 'Kart olarak paylaş',
+  'What should we add?': 'Oyuna ne eklemeliyiz?',
+  'Thanks! Tell us more any time.': 'Teşekkürler! İstediğin zaman daha fazlasını yaz.',
+  'Tell us what you want in the game.': 'Oyunda ne görmek istediğini bize söyle.',
+  'More stories and events': 'Daha fazla hikâye ve olay',
+  'More countries and cultures': 'Daha fazla ülke ve kültür',
+  'Family and dynasty features': 'Aile ve hanedan özellikleri',
+  'Careers and money': 'Meslekler ve para',
+  'Better art and visuals': 'Daha iyi görseller',
+  'Pick what you would like most. You can pick more than one.': 'En çok istediğini seç. Birden fazla seçebilirsin.',
+  'Anything else? In your own words': 'Başka bir şey var mı? Kendi cümlelerinle yaz',
+  'A feature, a country, a story…': 'Bir özellik, bir ülke, bir hikâye…',
+  'Sent anonymously with the app version and language. No name, no save.': 'Uygulama sürümü ve dille birlikte anonim gönderilir. İsim yok, kayıt yok.',
+  'Send': 'Gönder',
+  'Thank you! We read every one.': 'Teşekkürler! Hepsini okuyoruz.',
+  'Card saved. Share it anywhere.': 'Kart kaydedildi. İstediğin yerde paylaş.',
+  'Family book': 'Aile defteri',
+  'generations': 'kuşak',
+  'Family book copied. Paste it anywhere.': 'Aile defteri kopyalandı. İstediğin yere yapıştır.',
+  'One generation of the {name} family, {from}–{to}.': 'Tek kuşak: {name} ailesi, {from}–{to}.',
+  '{n} generations of the {name} family, {from}–{to}.': '{n} kuşak: {name} ailesi, {from}–{to}.',
+  'Gen {n} · {name} ({from}–{to}): {where}.': '{n}. kuşak · {name} ({from}–{to}): {where}.',
+  'Gen {n} · {name} (born {from}), passed the torch at {age}: {where}.': '{n}. kuşak · {name} ({from} doğumlu), {age} yaşında bayrağı devretti: {where}.',
+  'Gen {n} · You: {name}, now {age}.': '{n}. kuşak · Sen: {name}, şimdi {age} yaşında.',
   'One generation, {from}–{to}.': 'Tek kuşak, {from}–{to}.',
   '{n} generations, {from}–{to}.': '{n} kuşak, {from}–{to}.',
   '{item} went to the town museum, with a small card that tells the family story.':
@@ -281,6 +358,44 @@ export const TR: Record<string, string> = {
   '{name} unlocked. Pick it in Settings.': '{name} açıldı. Ayarlar’dan seçebilirsin.',
   '{name} unlocked.': '{name} açıldı.',
   'Test build: every purchase is free.': 'Test sürümü: tüm satın almalar ücretsiz.',
+  'Purchases are only available in the app.': 'Satın almalar yalnızca uygulamada yapılabilir.',
+  'My Heirloom purchase code: {code}': 'Heirloom satın alma kodum: {code}',
+  'Code copied.': 'Kod kopyalandı.',
+  'Could not copy. Write the code down.': 'Kopyalanamadı. Kodu bir yere yaz.',
+  Copy: 'Kopyala',
+  Share: 'Paylaş',
+  'That code has no purchases yet.': 'Bu koda bağlı bir satın alma yok.',
+  'Your purchase code': 'Satın alma kodun',
+  'Keep this code somewhere safe. On a new phone, try Restore purchases in the Store first. If that does not bring them back (another Apple ID, or a switch between iPhone and Android), enter this code.':
+    'Bu kodu güvenli bir yerde sakla. Yeni telefonda önce Mağaza\'daki "Satın alımları geri yükle"yi dene. Satın alımların gelmezse (başka bir Apple kimliği ya da iPhone ile Android arasında geçiş), bu kodu gir.',
+  'Code from your other phone': 'Diğer telefonundaki kod',
+  'A code has 16 letters and digits.': 'Kod 16 harf ve rakamdan oluşur.',
+  'Bring my purchases': 'Satın alımlarımı getir',
+  'Enter a purchase code': 'Satın alma kodu gir',
+  'Still missing something? Write to support with the receipt from the App Store or Google Play, and we will restore it by hand.':
+    'Hâlâ eksik bir şey mi var? App Store ya da Google Play makbuzunla destek ekibine yaz, satın alımını elle geri yükleyelim.',
+  'That file is not a Heirloom family.': 'Bu dosya bir Heirloom ailesi değil.',
+  'That family file is damaged and cannot be opened.': 'Bu aile dosyası bozuk, açılamıyor.',
+  'The {name} family is back.': '{name} ailesi geri geldi.',
+  '{name} family, generation {gen}: {player}, {year}.': '{name} ailesi, {gen}. kuşak: {player}, {year}.',
+  'Load this family?': 'Bu aile yüklensin mi?',
+  'It takes the place of the family on this phone.': 'Bu telefondaki ailenin yerini alır.',
+  'Yes, load it': 'Evet, yükle',
+  'Load a family from a file': 'Aileyi dosyadan yükle',
+  'My Heirloom family': 'Heirloom ailem',
+  'Family saved to a file.': 'Aile dosyaya kaydedildi.',
+  'Could not save the file.': 'Dosya kaydedilemedi.',
+  'Family file': 'Aile dosyası',
+  'Save your family to a file (Files, Drive or mail) and load it back on any phone, even after deleting the app.':
+    'Aileni bir dosyaya kaydet (Dosyalar, Drive ya da e-posta) ve uygulamayı silsen bile herhangi bir telefonda geri yükle.',
+  'Save the family to a file': 'Aileyi dosyaya kaydet',
+  'Keep your purchase code': 'Satın alma kodunu sakla',
+  'If you change phones or Apple ID, this code brings your purchases back. You can find it later in Settings.':
+    'Telefonunu ya da Apple kimliğini değiştirirsen satın alımların bu kodla geri gelir. Kodu sonra Ayarlar\'da da bulabilirsin.',
+  'Payment is pending. The pack unlocks as soon as the store confirms it.': 'Ödeme onay bekliyor. Mağaza onaylar onaylamaz paket açılacak.',
+  'The store is not available right now. Nothing was charged.': 'Mağazaya şu an ulaşılamıyor. Ücret alınmadı.',
+  'The purchase did not go through. Nothing was charged.': 'Satın alma tamamlanamadı. Ücret alınmadı.',
+  'Could not reach the store. Check your connection and try again.': 'Mağazaya ulaşılamadı. Bağlantını kontrol edip tekrar dene.',
   'Restored {n} purchase.': '{n} satın alma geri yüklendi.',
   'Restored {n} purchases.': '{n} satın alma geri yüklendi.',
   'No purchases to restore.': 'Geri yüklenecek satın alma yok.',
@@ -302,6 +417,24 @@ export const TR: Record<string, string> = {
   Language: 'Dil',
   'Stories already written stay in the language they were written in.': 'Önceden yazılmış hikâyeler yazıldıkları dilde kalır.',
   Theme: 'Tema',
+  'A hard choice': 'Zor bir seçim',
+  'Swipe the card, or tap an answer': 'Kartı kaydır ya da bir cevaba dokun',
+  'Family album': 'Aile albümü',
+  'Keepsake box': 'Yadigâr kutusu',
+  Album: 'Albüm',
+  'Reading and comfort': 'Okuma ve rahatlık',
+  'Text size': 'Yazı boyutu',
+  Normal: 'Normal',
+  Large: 'Büyük',
+  'Extra large': 'Çok büyük',
+  'Easy-read font': 'Kolay okunur yazı tipi',
+  'A clear, evenly spaced font for long reading.': 'Uzun okumalar için net, düzgün aralıklı bir yazı tipi.',
+  'Reduce motion': 'Hareketi azalt',
+  'Turns off animations and transitions.': 'Animasyonları ve geçişleri kapatır.',
+  'High contrast': 'Yüksek kontrast',
+  'Stronger text and outlines.': 'Daha güçlü yazı ve çerçeveler.',
+  'Card view for hard choices': 'Zor seçimler için kart görünümü',
+  'Moral dilemmas appear as a card you can swipe or tap.': 'Ahlaki ikilemler, kaydırabileceğin ya da dokunabileceğin bir kart olarak gelir.',
   'In use': 'Kullanılıyor',
   Use: 'Kullan',
   'Adult content': 'Yetişkin içerik',
@@ -326,6 +459,30 @@ export const TR: Record<string, string> = {
   'Something went wrong': 'Bir şeyler ters gitti',
   'Your family is safe. Tap below to go back to your life.': 'Ailen güvende. Hayatına dönmek için aşağıya dokun.',
   'Back to my life': 'Hayatıma dön',
+  // playtest round 4 (P0): confirm before ending a family, and the rescue screen for a save that will not open
+  'Start a new family?': 'Yeni bir aile kurulsun mu?',
+  'This deletes the {name} family: the album, {n} heirlooms and {g} generations. Your heirs above are lost too. This cannot be undone.':
+    '{name} ailesi silinecek: albüm, {n} yadigâr ve {g} kuşak. Yukarıdaki varislerin de gider. Bu geri alınamaz.',
+  'This deletes the {name} family album and its {n} heirlooms. This cannot be undone.': '{name} ailesinin albümü ve {n} yadigârı silinecek. Bu geri alınamaz.',
+  'Yes, delete this family': 'Evet, bu aileyi sil',
+  // round 5: one confirm for every way to end a family
+  'This deletes the {name} family: the album, {n} heirlooms and {g} generations. This cannot be undone.':
+    '{name} ailesi silinecek: albüm, {n} yadigâr ve {g} kuşak. Bu geri alınamaz.',
+  'This cannot be undone.': 'Bu geri alınamaz.',
+  'Give up this challenge life?': 'Bu meydan okuma hayatından vazgeçilsin mi?',
+  'This challenge life ends. Your family is not touched.': 'Bu meydan okuma hayatı biter. Ailene dokunulmaz.',
+  'Yes, give it up': 'Evet, vazgeç',
+  'The family save is damaged. This game was not saved, so nothing on this device was overwritten.': 'Aile kaydı bozuk. Bu oyun kaydedilmedi; cihazdaki hiçbir şeyin üzerine yazılmadı.',
+  'Your save could not be opened': 'Kaydın açılamadı',
+  'Part of it is missing or damaged. Nothing has been deleted: a copy of it is kept on this device.': 'Bir kısmı eksik ya da bozuk. Hiçbir şey silinmedi: bir kopyası bu cihazda saklanıyor.',
+  'Restore the backup: {name}, {year}': 'Yedeğe dön: {name}, {year}',
+  'There is no backup of this family yet.': 'Bu ailenin henüz bir yedeği yok.',
+  'The damaged save stays kept aside on this device, but you will not be able to play it.': 'Bozuk kayıt bu cihazda kenarda durur ama onunla oynayamazsın.',
+  'Yes, start a new family': 'Evet, yeni bir aile kur',
+  'It happened again. Your save is kept on this device; you can go back to the last backup or start a new family.': 'Yine oldu. Kaydın bu cihazda saklanıyor; son yedeğe dönebilir ya da yeni bir aile kurabilirsin.',
+  'Restore the last backup': 'Son yedeğe dön',
+  'Heirloom could not start. Your save is kept on this device.': 'Heirloom açılamadı. Kaydın bu cihazda saklanıyor.',
+  'Try again': 'Tekrar dene',
 
   // brand
   'Live a life. Leave a legacy.': 'Bir hayat yaşa. Bir miras bırak.',
@@ -343,10 +500,10 @@ export const TR: Record<string, string> = {
   'When you die, the story does not end. Pick one of your children and keep the family going: generation after generation.':
     'Öldüğünde hikâye bitmez. Çocuklarından birini seç ve aileyi sürdür: kuşaktan kuşağa.',
   'Heirlooms carry the story': 'Yadigârlar hikâyeyi taşır',
-  'A pocket watch, a ring, a piano. Heirlooms pass down with your home and your money, and each one has a power.':
-    'Bir cep saati, bir yüzük, bir piyano. Yadigârlar evin ve paranla birlikte sonraki kuşağa geçer ve her birinin bir gücü vardır.',
+  'A mantel clock, a ring, a gramophone. Heirlooms pass down with your home and your money, and each one has a power.':
+    'Bir masa saati, bir yüzük, bir gramofon. Yadigârlar evin ve paranla birlikte sonraki kuşağa geçer ve her birinin bir gücü vardır.',
   'Once per life, rewind one event': 'Her hayatta bir olayı geri al',
-  'Pocket watch: rewind one moment in each life': 'Cep saati: her hayatta bir anı geri sarar',
+  'Mantel clock: rewind one moment in each life': 'Masa saati: her hayatta bir anı geri sarar',
   'One question before you start': 'Başlamadan önce bir soru',
   'Can we collect anonymous usage data and crash reports? It shows us where players get stuck and what breaks. No names, no saves, nothing that identifies you. You can change this any time in Settings.':
     'Anonim kullanım verisi ve çökme raporu toplayabilir miyiz? Oyuncuların nerede takıldığını ve neyin bozulduğunu görmemizi sağlar. İsim yok, kayıt yok, seni tanıtan hiçbir şey yok. Bunu istediğin zaman Ayarlar’dan değiştirebilirsin.',
@@ -365,9 +522,9 @@ export const TR: Record<string, string> = {
     'Birine dokun: vakit geçir, hediye ver ya da hesaplaş. Yaşlandığında yakın olduğun aile seni yalnız bırakmaz.',
   'This is where Heirloom begins. Continue as one of your children: they inherit the family home, the heirlooms and their share of your money.':
     'Heirloom asıl şimdi başlıyor. Çocuklarından biri olarak devam et: aile evi, yadigârlar ve paradan payı ona kalır.',
-  'See the family tree': 'Soy ağacını gör',
-  'Generation {n}. {Kin} life is now part of the family tree, and everything they left behind is yours.':
-    '{n}. kuşak. {Kin} hayatı artık soy ağacında; geride bıraktığı her şey artık senin.',
+  'See the family album': 'Aile albümünü gör',
+  'Generation {n}. {Kin} life is now part of the family tree, and your part of what they left behind is yours now.':
+    '{n}. kuşak. {Kin} hayatı artık soy ağacında; geride bıraktıklarından sana düşen pay artık senin.',
   "Generation {n}. Your parent's life is now part of the family tree, and everything they left behind is yours.":
     '{n}. kuşak. Annenin ya da babanın hayatı artık soy ağacında; geride bıraktığı her şey artık senin.',
   // systems (round 4): the free street activities group and the dating preference setting
@@ -378,7 +535,7 @@ export const TR: Record<string, string> = {
   Men: 'Erkekler',
 };
 
-Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD);
+Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE, TR_PLAYDATA, TR_WEB);
 const DICTS: Partial<Record<Lang, Record<string, string>>> = { tr: TR };
 
 /** Translate an interface string into the current language, filling {placeholders}. */

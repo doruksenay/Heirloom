@@ -6,14 +6,14 @@ import { gen } from '../../i18n/tr-grammar';
 // case forms, "your own ..." when the heirloom carries the player's name, and the real people who kept it.
 // Everything here is pure (no rng).
 
-export type HeirloomType = 'clock' | 'ring' | 'piano' | 'quilt' | 'recipes' | 'trophy' | 'painting' | MoreHeirloomType;
+export type HeirloomType = 'clock' | 'ring' | 'gramophone' | 'quilt' | 'recipes' | 'trophy' | 'painting' | MoreHeirloomType;
 /** The heirloom types added in round 4 (their scenario tables live in heirloom-more.ts). */
 export type MoreHeirloomType = 'camera' | 'letters' | 'teaset' | 'sewing' | 'radio' | 'kilim' | 'typewriter' | 'tavla' | 'toolbox';
 export const MORE_HEIRLOOM_TYPES: MoreHeirloomType[] = ['camera', 'letters', 'teaset', 'sewing', 'radio', 'kilim', 'typewriter', 'tavla', 'toolbox'];
-export const HEIRLOOM_TYPES: HeirloomType[] = ['clock', 'ring', 'piano', 'quilt', 'recipes', 'trophy', 'painting', ...MORE_HEIRLOOM_TYPES];
+export const HEIRLOOM_TYPES: HeirloomType[] = ['clock', 'ring', 'gramophone', 'quilt', 'recipes', 'trophy', 'painting', ...MORE_HEIRLOOM_TYPES];
 
 export interface HeirloomWords {
-  /** English noun: "pocket watch". */
+  /** English noun: "mantel clock". */
   en: string;
   /** Turkish forms of the bare noun: nominative, accusative, dative, genitive. */
   nom: string;
@@ -26,9 +26,9 @@ export interface HeirloomWords {
 }
 
 export const HEIRLOOM_WORDS: Record<HeirloomType, HeirloomWords> = {
-  clock: { en: 'pocket watch', nom: 'cep saati', acc: 'cep saatini', dat: 'cep saatine', gen: 'cep saatinin', poss: 'cep saatin', possAcc: 'cep saatini' },
+  clock: { en: 'mantel clock', nom: 'masa saati', acc: 'masa saatini', dat: 'masa saatine', gen: 'masa saatinin', poss: 'masa saatin', possAcc: 'masa saatini' },
   ring: { en: 'ring', nom: 'yüzük', acc: 'yüzüğü', dat: 'yüzüğe', gen: 'yüzüğün', poss: 'yüzüğün', possAcc: 'yüzüğünü' },
-  piano: { en: 'piano', nom: 'piyano', acc: 'piyanoyu', dat: 'piyanoya', gen: 'piyanonun', poss: 'piyanon', possAcc: 'piyanonu' },
+  gramophone: { en: 'gramophone', nom: 'gramofon', acc: 'gramofonu', dat: 'gramofona', gen: 'gramofonun', poss: 'gramofonun', possAcc: 'gramofonunu' },
   quilt: { en: 'quilt', nom: 'yorgan', acc: 'yorganı', dat: 'yorgana', gen: 'yorganın', poss: 'yorganın', possAcc: 'yorganını' },
   recipes: { en: 'recipe book', nom: 'tarif defteri', acc: 'tarif defterini', dat: 'tarif defterine', gen: 'tarif defterinin', poss: 'tarif defterin', possAcc: 'tarif defterini' },
   trophy: { en: 'trophy', nom: 'kupa', acc: 'kupayı', dat: 'kupaya', gen: 'kupanın', poss: 'kupan', possAcc: 'kupanı' },
@@ -45,7 +45,7 @@ export const HEIRLOOM_WORDS: Record<HeirloomType, HeirloomWords> = {
 };
 
 export const isType = (id: string): id is HeirloomType => (HEIRLOOM_TYPES as string[]).includes(id);
-/** The words for an heirloom (unknown types read as a pocket watch, which never happens in practice). */
+/** The words for an heirloom (unknown types read as a mantel clock, which never happens in practice). */
 export const words = (item: HeirloomInstance): HeirloomWords => HEIRLOOM_WORDS[isType(item.defId) ? item.defId : 'clock'];
 
 /** The heirloom is named after the current player ("Esra's recipe notebook" while you are Esra). */
@@ -61,13 +61,13 @@ export const subj = (c: Ctx, item: HeirloomInstance) => {
   return isOwnHeirloom(c, item) ? c.t(`your ${w.en}`, w.poss) : item.name.replace(/^The /, 'the ');
 };
 
-/** The heirloom's name, or "your own piano" / "kendi piyanon" when it carries your own name (for "X: name" and object slots). */
+/** The heirloom's name, or "your own gramophone" / "kendi gramofonun" when it carries your own name (for "X: name" and object slots). */
 export const nameOrOwn = (c: Ctx, item: HeirloomInstance) => {
   const w = words(item);
   return isOwnHeirloom(c, item) ? c.t(`your own ${w.en}`, `kendi ${w.poss}`) : item.name;
 };
 
-/** "the pocket watch" / "cep saati" (bare noun, nominative). */
+/** "the mantel clock" / "masa saati" (bare noun, nominative). */
 export const the = (c: Ctx, item: HeirloomInstance) => c.t(`the ${words(item).en}`, words(item).nom);
 
 /** Heirlooms the family owns now, optionally of some types. */

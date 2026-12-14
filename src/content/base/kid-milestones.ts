@@ -24,6 +24,14 @@ function hashId(id: string): number {
   return h;
 }
 
+/** Remembers who the child married or lives with, as named on screen (the heir keeps that spouse; game.ts continueAsChild). */
+function notePartner(c: Ctx, kidId: string, name: string, kind: 'spouse' | 'partner' = 'spouse'): void {
+  const k = c.s.people[kidId];
+  if (!k || !name) return;
+  k.partnerName = name;
+  k.partnerKind = kind;
+}
+
 /** Married or living with a partner, as far as the player has seen. Children who already have children count. */
 export function kidSettled(c: Ctx, kid: Person): boolean {
   return c.h.has(WED + kid.id) || (kid.kids ?? 0) > 0 || (kid.childIds?.length ?? 0) > 0;
@@ -314,6 +322,8 @@ export const kidMilestoneEvents: EventDef[] = [
     weight: 12,
     setup: (c) => {
       c.vars.kp = pickPartnerName(c, kidOf(c));
+      // the fiancé(e) named tonight is the one at the wedding and, later, the heir's spouse
+      notePartner(c, String(c.vars.pid), String(c.vars.kp));
     },
     title: (c) =>
       kidOf(c).gender === 'male'
@@ -366,7 +376,8 @@ export const kidMilestoneEvents: EventDef[] = [
   kidMoment('base.ad_kid_wedding_cost', 23, 38, (c, k) => !kidSettled(c, k) && (!inTr(c) || c.h.has(ENGAGED + k.id) || c.h.ageOf(k) >= 28), {
     weight: 14,
     setup: (c) => {
-      c.vars.kp = pickPartnerName(c, kidOf(c));
+      const picked = pickPartnerName(c, kidOf(c)); // one rng call either way
+      c.vars.kp = kidOf(c)?.partnerName ?? picked;
       c.vars.amt = wage(c, c.rng.int(5000, 12000));
       c.vars.gold = wage(c, 1500);
     },
@@ -384,6 +395,7 @@ export const kidMilestoneEvents: EventDef[] = [
         tone: 'good',
         resolve: (c) => {
           c.h.flag(WED + String(c.vars.pid));
+          notePartner(c, String(c.vars.pid), String(c.vars.kp));
           c.h.money(-num(c));
           closer(c, 8);
           c.h.stat('happiness', 5);
@@ -400,6 +412,7 @@ export const kidMilestoneEvents: EventDef[] = [
         requiresLabel: 'Not enough money',
         resolve: (c) => {
           c.h.flag(WED + String(c.vars.pid));
+          notePartner(c, String(c.vars.pid), String(c.vars.kp));
           c.h.money(-num(c, 'gold'));
           closer(c, 5);
           c.h.stat('happiness', 4);
@@ -413,6 +426,7 @@ export const kidMilestoneEvents: EventDef[] = [
         label: (c) => c.t('Suggest a small wedding', 'Küçük bir düğün öner'),
         resolve: (c) => {
           c.h.flag(WED + String(c.vars.pid));
+          notePartner(c, String(c.vars.pid), String(c.vars.kp));
           c.h.money(-Math.round(num(c) / 5));
           closer(c, -2);
           return c.t(
@@ -437,10 +451,11 @@ export function kidMilestonesOnYear(c: Ctx): void {
     if (k.deathYear !== undefined || kidSettled(c, k) || c.p.jailYears > 0) continue;
     if (c.h.ageOf(k) < wedAge(k)) continue;
     c.h.flag(WED + k.id);
-    const p = partnerNameFor(c, k);
+    const p = k.partnerName ?? partnerNameFor(c, k);
     const kEn = kin({ ...c, lang: 'en' }, k, 'child');
     const kTr = kin({ ...c, lang: 'tr' }, k, 'child');
     const partner = hashId(k.id + 'w') % (inTr(c) ? 12 : 6) === 0;
+    notePartner(c, k.id, p, partner ? 'partner' : 'spouse');
     const far = isAbroad(c, k.id) ? 'abroad' : 'here';
     const lead: [string, string] = partner
       ? [`Your ${kEn} ${k.firstName} and ${p} have set up home together. No wedding: "we don't need the paperwork," they say.`, `${cap(kTr)} ${k.firstName} ile ${p} artık birlikte yaşıyor. Düğün yok; "Kâğıda gerek yok" diyorlar.`]

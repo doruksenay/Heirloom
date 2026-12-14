@@ -1,0 +1,36 @@
+import { useEffect, useRef } from 'preact/hooks';
+import type { GameState } from '../engine/types';
+import { T, fmtInt } from '../i18n/ui';
+
+/**
+ * The one question asked before a family is deleted (round 5: the summary, Settings, the rescue screen and the error
+ * screens asked it in four different strengths). "Cancel" is the big, focused button; the delete is a small red one.
+ */
+export function ConfirmEnd({ title, body, yes, onYes, onNo }: { title: string; body: string; yes: string; onYes: () => void; onNo: () => void }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => cancel.current?.focus(), []);
+  return (
+    <div class="card confirm-end" role="alertdialog" aria-labelledby="confirm-end-q" aria-describedby="confirm-end-body">
+      <strong id="confirm-end-q">{title}</strong>
+      <span class="muted" id="confirm-end-body">{body}</span>
+      <button type="button" class="btn primary" ref={cancel} onClick={onNo}>
+        {T('Cancel')}
+      </button>
+      <button type="button" class="btn small danger" onClick={onYes}>
+        {yes}
+      </button>
+    </div>
+  );
+}
+
+/** What deleting this family loses, counted from the save that would be deleted. */
+export function familyLoss(s: GameState | null, heirsShown = false): string {
+  if (!s) return T('This cannot be undone.');
+  const d = s.dynasty;
+  const vars = { name: d.familyName, n: fmtInt(d.heirlooms.length), g: fmtInt(Math.max(d.generation, d.lives.length)) };
+  if (heirsShown)
+    return T('This deletes the {name} family: the album, {n} heirlooms and {g} generations. Your heirs above are lost too. This cannot be undone.', vars);
+  if (d.lives.length || d.generation > 1)
+    return T('This deletes the {name} family: the album, {n} heirlooms and {g} generations. This cannot be undone.', vars);
+  return T('This deletes the {name} family album and its {n} heirlooms. This cannot be undone.', vars);
+}

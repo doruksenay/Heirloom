@@ -207,8 +207,11 @@ export const HOLIDAY: Record<Rel, L[]> = {
     ({ N, He, his }) => [`You and ${N} took a slow train through the mountains. ${He} slept through the best views and called it the trip of ${his} life.`, `${wth(N)} dağların arasından ağır ağır giden bir trene bindiniz. En güzel manzaraları uyuyarak geçirdi ve hayatının yolculuğu olduğunu söyledi.`],
   ],
   sibling: [
-    ({ N }) => [`You and ${N} went on holiday together for the first time since you were kids. You fought over the window seat. Some things never change.`, `${wth(N)} çocukluğunuzdan beri ilk kez birlikte tatile çıktınız. Cam kenarı için kavga ettiniz. Bazı şeyler hiç değişmiyor.`],
+    ({ N }) => [`You and ${N} went on holiday together like when you were kids. You fought over the window seat. Some things never change.`, `${wth(N)} çocukluğunuzdaki gibi birlikte tatile çıktınız. Cam kenarı için kavga ettiniz. Bazı şeyler hiç değişmiyor.`],
     ({ N }) => [`You and ${N} rented a little house by the sea and stayed up talking every night.`, `${wth(N)} deniz kenarında küçük bir ev kiraladınız ve her gece sabaha kadar konuştunuz.`],
+    ({ N }) => [`You and ${N} drove to the town your grandparents came from. You both remembered the same bakery differently.`, `${wth(N)} büyükanne ve büyükbabanızın memleketine gittiniz. İkiniz de aynı fırını başka türlü hatırlıyordunuz.`],
+    ({ N }) => [`A long weekend with ${N} in the mountains. You walked a lot, said little, and came back closer.`, `${wth(N)} dağlarda uzun bir hafta sonu geçirdiniz. Çok yürüdünüz, az konuştunuz ve daha yakın döndünüz.`],
+    ({ N }) => [`You and ${N} took a cheap flight somewhere neither of you could pronounce. You split every bill to the cent and laughed about it.`, `${wth(N)} ikinizin de adını söyleyemediği bir yere ucuz bir uçuşla gittiniz. Her hesabı kuruşuna kadar böldünüz ve buna güldünüz.`],
   ],
   love: [
     ({ N }) => [`You and ${N} went to a small island and lost track of the days.`, `${wth(N)} küçük bir adaya gittiniz ve günlerin hesabını kaybettiniz.`],
@@ -471,36 +474,46 @@ export const INTRO_GOOD: Partial<Record<Rel, PL[]>> = {
   mother: [
     ({ N }, P) => [`You introduced ${P} to ${N}. ${N} fed ${P} until ${P} could barely stand.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, ${acc(P)} ayakta duramayacak hale gelene kadar doyurdu.`],
     ({ N }, P) => [`You introduced ${P} to ${N}. Within an hour ${N} was showing ${P} your baby photos.`, `${acc(P)} ${wth(N)} tanıştırdın. Bir saat içinde ${N}, ${dat(P)} senin bebeklik fotoğraflarını gösteriyordu.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} cried a little at the door, then pretended it was the onions.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} kapıda biraz ağladı, sonra soğandan diye geçiştirdi.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} took ${P} into the kitchen, and an hour later both came out as old friends.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, ${acc(P)} mutfağa götürdü; bir saat sonra eski dostlar gibi çıktılar.`],
   ],
   father: [
     ({ N }, P) => [`You introduced ${P} to ${N}. ${N} asked ${P} three questions about work and one about football, then nodded. That is a yes.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, ${dat(P)} iş hakkında üç, futbol hakkında bir soru sordu, sonra başını salladı. Bu bir "evet" demek.`],
     ({ N }, P) => [`You introduced ${P} to ${N}. By the end of the evening ${N} and ${P} were fixing the gate together.`, `${acc(P)} ${wth(N)} tanıştırdın. Akşamın sonunda ${N} ile ${P} bahçe kapısını birlikte tamir ediyordu.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} showed ${P} the garden, plant by plant. A very good sign.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, ${dat(P)} bahçeyi bitki bitki gezdirdi. Çok iyiye işaret.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} told one of the old jokes and ${P} laughed in exactly the right place.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} eski fıkralarından birini anlattı ve ${P} tam yerinde güldü.`],
   ],
   grandparent: [
     ({ N }, P) => [`You introduced ${P} to ${N}. ${N} asked when the wedding is. Twice.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} düğünün ne zaman olduğunu sordu. İki kez.`],
     ({ N }, P) => [`You introduced ${P} to ${N}. ${N} held ${P}'s hand the whole visit and gave a blessing on the way out.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} ziyaret boyunca ${gen(P)} elini bırakmadı, çıkarken de hayır duası etti.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} told ${P} the whole family history, starting a hundred years ago.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, ${dat(P)} yüz yıl öncesinden başlayarak bütün aile tarihini anlattı.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} pressed some money into ${P}'s hand on the way out, and would not take it back.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} çıkarken ${gen(P)} eline biraz para sıkıştırdı ve geri almadı.`],
   ],
   sibling: [
     ({ N }, P) => [`You introduced ${P} to ${N}. ${N} told ${P} every embarrassing story from your childhood. ${P} loved it.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, ${dat(P)} çocukluğundan bütün utanç verici hikâyeleri anlattı. ${P} bayıldı.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. By dessert ${N} and ${P} had a private joke you were not allowed to know.`, `${acc(P)} ${wth(N)} tanıştırdın. Tatlıya gelindiğinde ${N} ile ${P} arasında senin bilmene izin verilmeyen bir şaka vardı.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} gave you a thumbs-up behind ${P}'s back, not very secretly.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, ${gen(P)} arkasından sana pek de gizli olmayan bir şekilde başparmağını kaldırdı.`],
   ],
   friend: [
     ({ N }, P) => [`You introduced ${P} to ${N}. Within ten minutes ${N} and ${P} were teaming up against you.`, `${acc(P)} ${wth(N)} tanıştırdın. On dakika içinde ikisi sana karşı ittifak kurmuştu.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} and ${P} turned out to have grown up two streets apart, and talked about nothing else.`, `${acc(P)} ${wth(N)} tanıştırdın. İki sokak ötede büyüdüklerini öğrendiler ve başka hiçbir şeyden konuşmadılar.`],
+    ({ N }, P) => [`You introduced ${P} to ${N}. ${N} sent you a message that night: "Keep this one."`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} o gece sana bir mesaj attı: "Bunu sakın kaçırma."`],
   ],
 };
 
 export const INTRO_AWKWARD: Partial<Record<Rel, PL[]>> = {
-  mother: [({ N }, P) => [`You introduced ${P} to ${N}. ${N} was polite in a way that was not polite at all.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} hiç de kibar olmayan bir kibarlıkla davrandı.`]],
-  father: [({ N }, P) => [`You introduced ${P} to ${N}. ${N} shook hands for a very long time without blinking.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, gözünü hiç kırpmadan çok uzun süre el sıkıştı.`]],
-  grandparent: [({ N }, P) => [`You introduced ${P} to ${N}. ${N} called ${P} by the wrong name all evening, very warmly.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} bütün akşam ${dat(P)} çok sıcak bir şekilde yanlış isimle hitap etti.`]],
-  sibling: [({ N }, P) => [`You introduced ${P} to ${N}. ${N} and ${P} disagreed about everything, loudly, all evening.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} ile ${P} bütün akşam her konuda yüksek sesle anlaşamadı.`]],
-  friend: [({ N }, P) => [`You introduced ${P} to ${N}. The silence after the hellos lasted a very long time.`, `${acc(P)} ${wth(N)} tanıştırdın. Merhabalaşmadan sonraki sessizlik çok uzun sürdü.`]],
+  mother: [({ N }, P) => [`You introduced ${P} to ${N}. ${N} was polite in a way that was not polite at all.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} hiç de kibar olmayan bir kibarlıkla davrandı.`], ({ N }, P) => [`You introduced ${P} to ${N}. ${N} asked about ${P}'s salary before the tea was poured.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} daha çay doldurulmadan ${gen(P)} maaşını sordu.`]],
+  father: [({ N }, P) => [`You introduced ${P} to ${N}. ${N} shook hands for a very long time without blinking.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N}, gözünü hiç kırpmadan çok uzun süre el sıkıştı.`], ({ N }, P) => [`You introduced ${P} to ${N}. ${N} talked about the weather for an hour and then went to bed at nine.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} bir saat hava durumundan bahsetti, sonra saat dokuzda yattı.`]],
+  grandparent: [({ N }, P) => [`You introduced ${P} to ${N}. ${N} called ${P} by the wrong name all evening, very warmly.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} bütün akşam ${dat(P)} çok sıcak bir şekilde yanlış isimle hitap etti.`], ({ N }, P) => [`You introduced ${P} to ${N}. ${N} kept asking what happened to the last one, loudly.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} bir öncekine ne olduğunu yüksek sesle sorup durdu.`]],
+  sibling: [({ N }, P) => [`You introduced ${P} to ${N}. ${N} and ${P} disagreed about everything, loudly, all evening.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} ile ${P} bütün akşam her konuda yüksek sesle anlaşamadı.`], ({ N }, P) => [`You introduced ${P} to ${N}. ${N} told the one story you had begged ${N} never to tell.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} anlatmaması için yalvardığın tek hikâyeyi anlattı.`]],
+  friend: [({ N }, P) => [`You introduced ${P} to ${N}. The silence after the hellos lasted a very long time.`, `${acc(P)} ${wth(N)} tanıştırdın. Merhabalaşmadan sonraki sessizlik çok uzun sürdü.`], ({ N }, P) => [`You introduced ${P} to ${N}. ${N} spent the evening talking about your old partner by mistake.`, `${acc(P)} ${wth(N)} tanıştırdın. ${N} yanlışlıkla bütün akşam eski sevgilinden bahsetti.`]],
 };
 
 // ================================================================ the same thing twice in a year
 
 export const AGAIN_MORE: Record<string, L[]> = {
   hug: [
-    ({ N, He }) => [`Another hug for ${N}. ${He} said you are getting soft. ${He} did not let go first.`, `${dat(N)} yine sarıldın. "Yaşlandıkça yumuşuyorsun" dedi ama önce o bırakmadı.`],
+    ({ N, He }) => [`Another hug for ${N}. ${He} said you are getting soft. ${He} did not let go first.`, `${dat(N)} yine sarıldın. "Yumuşuyorsun" dedi ama önce o bırakmadı.`],
     ({ N }) => [`You hugged ${N} again. It is becoming a habit, the good kind.`, `${dat(N)} yine sarıldın. Bir alışkanlık oluyor; iyisinden.`],
   ],
   joke: [
@@ -521,4 +534,50 @@ export const AGAIN_MORE: Record<string, L[]> = {
   gossip: [({ N }) => [`You and ${N} picked up the gossip exactly where you left it. There were developments.`, `${wth(N)} dedikoduya tam kaldığınız yerden devam ettiniz. Gelişmeler vardı.`]],
   game: [({ N, He }) => [`A rematch with ${N}. ${He} won again and asked for a third.`, `${wth(N)} rövanş maçı. Yine o kazandı ve üçüncüsünü istedi.`]],
   call: [({ N, He }) => [`You called ${N} again. ${He} picked up with "twice in one year? Do you need money?" You did not, this time.`, `${acc(N)} yine aradın. "Bir yılda iki kere mi? Para mı lazım?" diye açtı. Bu sefer lazım değildi.`]],
+};
+
+// ================================================================ lines for anyone grown up (friend playtest, 2026-12-10)
+// "Every time I call my friends it says the same thing": each relationship had two lines per interaction. These fit
+// any grown-up (a parent, a sibling, a friend, a partner) and are mixed into the relationship's own lines.
+
+export const ANY_GROWN: Partial<Record<'call' | 'hug' | 'joke' | 'cook' | 'help' | 'gossip' | 'sorry', L[]>> = {
+  call: [
+    ({ N, he }) => [`You called ${N} on the way home. You were both walking somewhere, and ${he} narrated the whole street.`, `Eve dönerken ${acc(N)} aradın. İkiniz de bir yere yürüyordunuz; o bütün sokağı anlatarak yürüdü.`],
+    ({ N, He }) => [`You called ${N} with a question that took one minute. ${He} kept you for forty.`, `${acc(N)} bir dakikalık bir soru için aradın. Seni kırk dakika tuttu.`],
+    ({ N, He }) => [`${N} picked up on the first ring. "I was just about to call you," ${He.toLowerCase()} said. You both laughed.`, `${N} ilk çalışta açtı. "Tam ben de seni arayacaktım" dedi. İkiniz de güldünüz.`],
+    ({ N, he }) => [`A long late-night call with ${N}. You talked about the old days until ${he} started yawning mid-sentence.`, `${wth(N)} gece geç saatte uzun bir telefon. Eski günleri konuştunuz, ta ki cümlenin ortasında esnemeye başlayana kadar.`],
+    ({ N, He }) => [`You video-called ${N}. The connection froze on ${N}'s funniest face, and ${He.toLowerCase()} refused to believe you.`, `${wth(N)} görüntülü konuştun. Bağlantı en komik suratında dondu; sana inanmadı.`],
+    ({ N, He }) => [`You called ${N} to say happy birthday a day early, on purpose. ${He} said nobody else had remembered yet.`, `Bilerek bir gün erken ${acc(N)} doğum gününü kutlamak için aradın. Henüz kimsenin hatırlamadığını söyledi.`],
+    ({ N }) => [`You and ${N} were on the phone while both cooking dinner. Two kitchens, one long conversation.`, `${N} ile ikiniz de akşam yemeği yaparken telefonda konuştunuz. İki mutfak, tek bir uzun sohbet.`],
+  ],
+  hug: [
+    ({ N }) => [`You hugged ${N} a beat longer than usual. Neither of you said anything about it.`, `${dat(N)} her zamankinden biraz daha uzun sarıldın. İkiniz de bir şey demediniz.`],
+    ({ N, He }) => [`A hug at the door with ${N}. ${He} smelled of the same soap as always, which was comforting.`, `Kapıda ${dat(N)} sarıldın. Her zamanki sabunun kokusu vardı; içini rahatlattı.`],
+    ({ N }) => [`You hugged ${N} out of nowhere in the middle of the kitchen. It was the right moment.`, `Mutfağın ortasında birden ${dat(N)} sarıldın. Tam zamanıydı.`],
+  ],
+  joke: [
+    ({ N, He }) => [`You told ${N} a joke you had been saving all week. ${He} laughed at the wrong part, which was funnier.`, `${dat(N)} bütün hafta sakladığın bir fıkrayı anlattın. Yanlış yerde güldü; bu daha komikti.`],
+    ({ N }) => [`An old private joke with ${N}, two words long. You both cried laughing.`, `${N} ile aranızdaki iki kelimelik eski bir şaka. İkiniz de gülmekten ağladınız.`],
+    ({ N, He }) => [`You tried a new joke on ${N}. ${He} groaned, then repeated it to someone else an hour later.`, `${dat(N)} yeni bir fıkra denedin. İnledi, bir saat sonra da başkasına anlattı.`],
+  ],
+  cook: [
+    ({ N }) => [`You cooked for ${N}, with music on and the window open. The food was good; the evening was better.`, `${N} için yemek yaptın; müzik açık, pencere aralık. Yemek güzeldi, akşam daha da güzel.`],
+    ({ N, He }) => [`You made ${N} the dish your family always makes. ${He} asked for the recipe, and you pretended it was secret.`, `${dat(N)} ailenin hep yaptığı yemeği yaptın. Tarifini istedi, sen de sırmış gibi yaptın.`],
+    ({ N }) => [`You and ${N} cooked together and argued about salt. The salt won.`, `${N} ile birlikte yemek yaptınız ve tuz konusunda tartıştınız. Tuz kazandı.`],
+  ],
+  help: [
+    ({ N, He }) => [`You asked ${N} for help. ${He} came the same day with the right tool and a better idea.`, `${dat(N)} yardım için seslendin. Aynı gün doğru aletle ve daha iyi bir fikirle geldi.`],
+    ({ N }) => [`${N} helped you sort it out over a long afternoon and a pot of tea.`, `${N} uzun bir öğleden sonra ve bir demlik çayla işi çözmene yardım etti.`],
+    ({ N, He }) => [`You were stuck, and ${N} knew someone who knew someone. ${He} made one call and it was done.`, `Tıkanmıştın; ${N} birini tanıyan birini tanıyordu. Bir telefon etti ve iş bitti.`],
+  ],
+  gossip: [
+    ({ N }) => [`You and ${N} caught up on everyone you both know. Nobody came out of it well.`, `${N} ile ortak tanıdıkların hepsini konuştunuz. Kimse temiz çıkmadı.`],
+    ({ N, He }) => [`You told ${N} a small piece of news. ${He} already knew a bigger one.`, `${dat(N)} küçük bir haber verdin. O daha büyüğünü zaten biliyordu.`],
+    ({ N }) => [`A long gossip with ${N}, half whispered even though you were alone.`, `${N} ile uzun bir dedikodu; yalnız olmanıza rağmen yarısı fısıltıyla.`],
+  ],
+  sorry: [
+    ({ N, He }) => [`You said sorry to ${N}, properly, without a "but". ${He} looked surprised, and then relieved.`, `${abl(N)} "ama"sız, düzgünce özür diledin. Önce şaşırdı, sonra rahatladı.`],
+    ({ N }) => [`You apologised to ${N} over coffee. It was awkward for one minute and fine after that.`, `Bir kahve eşliğinde ${abl(N)} özür diledin. Bir dakika tuhaf oldu, sonra her şey yoluna girdi.`],
+    ({ N, He }) => [`You wrote ${N} a short message to say sorry. ${He} answered with a heart, which counts.`, `${dat(N)} özür dileyen kısa bir mesaj yazdın. Bir kalple cevap verdi; bu da sayılır.`],
+  ],
 };

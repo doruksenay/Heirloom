@@ -70,6 +70,7 @@ export const TRIP_CHOICES: Record<string, string[] | true> = {
   'base.retirement_trip': ['cruise'],
   'base.ad_second_honeymoon': ['go'],
   'base.business_trip': true,
+  'base.ad_lost_luggage': true, // the event is the trip: you landed, the suitcase did not
   'campus.abroad': ['city0', 'city1', 'city2'],
 };
 

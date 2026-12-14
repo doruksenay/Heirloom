@@ -103,6 +103,12 @@ export const BASE_JOBS: JobDef[] = [
   // ---- v0.7: offered only by events and activities (scouts, trials, the recruitment office)
   { id: 'athlete', titles: ['Academy Player', 'Pro Footballer', 'First-Team Star', 'National Team Player'], titlesTr: ['Altyapı Oyuncusu', 'Profesyonel Futbolcu', 'As Oyuncu', 'Milli Futbolcu'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 30000, field: 'creative', eventOnly: true, requires: (c) => c.age >= 16 && c.age <= 22 && c.p.stats.health >= 70 },
   { id: 'coach', titles: ['Youth Coach', 'Assistant Coach', 'Head Coach', 'National Team Coach'], titlesTr: ['Altyapı Antrenörü', 'Yardımcı Antrenör', 'Teknik Direktör', 'Milli Takım Teknik Direktörü'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 34000, field: 'public', eventOnly: true },
+  // ---- combat sports (free base pack): one career, three disciplines. Ranks come from fights (content/base/fight.ts), so the
+  // engine's yearly promotion roll skips them (ranked). The trainer ladder is where a fighter goes after the gloves.
+  { id: 'boxer', titles: ['Amateur Boxer', 'Pro Boxer', 'Ranked Contender', 'Boxing Champion', 'Undisputed Champion'], titlesTr: ['Amatör Boksör', 'Profesyonel Boksör', 'Sıralamadaki Boksör', 'Boks Şampiyonu', 'Tartışmasız Dünya Şampiyonu'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 14000, field: 'creative', eventOnly: true, ranked: true },
+  { id: 'kickboxer', titles: ['Amateur Kickboxer', 'Pro Kickboxer', 'Ranked Kickboxer', 'Kickboxing Champion', 'World Kickboxing Champion'], titlesTr: ['Amatör Kick Boksçu', 'Profesyonel Kick Boksçu', 'Sıralamadaki Kick Boksçu', 'Kick Boks Şampiyonu', 'Dünya Kick Boks Şampiyonu'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 14000, field: 'creative', eventOnly: true, ranked: true },
+  { id: 'mma_fighter', titles: ['Amateur MMA Fighter', 'Pro MMA Fighter', 'Ranked MMA Fighter', 'MMA Champion', 'Undisputed MMA Champion'], titlesTr: ['Amatör MMA Dövüşçüsü', 'Profesyonel MMA Dövüşçüsü', 'Sıralamadaki MMA Dövüşçüsü', 'MMA Şampiyonu', 'Tartışmasız MMA Şampiyonu'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 14000, field: 'creative', eventOnly: true, ranked: true },
+  { id: 'fight_coach', titles: ['Assistant Trainer', 'Trainer', 'Head Trainer', 'Fight Gym Owner'], titlesTr: ['Antrenör Yardımcısı', 'Antrenör', 'Baş Antrenör', 'Dövüş Salonu Sahibi'], education: 'none', minSmarts: EVENT_ONLY, baseSalary: 26000, field: 'public', eventOnly: true },
   { id: 'soldier', titles: ['Private', 'Corporal', 'Sergeant', 'Master Sergeant', 'Sergeant Major'], titlesTr: ['Sözleşmeli Er', 'Uzman Onbaşı', 'Uzman Çavuş', 'Astsubay Başçavuş', 'Astsubay Kıdemli Başçavuş'], education: 'highschool', minSmarts: EVENT_ONLY, baseSalary: 30000, field: 'public', eventOnly: true, ranked: true, requires: (c) => c.age >= 18 && c.age <= 32 && c.p.stats.health >= 40 },
   { id: 'officer', titles: ['Second Lieutenant', 'First Lieutenant', 'Captain', 'Major', 'Lieutenant Colonel', 'Colonel', 'Brigadier General'], titlesTr: ['Teğmen', 'Üsteğmen', 'Yüzbaşı', 'Binbaşı', 'Yarbay', 'Albay', 'Tuğgeneral'], education: 'university', minSmarts: EVENT_ONLY, baseSalary: 46000, field: 'public', eventOnly: true, ranked: true, requires: (c) => c.age >= 21 && c.age <= 32 && c.p.stats.health >= 40 },
 
@@ -149,7 +155,7 @@ export const BASE_JOBS: JobDef[] = [
   J('welder', 'trade', 'primary', 20, 33000, ["Welder's Helper", 'Welder', 'Certified Welder', 'Welding Foreman', 'Metal Shop Owner'], ['Kaynakçı Yardımcısı', 'Kaynakçı', 'Belgeli Kaynakçı', 'Kaynak Ustabaşı', 'Metal Atölyesi Sahibi'], { req: { minAge: 18 } }),
   J('caregiver', 'health', 'primary', 15, 24000, ['Care Assistant', 'Caregiver', 'Senior Caregiver', 'Care Home Manager'], ['Bakım Elemanı', 'Hasta Bakıcı', 'Kıdemli Hasta Bakıcı', 'Bakımevi Müdürü'], { req: { minAge: 18 } }),
   J('jeweler', 'trade', 'primary', 30, 30000, ["Jeweler's Apprentice", 'Jeweler', 'Master Jeweler', 'Jewelry Shop Owner'], ['Kuyumcu Çırağı', 'Kuyumcu', 'Usta Kuyumcu', 'Kuyumcu Dükkânı Sahibi'], { req: { cleanRecord: true } }),
-  J('postal', 'public', 'primary', 10, 27000, ['Mail Sorter', 'Mail Carrier', 'Senior Mail Carrier', 'Postmaster'], ['Posta Tasnif Memuru', 'Postacı', 'Kıdemli Postacı', 'Postane Müdürü'], { req: { minAge: 18 } }),
+  J('postal', 'public', 'highschool', 10, 27000, ['Mail Sorter', 'Mail Carrier', 'Senior Mail Carrier', 'Postmaster'], ['Posta Tasnif Memuru', 'Postacı', 'Kıdemli Postacı', 'Postane Müdürü'], { req: { minAge: 18 } }),
 
   // ---- high school diploma
   J('hotel', 'service', 'highschool', 25, 26000, ['Hotel Porter', 'Receptionist', 'Front Office Supervisor', 'Hotel Manager', 'General Manager'], ['Otel Görevlisi', 'Resepsiyonist', 'Ön Büro Şefi', 'Otel Müdürü', 'Genel Müdür']),
@@ -168,7 +174,7 @@ export const BASE_JOBS: JobDef[] = [
   J('driving_instructor', 'service', 'highschool', 25, 29000, ['Trainee Instructor', 'Driving Instructor', 'Senior Instructor', 'Driving School Owner'], ['Stajyer Direksiyon Eğitmeni', 'Direksiyon Eğitmeni', 'Kıdemli Direksiyon Eğitmeni', 'Sürücü Kursu Sahibi'], { req: { minAge: 23, cleanRecord: true } }),
   J('prison_officer', 'public', 'highschool', 30, 35000, ['Trainee Prison Officer', 'Prison Officer', 'Senior Prison Officer', 'Wing Supervisor', 'Prison Governor'], ['Aday İnfaz Koruma Memuru', 'İnfaz Koruma Memuru', 'İnfaz Koruma Başmemuru', 'Koğuş Sorumlusu', 'Cezaevi Müdürü'], { req: { minAge: 20, health: 45, cleanRecord: true } }),
   J('writer', 'creative', 'highschool', 50, 20000, ['Content Writer', 'Copywriter', 'Published Author', 'Acclaimed Author', 'Bestselling Author'], ['İçerik Yazarı', 'Metin Yazarı', 'Yayımlanmış Yazar', 'Ödüllü Yazar', 'Çok Satan Yazar'], { freelance: true }),
-  J('politician', 'public', 'highschool', 50, 30000, ['Party Volunteer', 'City Councillor', 'Mayor', 'Member of Parliament', 'Minister'], ['Parti Gönüllüsü', 'Belediye Meclis Üyesi', 'Belediye Başkanı', 'Milletvekili', 'Bakan'], { ranked: true, req: { minAge: 25, cleanRecord: true } }),
+  J('politician', 'public', 'highschool', 50, 54000, ['Party Organiser', 'City Councillor', 'Mayor', 'Member of Parliament', 'Minister'], ['Parti Teşkilat Sorumlusu', 'Belediye Meclis Üyesi', 'Belediye Başkanı', 'Milletvekili', 'Bakan'], { ranked: true, req: { minAge: 25, cleanRecord: true } }),
 
   // ---- university degree
   J('pharmacist', 'health', 'university', 65, 70000, ['Pharmacy Intern', 'Pharmacist', 'Senior Pharmacist', 'Pharmacy Owner'], ['Stajyer Eczacı', 'Eczacı', 'Kıdemli Eczacı', 'Eczane Sahibi']),
@@ -193,13 +199,13 @@ export const BASE_JOBS: JobDef[] = [
   J('curator', 'creative', 'university', 60, 42000, ['Museum Assistant', 'Assistant Curator', 'Curator', 'Senior Curator', 'Museum Director'], ['Müze Görevlisi', 'Küratör Yardımcısı', 'Küratör', 'Kıdemli Küratör', 'Müze Müdürü']),
 
   // ---- Türkiye only (hidden in other countries)
-  J('cayci', 'service', 'none', 0, 15000, ['Tea Server', 'Tea Stove Keeper', 'Tea Garden Manager', 'Coffeehouse Owner'], ['Çaycı', 'Ocakçı', 'Çay Bahçesi Sorumlusu', 'Kahvehane Sahibi'], { countries: ['tr'] }),
-  J('simitci', 'service', 'none', 0, 15000, ['Simit Apprentice', 'Simit Seller', 'Simit Bakery Journeyman', 'Simit Bakery Master', 'Simit Bakery Owner'], ['Simitçi Çırağı', 'Simitçi', 'Simit Fırını Kalfası', 'Simit Fırını Ustası', 'Simit Fırını Sahibi'], { countries: ['tr'] }),
-  J('kapici', 'service', 'none', 0, 17000, ['Doorman', 'Head Doorman', 'Estate Caretaker', 'Estate Manager'], ['Kapıcı', 'Baş Kapıcı', 'Site Görevlisi', 'Site Yöneticisi'], { countries: ['tr'], req: { minAge: 20 } }),
-  J('pazarci', 'service', 'none', 0, 19000, ['Market Stall Hand', 'Market Trader', 'Stall Owner', "Market Traders' Chair"], ['Pazarcı Çırağı', 'Pazarcı', 'Tezgâh Sahibi', 'Pazarcılar Derneği Başkanı'], { countries: ['tr'] }),
+  J('cayci', 'service', 'none', 0, 19000, ['Tea Server', 'Tea Stove Keeper', 'Tea Garden Manager', 'Coffeehouse Owner'], ['Çaycı', 'Ocakçı', 'Çay Bahçesi Sorumlusu', 'Kahvehane Sahibi'], { countries: ['tr'] }),
+  J('simitci', 'service', 'none', 0, 19000, ['Simit Apprentice', 'Simit Seller', 'Simit Bakery Journeyman', 'Simit Bakery Master', 'Simit Bakery Owner'], ['Simitçi Çırağı', 'Simitçi', 'Simit Fırını Kalfası', 'Simit Fırını Ustası', 'Simit Fırını Sahibi'], { countries: ['tr'] }),
+  J('kapici', 'service', 'none', 0, 19500, ['Doorman', 'Head Doorman', 'Estate Caretaker', 'Estate Manager'], ['Kapıcı', 'Baş Kapıcı', 'Site Görevlisi', 'Site Yöneticisi'], { countries: ['tr'], req: { minAge: 20 } }),
+  J('pazarci', 'service', 'none', 0, 20000, ['Market Stall Hand', 'Market Trader', 'Stall Owner', "Market Traders' Chair"], ['Pazarcı Çırağı', 'Pazarcı', 'Tezgâh Sahibi', 'Pazarcılar Derneği Başkanı'], { countries: ['tr'] }),
   J('doner', 'service', 'none', 5, 21000, ['Döner Apprentice', 'Döner Master', 'Head Döner Master', 'Döner Shop Owner'], ['Döner Çırağı', 'Döner Ustası', 'Baş Döner Ustası', 'Döner Salonu Sahibi'], { countries: ['tr'] }),
   J('dolmus', 'service', 'primary', 5, 24000, ['Dolmuş Driver', 'Senior Dolmuş Driver', 'Dolmuş Plate Owner', 'Dolmuş Cooperative Chair'], ['Dolmuş Şoförü', 'Kıdemli Dolmuşçu', 'Dolmuş Plakası Sahibi', 'Dolmuş Kooperatifi Başkanı'], { countries: ['tr'], req: { minAge: 21 } }),
-  J('bekci', 'public', 'primary', 15, 26000, ['Neighbourhood Watchman', 'Senior Watchman', 'Watch Group Leader', 'Watch Commander'], ['Çarşı ve Mahalle Bekçisi', 'Kıdemli Bekçi', 'Bekçi Grup Amiri', 'Bekçi Amiri'], { countries: ['tr'], req: { minAge: 21, maxAge: 40, health: 50, cleanRecord: true } }),
+  J('bekci', 'public', 'highschool', 15, 26000, ['Neighbourhood Watchman', 'Senior Watchman', 'Watch Group Leader', 'Watch Commander'], ['Çarşı ve Mahalle Bekçisi', 'Kıdemli Bekçi', 'Bekçi Grup Amiri', 'Bekçi Amiri'], { countries: ['tr'], req: { minAge: 21, maxAge: 40, health: 50, cleanRecord: true } }),
   J('muhtar', 'public', 'primary', 30, 22000, ["Muhtar's Clerk", 'Neighbourhood Muhtar', 'Second-Term Muhtar', 'Veteran Muhtar', "Muhtars' Association Chair"], ['Muhtarlık Kâtibi', 'Mahalle Muhtarı', 'İkinci Dönem Muhtar', 'Kıdemli Muhtar', 'Muhtarlar Derneği Başkanı'], { countries: ['tr'], ranked: true, req: { minAge: 25, cleanRecord: true } }),
   J('imam', 'public', 'highschool', 40, 26000, ['Muezzin', 'Imam', 'Head Imam', 'Preacher', 'Mufti'], ['Müezzin Kayyım', 'İmam Hatip', 'Başimam', 'Vaiz', 'Müftü'], { countries: ['tr'], req: { minAge: 20, gender: 'male', cleanRecord: true } }),
 
@@ -227,6 +233,8 @@ export const R4_JOB_IDS = BASE_JOBS.slice(BASE_JOBS.findIndex((j) => j.id === 'c
 
 /** Part-time jobs for pupils and students. Barista and retail also take students (see PART_TIME_JOBS in content/base/util). */
 export const PART_TIME_IDS = BASE_JOBS.filter((j) => j.partTime).map((j) => j.id);
+/** Jobs a pupil or university student can hold alongside full-time study. */
+export const PART_TIME_JOBS = new Set(['barista', 'retail', ...PART_TIME_IDS]);
 
 /** Jobs only offered in Türkiye. */
 export const TR_ONLY_JOB_IDS = BASE_JOBS.filter((j) => j.countries?.length === 1 && j.countries[0] === 'tr').map((j) => j.id);
@@ -467,6 +475,8 @@ export function majorOf(p: Person | Player): MajorId | null {
 /** Records the player's major: p.major, the Campus state when it exists, and the `major:<id>` flag. */
 export function setMajor(c: Ctx, id: MajorId): void {
   c.p.major = id;
+  // Any real placement can take up the sibling's invitation, including the normal school-leaver's tercih.
+  if (c.p.familyReferral?.stage === 'offered') c.p.familyReferral.stage = !c.p.familyReferral.tradeJobId && id === 'law' ? 'studying' : 'closed';
   const campus = c.p.ext?.campus as { major?: unknown } | undefined;
   if (campus) campus.major = id;
   c.h.flag(`major:${id}`);
@@ -525,11 +535,15 @@ export interface RankStep {
 export const RANK_RULES: Record<string, RankStep[]> = {
   police: [{ years: 3, exam: true, degree: true }, { years: 4 }, { years: 5 }, { years: 5, exam: true }, { years: 6, exam: true }],
   civil_servant: [{ years: 3, exam: true }, { years: 4, exam: true, degree: true }, { years: 5, appoint: 0.2 }, { years: 6, appoint: 0.1 }],
+  // combat sports: rungs come only from fights (content/base/fight.ts promoteAnyway), never from hard work or the yearly roll
+  boxer: [],
+  kickboxer: [],
+  mma_fighter: [],
 };
 
 /**
  * Türkiye: state posts filled through the KPSS (memur, state teachers, bekçi, infaz koruma, orman muhafaza, posta,
- * itfaiye, kütüphane, sosyal hizmet, diplomacy). Value = the lowest KPSS score (0–100) that gets an appointment.
+ * itfaiye, kütüphane, sosyal hizmet, diplomacy, imam). Value = the lowest KPSS score (0–100) that gets an appointment.
  */
 export const KPSS_JOBS: Record<string, number> = {
   civil_servant: 70,
@@ -542,4 +556,6 @@ export const KPSS_JOBS: Record<string, number> = {
   ranger: 60,
   postal: 60,
   firefighter: 60,
+  // Diyanet's imam posts are filled from the KPSS list too (with the DHBT); the game keeps the KPSS part
+  imam: 60,
 };

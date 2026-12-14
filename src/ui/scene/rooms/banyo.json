@@ -1,0 +1,43 @@
+{
+ "id": "banyo",
+ "title": "Banyo (G1, sahne hattı)",
+ "camera": {
+  "horizon": 237,
+  "vpX": 521,
+  "backY": 393,
+  "s0": 1.444,
+  "D": 561,
+  "viewBox": [
+   26,
+   22,
+   986,
+   550
+  ]
+ },
+ "shell": "banyo-bos.webp",
+ "reference": "banyo-kamera-incil.webp",
+ "floor": [],
+ "window": "960,20 960,420 700,560 800,300",
+ "items": [
+  {
+   "id": "bath",
+   "asset": "bath_pink-sahne",
+   "x": 48,
+   "z": 112,
+   "slot": "bath",
+   "alts": {
+    "bath_pink": "bath_pink-sahne",
+    "bath_shower": {
+     "asset": "bath_shower-sahne",
+     "x": -28,
+     "z": 128
+    },
+    "bath_hamam": {
+     "asset": "bath_hamam-sahne",
+     "x": 8,
+     "z": 95.5
+    }
+   }
+  }
+ ]
+}

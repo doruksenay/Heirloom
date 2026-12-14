@@ -32,7 +32,7 @@ const avg = (a: number, b: number, id: string) => {
 };
 
 /** The known parents of a person in the current player's family records. */
-function parentsOf(s: GameState, q: Person): Person[] {
+export function parentsOf(s: GameState, q: Person): Person[] {
   const p = s.player;
   const people = s.people;
   const rel = (kind: string) => p.relations.filter((r) => r.kind === kind && !r.step && people[r.personId]).map((r) => people[r.personId]);

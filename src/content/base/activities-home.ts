@@ -2,9 +2,9 @@ import type { ActivityDef, Ctx } from '../types';
 import type { GameState, Mortgage, Player, StatKey } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { salaryFor } from '../../engine/careers';
-import { nameClashesWithFamily } from '../../engine/context';
-import { canBorrow, mortgagePayoff, newMortgage, yearlyIncome } from '../../engine/economy';
-import { FURNITURE, STYLE_SETS, currentTier, setProgress, homeTier, houseState, type HomeTier, type HomeTierDef } from '../../engine/home';
+import { addPerformance, nameClashesWithFamily } from '../../engine/context';
+import { canBorrow, mortgagePayoff, newMortgage, yearBudget, yearlyIncome } from '../../engine/economy';
+import { COMFORT_BARE, COMFORT_COSY, COMFORT_OK, FURNITURE, STYLE_SETS, comfortOf, currentTier, goodBed, goodDesk, goodKitchen, salonReady, setProgress, homeTier, houseState, type HomeTier, type HomeTierDef } from '../../engine/home';
 import {
   MAX_PETS,
   PET_KINDS,
@@ -21,7 +21,7 @@ import {
 } from '../../engine/pets';
 import { acc, dat, gen, loc, wage, wth } from './util';
 import { cityName, isCoastal } from '../../engine/places';
-import { pickIndex, say } from './lines';
+import { pickFrom, pickIndex, say } from './lines';
 import { kinNamesTr } from './kin-names';
 
 // ---------------------------------------------------------------- helpers shared with the pet and home events
@@ -51,7 +51,7 @@ export const petCloser = (pet: Pet | undefined, d: number) => {
 
 /** Picks one [English, Turkish] line with a single rng call. */
 const line = (c: Ctx, lines: [string, string][]) => {
-  const [en, tr] = lines[c.rng.int(0, lines.length - 1)];
+  const [en, tr] = pickFrom(c, `home:${lines[0][0].slice(0, 32)}`, lines);
   return c.t(en, tr);
 };
 
@@ -62,10 +62,113 @@ export const tierPrice = (c: Ctx, t: HomeTierDef) => Math.round((t.price ?? 0) *
 /** Yearly rent for a tier, in game dollars (the engine's living costs include a baseline rent of ~30%). */
 export const tierRent = (c: Ctx, t: HomeTierDef) => Math.round(col(c) * (0.3 + t.rent));
 
+/** Next year's salary, seniority raises included, the way the yearly tick pays it (round 5: the preview left them out). */
 const salary = (c: Ctx) => {
   const job = c.h.job();
-  return job ? salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor) : 0;
+  return job ? salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor, c.p.jobYears) : 0;
 };
+
+export interface HomePurchaseQuote {
+  price: number;
+  down: number;
+  loan?: Mortgage;
+}
+
+function saleProceeds(p: Player): number {
+  return p.home.owned ? Math.round(p.home.value * 0.95) - mortgagePayoff(p.home.loan) : 0;
+}
+
+/** Cash goes in first, including the net proceeds if moving from another owned home. */
+export function homePurchaseQuote(c: Ctx, tier: HomeTier): HomePurchaseQuote | undefined {
+  const p = c.p;
+  const def = homeTier(tier);
+  if (!def?.price || c.age < 18 || p.jailYears > 0 || (p.home.owned && currentTier(p) === tier)) return;
+  const price = tierPrice(c, def);
+  const funds = p.money + saleProceeds(p);
+  if (funds >= price) return { price, down: price };
+  if (p.retired || funds < price * 0.2 || !canBorrow(c.age, salary(c), price - funds, p.countryId)) return;
+  return { price, down: funds, loan: newMortgage(price - funds, c.age, p.countryId) };
+}
+
+/** A saved offer may authorize only the terms and the house sale that were shown. */
+export function homeQuoteKey(c: Ctx, tier: HomeTier, q: HomePurchaseQuote): string {
+  return [c.p.countryId, tier, c.p.home.owned ? currentTier(c.p) : '', saleProceeds(c.p), q.price, q.down,
+    q.loan?.rate, q.loan?.term, q.loan?.payment].join('|');
+}
+
+export function homeQuoteTerms(c: Ctx, q: HomePurchaseQuote): string {
+  const price = c.h.fmt(q.price);
+  if (!q.loan) return c.t(`${price} in cash`, `peşin ${price}`);
+  const down = c.h.fmt(q.down);
+  const principal = c.h.fmt(q.price - q.down);
+  const payment = c.h.fmt(q.loan.payment);
+  const years = q.loan.term;
+  const rate = ((q.loan.rate ?? 0) * 100).toLocaleString(c.lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: 2 });
+  return c.t(
+    `Price ${price}. Pay ${down} now, borrow ${principal} at ${rate}%. ${payment} a year for ${years} years.`,
+    `Fiyatı ${price}. Bugün ${down} peşinat, ${principal} kredi (yıllık %${rate} faiz). ${years} yıl boyunca yılda ${payment} taksit.`,
+  );
+}
+
+/** A year's money at home: what comes in, what goes out, and what is left (negative: the savings shrink). */
+export interface HomeBudget {
+  income: number;
+  costs: number;
+  net: number;
+}
+
+/** Rent above the baseline, or upkeep of an owned home, paid each year outside the budget (houseOnYear). */
+function extraHomeCost(c: Ctx, p: Player): number {
+  const st = p.ext?.house as { tier?: HomeTier } | undefined;
+  const def = st?.tier ? homeTier(st.tier) : undefined;
+  if (!def) return 0;
+  if (p.home.owned) return Math.round(col(c) * def.upkeep);
+  if (st!.tier === 'parents') return 0;
+  const extra = Math.round(col(c) * def.rent);
+  return extra > 0 || p.jobId ? extra : 0;
+}
+
+function budgetOf(c: Ctx, p: Player): HomeBudget {
+  const partner = c.h.partner() ? true : false;
+  const kids = c.h.relatives('child').filter((k) => c.h.ageOf(k.person) < 18).length;
+  const age = Math.max(18, c.age + 1);
+  const b = yearBudget(p, age, salary(c), partner, kids);
+  const income = Math.round(b.pay + b.support);
+  const costs = Math.round(b.cost + extraHomeCost(c, p));
+  return { income, costs, net: income - costs };
+}
+
+/**
+ * Playtest round 4 (P1): a home could be rented or bought with no idea of what it does to the yearly budget, and a
+ * rented villa on a modest wage ran into debt without a word. This works out next year's budget now and in the new
+ * home (rent, a mortgage instalment, upkeep), the way the yearly tick will. No RNG; the player is not changed.
+ */
+export function homeBudgetPreview(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): { now: HomeBudget; after: HomeBudget } {
+  const now = budgetOf(c, c.p);
+  const p: Player = structuredClone(c.p);
+  const quote = mode === 'buy' ? homePurchaseQuote(c, tier) : undefined;
+  if (mode === 'buy' && !quote) return { now, after: now };
+  p.money += saleProceeds(p);
+  p.money -= quote?.down ?? 0;
+  p.home = { name: p.home.name, value: quote?.price ?? 0, owned: mode === 'buy', furniture: [], loan: quote?.loan };
+  p.ext = { ...(p.ext ?? {}), house: { tier } };
+  const after = budgetOf({ ...c, p } as Ctx, p);
+  return { now, after };
+}
+
+/** Savings that last this many years at the new home's shortfall make a move safe enough not to ask (round 5). */
+export const SAFE_SAVINGS_YEARS = 10;
+
+/**
+ * A move that leaves next year's budget in the red, worse than now, and eats the savings within SAFE_SAVINGS_YEARS:
+ * the listing asks again before it happens. Round 5: a teacher with ₺1M saved was warned about a ₺19,680 gap.
+ */
+export function homeMoveRisky(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): boolean {
+  const { now, after } = homeBudgetPreview(c, tier, mode);
+  if (!(after.net < 0 && after.net < now.net)) return false;
+  const left = c.p.money + saleProceeds(c.p) - (mode === 'buy' ? homePurchaseQuote(c, tier)?.down ?? 0 : 0);
+  return left < -after.net * SAFE_SAVINGS_YEARS;
+}
 
 /** "your flat in Zonguldak" / "Zonguldak'taki dairen" (possessive, for the home's name). */
 const HOME_NAME: Record<HomeTier, [string, string]> = {
@@ -99,49 +202,40 @@ const TIER_ACC: Record<HomeTier, string> = { parents: 'aile evini', room: 'oday�
 
 /**
  * Moves the player. Sells the current home first if owned, then buys (cash or bank loan) or rents.
- * Garden furniture stays behind without a garden; a horse goes to a riding stable without a stable.
+ * Garden furniture goes into storage without a garden (friend playtest 2026-12-11: it used to be left behind).
  */
 export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const p = c.p;
-  const def = homeTier(tier)!;
+  const def = homeTier(tier);
+  const quote = mode === 'buy' ? homePurchaseQuote(c, tier) : undefined;
+  if (!def || (mode === 'buy' && !quote)) return c.t('The purchase did not go ahead.', 'Satın alma gerçekleşmedi.');
   const parts: string[] = [];
   if (p.home.owned) {
     const sale = Math.round(p.home.value * 0.95);
     const owed = mortgagePayoff(p.home.loan); // round 7 balance: the loan's payoff today, not every future instalment
-    c.h.money(sale - owed);
+    c.h.money(sale - owed, 'assetSale');
     parts.push(
       owed > 0
         ? c.t(`You sold your old place for ${c.h.fmt(sale)} and paid off the ${c.h.fmt(owed)} left on its mortgage.`, `Eski evini ${c.h.fmt(sale)} karşılığında sattın; kalan ${c.h.fmt(owed)} kredi borcunu da kapattın.`)
         : c.t(`You sold your old place for ${c.h.fmt(sale)}.`, `Eski evini ${c.h.fmt(sale)} karşılığında sattın.`),
     );
   }
-  let price = 0;
-  let mortgage: Mortgage | undefined;
-  if (mode === 'buy') {
-    price = tierPrice(c, def);
-    // savings go in first; the bank lends the rest as a real loan, paid in yearly instalments (review 5 §3.7)
-    const down = Math.max(0, Math.min(p.money, price));
-    const loan = price - down;
-    c.h.money(-down);
-    if (loan > 0) mortgage = newMortgage(loan, c.age, p.countryId);
+  const price = quote?.price ?? 0;
+  const mortgage = quote?.loan;
+  if (quote) {
+    c.h.money(-quote.down, 'assetPurchase');
     c.h.achieve('homeowner');
   }
   const furniture = def.garden ? p.home.furniture : p.home.furniture.filter((f) => !FURNITURE.some((x) => x.id === f && x.slot === 'garden'));
   // round 7: leaving a rented place this year (flag year), so a deposit dispute only follows a real move-out
   if (!p.home.owned && currentTier(p) !== 'parents') c.h.flag('left_rental');
+  const stored = [...(p.home.stored ?? []), ...p.home.furniture.filter((f) => !furniture.includes(f))];
   p.home = { name: homeTitle(tier, p.city, c.lang), value: price, owned: mode === 'buy', furniture };
+  if (stored.length) p.home.stored = stored;
   if (mortgage) p.home.loan = mortgage;
   const st = houseState(p);
   st.tier = tier;
   st.movedYear = c.s.year;
-  if (!def.stable) {
-    for (const horse of petsAlive(c, 'horse')) {
-      horse.alive = false;
-      horse.gone = true;
-      horse.deathYear = c.s.year;
-      parts.push(c.t(`${pn(c, horse)} moved to a riding stable. You visit on Sundays.`, `${pn(c, horse)} bir binicilik çiftliğine taşındı. Pazarları ziyaretine gidiyorsun.`));
-    }
-  }
   c.h.stat('happiness', tier === 'room' ? -2 : 5);
   const where = tierWord(c, tier);
   const main =
@@ -161,7 +255,15 @@ const RENT_LINES: [string, string][] = [
   ['You rented the {w}. The previous tenant left a fern and a note: "water it or else".', '{W} kiraladın. Önceki kiracı bir eğrelti otu ve bir not bırakmış: "Sula, yoksa..."'],
   ['You got the keys to the {w}. Three keys, two doors, nobody knows what the third one opens.', '{W} anahtarlarını aldın. Üç anahtar, iki kapı; üçüncüsünün neyi açtığını kimse bilmiyor.'],
   ['You moved into the {w}. The landlord lives next door and already knows your schedule.', '{W} taşındın. Ev sahibi hemen yan tarafta oturuyor ve programını şimdiden ezberledi.'],
+  ['You rented the {w} after seeing it for ten minutes. You knew in two.', '{W} on dakikalık bir bakışın ardından kiraladın. İki dakikada anlamıştın.'],
+  ['The {w} came with a wobbly table and a landlord called {L} who promised to fix it. The table still wobbles.', '{W} sallanan bir masayla ve onu tamir edeceğine söz veren {L} adında bir ev sahibiyle geldi. Masa hâlâ sallanıyor.'],
+  ['You carried the last box into the {w} at midnight and ate cold pizza on the floor.', '{W} son koli gece yarısı girdi; yerde oturup soğuk pizza yedin.'],
+  ['You signed for the {w} with {L}, who handed you a list of house rules longer than the lease.', '{W} için {L} ile sözleşme imzaladın; verdiği ev kuralları listesi sözleşmeden uzundu.'],
+  ['The {w} smells of fresh paint and someone else\'s cooking. Soon it will smell of yours.', '{W} havası taze boya ve başkasının yemekleri kokuyor. Yakında seninkiler kokacak.'],
+  ['You moved into the {w} on a rainy Sunday with two friends and a borrowed van.', '{W} yağmurlu bir pazar günü, iki arkadaşın ve ödünç bir kamyonetle taşındın.'],
 ];
+/** The Turkish case each RENT_LINES entry needs for the home word: 0 nominative, 1 genitive, 2 dative. */
+const RENT_CASE = [0, 0, 1, 2, 0, 0, 2, 0, 1, 2];
 const RENT_TR: Record<string, [string, string, string]> = {
   // [nominative, genitive ("dairenin"), dative ("daireye")]
   oda: ['oda', 'odanın', 'odaya'],
@@ -248,10 +350,10 @@ const LANDLORDS: Record<string, [string, string][]> = {
   ],
 };
 function rentLine(c: Ctx, where: string): string {
-  const i = c.rng.int(0, RENT_LINES.length - 1);
+  const i = pickIndex(c, 'home.rent', RENT_LINES.length);
   const forms = RENT_TR[where] ?? [where, where, where];
   // Turkish needs a different case per line: için (nom.), kiraladın (acc. ≈ nom. here), anahtarları (gen.), taşındın (dat.)
-  const trWord = [forms[0], forms[0], forms[1], forms[2]][i];
+  const trWord = forms[RENT_CASE[i] ?? 0];
   // the landlord follows the lease year (no extra rng call, so old seeds keep their stream)
   const lords = LANDLORDS[c.p.countryId] ?? LANDLORDS.us;
   // step past a landlord who shares a first name with a living relative (playtest 3: "Kemal Bey" was the father)
@@ -306,10 +408,10 @@ const DEATH_LINES: Record<PetKind, [string, string][]> = {
     ['{n} went into the shell one autumn evening and did not come out in spring. It had been with the family {a} years.', '{n} bir sonbahar akşamı kabuğuna çekildi ve baharda çıkmadı. Tam {a} yıl ailenin bir parçasıydı.'],
     ['{n} the tortoise died slowly and with great dignity, as it had done everything else.', 'Kaplumbağan {n}, her şeyi yaptığı gibi öldü: yavaşça ve büyük bir ağırbaşlılıkla.'],
   ],
-  horse: [
-    ['{n} lay down in the field at sunset and did not get up. You stayed until dark.', '{n} gün batımında tarlaya uzandı ve bir daha kalkmadı. Hava kararana kadar yanından ayrılmadın.'],
-    ['{n} died in the stable at {a}, with the door open to the field. The whole yard came to say goodbye.', '{n}, kapısı tarlaya açık ahırda {a} yaşında öldü. Bütün çiftlik vedaya geldi.'],
-    ['{n} went out to the far fence one last time, looked at the hills for a long while, then lay down for good.', '{n} son bir kez uzaktaki çite kadar yürüdü, tepelere uzun uzun baktı, sonra bir daha kalkmamak üzere uzandı.'],
+  hamster: [
+    ['{n} the hamster died at {a}, curled up in the bedding with both cheeks full. A short life, packed with seeds.', 'Hamsterin {n}, {a} yaşında, iki yanağı dolu, talaşın içinde kıvrılmış hâlde öldü. Kısa ama çekirdek dolu bir ömür.'],
+    ['One morning the wheel was still. {n} had run its last lap in the night.', 'Bir sabah tekerlek durmuştu. {n} son turunu gece atmıştı.'],
+    ['{n} died in its little wooden house. You buried it under the balcony plant, with one sunflower seed.', '{n} küçük tahta evinde öldü. Onu balkondaki saksının dibine, bir çekirdekle birlikte gömdün.'],
   ],
 };
 
@@ -375,11 +477,15 @@ function houseOnYear(c: Ctx): void {
   const def = homeTier(st.tier);
   if (!def || c.age < 18 || p.jailYears > 0) return;
   if (p.home.owned) {
-    if (def.upkeep) c.h.money(-Math.round(col(c) * def.upkeep));
+    if (def.upkeep) {
+      c.h.money(-Math.round(col(c) * def.upkeep), 'home');
+    }
   } else if (st.tier !== 'parents') {
     const extra = Math.round(col(c) * def.rent);
     // a cheap room only saves money for someone the engine is already charging full living costs
-    if (extra > 0 || p.jobId) c.h.money(-extra);
+    if (extra > 0 || p.jobId) {
+      c.h.money(-extra, 'home');
+    }
   }
   if (def.happiness) c.h.stat('happiness', def.happiness);
 }
@@ -393,11 +499,51 @@ function setsOnYear(c: Ctx): void {
   }
 }
 
+/**
+ * Home comfort (Doruk, 2026-12-10: money had no use once the house was bought). Every year: a cosy home lifts the mood,
+ * a bare one of your own wears it down, and a few good pieces do real work: a proper bed keeps you healthier, a desk
+ * makes you better at your job, a kitchen keeps the family close, a living room ready for guests keeps partner and
+ * friends close. No RNG, so a purchase does not change how the rest of the life is drawn.
+ */
+export function comfortOnYear(c: Ctx): void {
+  const { p } = c;
+  if (c.age < 18 || p.jailYears > 0) return;
+  const items = p.home.furniture;
+  const comfort = comfortOf(items);
+  const ownPlace = currentTier(p) !== 'parents';
+  if (comfort >= COMFORT_COSY) {
+    c.h.stat('happiness', 2);
+    if (!c.h.has('home_cosy')) {
+      c.h.flag('home_cosy');
+      c.h.log(c.t('Your home is properly comfortable now. Coming back to it is the best part of most days.', 'Evin artık gerçekten konforlu. Çoğu gün, eve dönmek günün en güzel anı.'), 'good');
+    }
+  } else if (comfort >= COMFORT_OK) c.h.stat('happiness', 1);
+  else if (comfort < COMFORT_BARE && ownPlace && c.age >= 25) {
+    c.h.stat('happiness', -1);
+    if (!c.h.has('home_bare')) {
+      c.h.flag('home_bare');
+      c.h.log(c.t('Your place still feels half moved-into: bare walls, a chair or two. A few pieces of furniture would make it a home (Home tab).', 'Evin hâlâ yeni taşınılmış gibi: çıplak duvarlar, bir iki sandalye. Birkaç eşya burayı yuvaya çevirir (Ev sekmesi).'));
+    }
+  }
+  if (goodBed(items) && c.age >= 35) c.h.stat('health', 1);
+  if (goodDesk(items)) {
+    if (p.jobId) addPerformance(p, 3);
+    else if (c.age < 65 && c.age % 2 === 0) c.h.stat('smarts', 1);
+  }
+  if (goodKitchen(items)) for (const r of p.relations) if (r.kind === 'child' || r.kind === 'mother' || r.kind === 'father') r.closeness = Math.min(100, r.closeness + 1);
+  if (salonReady(items)) {
+    for (const r of p.relations) if (r.kind === 'partner' || r.kind === 'spouse') r.closeness = Math.min(100, r.closeness + 1);
+    const friends = p.relations.filter((r) => r.kind === 'friend').sort((a, b) => b.closeness - a.closeness).slice(0, 3);
+    for (const r of friends) r.closeness = Math.min(100, r.closeness + 1);
+  }
+}
+
 /** Yearly pet and home logic. Called from the base pack's onYear. */
 export function homeOnYear(c: Ctx): void {
   petsOnYear(c);
   houseOnYear(c);
   setsOnYear(c);
+  comfortOnYear(c);
 }
 
 /** Moves pets (and the home tier) to the next generation. Called from the base pack's onInherit. */
@@ -460,9 +606,9 @@ const INHERIT_LINES: Record<PetKind, { died: PetLine[]; handed: PetLine[] }> = {
     died: [(n) => [`${n} has outlived another keeper and is taking it slowly, as always.`, `${n} bir sahibini daha uğurladı ve bunu da her zamanki gibi ağırdan alıyor.`]],
     handed: [(n) => [`${n} has seen a few handovers. It took this one slowly.`, `${n} birkaç devir teslim gördü. Bunu da ağırdan aldı.`]],
   },
-  horse: {
-    died: [(n, p) => [`Every evening ${n} waits at the fence at the hour ${p} used to come.`, `${n} her akşam ${gen(p)} geldiği saatte çitin başında bekliyor.`]],
-    handed: [(n, p) => [`${p} still comes by on Sundays to brush ${n}. ${n} prefers ${p}'s way.`, `${p} pazarları hâlâ ${acc(n)} tımar etmeye geliyor. ${n} onun usulünü daha çok seviyor.`]],
+  hamster: {
+    died: [(n, p) => [`${n} still runs the wheel at the hour ${p} used to come home.`, `${n} hâlâ ${gen(p)} eve geldiği saatte tekerlekte koşuyor.`]],
+    handed: [(n, p) => [`${p} left a bag of seeds and a note for ${n}. ${n} ate the note.`, `${p}, ${dat(n)} bir torba çekirdek ve bir not bıraktı. ${n} notu yedi.`]],
   },
 };
 
@@ -492,7 +638,10 @@ export function inheritPetLine(pets: Pet[], prevName: string, tr: boolean, hande
 /** Extra Life-screen tiles from the home side. */
 export function homeTiles(s: GameState): { label: string; value: string }[] {
   const n = alivePets(s.player).length;
-  return n ? [{ label: 'Pets', value: String(n) }] : [];
+  const out = n ? [{ label: 'Pets', value: String(n) }] : [];
+  // home comfort, once there is something to furnish (comfortOnYear)
+  if (s.year - s.player.birthYear >= 18 && s.player.home.furniture.length) out.push({ label: s.lang === 'tr' ? 'Ev konforu' : 'Home comfort', value: `${comfortOf(s.player.home.furniture)}/100` });
+  return out;
 }
 
 // ---------------------------------------------------------------- activities
@@ -515,10 +664,6 @@ const TRICKS: Partial<Record<PetKind, [string, string][]>> = {
   rabbit: [
     ['jump through a hoop', 'çemberin içinden atlamayı'],
     ['spin on command', 'komutla kendi etrafında dönmeyi'],
-  ],
-  horse: [
-    ['bow', 'reverans yapmayı'],
-    ['open the gate latch', 'bahçe kapısının mandalını açmayı'],
   ],
 };
 
@@ -587,14 +732,11 @@ const PLAY_LINES: Record<PetKind, [string, string][]> = {
     ['{n} recognized your footsteps and came over. It took a while, but {n} came.', '{n} ayak seslerini tanıdı ve yanına geldi. Biraz sürdü ama geldi.'],
     ['You measured {n} against last year: one centimeter bigger. You threw a small party.', '{acc} geçen yılla karşılaştırıp ölçtün: bir santim büyümüş. Küçük bir kutlama yaptın.'],
   ],
-  horse: [
-    ['You rode {n} across the fields at dawn. For an hour you were in a film.', 'Şafak vakti {acc} tarlalarda dörtnala sürdün. Bir saatliğine bir filmin içindeydin.'],
-    ['You brushed {n} until the coat shone. {n} pretended not to enjoy it.', '{acc} tüyleri parlayana kadar fırçaladın. {n} hoşlanmıyormuş gibi yaptı.'],
-    ['You fed {n} apples and {n} nudged you for more. Every pocket was searched.', '{dat} elma yedirdin; {n} daha fazlası için seni dürttü. Bütün ceplerin arandı.'],
-    ['You and {n} took the long path through the woods. Neither of you hurried.', '{wth} ormandan uzun yoldan gittiniz. İkiniz de acele etmediniz.'],
-    ['You cleaned the hooves of {n} and told {n} all your news. {n} listened patiently.', '{gen} toynaklarını temizledin ve ona bütün haberleri anlattın. {n} sabırla dinledi.'],
-    ['{n} rested a head on your shoulder for a long moment. You did not move.', '{n} başını uzun bir süre omzuna yasladı. Kıpırdamadın.'],
-    ['You braided the mane of {n}. {n} looked magnificent and knew it.', '{gen} yelesini ördün. {n} muhteşem görünüyordu ve bunu biliyordu.'],
+  hamster: [
+    ['You built {n} a maze out of toilet-roll tubes. {n} solved it by eating through the wall.', '{dat} tuvalet kâğıdı rulolarından bir labirent yaptın. {n} duvarı kemirerek çözdü.'],
+    ['{n} stuffed seven seeds into one cheek and looked at you as if you had seen nothing.', '{n} yedi çekirdeği tek yanağına doldurdu ve sana hiçbir şey görmemişsin gibi baktı.'],
+    ['You let {n} run in the ball across the living room. The cat watched, deeply offended.', '{acc} topun içinde salonda koşturdun. Kedi derin bir hakarete uğramış gibi izledi.'],
+    ['{n} fell asleep in your palm, warm as a bread roll.', '{n} avucunda uyuyakaldı, sıcacık bir poğaça gibi.'],
   ],
 };
 const DOG_INLAND: [string, string] = ['You walked {n} round the park. Every other dog was greeted personally.', '{acc} parkta gezdirdin. Yoldaki her köpekle tek tek selamlaştı.'];
@@ -607,12 +749,33 @@ function petLine(c: Ctx, pair: [string, string], pet: Pet): string {
   return c.t(fill(pair[0], { n: en, acc: en, dat: en, wth: en, gen: `${en}'s` }), fill(pair[1], { n: tr, acc: acc(tr), dat: dat(tr), wth: wth(tr), gen: gen(tr) }));
 }
 
-const TRICK_KINDS: PetKind[] = ['dog', 'cat', 'bird', 'rabbit', 'horse'];
+const TRICK_KINDS: PetKind[] = ['dog', 'cat', 'bird', 'rabbit'];
 
+// imported here, away from the import block, so this batch merges cleanly with the memory-pick batch
+import { rotateIndex } from './lines';
+
+/** A learned trick: the frame turns per life (no rng draw). */
+const TRICK_WIN: ((t: [string, string]) => [string, string])[] = [
+  (t) => [`{n} learned to ${t[0]}! You showed everyone you know.`, `{n} ${t[1]} öğrendi! Tanıdığın herkese gösterdin.`],
+  (t) => [`After a week of treats, {n} learned to ${t[0]}. You filmed it eleven times.`, `Bir haftalık ödül mamasından sonra {n} ${t[1]} öğrendi. On bir kere videoya çektin.`],
+  (t) => [`It took a month, but {n} learned to ${t[0]}. The whole household cheered.`, `Bir ay sürdü ama {n} ${t[1]} öğrendi. Bütün ev alkışladı.`],
+  (t) => [`{n} learned to ${t[0]} and now does it for everyone, unasked, all day long.`, `{n} ${t[1]} öğrendi ve artık bütün gün, istenmeden herkese yapıyor.`],
+  (t) => [`{n} learned to ${t[0]}, then looked at you as if it had been the plan all along.`, `{n} ${t[1]} öğrendi, sonra sana sanki baştan beri planı buymuş gibi baktı.`],
+  (t) => [`One day it just clicked: {n} learned to ${t[0]}. You were so proud you called someone.`, `Bir gün birden oldu: {n} ${t[1]} öğrendi. O kadar gurur duydun ki birini arayıp anlattın.`],
+];
 const TRICK_FAIL_CAT: [string, string][] = [
   ['You tried to teach {n} a trick. {n} taught you to open the treat cupboard instead.', '{dat} numara öğretmeye çalıştın. O ise sana mama dolabını açmayı öğretti.'],
   ['You held up a treat and said "sit". {n} looked at you, then at the treat, then left the room.', 'Ödülü havaya kaldırıp "Otur" dedin. {n} önce sana, sonra ödüle baktı ve odadan çıktı.'],
   ['A week of training. {n} now ignores you on command. Technically a trick.', 'Bir hafta çalıştınız. {n} artık komutla seni görmezden geliyor. Teknik olarak bu da bir numara.'],
+  ['You spent an evening on "high five". {n} spent it on your keyboard.', 'Bir akşamı "çak bir beşlik" için harcadın. {n} ise klavyende geçirdi.'],
+  ['{n} watched the whole lesson with great interest from the top of the wardrobe.', '{n} bütün dersi dolabın üstünden büyük bir ilgiyle izledi.'],
+  ['{n} learned the trick perfectly, and has decided never to perform it in public.', '{n} numarayı kusursuz öğrendi ve onu asla seyirci önünde yapmamaya karar verdi.'],
+  ['You clicked the clicker. {n} attacked the clicker. Lesson over.', 'Tıklayıcıya bastın. {n} tıklayıcıya saldırdı. Ders bitti.'],
+  ['{n} was far too excited to listen and did every trick except the one you asked for.', '{n} dinleyemeyecek kadar heyecanlıydı; istediğin hariç her numarayı yaptı.'],
+  ['A squirrel walked past in the middle of the lesson. The lesson did not recover.', 'Dersin ortasında bir sincap geçti. Ders bir daha toparlanamadı.'],
+  ['{n} got it right in the kitchen and wrong everywhere else. Progress, of a sort.', '{n} mutfakta doğru, başka her yerde yanlış yaptı. Bir tür ilerleme.'],
+  ['You watched three videos about training. {n} watched them too, from your lap, and learned nothing.', 'Eğitimle ilgili üç video izledin. {n} da kucağından izledi ve hiçbir şey öğrenmedi.'],
+  ['Half a bag of treats later, {n} has learned to look very hopeful. It is a start.', 'Yarım torba ödül mamasından sonra {n} çok umutlu bakmayı öğrendi. Bir başlangıç.'],
 ];
 const TRICK_FAIL: [string, string][] = [
   ['A week of practice. {n} learned that sitting near you produces treats. Close enough.', 'Bir hafta çalıştınız. {n}, yanında oturunca ödül geldiğini öğrendi. O da bir şeydir.'],
@@ -625,8 +788,6 @@ const TRICK_FAIL: [string, string][] = [
 export function listingOptions(c: Ctx): { tier: HomeTier; mode: 'rent' | 'buy'; loan: boolean }[] {
   const p = c.p;
   const now = currentTier(p);
-  const equity = p.home.owned ? Math.round(p.home.value * 0.95) - mortgagePayoff(p.home.loan) : 0;
-  const funds = p.money + equity;
   const income = yearlyIncome(p, salary(c));
   const out: { tier: HomeTier; mode: 'rent' | 'buy'; loan: boolean }[] = [];
   for (const t of ['room', 'studio', 'flat', 'farm', 'house', 'villa'] as HomeTier[]) {
@@ -635,11 +796,8 @@ export function listingOptions(c: Ctx): { tier: HomeTier; mode: 'rent' | 'buy'; 
     // an owner is not offered a rental here: renting would sell the home behind the player's back (review 5 §3.7);
     // "Sell your home" asks first
     if (!p.home.owned && t !== now && (def.rent <= 0 || income >= rent * 1.6 || p.money >= rent * 3)) out.push({ tier: t, mode: 'rent', loan: false });
-    if (def.price != null && !(p.home.owned && t === now)) {
-      const price = tierPrice(c, def);
-      if (funds >= price) out.push({ tier: t, mode: 'buy', loan: false });
-      else if (funds >= price * 0.2 && income > 0 && canBorrow(c.age, salary(c), price - funds, p.countryId)) out.push({ tier: t, mode: 'buy', loan: true });
-    }
+    const quote = homePurchaseQuote(c, t);
+    if (quote) out.push({ tier: t, mode: 'buy', loan: !!quote.loan });
   }
   return out;
 }
@@ -669,12 +827,18 @@ export const homeActivities: ActivityDef[] = [
   },
   {
     id: 'pet_play',
-    label: (c) => (hasPet(c, 'dog') ? c.t('Walk the dog and play with your pets', 'Köpeği gezdir, hayvanlarınla oyna') : c.t('Play with your pets', 'Hayvanlarınla oyna')),
+    label: (c) => {
+      // friend playtest (2026-12-10): "evcil hayvanların" read wrong with a single pet
+      if (petsAlive(c).length === 1) return hasPet(c, 'dog') ? c.t('Walk your dog and play together', 'Köpeğini gezdir, onunla oyna') : c.t('Play with your pet', 'Evcil hayvanınla oyna');
+      return hasPet(c, 'dog') ? c.t('Walk the dog and play with your pets', 'Köpeği gezdir, hayvanlarınla oyna') : c.t('Play with your pets', 'Hayvanlarınla oyna');
+    },
     description: (c) => c.t('+Happiness, +Pet closeness', '+Mutluluk, +Dostluk'),
     group: 'Pets',
     minAge: 4,
     perYear: 2,
     available: (c) => hasPet(c),
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => c.t('No pets', 'Evcil hayvanın yok'),
     run: (c) => {
       const pets = petsAlive(c);
       const target = [...pets].sort((a, b) => a.closeness - b.closeness)[0];
@@ -683,7 +847,7 @@ export const homeActivities: ActivityDef[] = [
         pet.caredYear = c.s.year;
       }
       c.h.stat('happiness', 3);
-      if (pets.some((x) => x.kind === 'dog' || x.kind === 'horse')) c.h.stat('health', 2);
+      if (pets.some((x) => x.kind === 'dog')) c.h.stat('health', 2);
       const lines = target.kind === 'dog' && !isCoastal(c.p.city) ? [DOG_INLAND, ...PLAY_LINES.dog.slice(1)] : PLAY_LINES[target.kind];
       return petLine(c, lines[pickIndex(c, `pet_play.${target.kind}`, lines.length)], target);
     },
@@ -746,7 +910,7 @@ export const homeActivities: ActivityDef[] = [
         pet.tricks = (pet.tricks ?? 0) + 1;
         petCloser(pet, 5);
         c.h.stat('happiness', 4);
-        return petLine(c, [`{n} learned to ${trick[0]}! You showed everyone you know.`, `{n} ${trick[1]} öğrendi! Tanıdığın herkese gösterdin.`], pet);
+        return petLine(c, TRICK_WIN[rotateIndex(c, 'pet_trick.win', TRICK_WIN.length, c.s.year)](trick), pet);
       }
       petCloser(pet, 2);
       const fails = pet.kind === 'cat' ? TRICK_FAIL_CAT : TRICK_FAIL;
@@ -771,6 +935,8 @@ export const homeActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => c.p.home.owned && c.p.jailYears === 0,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (c.p.home.owned ? c.t('Not in prison', 'Hapisteyken olmaz') : c.t('You do not own a home', 'Ev sahibi değilsin')),
     run: () => ({ event: 'base.home_sell' }),
   },
   {
@@ -804,8 +970,7 @@ function renovationCost(c: Ctx): number {
   return Math.max(wage(c, 6000), Math.round(c.p.home.value * 0.06));
 }
 
-/** Kinds offered for adoption (a horse needs a stable). */
-export const adoptableKinds = (c: Ctx): PetKind[] =>
-  PET_KINDS.filter((k) => k.kind !== 'horse' || !!homeTier(currentTier(c.p))?.stable).map((k) => k.kind);
+/** Kinds offered for adoption. */
+export const adoptableKinds = (_c: Ctx): PetKind[] => PET_KINDS.map((k) => k.kind);
 
 export { petState, tierWord };

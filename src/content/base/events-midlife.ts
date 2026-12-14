@@ -2,11 +2,19 @@ import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
 import { salaryFor, titleFor } from '../../engine/careers';
 import { getCountry } from '../../engine/world';
-import { abl, acc, cap, dat, eligibleJobs, employee, gen, kin, loc, nm, single, wage, who, wth, officeJob, workKind, quietInMourning } from './util';
+import { homeBudgetPreview, homePurchaseQuote, homeQuoteKey, homeQuoteTerms, moveTo } from './activities-home';
+import { abl, acc, cap, dat, eligibleJobs, employee, gen, kin, loc, nm, single, wage, who, wth, officeJob, workKind, quietInMourning, earn } from './util';
 import { divorceTerms, divorcedLine } from './relationships';
 import { ABROAD_CITIES, abroadCity, bringHome, byCountry, cityOf, didFor, foreignCityIdx, he, He, him, his, His, inFlat, inTr, isAbroad, trHome, markFor, sendAbroad, type ByCountry } from './events-flavour';
 
 // Ages 25–64: work, kids, love, money, health and the small absurdities of the middle of life.
+
+/** This life event is the bank's first-home offer; the financing itself comes from the ordinary flat listing. */
+function firstFlatMortgage(c: Ctx) {
+  if (c.age < 28 || c.age > 55 || c.p.home.owned) return;
+  const quote = homePurchaseQuote(c, 'flat');
+  return quote?.loan ? quote : undefined;
+}
 
 // ------------------------------------------------ helpers
 // office-style work events (emails, HR, desks): office and tech jobs only, never owners
@@ -1545,42 +1553,48 @@ export const midlifeEvents: EventDef[] = [
     once: true,
     weight: 5,
     when: (c) => {
+      // The bank writes to its existing income and savings bracket. Other eligible buyers use the listings.
       const job = c.h.job();
-      if (!job || c.p.retired || c.p.home.owned) return false;
+      if (!job || c.p.retired || c.p.money < wage(c, 30000) || c.p.money >= wage(c, 120000)) return false;
       const salary = salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor);
-      return salary >= wage(c, 40000) && c.p.money >= wage(c, 30000) && c.p.money < wage(c, 120000);
+      return salary >= wage(c, 40000) && !!firstFlatMortgage(c);
     },
     setup: (c) => {
-      c.vars.amt = wage(c, 150000);
+      const quote = firstFlatMortgage(c);
+      if (quote) {
+        c.vars.terms = homeQuoteKey(c, 'flat', quote);
+        c.vars.shortfall = Math.max(0, -homeBudgetPreview(c, 'flat', 'buy').after.net);
+      }
     },
     title: (c) => c.t('The bank offers you a mortgage.', 'Banka sana konut kredisi teklif ediyor.'),
-    text: (c) =>
-      c.t(
-        `A ${c.h.fmt(amt(c))} flat in ${c.p.city}. Twenty percent down, the rest over many, many years.`,
-        `${loc(cityOf(c))} ${c.h.fmt(amt(c))} değerinde bir daire. Yüzde yirmi peşin, gerisi uzun, çok uzun yıllara yayılıyor.`,
-      ),
+    text: (c) => {
+      const quote = firstFlatMortgage(c);
+      if (!quote) return c.t('The bank withdrew the offer.', 'Banka teklifini geri çekti.');
+      const deficit = Number(c.vars.shortfall ?? 0);
+      const shortfall = deficit > 0 ? c.t(
+        ` Your household budget would be short by ${c.h.fmt(deficit)} a year.`,
+        ` Bu evde hane bütçen yılda ${c.h.fmt(deficit)} açık verecek.`,
+      ) : '';
+      return c.t(`A flat in ${c.p.city}. `, `${loc(cityOf(c))} bir daire. `) + homeQuoteTerms(c, quote) + shortfall;
+    },
     choices: [
       {
         id: 'sign',
         label: (c) => c.t('Sign the papers', 'Kâğıtları imzala'),
         badge: 'Bank loan',
+        requires: (c) => !!firstFlatMortgage(c),
         resolve: (c) => {
-          const price = amt(c);
-          const interest = Math.round(price * 0.8 * 0.2);
-          c.h.money(-(price + interest));
-          c.p.home = {
-            name: c.t(`Your flat in ${c.p.city}`, `${loc(cityOf(c))}ki dairen`),
-            value: price,
-            owned: true,
-            furniture: c.p.home.furniture,
-          };
-          c.h.stat('happiness', 8);
-          c.h.achieve('homeowner');
-          return c.t(
-            'You signed forty pages and got the keys. The flat is yours. The bank would like you to know it is also theirs.',
-            'Kırk sayfa imzaladın ve anahtarları aldın. Daire senin. Banka da biraz kendisinin olduğunu hatırlatıyor.',
-          );
+          const quote = firstFlatMortgage(c);
+          if (!quote) return c.t('The offer expired before you signed.', 'İmzalamadan önce teklifin geçerliliği sona erdi.');
+          // Saved offers from the old lump-sum event contain only amt and did not show the actual instalments.
+          const deficit = Math.max(0, -homeBudgetPreview(c, 'flat', 'buy').after.net);
+          if (c.vars.terms !== homeQuoteKey(c, 'flat', quote) || c.vars.shortfall !== deficit) {
+            c.vars.review = 1;
+            return c.t('The bank sent updated terms for you to review.', 'Banka incelemen için güncel ödeme planını gönderdi.');
+          }
+          return moveTo(c, 'flat', 'buy');
         },
+        next: (c) => c.vars.review ? 'base.mortgage' : undefined,
         tone: 'big',
       },
       {
@@ -1745,7 +1759,7 @@ export const midlifeEvents: EventDef[] = [
     weight: 3,
     text: '',
     apply: (c) => {
-      c.h.money(wage(c, 10));
+      c.h.money(earn(c, 10));
       c.h.stat('happiness', -2);
       return c.t(
         "Your New Year's lottery ticket missed the jackpot by one digit. You got your money back. You framed the ticket anyway.",
@@ -2197,7 +2211,7 @@ export const midlifeEvents: EventDef[] = [
         id: 'heating',
         label: (c) => c.t('Argue about the heating bill', 'Kalorifer parası için tartış'),
         resolve: (c) => {
-          c.h.money(wage(c, 150));
+          c.h.money(earn(c, 150));
           c.h.stat('happiness', 2);
           return c.t(
             'You won. Your share of the heating bill went down. The neighbour on the third floor no longer greets you.',
@@ -2229,7 +2243,7 @@ export const midlifeEvents: EventDef[] = [
         id: 'serve',
         label: (c) => c.t('Do your civic duty', 'Vatandaşlık görevini yap'),
         resolve: (c) => {
-          c.h.money(wage(c, 80));
+          c.h.money(earn(c, 80));
           c.h.stat('happiness', 3);
           c.h.stat('smarts', 1);
           return c.t(

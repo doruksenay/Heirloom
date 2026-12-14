@@ -59,7 +59,8 @@ function playLives(n: number, lang: Lang, countries: string[], seed0: number): {
         partner: !!c.h.partner(),
         kids: s.player.relations.some((r) => r.kind === 'child'),
         text: `${pe.title} ${pe.body} ${pe.choices.map((x) => x.label).join(' / ')}`,
-        country: countryId,
+        // where the player lives now: a life can move to Türkiye (base move_abroad), and its Turkish lines are right there
+        country: s.player.countryId,
       });
     };
     const answer = () => {
@@ -70,7 +71,9 @@ function playLives(n: number, lang: Lang, countries: string[], seed0: number): {
         choose(s, bot.pick(opts.length ? opts : s.pending.choices).id);
       }
     };
+    let movedToTr = false;
     for (let y = 0; y < 110 && !s.dead; y++) {
+      if (s.player.countryId === 'tr' && countryId !== 'tr') movedToTr = true;
       const acts = activitiesFor(s.enabledPacks);
       for (let k = 0; k < 3 && !s.dead && !s.pending; k++) {
         doActivity(s, bot.pick(acts).id);
@@ -80,7 +83,8 @@ function playLives(n: number, lang: Lang, countries: string[], seed0: number): {
       ageUp(s);
       answer();
     }
-    for (const e of s.player.log) log.push({ text: e.text, country: countryId });
+    // the log has no country per line: a life that moved to Türkiye is marked as such as a whole
+    for (const e of s.player.log) log.push({ text: e.text, country: movedToTr ? 'tr' : countryId });
   }
   return { seen, log };
 }
@@ -165,9 +169,9 @@ describe('base content guards (playtest 2)', () => {
   it('heirloom events only mention heirlooms the family owns', { timeout: 20_000 }, () => {
     // English nouns of every type; an event about one type must not name another
     const NOUN: Record<HeirloomType, RegExp> = {
-      clock: /pocket watch|\bwatch\b/i,
+      clock: /mantel clock|\bclock\b/i,
       ring: /\bring\b/i,
-      piano: /piano/i,
+      gramophone: /gramophone/i,
       quilt: /quilt/i,
       recipes: /recipe/i,
       trophy: /trophy/i,
@@ -275,7 +279,7 @@ describe('base content guards (playtest 2)', () => {
     const { seen, log } = playLives(24, 'tr', ['br', 'de', 'uk'], 900);
     // ("dolmuş" is left out: it is also a verb, "filled")
     const TR_ONLY = /(^|[^\p{L}])(musiki|arabesk|maşallah|börek|simit|Kemal Bey|halay)([^\p{L}]|$)/u;
-    const leaks = [...log.map((x) => x.text), ...seen.map((x) => x.text)].filter((t) => TR_ONLY.test(t.replace(/"[^"]*"/g, '')));
+    const leaks = [...log, ...seen].filter((x) => x.country !== 'tr').map((x) => x.text).filter((t) => TR_ONLY.test(t.replace(/"[^"]*"/g, '')));
     expect(leaks.slice(0, 10)).toEqual([]);
   }, 120_000);
 });
@@ -578,7 +582,7 @@ describe('round 7: kinship words, country flavour, children and heirlooms', () =
   it('gives moths and spilt milk a repairer, not a reward', () => {
     expect(scareKind({ what: ['Moths have found the quilt.', ''] })).toBe('damage');
     expect(scareKind({ what: ['A pan of boiling milk went over the recipe book.', ''] })).toBe('damage');
-    expect(scareKind({ what: ['You left the pocket watch in a taxi.', ''] })).toBe('lost');
+    expect(scareKind({ what: ['You left the mantel clock in a taxi on the way back from the repair shop.', ''] })).toBe('lost');
     expect(scareKind({ what: ["The quilt was lent to a neighbour for a guest and hasn't come back.", ''] })).toBe('lent');
   });
 });

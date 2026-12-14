@@ -8,6 +8,7 @@ import { getCountry } from '../src/engine/world';
 import { crimePack } from '../src/content/crime';
 import { arrest, crimeState, isPetty, MAX_JAIL, peekCrime } from '../src/content/crime/state';
 import type { Lang, Profile } from '../src/engine/types';
+import { breathe } from './_breathe';
 
 /** Crime only by default, so the money checks measure crime and not company sales. */
 const crimeProfile = (language: Lang = 'en', extra: string[] = []): Profile => ({
@@ -63,12 +64,13 @@ function playCrimeLife(seed: number, lang: Lang = 'en', crimeRate = 0.7, extra: 
 }
 
 describe('Crime World expansion', () => {
-  it('plays 300 crime-heavy lives with sane jail time and money', { timeout: 120_000 }, () => {
+  it('plays 300 crime-heavy lives with sane jail time and money', { timeout: 240_000 }, async () => {
     let hits = 0;
     let convicted = 0;
     let maxJail = 0;
     let served = 0;
     for (let seed = 1; seed <= 300; seed++) {
+      if (seed % 20 === 0) await breathe();
       const { s, maxJail: mj } = playCrimeLife(seed, 'en', seed % 2 ? 0.7 : 0.3);
       expect(s.dead).not.toBeNull();
       maxJail = Math.max(maxJail, mj);
@@ -370,8 +372,9 @@ describe('free street crime (round 4)', () => {
       expect(s.player.jailYears).toBeLessThanOrEqual(2);
       if (s.player.jailYears > 0) {
         const probe = makeCtx(s);
-        const yard = activitiesFor(s.enabledPacks).find((a) => a.id === 'jail_yard')!;
-        expect(yard.available!(probe)).toBe(true);
+        // round 3: the gym has the prison version of a workout (the separate yard entry listed it twice)
+        const gym = activitiesFor(s.enabledPacks).find((a) => a.id === 'gym')!;
+        expect(gym.jailOk && (!gym.available || gym.available(probe))).toBe(true);
       }
       for (let y = 0; y < 4 && !s.dead; y++) {
         ageUp(s);
@@ -419,7 +422,7 @@ describe('free street crime (round 4)', () => {
   });
 
   it('free street lives read in Turkish and play the same in both languages', { timeout: 120_000 }, () => {
-    const STREET = [...FREE_CRIME_ACTS, 'jail_yard', 'jail_library', 'jail_letter', 'jail_kitchen'];
+    const STREET = [...FREE_CRIME_ACTS, 'jail_letter', 'jail_kitchen'];
     const EN = new Set(['you', 'your', 'the', 'and', 'with', 'was', 'were', 'got', 'have', 'has', 'into', 'from']);
     const english = (t: string) => (t.replace(/"[^"]*"/g, '').toLowerCase().match(/[\p{L}]+/gu) ?? []).some((w) => EN.has(w));
     const leaks = new Set<string>();

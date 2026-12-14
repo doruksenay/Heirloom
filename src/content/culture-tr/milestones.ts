@@ -1,11 +1,14 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
+import { baglamaOnYear } from './baglama';
+import type { GameState, Player } from '../../engine/types';
 import { MAJOR_IDS, MAJOR_INFO, setMajor, type MajorId } from '../../engine/careers';
 import { houseState } from '../../engine/home';
-import { PART_TIME_JOBS, atAcademy, wage } from '../base/util';
-import type { Pair } from '../base/lines';
+import { PART_TIME_JOBS, atAcademy, wage, earn } from '../base/util';
+import { pickFrom, type Pair } from '../base/lines';
 import { renameHighSchool } from '../../engine/common-lines';
 import { classYearsFor, hasPrepProgramme, yearsWord } from '../../engine/degree';
 import { closeAll, coastal, hasDad, hasMom, inTR, line, peekTr, trState, WEDDING_MAX_AGE, type Lise } from './common';
+import { muhtarOnYear } from './muhtar';
 
 /*
  * Türkiye life milestones (review 5 §3.1): guaranteed, not left to the random draw.
@@ -86,6 +89,15 @@ const tapuDue = (c: Ctx) => {
   return !fired(c, 'tr.tapu') && c.p.home.owned && c.p.achievements.includes('homeowner') && moved !== undefined && c.s.year - moved >= 1 && c.s.year - moved <= 2;
 };
 
+/**
+ * ContentPack.onInherit: a son whose call-up the old player saw off, or any man who takes over at 30 or older, has done
+ * his askerlik; before, the heir got a second call-up at 35 (playtest round 2, #19). No RNG.
+ */
+export function trOnInherit(prev: Player, next: Player, s: GameState): void {
+  if (next.gender !== 'male' || peekTr(next)?.asker) return;
+  if (prev.flags[`tr_son_asker:${next.id}`] !== undefined || s.year - next.birthYear >= 30) trState(next).asker = 'er';
+}
+
 /** ContentPack.schedule for the Türkiye pack: one milestone a year, in this order. */
 export function trSchedule(c: Ctx, current: string | null): string | null {
   if (!inTR(c)) return current;
@@ -104,6 +116,9 @@ export function trSchedule(c: Ctx, current: string | null): string | null {
 
 /** ContentPack.onYear: what the high school and a year of study do, and a private university's fees. */
 export function trOnYear(c: Ctx) {
+  // the muhtar's allowance and the end of the term (playtest round 2, #8), wherever the player lives now
+  muhtarOnYear(c);
+  baglamaOnYear(c);
   const st = peekTr(c.p);
   if (!st || !inTR(c)) return;
   if (c.p.school === 'highschool' && (st.lise === 'fen' || (st.lise === 'anadolu' && c.age % 2 === 0))) c.h.stat('smarts', 1);
@@ -237,7 +252,7 @@ function lgsResult(c: Ctx, bonus: number, clause: Pair): string {
   const dad = hasDad(c);
   const par = dad || hasMom(c);
   const pool = [...LGS_REACT[lise].any, ...(par ? LGS_REACT[lise].parent : [])];
-  const [en, tr] = pool[c.rng.int(0, pool.length - 1)];
+  const [en, tr] = pickFrom(c, `tr.lgs.${lise}.${par ? 'p' : 'a'}`, pool);
   const reactEn = en.replace('{P}', dad ? 'Your dad' : 'Your mom');
   const reactTr = tr.replace('{P}', dad ? 'Baban' : 'Annen');
   const place = LGS_PLACE[lise];
@@ -639,7 +654,7 @@ const askerlik: EventDef = {
         c.h.stat('health', 6);
         c.h.stat('happiness', -4);
         closeAll(c, ['mother', 'father'], 6);
-        const [en, tr] = SERVE[c.rng.int(0, SERVE.length - 1)];
+        const [en, tr] = pickFrom(c, 'tr.askerlik.serve', SERVE);
         return hasMom(c) ? c.t(`${en} Your mother held on to you at the door for a long time.`, `${tr} Döndüğün gün annen kapıda sana sarılıp uzun süre bırakmadı.`) : c.t(en, tr);
       },
     },
@@ -649,7 +664,7 @@ const askerlik: EventDef = {
       hidden: (c) => c.p.education !== 'university',
       resolve: (c) => {
         trState(c.p).asker = 'subay';
-        c.h.money(wage(c, 3000));
+        c.h.money(earn(c, 3000));
         c.h.stat('smarts', 2);
         c.h.stat('health', 4);
         c.h.stat('happiness', -3);

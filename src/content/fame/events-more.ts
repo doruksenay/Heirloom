@@ -229,6 +229,7 @@ export const moreFameEvents: EventDef[] = [
   {
     id: 'fame.festival',
     category: 'fame',
+    weight: 80,
     minAge: 16,
     cooldown: 5,
     when: (c) => music(c) && free(c) && fs(c).fans >= 80000,
@@ -505,7 +506,7 @@ export const moreFameEvents: EventDef[] = [
   {
     id: 'fame.brand_disaster',
     category: 'fame',
-    weight: 20,
+    weight: 220,
     once: true,
     when: (c) => {
       const last = c.p.eventLastAge['fame.brand_deal'];
@@ -1398,7 +1399,7 @@ export const moreFameEvents: EventDef[] = [
   {
     id: 'fame.nepo_baby',
     category: 'fame',
-    weight: 30,
+    weight: 60, // 30; round 12 (bigger free pool, nightlife): 60, it needs a famous parent and a path of its own
     minAge: 14,
     // "nepo baby" is something columnists call the young: an heir who takes over at 50 has earned the grey hair
     maxAge: 40,
@@ -1459,6 +1460,7 @@ export const moreFameEvents: EventDef[] = [
     category: 'heirloom',
     minAge: 25,
     cooldown: 15,
+    weight: 60, // needs a fame trophy among the heirlooms: rare by itself, so it gets real weight when it can fire
     when: (c) => {
       const uids = peekFame(c.p)?.trophyUids ?? [];
       return uids.length > 0 && c.s.dynasty.heirlooms.some((h) => uids.includes(h.uid));

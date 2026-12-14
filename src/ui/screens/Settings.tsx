@@ -1,13 +1,27 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
+import { ConfirmEnd, familyLoss } from '../ConfirmEnd';
 import { THEMES, isThemeOwned } from '../../themes/registry';
 import { Icon } from '../icons';
 import { isNative } from '../../platform/native';
 import { T } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
+import { ALWAYS_COLLECT } from '../../platform/playtest-data';
 import type { Lang } from '../../engine/types';
 import { DATING_PREFS, datingPref, datingPrefLabel, setDatingPref } from '../../content/base/dating';
 import { CloudSettings } from './CloudSettings';
+import { FamilyBackup, PurchaseRecovery } from './Backup';
+import { WEB_PUBLIC } from '../../platform/channel';
+import { AlphaSettingsCard } from '../WebAlpha';
+import { textSizeOf, type TextSize } from '../a11y';
+import { openStoreOn } from './Store';
+import { DataNotice } from '../PlayData';
+
+const TEXT_SIZES: { id: TextSize; label: string }[] = [
+  { id: 'normal', label: 'Normal' },
+  { id: 'large', label: 'Large' },
+  { id: 'xlarge', label: 'Extra large' },
+];
 
 const LANGS: { id: Lang; label: string }[] = [
   { id: 'en', label: 'English' },
@@ -51,6 +65,38 @@ export function Settings({ app }: { app: AppApi }) {
         {app.game && <div class="item-sub">{T('Stories already written stay in the language they were written in.')}</div>}
       </section>
 
+      <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h2 class="title-l">{T('Reading and comfort')}</h2>
+        <div class="item-title">{T('Text size')}</div>
+        <div class="seg" role="group" aria-label={T('Text size')}>
+          {TEXT_SIZES.map((x) => (
+            <button type="button" key={x.id} aria-pressed={textSizeOf(st) === x.id} onClick={() => set({ textSize: x.id })}>
+              {T(x.label)}
+            </button>
+          ))}
+        </div>
+        {([
+          ['easyFont', 'Easy-read font', 'A clear, evenly spaced font for long reading.', st.easyFont === true],
+          ['reduceMotion', 'Reduce motion', 'Turns off animations and transitions.', st.reduceMotion === true],
+          ['highContrast', 'High contrast', 'Stronger text and outlines.', st.highContrast === true],
+        ] as const).map(([key, title, sub, on]) => (
+          <div class="toggle-row" key={key}>
+            <div>
+              <div class="item-title">{T(title)}</div>
+              <div class="item-sub">{T(sub)}</div>
+            </div>
+            <button type="button" class="switch" role="switch" aria-checked={on} aria-label={T(title)} onClick={() => set({ [key]: !on })} />
+          </div>
+        ))}
+        <div class="toggle-row">
+          <div>
+            <div class="item-title">{T('Card view for hard choices')}</div>
+            <div class="item-sub">{T('Moral dilemmas appear as a card you can swipe or tap.')}</div>
+          </div>
+          <button type="button" class="switch" role="switch" aria-checked={st.cardEvents !== false} aria-label={T('Card view for hard choices')} onClick={() => set({ cardEvents: st.cardEvents === false })} />
+        </div>
+      </section>
+
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <h2 class="title-l">{T('Theme')}</h2>
         <div class="list">
@@ -65,7 +111,10 @@ export function Settings({ app }: { app: AppApi }) {
                 aria-pressed={active}
                 style={active ? { border: '1px solid var(--accent)' } : undefined}
                 onClick={() => {
-                  if (!ownedT) return app.go('store');
+                  if (!ownedT) {
+                    openStoreOn('theme');
+                    return app.go('store');
+                  }
                   set({ themeId: t.id });
                   track('theme', { id: t.id });
                 }}
@@ -111,65 +160,77 @@ export function Settings({ app }: { app: AppApi }) {
         </section>
       )}
 
-      <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div class="toggle-row">
-          <div>
-            <div class="item-title">{T('Adult content')}</div>
-            <div class="item-sub">{T('Turns on 18+ expansions you own, like Crime World.')}</div>
+      {/* only the paid Crime World pack is 18+, and the web alpha has no paid packs */}
+      {!WEB_PUBLIC && (
+        <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div class="toggle-row">
+            <div>
+              <div class="item-title">{T('Adult content')}</div>
+              <div class="item-sub">{T('Turns on 18+ expansions you own, like Crime World.')}</div>
+            </div>
+            <button type="button" class="switch" role="switch" aria-checked={st.adultContent} aria-label={T('Adult content')} onClick={toggleAdult} />
           </div>
-          <button type="button" class="switch" role="switch" aria-checked={st.adultContent} aria-label={T('Adult content')} onClick={toggleAdult} />
-        </div>
-        {ageCheck && (
-          <div class="banner" style={{ color: 'var(--text)' }}>
-            {T('Adult expansions include crime, violence and mature themes. Tap the switch again to confirm you are 18 or older.')}
+          {ageCheck && (
+            <div class="banner" style={{ color: 'var(--text)' }}>
+              {T('Adult expansions include crime, violence and mature themes. Tap the switch again to confirm you are 18 or older.')}
+            </div>
+          )}
+        </section>
+      )}
+
+      <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {ALWAYS_COLLECT ? (
+          <div class="item-title">{T('Anonymous play data')}</div>
+        ) : (
+          <div class="toggle-row">
+            <div>
+              <div class="item-title">{T('Share anonymous usage data')}</div>
+            </div>
+            <button
+              type="button"
+              class="switch"
+              role="switch"
+              aria-checked={st.analytics === true}
+              aria-label={T('Share anonymous usage data')}
+              onClick={() => set({ analytics: st.analytics !== true })}
+            />
           </div>
         )}
+        <DataNotice compact />
       </section>
 
-      <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div class="toggle-row">
-          <div>
-            <div class="item-title">{T('Share anonymous usage data')}</div>
-            <div class="item-sub">{T('Which screens are used and crash reports. No names, no saves. Helps us fix bugs.')}</div>
-          </div>
-          <button
-            type="button"
-            class="switch"
-            role="switch"
-            aria-checked={st.analytics === true}
-            aria-label={T('Share anonymous usage data')}
-            onClick={() => set({ analytics: st.analytics !== true })}
-          />
-        </div>
-      </section>
+      {WEB_PUBLIC && <AlphaSettingsCard app={app} />}
 
       <CloudSettings app={app} />
+
+      <PurchaseRecovery app={app} />
+
+      <FamilyBackup app={app} />
 
       <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="item-title">{T('Start over')}</div>
         <div class="item-sub">{T('Ends the current family. Purchases and themes stay.')}</div>
         {confirmNew ? (
-          <div class="row">
-            <button type="button" class="btn small" style={{ color: 'var(--bad)' }} onClick={() => { app.endGame(); setConfirmNew(false); }}>
-              {T('Yes, end this family')}
-            </button>
-            <button type="button" class="btn small ghost" onClick={() => setConfirmNew(false)}>
-              {T('Cancel')}
-            </button>
-          </div>
+          <ConfirmEnd
+            title={app.mode === 'daily' ? T('Give up this challenge life?') : T('Start a new family?')}
+            body={app.mode === 'daily' ? T('This challenge life ends. Your family is not touched.') : familyLoss(app.game)}
+            yes={app.mode === 'daily' ? T('Yes, give it up') : T('Yes, delete this family')}
+            onYes={() => { app.endGame(); setConfirmNew(false); }}
+            onNo={() => setConfirmNew(false)}
+          />
         ) : (
           <button type="button" class="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setConfirmNew(true)}>
             {T('New family')}
           </button>
         )}
       </section>
-      {isNative() && (
-        <a class="btn small ghost" href="./privacy.html" style={{ alignSelf: 'center', textDecoration: 'none' }}>
+      {(isNative() || WEB_PUBLIC) && (
+        <a class="btn small ghost" href="./privacy.html" target={WEB_PUBLIC ? '_blank' : undefined} rel="noopener" style={{ alignSelf: 'center', textDecoration: 'none' }}>
           {T('Privacy policy')}
         </a>
       )}
-      <div class="muted" style={{ fontSize: '12px', textAlign: 'center' }}>
-        {T('Heirloom: Life Simulator · {v} test build', { v: `v${__APP_VERSION__}` })}
+      <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))', textAlign: 'center' }}>
+        {WEB_PUBLIC ? T('Heirloom: Life Simulator · {v} web alpha', { v: `v${__APP_VERSION__}` }) : T('Heirloom: Life Simulator · {v} test build', { v: `v${__APP_VERSION__}` })}
       </div>
     </div>
   );

@@ -1,18 +1,22 @@
 import type { ActivityDef, ContentPack, Ctx, EventDef } from '../types';
+import { everydayTrEvents } from './events-everyday';
+import { moreTrEvents } from './events-more';
+import { fixedWeight } from '../base/quick-event';
 import { KPSS_JOBS } from '../../engine/careers';
 import { canMarryGrandkid, marryGrandkid } from '../base/events-elder';
 import type { GameState } from '../../engine/types';
 import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
-import { aOrAn, cap, dat, eligibleJobs, gen, kin, kinWord, nm, officeJob, single, wage, who, wth } from '../base/util';
+import { aOrAn, cap, dat, eligibleJobs, gen, kin, kinWord, nm, officeJob, single, wage, who, wth, earn } from '../base/util';
 import { pickIndex, say, type Pair } from '../base/lines';
 import { closeAll, hasDad, hasMom, inTR } from './common';
 import { aliveKin } from '../base/kin';
 import { inFlat } from '../base/events-flavour';
-import { milestoneEvents, trOnYear, trSchedule } from './milestones';
+import { milestoneEvents, trOnInherit, trOnYear, trSchedule } from './milestones';
 import { muhtarActivities, muhtarEvents, muhtarRunning, muhtarSchedule } from './muhtar';
 import { bayramLine, FERRY_IST, FERRY_IZMIR, HALISAHA, HALISAHA_HURT, kahveLine, pazarLines, sayBand, TAVLA, teaLine } from './lines';
 import { bandOf } from './common';
+import { baglamaEvents } from './baglama';
 
 // "Türkiye" culture pack: everyday Turkish life moments for characters living in Türkiye.
 // The life milestones (sünnet, LGS, YKS and the tercih, askerlik, the wedding, the tapu) are scheduled: milestones.ts.
@@ -301,7 +305,7 @@ const childhood: EventDef[] = [
         label: (c) => c.t('Show it at dinner', 'Akşam yemeğinde göster'),
         resolve: (c) => {
           if (c.vars.grade === 'takdir') {
-            c.h.money(wage(c, 30));
+            c.h.money(earn(c, 30));
             c.h.stat('happiness', 5);
             return c.t('Your dad saw the high honors on your report card, gave you pocket money (harçlık) and told the neighbors twice.', 'Baban karnendeki takdiri görünce harçlık verdi ve durumu komşulara iki kez anlattı.');
           }
@@ -336,7 +340,7 @@ const childhood: EventDef[] = [
         label: (c) => c.t('Show your grandmother first', 'Önce ninene göster'),
         hidden: (c) => !aliveKin(c, 'grandparent', 'female'),
         resolve: (c) => {
-          c.h.money(wage(c, 15));
+          c.h.money(earn(c, 15));
           c.h.stat('happiness', 4);
           return c.t('You showed your report card to your grandmother first. She kissed your forehead and slipped you some money, whatever the grades said.', 'Karneni önce ninene gösterdin. Notlara bakmadan alnından öptü ve avucuna para sıkıştırdı.');
         },
@@ -613,7 +617,7 @@ const youth: EventDef[] = [
     minAge: 18,
     maxAge: 23,
     once: true,
-    weight: 20, // round 7: a short window (18–23, no job, no school); at the default weight it often never came
+    weight: 90, // round 7 (20), round 12 (90, a bigger base pool): a short window (18–23, no job, no school); at the default weight it often never came
     when: (c) => inTR(c) && !c.p.jobId && c.p.school === null && c.p.jailYears === 0,
     title: (c) => c.t('A friend says there is summer work in Bodrum.', "Bir arkadaşın Bodrum'da yazlık iş olduğunu söylüyor."),
     text: (c) => c.t('Waiting tables (garsonluk) at a seaside restaurant. Sun, tips and no sleep.', 'Sahilde bir restoranda garsonluk. Güneş, bahşiş, uykusuzluk.'),
@@ -647,7 +651,7 @@ const youth: EventDef[] = [
         label: (c) => c.t('Go and never come back', 'Git ve bir daha dönme'),
         badge: 'Big change',
         resolve: (c) => {
-          c.h.money(wage(c, 800));
+          c.h.money(earn(c, 800));
           c.h.stat('happiness', 8);
           closeAll(c, ['mother', 'father'], -4);
           return hasMom(c) || hasDad(c)
@@ -790,6 +794,7 @@ const love: EventDef[] = [
   {
     id: 'tr.ceyiz',
     category: 'family',
+    weight: 80,
     minAge: 20,
     maxAge: 35,
     once: true,
@@ -1160,7 +1165,7 @@ const adult: EventDef[] = [
     minAge: 30,
     maxAge: 85,
     once: true,
-    weight: 15,
+    weight: 200, // 15; round 12 (a bigger pool, once, needs an owned TR home): 120; playtest round 2 (busier school years): 160, (estate and economy fixes): 200
     when: (c) => inTR(c) && c.p.home.owned,
     title: (c) => c.t('A contractor (müteahhit) wants to rebuild your old building.', 'Bir müteahhit eski binanızı yıkıp yeniden yapmak istiyor.'),
     text: (c) =>
@@ -1348,8 +1353,8 @@ const adult: EventDef[] = [
         );
       }
       return c.t(
-        `At the mining museum you found an old photo of the 1961 shift. In the front row, a young man is wearing ${watch.name}.`,
-        `Maden müzesinde 1961 vardiyasının eski bir fotoğrafını buldun. Ön sıradaki genç adamın üzerinde ${watch.name} var.`,
+        `At the mining museum you found an old photo of the 1961 shift. In the front row, a young man is proudly holding ${watch.name}.`,
+        `Maden müzesinde 1961 vardiyasının eski bir fotoğrafını buldun. Ön sıradaki genç adamın kucağında gururla tuttuğu şey ${watch.name}.`,
       );
     },
     tone: 'big',
@@ -1703,7 +1708,7 @@ const later: EventDef[] = [
   },
 ];
 
-const events: EventDef[] = [...childhood, ...youth, ...love, ...adult, ...later, ...milestoneEvents];
+const events: EventDef[] = [...childhood, ...youth, ...love, ...adult, ...later, ...milestoneEvents, ...baglamaEvents];
 
 // ------------------------------------------------------------------ activities
 
@@ -1722,6 +1727,7 @@ const kahveLabel = (c: Ctx) =>
 const activities: ActivityDef[] = [
   {
     id: 'tr_tea',
+    onlyWhere: inTR,
     label: (c) => c.t('Drink tea with the neighbors', 'Komşularla çay iç'),
     description: (c) => c.t('+Happiness, gossip', '+Mutluluk, dedikodu'),
     group: 'Family',
@@ -1735,6 +1741,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_ferry',
+    onlyWhere: inTR,
     label: (c) => (isIstanbul(c) ? c.t('Take the Bosphorus ferry (vapur)', 'Boğaz vapuruna bin') : c.t('Take a ferry ride (vapur)', 'Vapura bin')),
     description: (c) => (isIzmir(c) ? c.t('+Happiness, feed the gulls', '+Mutluluk, martılara gevrek') : c.t('+Happiness, feed the gulls', '+Mutluluk, martılara simit')),
     group: 'Mind & Body',
@@ -1748,6 +1755,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_kahvehane',
+    onlyWhere: inTR,
     label: kahveLabel,
     description: (c) => (c.p.gender === 'female' ? c.t('+Happiness, tea and gossip', '+Mutluluk, çay ve muhabbet') : c.t('+Happiness, okey and chat', '+Mutluluk, okey ve muhabbet')),
     group: 'Mind & Body',
@@ -1763,6 +1771,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_tavla',
+    onlyWhere: inTR,
     label: (c) => c.t('Play tavla (backgammon)', 'Tavla oyna'),
     description: (c) => c.t('+Smarts, +Happiness', '+Zekâ, +Mutluluk'),
     group: 'Mind & Body',
@@ -1778,6 +1787,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_pazar',
+    onlyWhere: inTR,
     label: (c) => c.t('Go to the street market (pazar)', 'Semt pazarına git'),
     description: (c) => c.t('+Health, cheap tomatoes', '+Sağlık, ucuz domates'),
     group: 'Mind & Body',
@@ -1793,6 +1803,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_halisaha',
+    onlyWhere: inTR,
     label: (c) => c.t('Play five-a-side football (halı saha)', 'Halı sahada maç yap'),
     description: (c) => c.t('+Health, +Happiness, sore knees', '+Sağlık, +Mutluluk, ağrıyan dizler'),
     group: 'Mind & Body',
@@ -1815,6 +1826,7 @@ const activities: ActivityDef[] = [
   },
   {
     id: 'tr_bayram_tour',
+    onlyWhere: inTR,
     label: (c) => c.t('Make bayram visits', 'Bayram ziyaretine çık'),
     description: (c) => c.t('+Family closeness, too much tea', '+Aile bağları, fazla çay'),
     group: 'Family',
@@ -1871,10 +1883,11 @@ export const cultureTrPack: ContentPack = {
   // free since v0.9: lives in Türkiye are the game's home market, so this content is never sold
   entitlement: null,
   // round 7 (balance): running for muhtar (muhtar.ts)
-  events: [...events, ...muhtarEvents],
+  events: [...events, ...muhtarEvents, ...fixedWeight([...everydayTrEvents, ...moreTrEvents], 12)],
   activities: [...activities, ...muhtarActivities],
   ribbons,
   goals,
   schedule: (c, current) => muhtarSchedule(c, trSchedule(c, current)),
   onYear: trOnYear,
+  onInherit: (prev, next, s) => trOnInherit(prev, next, s),
 };

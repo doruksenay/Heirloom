@@ -185,7 +185,7 @@ export function highSchoolGradLine(c: Ctx): string {
   const pool: Builder[] = [
     () => (S ? [`You graduated from ${S[0]}!`, `${schoolAbl(S[1])} mezun oldun!`] : ['You graduated from high school!', 'Liseden mezun oldun!']),
     () => ['You graduated from high school! Everyone threw their caps; yours landed on the head teacher.', 'Liseden mezun oldun! Herkes kepini havaya attı, seninki müdürün başına düştü.'],
-    () => ['You graduated from high school. The yearbook says you are "most likely to be late to their own wedding".', 'Liseden mezun oldun. Sınıf arkadaşların mezuniyet albümüne senin için "Kendi düğününe bile geç kalır" yazdı.'],
+    () => ['You graduated from high school. Your classmates wrote in your graduation album that you are "most likely to be late to their own wedding".', 'Liseden mezun oldun. Sınıf arkadaşların mezuniyet albümüne senin için "Kendi düğününe bile geç kalır" yazdı.'],
     () => ['You graduated from high school! You signed forty shirts and forgot to get yours signed.', 'Liseden mezun oldun! Kırk kişinin gömleğini imzaladın, kendininkini imzalatmayı unuttun.'],
     () => ['You graduated from high school! The last bell rang and, for a second, nobody moved.', 'Liseden mezun oldun! Son zil çaldı ve bir an kimse yerinden kıpırdamadı.'],
     () => [`You graduated from high school, and that night it felt as if all of ${cEn} was honking for your class.`, `Liseden mezun oldun. O gece bütün ${cTr} sizin sınıf için korna çalıyor gibiydi.`],
@@ -233,7 +233,7 @@ const KEEP_WORKING: Pair[] = [
   ['"Next year," you said, as you said last year. HR has stopped writing it down.', '"Seneye" dedin, geçen sene de dediğin gibi. İnsan kaynakları artık not almıyor.'],
   ['You kept working. Home is quiet, and work still needs you, or at least says so.', 'Çalışmaya devam ettin. Ev sessiz, iş ise hâlâ sana ihtiyaç duyuyor; en azından öyle diyor.'],
   ['You put the retirement forms in a drawer. Your colleagues ate the cake anyway.', 'Emeklilik evraklarını bir çekmeceye koydun. İş arkadaşların pastayı yine de yedi.'],
-  ['You said you were not finished yet, and for the first time in years everyone in the room agreed with you.', 'Daha işinin bitmediğini söyledin; yıllar sonra ilk kez odadaki herkes sana hak verdi.'],
+  ['You said you were not finished yet, and for once everyone in the room agreed with you.', 'Daha işinin bitmediğini söyledin; bu sefer odadaki herkes sana hak verdi.'],
 ];
 export const keepWorkingLine = (c: Ctx): string => {
   const [en, tr] = KEEP_WORKING[pickIndex(c, 'engine.retire.keep', KEEP_WORKING.length)];

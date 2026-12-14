@@ -7,6 +7,12 @@ import { promoteAnyway } from '../../engine/context';
 import { catName, syncFlagCat } from '../../engine/pets';
 import { divorceTerms, divorcedLine, yearsWith } from './relationships';
 import { hlCaseTr, isOwnHeirloom, nameOrOwn } from './heirloom-words';
+import { rotateWith } from './lines';
+import { ANNIVERSARY } from './repeat-lines';
+
+// A sibling who still owes the player a shop loan does not ask for another personal loan.
+const personalLoanSiblings = (c: Ctx) => c.h.relatives('sibling').filter(({ person }) =>
+  c.h.ageOf(person) <= 78 && !(person.siblingBusiness?.lenderId === c.p.id && person.siblingBusiness.remaining > 0));
 
 const TOPICS_EN = ['the dishes', 'your phone screen time', 'whose family to visit for the holidays', 'money', 'the thermostat'];
 const TOPICS_TR = ['bulaşıklar', 'telefona gömülmen', 'bayramda kimin ailesine gidileceği', 'para', 'kombinin derecesi'];
@@ -74,7 +80,7 @@ const SNACK: ByCountry<[string, string]> = {
 const EMPTY_PLACE: Record<string, [string, string]> = {
   clock: ['The drawer it lived in looks empty.', 'Durduğu çekmece bomboş kaldı.'],
   ring: ['The little box looks empty.', 'Küçük kutusu bomboş kaldı.'],
-  piano: ['The corner where it stood looks empty.', 'Durduğu köşe bomboş kaldı.'],
+  gramophone: ['The corner where it stood looks empty.', 'Durduğu köşe bomboş kaldı.'],
   quilt: ['The bed looks bare.', 'Yatağın üstü bomboş kaldı.'],
   recipes: ['The kitchen shelf looks empty.', 'Mutfak rafı bomboş kaldı.'],
   trophy: ['The shelf looks empty.', 'Raf bomboş kaldı.'],
@@ -151,10 +157,8 @@ export const adultEvents: EventDef[] = [
       const years = c.s.year - sp.rel.sinceYear;
       c.h.closeness(sp.person.id, 5);
       c.h.stat('happiness', 4);
-      return c.t(
-        `You and ${sp.person.firstName} celebrated ${years === 1 ? 'your first year' : `${years} years`} of marriage with dinner at your favorite place.`,
-        `${sp.person.firstName} ve sen ${years}. evlilik yıl dönümünüzü en sevdiğiniz mekânda yemekle kutladınız.`,
-      );
+      // round 4: every generation of a family reached this line several times; now it turns over (repeat-lines.ts)
+      return rotateWith(c, 'anniversary', ANNIVERSARY, { N: sp.person.firstName, y: years }, c.s.year);
     },
   },
   {
@@ -304,9 +308,9 @@ export const adultEvents: EventDef[] = [
     category: 'family',
     minAge: 20,
     maxAge: 75,
-    when: (c) => c.h.relatives('sibling').some((s) => c.h.ageOf(s.person) <= 78) && c.p.money > wage(c, 2000),
+    when: (c) => personalLoanSiblings(c).length > 0 && c.p.money > wage(c, 2000),
     setup: (c) => {
-      c.vars.pid = c.rng.pick(c.h.relatives('sibling').filter((s) => c.h.ageOf(s.person) <= 78)).person.id;
+      c.vars.pid = c.rng.pick(personalLoanSiblings(c)).person.id;
       c.vars.amt = wage(c, c.rng.int(1000, 6000));
     },
     title: (c) => {

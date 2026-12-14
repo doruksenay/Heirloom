@@ -1,6 +1,7 @@
 import type { EventDef } from '../types';
 import { L, cash, fire, onAny, promo } from './career-helpers';
 import { demote } from './activities-careers';
+import { jobEventsB } from './job-events-b';
 
 // Round 4 careers, part B: care and health, money and offices, the state, tech.
 
@@ -962,4 +963,5 @@ export const careerEventsR4b: EventDef[] = [
       },
     ],
   },
+  ...jobEventsB,
 ];

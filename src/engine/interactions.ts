@@ -1,12 +1,15 @@
 import type { Ctx } from '../content/types';
 import type { GameState, Person, Relation, RelationKind } from './types';
-import { ageOf, makeCtx } from './context';
+import { ageOf, INTERACTIONS_PER_PERSON, makeCtx, usesWith } from './context';
 import { getCountry } from './world';
+import { INVEST } from './family-invest';
 import { isCoastal, seaName } from './places';
 import { acc, dat, gen, loc, wth } from '../i18n/tr-grammar';
 import { inTr } from '../content/base/events-flavour';
 import { ABROAD_CITIES } from '../content/base/events-flavour';
 import { pickIndex } from '../content/base/lines';
+import { FAIL_MORE, GROWN_MORE, YOUNG_ANY_MORE, YOUNG_MORE, type PoolId } from '../content/base/people-lines-pool';
+import { HUG_SMALL_MORE, TIME_MORE } from '../content/base/people-lines-pool2';
 import { cap, kin, kinWord } from '../content/base/util';
 import {
   ADVICE,
@@ -54,13 +57,11 @@ import {
   JOKE_FLOP,
   JOKE_FLOP_BABY,
   JOKE_YOUNG,
+  ANY_GROWN,
   SORRY,
   SORRY_YOUNG,
   type Young,
 } from '../content/base/people-lines-more';
-
-/** How many times per year the player can interact with the same person. */
-export const INTERACTIONS_PER_PERSON = 2;
 
 export interface InteractionDef {
   id: string;
@@ -70,6 +71,12 @@ export interface InteractionDef {
   minAge?: number; // the player's age
   available?: (c: Ctx, person: Person, rel: Relation) => boolean;
   run: (c: Ctx, person: Person, rel: Relation) => string;
+  /** A label that depends on the state (a price); wins over label/labelTr. */
+  labelFn?: (c: Ctx) => string;
+  /** Left off the list (not greyed out) while false: a child too young or too old for it. */
+  shown?: (c: Ctx, person: Person) => boolean;
+  /** Why it is greyed out, when `available` is false. */
+  why?: (c: Ctx, person: Person) => string;
 }
 
 const ALL: RelationKind[] = ['mother', 'father', 'grandparent', 'sibling', 'partner', 'spouse', 'child', 'friend'];
@@ -401,6 +408,7 @@ function complimentLines(c: Ctx, p: Person, kind: RelationKind, ok: boolean): { 
     const [kEn, kTr] = siblingWords(c, p);
     lines.push([`You told your ${kEn} ${N} that growing up with ${w.him} was the best part of growing up.`, `${cap(kTr)} ${dat(N)}, onunla birlikte büyümenin çocukluğunun en güzel yanı olduğunu söyledin.`]);
   }
+  if (grown(them) && me !== 'kid') lines.push(...build(GROWN_MORE.compliment, w)); // repetition batch 2
   if (me === 'kid') lines.push([`You drew ${N} a picture with a giant heart on it. It went straight on the fridge.`, `${dat(N)} kocaman kalpli bir resim çizdin. Hemen buzdolabının kapağına asıldı.`]);
   return { pool: `compliment:${rel}:${me === 'kid' ? 'kid' : grown(them) ? 'grown' : 'young'}`, lines };
 }
@@ -513,13 +521,14 @@ const BASE_INTERACTIONS: InteractionDef[] = [
       c.h.stat('happiness', 2);
       if (again(c, p, 'time')) return againLine(c, p, 'time');
       const { pool, lines } = livesAbroad(c, p) ? abroadTimeLines(c, p) : timeLines(c, p, r.kind);
-      return pickLine(c, pool, lines);
+      // repetition batch 6: more lines for each pool, by its first two parts (time:kid-grown, time:grown-grown, ...)
+      return pickLine(c, pool, [...lines, ...build(TIME_MORE[pool.split(':').slice(0, 2).join(':')] ?? [], who(p, c))]);
     },
   },
   {
     id: 'gift',
     label: 'Give a gift',
-    labelTr: 'Hediye al',
+    labelTr: 'Hediye ver',
     kinds: ALL,
     minAge: 12,
     available: (c) => c.p.money >= wage(c, 50),
@@ -577,7 +586,7 @@ const BASE_INTERACTIONS: InteractionDef[] = [
       const { N } = who(p);
       if (c.rng.chance(r.closeness / 140)) {
         const amt = wage(c, young ? c.rng.int(5, 60) : c.rng.int(200, 3000));
-        c.h.money(amt);
+        c.h.money(amt, c.age < 18 ? 'allowance' : 'family');
         c.h.closeness(p.id, -2);
         const m = c.h.fmt(amt);
         const yes: Line[] = young
@@ -688,11 +697,14 @@ function relLine(c: Ctx, p: Person, kind: RelationKind, id: string, grown: Recor
   const y = youngOf(c, p);
   const w = who(p, c);
   if (y && young) {
+    // repetition batch 2: more lines for the young pools (people-lines-pool.ts)
+    const more = Array.isArray(young) ? (YOUNG_ANY_MORE as Record<string, L[] | undefined>)[id] ?? [] : YOUNG_MORE[id as PoolId]?.[y] ?? [];
     const pool = Array.isArray(young) ? young : young[y];
-    if (pool?.length) return pickLine(c, `${id}:${Array.isArray(young) ? 'young' : y}`, build(pool, w));
+    if (pool?.length) return pickLine(c, `${id}:${Array.isArray(young) ? 'young' : y}`, build([...pool, ...more], w));
   }
   const rel = relOf(kind);
-  return pickLine(c, `${id}:${rel}`, build(grown[rel], w));
+  const any = (ANY_GROWN as Record<string, L[] | undefined>)[id] ?? [];
+  return pickLine(c, `${id}:${rel}`, build([...grown[rel], ...any, ...(GROWN_MORE[id as PoolId] ?? [])], w));
 }
 
 /** The player's living partner or spouse, other than `p`. */
@@ -714,7 +726,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
       c.h.stat('happiness', 1);
       if (again(c, p, 'hug')) return againLine(c, p, 'hug');
       // a small child hugging someone bigger hugs like a small child
-      if (c.age <= 12 && !youngOf(c, p)?.match(/baby|kid/)) return pickLine(c, 'hug:small', build(HUG_SMALL, who(p, c)));
+      if (c.age <= 12 && !youngOf(c, p)?.match(/baby|kid/)) return pickLine(c, 'hug:small', build([...HUG_SMALL, ...HUG_SMALL_MORE], who(p, c)));
       return relLine(c, p, r.kind, 'hug', HUG, HUG_YOUNG);
     },
   },
@@ -728,7 +740,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
       const ok = c.rng.chance(0.75);
       if (!ok) {
         c.h.closeness(p.id, -1);
-        return pickLine(c, youngOf(c, p) === 'baby' ? 'joke:flop:baby' : 'joke:flop', build(youngOf(c, p) === 'baby' ? JOKE_FLOP_BABY : JOKE_FLOP, who(p, c)));
+        return pickLine(c, youngOf(c, p) === 'baby' ? 'joke:flop:baby' : 'joke:flop', build(youngOf(c, p) === 'baby' ? JOKE_FLOP_BABY : [...JOKE_FLOP, ...FAIL_MORE['joke:flop']], who(p, c)));
       }
       c.h.closeness(p.id, c.rng.int(3, 6));
       c.h.stat('happiness', 2);
@@ -764,11 +776,11 @@ const MORE_INTERACTIONS: InteractionDef[] = [
       const w = who(p, c);
       const them = stageOf(themAge(c, p));
       const me = stageOf(c.age);
-      if (me === 'kid' || me === 'baby' || them === 'kid') return pickLine(c, 'game:kid', build(GAME_KID, w));
-      if (me === 'teen' || them === 'teen') return pickLine(c, 'game:teen', build(GAME_TEEN, w));
+      if (me === 'kid' || me === 'baby' || them === 'kid') return pickLine(c, 'game:kid', build([...GAME_KID, ...(YOUNG_MORE.game?.kid ?? [])], w));
+      if (me === 'teen' || them === 'teen') return pickLine(c, 'game:teen', build([...GAME_TEEN, ...(YOUNG_MORE.game?.teen ?? [])], w));
       const rel = relOf(r.kind);
       const tr = inTr(c);
-      return pickLine(c, `game:grown:${rel}${tr ? ':tr' : ''}`, build([...GAME_GROWN, ...(tr ? GAME_GROWN_TR : []), ...(GAME_REL[rel] ?? [])], w));
+      return pickLine(c, `game:grown:${rel}${tr ? ':tr' : ''}`, build([...GAME_GROWN, ...(tr ? GAME_GROWN_TR : []), ...(GAME_REL[rel] ?? []), ...GROWN_MORE.game], w));
     },
   },
   {
@@ -781,7 +793,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
     run: (c, p, r) => {
       if (c.rng.chance(0.15)) {
         c.h.closeness(p.id, 1);
-        return pickLine(c, 'cook:fail', build(COOK_FAIL, who(p, c)));
+        return pickLine(c, 'cook:fail', build([...COOK_FAIL, ...FAIL_MORE['cook:fail']], who(p, c)));
       }
       c.h.closeness(p.id, c.rng.int(4, 8));
       c.h.stat('happiness', 2);
@@ -799,7 +811,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
     run: (c, p, r) => {
       if (c.rng.chance(0.25)) {
         c.h.closeness(p.id, -1);
-        return pickLine(c, 'help:no', build(HELP_NO, who(p, c)));
+        return pickLine(c, 'help:no', build([...HELP_NO, ...FAIL_MORE['help:no']], who(p, c)));
       }
       c.h.closeness(p.id, 2);
       c.h.stat(c.rng.chance(0.5) ? 'smarts' : 'happiness', 2);
@@ -818,7 +830,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
       if (c.rng.chance(0.15)) {
         c.h.closeness(p.id, -3);
         c.h.stat('happiness', -2);
-        return pickLine(c, 'gossip:backfire', build(GOSSIP_BACKFIRE, who(p, c)));
+        return pickLine(c, 'gossip:backfire', build([...GOSSIP_BACKFIRE, ...FAIL_MORE['gossip:backfire']], who(p, c)));
       }
       c.h.closeness(p.id, 3);
       c.h.stat('happiness', 2);
@@ -888,7 +900,7 @@ const MORE_INTERACTIONS: InteractionDef[] = [
     run: (c, p, r) => {
       if (c.rng.chance(0.15)) {
         c.h.closeness(p.id, 1);
-        return pickLine(c, 'insult:shrug', build(INSULT_SHRUG, who(p, c)));
+        return pickLine(c, 'insult:shrug', build([...INSULT_SHRUG, ...FAIL_MORE['insult:shrug']], who(p, c)));
       }
       c.h.closeness(p.id, -c.rng.int(5, 11));
       c.h.stat('happiness', -1);
@@ -898,19 +910,64 @@ const MORE_INTERACTIONS: InteractionDef[] = [
   },
 ];
 
+// Money for the next generation (engine/family-invest.ts): lessons, study abroad, starting capital, a flat
+const INVEST_INTERACTIONS: InteractionDef[] = INVEST.map((d) => ({
+  id: d.id,
+  label: d.id,
+  labelTr: d.id,
+  labelFn: d.label,
+  kinds: ['child'],
+  minAge: 18,
+  shown: d.shown,
+  available: (c, p) => c.p.money >= d.cost(c.s) && !d.blocked?.(c, p),
+  why: (c, p) => {
+    const b = d.blocked?.(c, p);
+    return b ? c.t(b[0], b[1]) : c.t('Not enough money', 'Para yetmiyor');
+  },
+  run: (c, p) => d.run(c, p),
+}));
+
 /** Shown in this order: warm things first, money and quarrels later, endings last. */
-const ORDER = ['time', 'hug', 'compliment', 'joke', 'gift', 'call', 'game', 'cook', 'story', 'advice', 'help', 'gossip', 'sorry', 'holiday', 'introduce', 'money', 'argue', 'insult', 'breakup', 'divorce'];
-const BY_ID = new Map([...BASE_INTERACTIONS, ...MORE_INTERACTIONS].map((d) => [d.id, d]));
+const ORDER = ['time', 'hug', 'compliment', 'joke', 'gift', 'call', 'game', 'cook', 'story', 'advice', 'help', 'gossip', 'sorry', 'holiday', 'introduce', 'tutor', 'abroad', 'capital', 'flat', 'money', 'argue', 'insult', 'breakup', 'divorce'];
+const BY_ID = new Map([...BASE_INTERACTIONS, ...MORE_INTERACTIONS, ...INVEST_INTERACTIONS].map((d) => [d.id, d]));
 export const INTERACTIONS: InteractionDef[] = ORDER.map((id) => BY_ID.get(id)!);
+/** Ending a relationship: always on offer (outside an open event), and not counted against the yearly limit. */
+export const ENDINGS = new Set(['breakup', 'divorce']);
 
 export interface InteractionOption {
   id: string;
   label: string;
   disabled: boolean;
+  /** Why it is greyed out, when that is not the yearly limit (playtest round 2, #9). */
+  reason?: string;
 }
 
-export function usesWith(s: GameState, personId: string): number {
-  return s.player.actionsThisYear[`rel:${personId}`] ?? 0;
+/** Why one interaction is not on offer with this person, in the player's language. No RNG. */
+function whyNot(c: Ctx, d: InteractionDef, p: Person, r: Relation): string {
+  if (d.why) return d.why(c, p);
+  const t = (en: string, tr: string) => c.t(en, tr);
+  const far = t('Lives abroad', 'Yurt dışında yaşıyor');
+  const money = t('Not enough money', 'Para yetmiyor');
+  const young = t('Too young for this', 'Bunun için çok küçük');
+  const usesNear = ['hug', 'game', 'cook', 'help', 'holiday', 'introduce'].includes(d.id);
+  switch (d.id) {
+    case 'gift':
+      return money;
+    case 'story':
+      return t('Too old for bedtime stories', 'Masal dinlemek için büyük');
+    case 'holiday':
+      if (c.p.money < wage(c, 600)) return money;
+      break;
+    case 'introduce': {
+      const love = loveOf(c, p);
+      if (!love) return t('You are not seeing anyone', 'Kimseyle birlikte değilsin');
+      if (c.h.has(`met:${love.id}:${p.id}`)) return t('They have already met', 'Zaten tanıştılar');
+      break;
+    }
+  }
+  if (usesNear && !near(c, p)) return far;
+  void r;
+  return young;
 }
 
 export function interactionsFor(s: GameState, personId: string): InteractionOption[] {
@@ -918,12 +975,19 @@ export function interactionsFor(s: GameState, personId: string): InteractionOpti
   const person = s.people[personId];
   if (!rel || !person || person.deathYear !== undefined) return [];
   const c = makeCtx(s); // availability checks only read state
-  const limitHit = usesWith(s, personId) >= INTERACTIONS_PER_PERSON || s.player.jailYears > 0 || !!s.pending || !!s.dead;
-  return INTERACTIONS.filter((d) => d.kinds.includes(rel.kind) && c.age >= (d.minAge ?? 0)).map((d) => ({
-    id: d.id,
-    label: s.lang === 'tr' ? d.labelTr : d.label,
-    disabled: limitHit || (d.available ? !d.available(c, person, rel) : false),
-  }));
+  const blocked = !!s.pending || !!s.dead;
+  const limitHit = usesWith(s, personId) >= INTERACTIONS_PER_PERSON || s.player.jailYears > 0 || blocked;
+  return INTERACTIONS.filter((d) => d.kinds.includes(rel.kind) && c.age >= (d.minAge ?? 0) && (!d.shown || d.shown(c, person))).map((d) => {
+    // friend playtest (2026-12-10): "I can't break up with my girlfriend". Breaking up sat greyed out at the end of the
+    // list once the year's two interactions were used. Ending a relationship is never rationed by the yearly limit.
+    const lim = ENDINGS.has(d.id) ? blocked : limitHit;
+    return {
+      id: d.id,
+      label: d.labelFn ? d.labelFn(c) : s.lang === 'tr' ? d.labelTr : d.label,
+      disabled: lim || (d.available ? !d.available(c, person, rel) : false),
+      reason: !lim && d.available && !d.available(c, person, rel) ? whyNot(c, d, person, rel) : undefined,
+    };
+  });
 }
 
 /** Runs an interaction, logs it and returns the line (or null if not allowed). */
@@ -931,10 +995,10 @@ export function interact(s: GameState, personId: string, id: string): string | n
   const opt = interactionsFor(s, personId).find((o) => o.id === id);
   const def = INTERACTIONS.find((d) => d.id === id);
   if (!opt || opt.disabled || !def) return null;
-  const c = makeCtx(s);
+  const c = makeCtx(s, {}, 'family');
   const person = s.people[personId];
   const rel = s.player.relations.find((r) => r.personId === personId)!;
-  s.player.actionsThisYear[`rel:${personId}`] = usesWith(s, personId) + 1;
+  if (!ENDINGS.has(id)) s.player.actionsThisYear[`rel:${personId}`] = usesWith(s, personId) + 1;
   // per interaction too, so a second "spend time" with the same person this year reads as "again"
   const k = `rel:${personId}:${id}`;
   s.player.actionsThisYear[k] = (s.player.actionsThisYear[k] ?? 0) + 1;
@@ -943,4 +1007,4 @@ export function interact(s: GameState, personId: string, id: string): string | n
   return line;
 }
 
-export { ageOf };
+export { ageOf, INTERACTIONS_PER_PERSON, usesWith };

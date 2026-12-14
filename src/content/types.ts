@@ -23,7 +23,7 @@ export type Category =
 
 export interface Helpers {
   stat(k: StatKey, delta: number): void;
-  money(delta: number): void;
+  money(delta: number, source?: import('../engine/cash-ledger').CashCategory | import('../engine/cash-ledger').CashPortion[]): void;
   log(text: string, tone?: Tone): void;
   flag(name: string): void;
   unflag(name: string): void;
@@ -37,6 +37,8 @@ export interface Helpers {
   addRelation(person: Person, kind: RelationKind, closeness: number): void;
   ageOf(person: Person): number;
   fmt(amount: number): string;
+  /** Earned savings and family gifts, estimated the same way as on the heir card. */
+  ownSavings(q: Person): number;
   job(): JobDef | undefined;
   jobTitle(): string | undefined;
   setJob(jobId: string | null): void;
@@ -78,8 +80,24 @@ export interface ChoiceDef {
   hidden?: (c: Ctx) => boolean;
   /** Applies effects and returns the life-log line. */
   resolve: (c: Ctx) => string;
+  /**
+   * Mini-games: the id of an event to open straight after this choice (the next round), or undefined to stop.
+   * Runs after `resolve`. A round that returns an empty line from `resolve` writes nothing to the log.
+   */
+  next?: (c: Ctx) => string | undefined;
   tone?: Tone | ((c: Ctx) => Tone);
 }
+
+/**
+ * Repeat policy of an event (playtest round 4, dynasty repetition). See engine/event-repeat.ts for what each does.
+ * - once_per_dynasty: one family story, told to one generation only.
+ * - once_per_generation: once in a life, and later generations get it only after newer material.
+ * - once_per_character: a milestone every character has once (no family penalty).
+ * - cooldown: a random moment; rarely twice in a life, rare for the next generations.
+ * - repeatable: everyday life and rituals; no family penalty.
+ * - contextual: follows what happens (a wedding, a new job, a loss, an illness); gets rarer slowly, never blocked.
+ */
+export type RepeatPolicy = 'once_per_dynasty' | 'once_per_generation' | 'once_per_character' | 'cooldown' | 'repeatable' | 'contextual';
 
 export interface EventDef {
   id: string;
@@ -96,6 +114,11 @@ export interface EventDef {
    * the yearly rituals listed in RECURRING_EVENTS (game.ts). Set it to raise or lower the cap.
    */
   maxPerLife?: number;
+  /**
+   * How the event may come back within a life and across the generations of a family (engine/event-repeat.ts).
+   * Unset: derived from `once`, `cooldown` and the id (rituals repeatable, illness and grief contextual, others cooldown).
+   */
+  repeat?: RepeatPolicy;
   /** Only fires when explicitly scheduled by the engine (life-stage moments). */
   scheduled?: boolean;
   when?: (c: Ctx) => boolean;
@@ -132,6 +155,11 @@ export interface ActivityDef {
   available?: (c: Ctx) => boolean;
   /** Hide the activity (instead of greying it out) while `available` is false, e.g. prison-only activities. */
   hideWhenUnavailable?: boolean;
+  /** Why it is greyed out, shown under it (playtest round 2, #9). Default: "Not enough money" when that is the gap. */
+  lockReason?: (c: Ctx) => string;
+  /** Where the activity exists at all (Türkiye's tea house): elsewhere it is left off the list, not greyed out
+   * (playtest round 3, Y7: a prisoner in the US saw "Play tavla · Not in prison"). */
+  onlyWhere?: (c: Ctx) => boolean;
   /**
    * Whether the activity can be done in prison. When set, it decides; when unset, the old
    * group rule applies (only 'Mind & Body' activities run inside).
@@ -139,6 +167,13 @@ export interface ActivityDef {
   jailOk?: boolean;
   /** Returns a log line, or { event } to open an event with choices. */
   run: (c: Ctx) => string | { event: string };
+}
+
+export interface PackPanel {
+  group: ActivityGroup;
+  title: string;
+  rows: { label: string; value: string; tone?: 'good' | 'bad' }[];
+  note?: string;
 }
 
 export interface ContentPack {
@@ -161,14 +196,27 @@ export interface ContentPack {
    * No rng calls that depend on the language.
    */
   schedule?: (c: Ctx, current: string | null) => string | null;
+  /**
+   * A milestone that is guaranteed but can wait a year (Fame: the next tour, an award nomination). Runs after every
+   * pack's `schedule`, retirement, the deferred event and court, and only when none of them took this year's slot, so
+   * it never pushes another moment aside; it asks again next year. Not called in prison.
+   */
+  lateSchedule?: (c: Ctx) => string | null;
   /** Extra stat tiles on the Life screen (e.g. fans and fame). */
   lifeTiles?: (s: GameState) => { label: string; value: string }[];
+  /** A card at the top of one Activities tab (the Boss pack's company books, round 5). No RNG. */
+  panel?: (s: GameState) => PackPanel | null;
   /** End-of-life ribbons added by this pack; checked before the base ribbons. */
   ribbons?: RibbonDef[];
   /** Life goals this pack adds to the pool. */
   goals?: GoalDef[];
   /** Extra wealth this pack holds for the player (e.g. company shares); counts toward net worth. */
   netWorth?: (s: GameState) => number;
+  /**
+   * The part of that wealth that goes to the heir in kind, like the home (the Property pack's flats): it counts towards
+   * the heir's part of the estate, so brothers and sisters get the cash beyond it. No RNG.
+   */
+  inKind?: (s: GameState) => number;
   /** Called when the next generation takes over; move anything that should be inherited. */
   onInherit?: (prev: Player, next: Player, s: GameState) => string | void;
 }

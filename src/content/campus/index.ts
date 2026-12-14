@@ -4,10 +4,10 @@ import type { JobDef } from '../../engine/careers';
 import { majorChoices } from '../base/events-careers-majors';
 import { isCareerUpgrade, majorOf, titleFor } from '../../engine/careers';
 import { allJobs } from '../registry';
-import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage } from '../base/util';
+import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage, earn } from '../base/util';
 import { isCoastal } from '../../engine/places';
-import { say, sayWith, type Pair } from '../base/lines';
-import { grandmaAlive, motherAlive } from '../fame/util';
+import { pickFrom, say, sayWith, type Pair } from '../base/lines';
+import { grandmaAlive, motherAlive } from '../shared/family-on-air';
 import { uniYearLabel } from '../../engine/degree';
 import { campusLaterActivities, campusLaterEvents, campusLaterGoals, campusLaterYear, campusSchedule } from './later';
 import {
@@ -33,6 +33,10 @@ import {
   type Honors,
   type Major,
 } from './state';
+import { campusMoreAEvents } from './events-more-a';
+import { campusMoreBEvents } from './events-more-b';
+import { campusMoreEvents } from './events-more';
+import { fixedWeight } from '../base/quick-event';
 
 // "Campus" expansion: majors, GPA, clubs, internships, Erasmus, honors and grad school.
 export const CAMPUS_ENTITLEMENT = 'pack.campus';
@@ -77,7 +81,8 @@ const PARTY: Pair[] = [
 ];
 
 const pickLine = (c: Ctx, lines: [string, string][]) => {
-  const [en, tr] = c.rng.pick(lines);
+  // one rng call, skipping lines this family read recently (repetition batch 2)
+  const [en, tr] = pickFrom(c, `campus:${lines[0][0].slice(0, 32)}`, lines);
   return c.t(en, tr);
 };
 
@@ -606,7 +611,7 @@ const events: EventDef[] = [
         label: (c) => c.t('Accept', 'Kabul et'),
         resolve: (c) => {
           c.h.flag('scholarship');
-          c.h.money(wage(c, 1000));
+          c.h.money(earn(c, 1000));
           c.h.stat('happiness', 6);
           if (motherAlive(c)) return c.t('You accepted. Your mother had the letter framed and hung it in the best spot in the living room.', 'Kabul ettin. Annen mektubu çerçeveletip salonun baş köşesine astı.');
           if (c.h.relatives('father').length) return c.t('You accepted. Your father had the letter framed and shows it to every guest.', 'Kabul ettin. Baban mektubu çerçeveletti, gelen her misafire gösteriyor.');
@@ -1418,8 +1423,8 @@ function onYear(c: Ctx) {
 
   // --- grad school
   if (st.grad && p.jailYears === 0) {
-    if (st.grad === 'masters' && !st.funded) h.money(-wage(c, 4000));
-    if (st.grad === 'phd') h.money(wage(c, 12000)); // stipend
+    if (st.grad === 'masters' && !st.funded) h.money(-wage(c, 4000), 'education');
+    if (st.grad === 'phd') h.money(wage(c, 12000), 'education'); // stipend
     h.stat('smarts', c.rng.int(2, 4));
     st.gradYearsLeft--;
     if (st.gradYearsLeft <= 0) {
@@ -1466,7 +1471,7 @@ export const campusPack: ContentPack = {
   description: 'University life: pick a major, chase a 4.0, join clubs, land internships, study abroad and go all the way to a PhD.',
   rating: 'all',
   entitlement: CAMPUS_ENTITLEMENT,
-  events: [...events, ...campusLaterEvents],
+  events: [...events, ...campusLaterEvents, ...campusMoreAEvents, ...campusMoreBEvents, ...fixedWeight(campusMoreEvents, 15)],
   activities: [...activities, ...campusLaterActivities],
   jobs: [
     {
@@ -1521,7 +1526,14 @@ export const campusPack: ContentPack = {
     return [];
   },
   goals: [
-    { id: 'campus_honors', label: 'Graduate with honors', labelTr: 'Onur derecesiyle mezun ol', check: (s) => s.player.achievements.includes('honors') },
+    {
+      id: 'campus_honors',
+      label: 'Graduate with honors',
+      labelTr: 'Onur derecesiyle mezun ol',
+      check: (s) => s.player.achievements.includes('honors'),
+      // friend playtest (2026-12-11): graduated without honors, and the goal stayed open
+      missed: (s) => s.player.education === 'university' && s.player.school !== 'university' && !!peekCampus(s.player)?.gradYear && !s.player.achievements.includes('honors'),
+    },
     { id: 'campus_phd', label: 'Earn a PhD', labelTr: 'Doktoranı tamamla', check: (s) => s.player.achievements.includes('phd') },
     ...campusLaterGoals,
   ],

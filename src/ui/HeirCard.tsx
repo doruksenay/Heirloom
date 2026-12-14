@@ -7,6 +7,7 @@ import { Icon } from './icons';
 import { fmtShort } from './money';
 import { T, Tn } from '../i18n/ui';
 import { skinTone } from '../engine/skin';
+import { portraitProps } from '../engine/looks';
 
 export type HeirKind = 'child' | 'grandchild' | 'nibling';
 
@@ -23,6 +24,8 @@ export interface HeirView {
   home?: boolean;
   /** What the home is worth, when the engine can say. */
   homeValue?: number;
+  /** A business and things that come with the family (round 3). */
+  estate?: number;
   heirlooms: number;
   kids: number;
   named?: boolean;
@@ -38,6 +41,7 @@ export const fromCard = (c: HeirInfo): HeirView => ({
   money: c.money,
   home: c.home,
   homeValue: c.homeValue,
+  estate: c.estate,
   heirlooms: c.heirlooms.length,
   kids: c.kids,
   named: c.named,
@@ -75,7 +79,7 @@ export function HeirCardView({ v, s, lang, onPick, selected, cta, label }: { v: 
   const work = v.job ?? (v.age < 6 ? T('Little one') : v.student ? T('In school') : T('No job yet'));
   return (
     <button type="button" class={`heir${selected ? ' on' : ''}${cta ? ' cta' : ''}`} aria-pressed={cta ? undefined : !!selected} aria-label={label} onClick={onPick}>
-      <Avatar id={p.id + p.firstName} gender={p.gender} age={v.age} size={54} label={p.firstName} tone={skinTone(s, p)} />
+      <Avatar id={p.id + p.firstName} gender={p.gender} age={v.age} size={54} label={p.firstName} tone={skinTone(s, p)} {...portraitProps(s, p)} frame={selected ? 'selected' : 'family'} />
       <div class="heir-body">
         <div class="heir-head">
           <span class="heir-name">{p.firstName}</span>
@@ -108,10 +112,21 @@ export function HeirCardView({ v, s, lang, onPick, selected, cta, label }: { v: 
               {v.home ? T('+{amount} cash', { amount: fmtShort(v.money, s.player.countryId, lang) }) : T('{amount} cash', { amount: fmtShort(v.money, s.player.countryId, lang) })}
             </span>
           )}
+          {!!v.estate && v.estate > 0 && (
+            <span class="fact num" title={T('Business and things')}>
+              {T('+{amount} in business and things', { amount: fmtShort(v.estate, s.player.countryId, lang) })}
+            </span>
+          )}
           {v.heirlooms > 0 && (
             <span class="fact accent">{Tn(v.heirlooms, '{n} heirloom', '{n} heirlooms')}</span>
           )}
           {v.kids > 0 && <span class="fact">{Tn(v.kids, '{n} kid', '{n} kids')}</span>}
+          {/* an heir past 45 with no children may be the last of the family: say so before the pick (playtest round 2, #19) */}
+          {v.kids === 0 && v.age >= 45 && (
+            <span class="fact tone-bad" title={T('The family may end with them')}>
+              {T('No children')}
+            </span>
+          )}
         </div>
       </div>
       {cta && (

@@ -1,10 +1,11 @@
-import type { ChoiceDef, Ctx, EventDef } from '../types';
+import type { ChoiceDef, Ctx, EventDef, PackPanel } from '../types';
+import { uniYearLabel } from '../../engine/degree';
 import type { GameState } from '../../engine/types';
 import { EDUCATION_RANK, KPSS_JOBS, MAJOR_INFO, jobMajors, majorOf, majorReason, salaryFor, sameTrack, titleFor, type JobDef } from '../../engine/careers';
 import { lastJobOf, makeCtx } from '../../engine/context';
 import { getCountry } from '../../engine/world';
 import { allJobs } from '../registry';
-import { aOrAn, careersExt, jobGaps, jobKind, jobShown, kpssScore, MAX_HIRE_AGE, PART_TIME_JOBS, trRules, type JobGap } from './util';
+import { aOrAn, careersExt, jobGaps, jobKind, jobShown, kpssScore, kpssStatus, MAX_HIRE_AGE, PART_TIME_JOBS, trRules, type JobGap } from './util';
 import { sayWith, type Pair } from './lines';
 
 // Round 4 job board (review item 9: "the listing shows 3 random jobs, no salary, no requirements").
@@ -126,6 +127,12 @@ export function gapReason(c: Ctx, j: JobDef, gap: JobGap): string {
           : c.t('Not while you are still at school.', 'Okul sürerken olmaz.');
     case 'kpss': {
       const have = kpssScore(c);
+      const old = kpssStatus(c);
+      if (have === undefined && old && !old.valid)
+        return c.t(
+          `Needs a KPSS score of ${KPSS_JOBS[j.id]}+. Your ${old.score} from ${old.year} has expired (a score counts for two years); sit the KPSS again.`,
+          `En az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor. ${old.year} yılında aldığın ${old.score} puanın süresi doldu (puan iki yıl geçerli); KPSS'ye yeniden gir.`,
+        );
       return have === undefined
         ? c.t(`Needs a KPSS score of ${KPSS_JOBS[j.id]}+ from the last two years.`, `Son iki yılda alınmış en az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor.`)
         : c.t(`Your KPSS score (${have}) is below the ${KPSS_JOBS[j.id]} this post takes.`, `Bu kadro için en az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor; seninki ${have}.`);
@@ -258,6 +265,17 @@ export function jobListing(c: Ctx): JobListing[] {
 /** jobListing for a game state (for the UI). */
 export const jobListingFor = (s: GameState): JobListing[] => jobListing(makeCtx(s, s.pending ? { ...s.pending.vars } : {}));
 
+/** Friend playtest (2026-12-10): the KPSS score on the job board, so a lapsed score is visible. Undefined outside Türkiye's rules. */
+export function kpssNoteFor(s: GameState): string | undefined {
+  const c = makeCtx(s, s.pending ? { ...s.pending.vars } : {});
+  if (!trRules(c)) return undefined;
+  const k = kpssStatus(c);
+  if (!k) return undefined;
+  return k.valid
+    ? c.t(`Your KPSS score: ${k.score}, valid until ${k.until}.`, `KPSS puanın: ${k.score}, ${k.until} sonuna kadar geçerli.`)
+    : c.t(`Your KPSS score (${k.score}, ${k.year}) has expired. KPSS posts need a new score.`, `KPSS puanının (${k.score}, ${k.year}) süresi doldu. KPSS kadroları için yeniden girmen gerekiyor.`);
+}
+
 /**
  * Applies for `jobId` on the open job board. Returns the choice id to pass to `choose(s, id)`, or null when
  * the board is not open or the player does not qualify. It only writes the pick into the pending event.
@@ -302,7 +320,7 @@ const REJECT: Record<string, Reject[]> = {
     (t) => [`You were second for ${t}. Second gets "we'll keep your CV on file".`, `${t} için ikinci oldun. İkinciye "Özgeçmişinizi dosyada tutuyoruz" düşüyor.`],
   ],
   health: [
-    (t) => [`The ${t} panel asked about your last night shift. You had not done one yet.`, `${t} mülakatında komisyon son nöbetini sordu. Henüz hiç nöbet tutmamıştın.`],
+    (t) => [`The ${t} panel asked you to talk them through a night shift that went wrong. Your answer ran out before the shift did.`, `${t} mülakatında komisyon kötü giden bir nöbeti anlatmanı istedi. Cevabın nöbetten önce bitti.`],
     (t) => [`They filled the ${t} post from inside the hospital.`, `${t} kadrosunu hastanenin içinden birine verdiler.`],
   ],
   uniform: [
@@ -408,7 +426,10 @@ export const jobBoardEvents: EventDef[] = [
     title: (c) => c.t('Job listings', 'İş ilanları'),
     text: (c) =>
       c.vars.job0
-        ? c.t('Pick one to apply for. Salaries are per year.', 'Başvurmak için birini seç. Maaşlar yıllık.')
+        ? c.p.jobId && c.h.job()?.partTime && !c.vars.viaActivity
+          ? // playtest round 4: the nudge for a part-timer says why it came
+            c.t('Your part-time job has no raises and adds nothing to a pension. These full-time jobs are open; salaries are per year.', 'Yarı zamanlı işinde zam yok, emekliliğine de bir şey eklemiyor. Bu tam zamanlı işler açık; maaşlar yıllık.')
+          : c.t('Pick one to apply for. Salaries are per year.', 'Başvurmak için birini seç. Maaşlar yıllık.')
         : c.age > MAX_HIRE_AGE
           ? c.t('The listings want "young, dynamic team players". You have earned your rest.', 'İlanlar "genç ve dinamik ekip arkadaşları" arıyor. Sen dinlenmeyi hak ettin.')
           : c.t('Nothing matches you right now. Study, get fitter, or try again next year.', 'Şu an sana uygun bir ilan yok. Oku, formunu toparla ya da seneye yine bak.'),
@@ -430,3 +451,26 @@ export const jobBoardEvents: EventDef[] = [
       }],
   },
 ];
+
+/**
+ * Friend playtest (2026-12-11): "I graduated from university, but the Career section never says so". The Career
+ * tab opens with the player's education: the diploma and its major, or the class year while studying. No RNG.
+ */
+export function educationPanel(s: GameState): PackPanel | null {
+  const p = s.player;
+  const age = s.year - p.birthYear;
+  if (age < 14) return null;
+  const tr = s.lang === 'tr';
+  const t = (en: string, trText: string) => (tr ? trText : en);
+  const rows: PackPanel['rows'] = [];
+  const major = majorOf(p);
+  const majorText = major ? (tr ? MAJOR_INFO[major].tr : MAJOR_INFO[major].en) : '';
+  if (p.school === 'university') {
+    rows.push({ label: t('Studying', 'Okuyor'), value: `${t('University', 'Üniversite')} · ${uniYearLabel(p, s.lang ?? 'en')}` });
+    if (majorText) rows.push({ label: t('Major', 'Bölüm'), value: majorText });
+  }
+  const edu = EDU_LABEL[p.education];
+  rows.unshift({ label: t('Diploma', 'Diploma'), value: edu ? t(edu[0], edu[1]) : t('None yet', 'Henüz yok'), tone: p.education === 'university' ? 'good' : undefined });
+  if (p.education === 'university' && p.school !== 'university' && majorText) rows.splice(1, 0, { label: t('Major', 'Bölüm'), value: majorText });
+  return { group: 'Career', title: t('Education', 'Eğitim'), rows };
+}

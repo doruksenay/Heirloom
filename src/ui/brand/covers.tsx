@@ -266,7 +266,7 @@ const PLUS = (
   <>
     <Sky id="pl" from="#1E1A50" to="#4A2B7A" />
     <Stars seed={11} n={20} h={120} />
-    {/* the pocket watch with its chain */}
+    {/* the mantel clock with its chain */}
     <g transform="translate(180 78)">
       <path d="M0-52c-30-6-70 4-110 30" stroke={AMBER} stroke-width="2.5" stroke-dasharray="5 4" fill="none" />
       <rect x="-7" y="-60" width="14" height="10" rx="3" fill={AMBER} />

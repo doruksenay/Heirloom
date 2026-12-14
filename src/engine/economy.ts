@@ -178,7 +178,9 @@ export const OWNER_DISCOUNT = 0.7;
  */
 export const PENSION_ACCRUAL = 0.015;
 export const PENSION_MAX_RATE = 0.6;
-export const PENSION_MIN = 0.7;
+// playtest round 2 (#21): at 70% of the basics every pensioner who had not worked long drifted into debt, and care
+// from 70 deepened it; the minimum pension now covers 90%, and care rises more slowly (2% a year, up to 40%)
+export const PENSION_MIN = 0.9;
 /** Kept for old callers: the pension before round 7 was half the last salary. */
 export const PENSION_RATE = 0.5;
 /** Age from which an adult without a job lives on a pension. */
@@ -189,7 +191,7 @@ export const PARENTS_HOME_SHARE = 0.25;
  * Low pay is topped up to this share of the household's basic costs (in-work benefits, round 7): a full-time job never
  * leaves a household short of the basics, while the jobless get odd jobs and benefits and, in debt, the safety net.
  */
-export const IN_WORK_FLOOR = 1;
+export const IN_WORK_FLOOR = 1.05;
 
 export interface Budget {
   /** Take-home pay this year. */
@@ -198,6 +200,49 @@ export interface Budget {
   cost: number;
   /** Pension, benefits or odd jobs this year, or the top-up of a low wage. */
   support: number;
+  /** The part of `cost` that is lifestyle spending of the money left above the basics (shown in the Bank breakdown). */
+  lifestyle?: number;
+  /** `cost` split by what it pays for (money P0, 2026-12-11): the lines add up to `cost`. */
+  lines?: BudgetLines;
+}
+
+/**
+ * Where the year's living costs went, for the Bank sheet (Doruk, 2026-12-11: the yearly statement must show housing,
+ * children, debt, lifestyle and the automatic wealth spending apart). Bookkeeping only: yearBudget computes `cost`
+ * exactly as before and splits the same arithmetic into these lines, which add up to it.
+ */
+export interface BudgetLines {
+  /** Food, bills and getting about for the adults (the basic living costs without the rent part). */
+  living: number;
+  /** The extra basic costs of children under 18 at home. */
+  kids: number;
+  /** The rent part of the basic costs (renters), the mortgage instalment and the upkeep of an owned home. */
+  rent: number;
+  instalment: number;
+  upkeep: number;
+  /** Care and medicine from 70. */
+  care: number;
+  /** Lifestyle spending of the money left above the basics. */
+  lifestyle: number;
+  /** Spending that grows with savings (WEALTH_SPEND above WEALTH_CUSHION, RICH_SPEND above RICH_CUSHION). */
+  wealth: number;
+  /** Interest on debt the home does not cover. */
+  interest: number;
+  /** A repayment plan's savings (negative). */
+  plan: number;
+}
+
+/**
+ * Yearly money that is paid outside the budget but every year all the same (rent of a bigger home, a small business's
+ * profit, rent from a let flat): the pack that pays it books it here, so the Bank sheet can show it on its own line.
+ * It goes on last year's record (p.ext.engine.budget), which the yearly tick writes just before the packs' onYear.
+ */
+export type YearLineKey = 'home' | 'side' | 'rentIn' | 'divIn' | 'propCost' | 'propLoan' | 'familyLoanIn' | 'familyLoanOut';
+export function bookYearLine(p: Pick<Player, 'ext'>, year: number, key: YearLineKey, amount: number): void {
+  const b = (p.ext?.engine as { budget?: { year: number; extra?: Partial<Record<YearLineKey, number>> } } | undefined)?.budget;
+  if (!b || b.year !== year || !amount) return;
+  const extra = (b.extra ??= {});
+  extra[key] = (extra[key] ?? 0) + Math.round(amount);
 }
 
 /** Economy bookkeeping on the player (p.ext.econ; optional, so old saves load). */
@@ -230,41 +275,117 @@ export function pensionFor(p: Pick<Player, 'ext' | 'jobId' | 'retired' | 'lastSa
  * The household budget for one year at `age`. `salary` is the gross salary of the current job
  * (0 without a job), `partner` whether costs are shared, `kidsAtHome` children under 18.
  */
+/** Last year's small-business profit (content/base/side-business.ts keeps it on p.ext.side.last); 0 without one. */
+export const sideIncome = (p: Player): number => {
+  const side = (p.ext as Record<string, { last?: unknown } | undefined> | undefined)?.side;
+  return typeof side?.last === 'number' ? side.last : 0;
+};
+
+/**
+ * The owner's share of last year's profit of a Boss company (content/boss keeps it on p.ext.boss.company); 0 without
+ * one. Playtest round 4: a founder with a profitable company and no job drew unemployment benefits on top. The profit
+ * stays in the company (only dividends reach the account), so it counts for the means test, not for spending.
+ */
+export const companyIncome = (p: Player): number => {
+  const comp = (p.ext as Record<string, { company?: { lastProfit?: unknown; ownership?: unknown } | null } | undefined> | undefined)?.boss?.company;
+  if (!comp || typeof comp.lastProfit !== 'number' || typeof comp.ownership !== 'number') return 0;
+  return Math.max(0, comp.lastProfit) * comp.ownership;
+};
+
+/**
+ * Lifestyle, the player's choice (Doruk, 2026-12-10, friend playtest: "a cabin crew earns 612k and my money does not
+ * grow"; the spending of what is left above the basics must be the player's call, not silent). Normal is the old
+ * behaviour, so the economy targets hold; frugal saves most of it for a little unhappiness each year; lavish spends
+ * nearly all of it for happiness and looks. A household in debt cuts back whatever it chose. Wealth creep
+ * (WEALTH_SPEND, RICH_SPEND) applies to every level, so fortunes still do not snowball over generations.
+ */
+export type Lifestyle = 'frugal' | 'normal' | 'lavish';
+export const LIFESTYLES: Lifestyle[] = ['frugal', 'normal', 'lavish'];
+export const LIFESTYLE_FRUGAL = 0.4;
+export const LIFESTYLE_LAVISH = 0.95;
+export const lifestyleOf = (p: Player): Lifestyle => {
+  const v = (p.ext?.engine as { lifestyle?: unknown } | undefined)?.lifestyle;
+  return v === 'frugal' || v === 'lavish' ? v : 'normal';
+};
+/** Share of the money left above the basics that the household spends this year. */
+export function lifestyleShare(p: Player, col: number): number {
+  const level = lifestyleOf(p);
+  if (p.money < 0) return Math.min(LIFESTYLE_SHARE_IN_DEBT, level === 'frugal' ? LIFESTYLE_FRUGAL : LIFESTYLE_SHARE_IN_DEBT);
+  if (level === 'frugal') return LIFESTYLE_FRUGAL;
+  if (level === 'lavish') return LIFESTYLE_LAVISH;
+  return p.money < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
+}
+
 export function yearBudget(p: Player, age: number, salary: number, partner: boolean, kidsAtHome: number): Budget {
   const country = getCountry(p.countryId);
   const col = country.costOfLiving;
   const pay = salary * NET_PAY;
   if (age < 18) return { pay, cost: 0, support: 0 };
   if (p.jailYears > 0) return { pay: 0, cost: 0, support: 0 };
-  const basic = col * (partner ? 0.7 : 1) * (1 + kidsAtHome * 0.22);
+  const adults = col * (partner ? 0.7 : 1);
+  const basic = adults * (1 + kidsAtHome * 0.22);
   let cost = basic;
   // a young adult still in the parents' home: no rent; with a wage (a part-time job too) they chip in
   const atParents = age < PARENTS_HOME_AGE && !p.retired && !p.home.owned && currentTier(p) === 'parents';
   if (atParents) cost = salary ? basic * PARENTS_HOME_SHARE : 0;
   else if (p.school === 'university') cost *= 0.2; // student life
   else if (!salary && age < 23 && !p.retired) cost = 0; // between homes, still looked after
+  // the Bank sheet's lines: the same arithmetic, split (basic = adults + children)
+  const scale = cost / basic;
+  let living = adults * scale;
+  let kids = cost - living;
+  // playtest round 3 (Y3): last year's profit from a small business (p.ext.side, paid straight into the account) is
+  // income like a wage: benefits are means-tested against it, and the household spends from it as from pay. Before,
+  // "run a business, stay unemployed" beat every career by four times.
+  const other = Math.max(0, sideIncome(p));
+  // care and medicine from 70 (added to the costs below)
+  const care = age >= 70 ? col * Math.min(0.4, 0.02 * (age - 69)) : 0;
   let support = 0;
   if (!salary) {
     if (p.retired || age >= PENSION_AGE) support = pensionFor(p, basic, age);
-    else if (age >= 23 && !atParents) support = col * 0.7; // odd jobs and benefits
-  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost - pay);
+    else if (age >= 23 && !atParents) support = Math.max(0, col * 0.7 - other - companyIncome(p)); // odd jobs and benefits
+  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost + care - pay - other - companyIncome(p));
+  // career debt check (2026-12-09): the top-up of a low wage now covers the care costs from 70 too. Before, a modest
+  // earner who kept working past 70 got poorer every year than one who retired (whom the safety net covers).
   // the mortgage instalment comes first: the household spends from what is left after it
   const instalment = mortgagePayment(p);
-  const share = p.money < 0 ? LIFESTYLE_SHARE_IN_DEBT : p.money < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
-  cost += share * Math.max(0, pay + support - cost - instalment);
-  if (p.home.owned) cost *= OWNER_DISCOUNT;
-  cost += instalment;
-  if (age >= 70) cost += col * Math.min(0.5, 0.03 * (age - 69)); // care and medicine
-  if ('debt_plan' in p.flags && p.money < 0) cost *= 0.9; // a repayment plan: fewer takeaways, no holidays
-  // on top: spending that grows with savings, and interest
-  if (age >= 23) {
-    cost += WEALTH_SPEND * Math.max(0, p.money - WEALTH_CUSHION * col);
-    cost += RICH_SPEND * Math.max(0, p.money - RICH_CUSHION * col);
+  const share = lifestyleShare(p, col);
+  let lifestyle = share * Math.max(0, pay + support + other - cost - care - instalment);
+  cost += lifestyle;
+  // the rent part of the basics: what an owner no longer pays (OWNER_DISCOUNT); a renter's lifestyle carries no rent
+  let rent = 0;
+  if (p.home.owned) {
+    cost *= OWNER_DISCOUNT;
+    living *= OWNER_DISCOUNT;
+    kids *= OWNER_DISCOUNT;
+    lifestyle *= OWNER_DISCOUNT;
+  } else {
+    rent = (living + kids) * (1 - OWNER_DISCOUNT);
+    living -= rent * (living / Math.max(1e-9, living + kids));
+    kids = cost - lifestyle - rent - living;
   }
-  if (p.home.owned) cost += homeUpkeep(p.home.value, pay + support, col);
+  cost += instalment;
+  cost += care;
+  let plan = 0;
+  if ('debt_plan' in p.flags && p.money < 0) {
+    plan = -0.1 * cost;
+    cost *= 0.9; // a repayment plan: fewer takeaways, no holidays
+  }
+  // on top: spending that grows with savings, and interest
+  let wealth = 0;
+  if (age >= 23) {
+    const creep = WEALTH_SPEND * Math.max(0, p.money - WEALTH_CUSHION * col);
+    const rich = RICH_SPEND * Math.max(0, p.money - RICH_CUSHION * col);
+    cost += creep;
+    cost += rich;
+    wealth = creep + rich;
+  }
+  const upkeep = p.home.owned ? homeUpkeep(p.home.value, pay + support, col) : 0;
+  cost += upkeep;
   const unsecured = -p.money - homeEquity(p.home);
-  if (p.money < 0 && unsecured > 0) cost += DEBT_RATE * unsecured;
-  return { pay, cost, support };
+  const interest = p.money < 0 && unsecured > 0 ? DEBT_RATE * unsecured : 0;
+  cost += interest;
+  return { pay, cost, support, lifestyle, lines: { living, kids, rent, instalment, upkeep, care, lifestyle, wealth, interest, plan } };
 }
 
 /** Safety net: tops up support so a jobless adult already in debt breaks even this year. */

@@ -2,16 +2,22 @@ import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { getRibbon, ribbonDesc, ribbonName } from '../../engine/ribbons';
 import { T, Tn, fmtInt } from '../../i18n/ui';
+import { ConfirmEnd, familyLoss } from '../ConfirmEnd';
 import { causeTr } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
 import { continueAsChild, heirCards, heirOptions, heirs } from '../../engine/game';
 import { HeirCardView, fromCard } from '../HeirCard';
 import { ageOf } from '../../engine/context';
 import { Avatar } from '../Avatar';
+import { SceneArt } from '../scenes/SceneArt';
 import { cityName } from '../../engine/places';
 import { Icon } from '../icons';
 import { track } from '../../platform/analytics';
+import { wealthBucket } from '../playlog';
 import { Tip } from '../Tip';
+import { lifeCardData, shareCardImage } from '../chronicle';
+import { CHALLENGE_GENERATIONS, challengeTotal, recordChallenge } from '../../engine/challenge';
+import { portraitProps } from '../../engine/looks';
 
 export function Summary({ app }: { app: AppApi }) {
   const s = app.game!;
@@ -27,9 +33,28 @@ export function Summary({ app }: { app: AppApi }) {
   const tr = app.lang === 'tr';
   const rName = ribbon ? ribbonName(ribbon, app.lang) : '';
   // a first-time ribbon is marked on the ribbon chip itself, not with a toast over the heir cards (review item 5)
+  const [confirmNew, setConfirmNew] = useState(false);
   const [newRibbon] = useState(() => !!ribbon && !(app.profile.ribbons ?? []).includes(ribbon.id));
   useEffect(() => {
-    track('life_end', { age: r.age, gen: r.generation, ribbon: r.ribbon ?? '', children: r.children, goals: (s.player.goals ?? []).filter((g) => g.done).length });
+    track('life_end', {
+      age: r.age,
+      gen: r.generation,
+      ribbon: r.ribbon ?? '',
+      children: r.children,
+      grandchildren: r.grandchildren,
+      goals: (s.player.goals ?? []).filter((g) => g.done).length,
+      // anonymous play data: how the life ended (the cause is a game id like "heart", the career the job title)
+      cause: r.handedOver ? 'handed_over' : r.cause,
+      handed_over: !!r.handedOver,
+      net_worth: Math.round(r.netWorth),
+      wealth: wealthBucket(r.netWorth),
+      country: s.player.countryId,
+      career: r.career,
+      legacy: r.legacy,
+      had_partner: !!r.hadPartner,
+      daily: !!s.daily,
+      pack_ids: s.enabledPacks.join(','),
+    });
     if (ribbon && !(app.profile.ribbons ?? []).includes(ribbon.id)) {
       app.updateProfile((p) => ({ ...p, ribbons: [...(p.ribbons ?? []), ribbon.id] }));
     }
@@ -54,10 +79,44 @@ export function Summary({ app }: { app: AppApi }) {
   // [label, value, highlight]
   const rows: [string, string, boolean?][] = [
     [T('Career'), r.career],
-    [T('Love'), r.partnerName ? (r.partnerYears ? T('{name}, {n} years', { name: r.partnerName, n: r.partnerYears }) : r.partnerName) : T('Never settled down')],
+    [T('Love'), r.partnerName ? (r.partnerYears ? Tn(r.partnerYears, '{name}, {n} year', '{name}, {n} years', { name: r.partnerName }) : r.partnerName) : r.hadPartner ? T('Alone at the end') : T('Never settled down')],
     [T('Family'), familyLine],
   ];
   if (!handed) rows.push([T('Cause'), tr ? causeTr(r.cause) : r.cause]);
+  // Dynasty Challenge: this life's points, and the total when the run is over (ten lives, or no heir left)
+  const run = s.challenge;
+  const runLife = run?.lives.find((l) => l.name === r.name && l.gen === run.lives.length);
+  const runOver = !!run && (run.done || kids.length === 0);
+  const runTotal = challengeTotal(run);
+  // only a run of all ten lives can set a best (playtest round 2, #12: a childless first life was a "New best!")
+  const [newBest] = useState(() => !!run?.done && runTotal > (app.profile.challenge?.best ?? 0));
+  if (run && runLife)
+    rows.push([
+      T('Challenge'),
+      runOver
+        ? `${run.done ? T('Challenge complete: {total} points', { total: fmtInt(runTotal) }) : T('The line ended early: {total} points (only a full run sets a best)', { total: fmtInt(runTotal) })}${newBest ? ` · ${T('New best!')}` : ''}`
+        : T('+{score} points · total {total} · generation {g}/{max}', { score: fmtInt(runLife.score), total: fmtInt(runTotal), g: run.lives.length, max: CHALLENGE_GENERATIONS }),
+      runOver,
+    ]);
+  if (run && runLife?.parts) {
+    const x = runLife.parts;
+    const bits = [
+      T('years {n}', { n: fmtInt(x.years) }),
+      x.money ? T('money {n}', { n: fmtInt(x.money) }) : '',
+      x.children ? T('children {n}', { n: fmtInt(x.children) }) : '',
+      x.grandchildren ? T('grandchildren {n}', { n: fmtInt(x.grandchildren) }) : '',
+      x.goals ? T('goals {n}', { n: fmtInt(x.goals) }) : '',
+      x.heirlooms ? T('heirlooms {n}', { n: fmtInt(x.heirlooms) }) : '',
+      x.climb ? T('climbed out {n}', { n: fmtInt(x.climb) }) : '',
+    ].filter(Boolean);
+    rows.push([T('Points'), bits.join(' · ')]);
+  }
+  useEffect(() => {
+    if (runOver && runLife && run && !run.recorded) {
+      run.recorded = true;
+      app.updateProfile((p) => recordChallenge(p, runTotal, !!run.done));
+    }
+  }, [r.personId]);
   if (r.heirloomNote) rows.push([T(handed ? 'Handed on' : 'Left behind'), r.heirloomNote, true]);
   rows.push([T(handed ? 'Parting words' : 'Final words'), `"${r.finalWords}"`]);
 
@@ -82,25 +141,33 @@ export function Summary({ app }: { app: AppApi }) {
     }
   };
 
+  const shareCard = async () => {
+    track('share_card', { kind: 'life', gen: r.generation });
+    const ok = await shareCardImage(app, lifeCardData(s, r, app.lang), `heirloom-${r.name.split(' ')[0].toLowerCase()}.png`, `${r.name} · #HeirloomLifeSim`);
+    if (!ok) await share();
+  };
+
   return (
     <div class="screen" style={{ background: 'var(--bg-deep)' }}>
       <div class="card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', textAlign: 'center', border: '1px solid var(--accent-soft)', padding: '26px 20px' }}>
-        <div class="eyebrow" style={{ color: 'var(--accent)', letterSpacing: '0.14em' }}>
-          {handed ? T('Passing the torch') : r.age >= 70 ? T('A life well lived') : T('Gone too soon')}
+        <SceneArt id={handed ? 'pass_the_torch' : 'final_words'} />
+        <div class="eyebrow" style={{ color: 'var(--text-accent)', letterSpacing: '0.14em' }}>
+          {/* playtest round 3: "Gone too soon" at 66 */}
+          {handed ? T('Passing the torch') : r.age >= 60 ? T('A life well lived') : T('Gone too soon')}
         </div>
-        <Avatar id={r.personId + r.name.split(' ')[0]} gender={r.gender} age={r.age} size={92} label={r.name} tone={s.people[r.personId]?.skin} />
+        <Avatar id={r.personId + r.name.split(' ')[0]} gender={r.gender} age={r.age} size={92} label={r.name} tone={s.people[r.personId]?.skin} {...(s.people[r.personId]?.portrait || r.personId === s.player.id ? portraitProps(s, s.people[r.personId] ?? s.player) : {})} frame={handed ? 'player' : r.generation === 1 ? 'founder' : 'deceased'} />
         <div>
           <h1 class="title-xl">{r.name}</h1>
           <div class="muted num" style={{ marginTop: '4px' }}>
-            {handed ? T('Born {year}', { year: r.birthYear }) : `${r.birthYear} – ${r.deathYear}`} · {cityName(r.city, app.lang)}
+            {handed ? T('Born {year} · lives in {city}', { year: r.birthYear, city: cityName(r.city, app.lang) }) : `${r.birthYear} – ${r.deathYear} · ${cityName(r.city, app.lang)}`}
           </div>
         </div>
-        <div style={{ fontFamily: 'var(--font-display)', fontSize: '56px', fontWeight: 800, lineHeight: 1, color: 'var(--accent)' }}>{r.age}</div>
+        <div style={{ fontFamily: 'var(--font-display)', fontSize: 'calc(56px * var(--fs, 1))', fontWeight: 800, lineHeight: 1, color: 'var(--text-accent)' }}>{r.age}</div>
         <div class="eyebrow" style={{ marginTop: '-6px' }}>
           {handed ? T('Handed over at {n}', { n: r.age }) : T('years lived')} · {T('legacy +{n}', { n: fmtInt(r.legacy) })}
         </div>
         {ribbon && (
-          <div class="chip accent" style={{ fontSize: '14px', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: '2px', whiteSpace: 'normal' }}>
+          <div class="chip accent" style={{ fontSize: 'calc(14px * var(--fs, 1))', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: '2px', whiteSpace: 'normal' }}>
             <span>{newRibbon ? T('New ribbon: {name}', { name: rName }) : T('Ribbon: {name}', { name: rName })}</span>
             <span style={{ fontWeight: 500, opacity: 0.85 }}>{ribbonDesc(ribbon, app.lang)}</span>
           </div>
@@ -166,17 +233,31 @@ export function Summary({ app }: { app: AppApi }) {
         </div>
         {kids.length === 0 && (
           <div class="banner">
-            <strong>{T('The {name} family story ends here', { name: s.dynasty.familyName })}</strong>
+            <strong>{T('The {name} family story ends here', { name: s.dynasty.familyName })}.</strong>
             {' '}
             {dynastyEnd.join(' ')}
           </div>
         )}
-        <button type="button" class="btn" onClick={share}>
+        <button type="button" class="btn" onClick={shareCard}>
+          <Icon name="share" size={18} /> {T('Share as a card')}
+        </button>
+        <button type="button" class="btn ghost" onClick={share}>
           <Icon name="share" size={18} /> {r.gender === 'female' ? T('Share her story') : T('Share his story')}
         </button>
-        <button type="button" class="btn ghost" onClick={app.endGame}>
-          {T('Start a new family')}
-        </button>
+        {/* playtest round 4 (P0): one tap here used to delete the whole family, album and heirlooms with no question */}
+        {confirmNew ? (
+          <ConfirmEnd
+            title={T('Start a new family?')}
+            body={familyLoss(s, kids.length > 0)}
+            yes={T('Yes, delete this family')}
+            onYes={() => { setConfirmNew(false); app.endGame(); }}
+            onNo={() => setConfirmNew(false)}
+          />
+        ) : (
+          <button type="button" class="btn ghost" onClick={() => setConfirmNew(true)}>
+            {T('Start a new family')}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -1,28 +1,40 @@
+import { RESTORE_LEGACY, bestJob, heirOwnFlat } from './family-invest';
 import type { Ctx, EventDef, ChoiceDef, ActivityDef } from '../content/types';
 import type { GameState, LifeRecord, Person, Player, Profile, Gender, Education } from './types';
-import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
+import { makeCtx, ageOf, heirOwnSavings, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
 import { createRng, randomSeed, type Rng } from './rng';
 import { getCountry } from './world';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
-import { currentTier, furniture, hasGarden } from './home';
+import { COMFORT_COSY, COSY_HOME_GROWTH, comfortOf, currentTier, furniture, hasGarden, homeTier, type FurnitureDef } from './home';
 import { keepSkin, skinTone } from './skin';
+import { keepPortrait, keepPortraits } from './portraits';
 import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
+import { activityCashCategory, budgetCashParts, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear } from './cash-ledger';
+import { careerTitle } from './career-paths';
+import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
+import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
+import { carryFamilyStory } from './dynasty';
 import { ensureGrandkids, type Grandkid } from '../content/base/events-elder';
 import { say, sayWith, type Pair } from '../content/base/lines';
+import { goalsReached, noteChallengeLife, ragsFounder, scoreLife } from './challenge';
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
-import { kidReadyForBaby } from '../content/base/kid-milestones';
-import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packNetWorth, resolveEnabledPacks } from '../content/registry';
+import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
+import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packInKind, packNetWorth, resolveEnabledPacks } from '../content/registry';
+import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
+import { RECURRING_EVENTS, rememberEvent, repeatBlocked, repeatFactor } from './event-repeat';
+import { rotateWith } from '../content/base/lines';
+import { PROMOTED, RELATIVE_DIED } from '../content/base/repeat-lines';
 import { ANNIVERSARY_EVENTS, anniversaryDue, markAnniversary, markTravelled, stateAllows } from './continuity';
 
 export const START_YEAR = 2026;
@@ -38,6 +50,8 @@ export interface NewLifeOptions {
   seed?: number;
   /** Built-in test scenario with a preset family history. */
   scenario?: 'sano';
+  /** Dynasty Challenge (engine/challenge.ts): a family that starts with nothing, scored over ten lives. */
+  challenge?: boolean;
 }
 
 /** What a founding heirloom story needs to know about the great-grandparent who started it. */
@@ -143,7 +157,12 @@ const FOUNDER_STORIES: Record<'clock' | 'ring' | 'quilt' | 'recipes', FounderSto
 /** "İspanya'nın", "Birleşik Krallık'ın", "Amerika Birleşik Devletleri'nin" (round 7: "İspanya'nın Barselona şehrinde", review 6 §4.18). */
 const countryGenTr = (name: string) => gen(name);
 
-const txt = (t: string | ((c: Ctx) => string) | undefined, c: Ctx) => (typeof t === 'function' ? t(c) : t);
+// event titles, texts and choice labels: plain strings do not pass through Ctx.t, so English is localized here too
+// (i18n/dialect.ts; running it twice changes nothing)
+const txt = (t: string | ((c: Ctx) => string) | undefined, c: Ctx) => {
+  const r = typeof t === 'function' ? t(c) : t;
+  return r === undefined || c.lang === 'tr' ? r : localizeEn(r, c.p.countryId);
+};
 
 // ---------------------------------------------------------------- creation
 
@@ -217,9 +236,14 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
 
   const mother = h.newPerson({ gender: 'female', age: rng.int(22, 38) });
   const father = h.newPerson({ gender: 'male', age: rng.int(24, 42), lastName: opts.lastName });
-  // one pick per parent from the jobs that exist in this country for them (no çaycı in Boston, no part-time parents)
-  mother.jobTitle = titleFor(rng.pick(BASE_JOBS.filter((j) => hireableIn(j, opts.countryId, 'female'))), 0, s.lang);
-  father.jobTitle = titleFor(rng.pick(BASE_JOBS.filter((j) => hireableIn(j, opts.countryId, 'male'))), 0, s.lang);
+  // one pick per parent from the jobs that exist in this country for them (no çaycı in Boston, no part-time parents);
+  // a Dynasty Challenge family picks from the five lowest-paid (the same rng calls)
+  const parentJobs = (g: Gender) => {
+    const all = BASE_JOBS.filter((j) => hireableIn(j, opts.countryId, g));
+    return opts.challenge ? [...all].sort((a, b) => a.baseSalary - b.baseSalary).slice(0, 5) : all;
+  };
+  mother.jobTitle = titleFor(rng.pick(parentJobs('female')), 0, s.lang);
+  father.jobTitle = titleFor(rng.pick(parentJobs('male')), 0, s.lang);
   h.addRelation(mother, 'mother', rng.int(60, 95));
   h.addRelation(father, 'father', rng.int(55, 95));
   const siblings = rng.weighted([0, 1, 2], (n) => [5, 4, 2][n]) ?? 0;
@@ -266,18 +290,24 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
   }
 
   if (opts.scenario === 'sano') {
-    h.addHeirloom('clock', c.t("Grandpa Mehmet's pocket watch", "Mehmet Dede'nin cep saati"), c.t('Mehmet Baba bought it with his first wage from the Zonguldak mines in 1961.', 'Mehmet Baba onu 1961 yılında Zonguldak madenlerindeki ilk maaşıyla almıştı.'));
+    h.addHeirloom('clock', c.t("Grandpa Mehmet's mantel clock", "Mehmet Dede'nin masa saati"), c.t('Mehmet Baba bought it with his first wage from the Zonguldak mines in 1961.', 'Mehmet Baba onu 1961 yılında Zonguldak madenlerindeki ilk maaşıyla almıştı.'));
     h.addHeirloom('ring', c.t("Grandma Ayşe's ring", "Ayşe Nine'nin yüzüğü"), c.t('Ayşe wore it at her wedding in 1964.', 'Ayşe onu 1964 yılındaki düğününde takmıştı.'));
     s.dynasty.heirlooms.forEach((x) => (x.sinceYear = x.defId === 'ring' ? 1964 : 1961));
-    h.log(c.t("The family's treasures, Grandpa Mehmet's pocket watch and Grandma Ayşe's ring, are waiting for you.", "Ailenin hazineleri, Mehmet Dede'nin cep saati ve Ayşe Nine'nin yüzüğü, seni bekliyor."));
+    h.log(c.t("The family's treasures, Grandpa Mehmet's mantel clock and Grandma Ayşe's ring, are waiting for you.", "Ailenin hazineleri, Mehmet Dede'nin masa saati ve Ayşe Nine'nin yüzüğü, seni bekliyor."));
+  } else if (opts.challenge) {
+    // Dynasty Challenge: nothing to inherit but the name
+    s.challenge = { kind: 'rags', from: 0, lives: [] };
+    h.log(c.t('Your family has no savings, no treasures and no connections. Only a name, and ten generations to make something of it.', 'Ailenin ne birikimi var, ne hazinesi, ne de tanıdığı. Sadece bir soyadı ve ondan bir şey çıkarmak için on kuşak.'), 'big');
   } else {
     // the founder: a great-grandparent with a name nobody in the family has yet (same rng calls as a plain pick)
     const female = rng.chance(0.5);
     const names = freshFirstNames(s, female ? 'female' : 'male');
     const grand = rng.pick(names);
-    const defId = rng.pick(['clock', 'ring', 'quilt', 'recipes'] as const);
-    const label = { clock: 'pocket watch', ring: 'ring', quilt: 'quilt', recipes: 'recipe book' }[defId];
-    const labelTr = { clock: 'cep saati', ring: 'yüzüğü', quilt: 'yorganı', recipes: 'tarif defteri' }[defId];
+    // playtest round 2 (#13): the intro promises the mantel clock's rewind, so half of all families start with it
+    // (one in four before: a tester never saw it in seven lives). Still one rng call.
+    const defId = rng.pick(['clock', 'clock', 'clock', 'ring', 'quilt', 'recipes'] as const);
+    const label = { clock: 'mantel clock', ring: 'ring', quilt: 'quilt', recipes: 'recipe book' }[defId];
+    const labelTr = { clock: 'masa saati', ring: 'yüzüğü', quilt: 'yorganı', recipes: 'tarif defteri' }[defId];
     const title = female ? { en: 'Great-grandma', tr: 'Nine' } : { en: 'Great-grandpa', tr: 'Dede' };
     // "Ayşe Nine" is a Turkish title; a Sophie or a Leo is "Büyük ninen Sophie" (review 5 §4.25)
     const itemTr = opts.countryId === 'tr' ? `${gen(`${grand} ${title.tr}`)} ${labelTr}` : `${female ? 'Büyük ninen' : 'Büyük deden'} ${gen(grand)} ${labelTr}`;
@@ -304,9 +334,17 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
     founding.alt = { en: itemEn, tr: itemTr };
     // it came down through the family to the player's father, who keeps it until the player is grown
     founding.holders = [grand, father.firstName];
-    h.log(c.t(`The family's oldest treasure is waiting for you: ${item}. ${line}`, `Ailenin en eski hazinesi seni bekliyor: ${item}. ${line}`));
+    // friend playtest (2026-12-10): "seni bekliyor" read as a prize still to win. It is already the family's (Home ›
+    // Heirlooms); the parent keeps it until the player turns 18 (handover line in ageUp)
+    h.log(
+      c.t(
+        `The family's oldest treasure: ${item}. ${line} Your father keeps it for now; it will be yours when you grow up (Home › Heirlooms).`,
+        `Ailenin en eski hazinesi: ${item}. ${line} Şimdilik baban saklıyor; büyüyünce senin olacak (Ev › Yadigârlar).`,
+      ),
+    );
   }
   assignGoals(s, rng);
+  startCashYear(s);
   return s;
 }
 
@@ -320,6 +358,7 @@ function perksFor(profile: Profile): string[] {
 export const hasPlus = (s: GameState) => !!s.perks?.includes('plus');
 
 export function refreshPacks(s: GameState, profile: Profile) {
+  healPending(s);
   if (s.daily) {
     // a Daily Challenge plays with the same packs and no perks for everyone; only the language follows settings
     s.lang = profile.settings.language ?? 'en';
@@ -374,6 +413,24 @@ export function annualMortality(age: number, health: number, shift = 0, pivot = 
  * has health near 60, not 100. Relatives keep their fixed health and the old pivot of 80.
  */
 export const PLAYER_HEALTH_PIVOT = 50;
+
+/**
+ * Playtest round 2 (P1): health 0 barely mattered (one player lived 43 years at 0 and was promoted at 85). Under
+ * FRAIL_HEALTH a worn-down body adds its own yearly risk on top of the age curve: about 4% a year at 0 health in the
+ * forties and about 5.5% at seventy, so health 0 is serious but not a death sentence, and the warnings come first
+ * (bodyAndMind). Children are spared: their care is the parents' to pay. No RNG.
+ */
+export const FRAIL_HEALTH = 25;
+export function frailtyRisk(age: number, health: number, frailYears = 0): number {
+  if (age < 16 || health >= FRAIL_HEALTH) return 0;
+  const k = (FRAIL_HEALTH - health) / FRAIL_HEALTH;
+  // a body left worn down for years wears out faster: up to 2x after ten years in a row under FRAIL_HEALTH
+  return Math.pow(k, 2) * (0.005 + 0.0006 * age) * (1 + 0.1 * Math.min(10, frailYears));
+}
+/** The player's yearly chance of dying: the age curve moved by health, plus the frailty risk. */
+export function playerMortality(age: number, health: number, shift = 0, frailYears = 0): number {
+  return Math.min(0.95, annualMortality(age, health, shift, PLAYER_HEALTH_PIVOT) + frailtyRisk(age, health, frailYears));
+}
 
 /**
  * Causes of a natural death by age band, with weights (playtest 3: a car accident killed 15% of
@@ -446,7 +503,7 @@ const GRAD_ALONE: Pair[] = [
   ['You graduated from university! You walked across the stage and did not trip. A personal best.', 'Üniversiteden mezun oldun! Sahneden geçerken tökezlemedin; bu bile bir başarı.'],
   ['You graduated from university! Your flatmates made a banner with your name spelled wrong. You kept it.', 'Üniversiteden mezun oldun! Ev arkadaşların adını yanlış yazdıkları bir pankart hazırladı. Sakladın.'],
   ['You graduated from university! You had your photo taken with the dean, who had no idea who you were.', 'Üniversiteden mezun oldun! Seni hiç tanımayan dekanla fotoğraf çektirdin.'],
-  ['You graduated from university! Afterwards you sat on the steps in your gown and ate a simit. Perfect day.', 'Üniversiteden mezun oldun! Sonra cübbenle merdivenlere oturup bir simit yedin. Kusursuz bir gün.'],
+  ['You graduated from university! Afterwards you sat on the steps in your gown and ate an ice cream. Perfect day.', 'Üniversiteden mezun oldun! Sonra cübbenle merdivenlere oturup bir dondurma yedin. Kusursuz bir gün.'],
 ];
 
 function graduationLine(c: Ctx): string {
@@ -469,7 +526,7 @@ function yearlyTick(c: Ctx): string | null {
   if (p.money < 0 && age >= 18) h.stat('happiness', -4);
 
   // --- heirloom effects
-  if (h.hasHeirloom('piano') && age < 18) h.stat('smarts', 1);
+  if (h.hasHeirloom('gramophone') && age < 18) h.stat('smarts', 1);
   if (h.hasHeirloom('quilt') && age >= 60) h.stat('health', 1);
   if (h.hasHeirloom('trophy')) h.stat('happiness', 1);
 
@@ -478,6 +535,22 @@ function yearlyTick(c: Ctx): string | null {
     p.jailYears--;
     h.stat('happiness', -6);
     if (p.jailYears === 0) h.log(say(c, 'engine.release', RELEASE_LINES), 'big');
+  }
+
+  // friend playtest (2026-12-10): the founding heirloom "waits" for the first heir, so say when it is handed over
+  if (age === 18 && s.dynasty.generation === 1 && !h.has('founding_handed')) {
+    const first = s.dynasty.heirlooms.find((x) => x.holders?.length);
+    if (first) {
+      h.flag('founding_handed');
+      const dad = h.relatives('father')[0]?.person;
+      const ring = first.defId === 'ring' ? c.t(' You will wear it at your wedding.', ' Düğününde takacaksın.') : '';
+      h.log(
+        dad
+          ? c.t(`On your 18th birthday, your father ${dad.firstName} handed you a box: ${first.name}. It is yours now.${ring}`, `On sekizinci yaş gününde baban ${dad.firstName} sana bir kutu uzattı: ${first.name}. Artık senin.${ring}`)
+          : c.t(`On your 18th birthday, ${first.name} became yours.${ring}`, `On sekizinci yaş gününde ${first.name} artık senin oldu.${ring}`),
+        'good',
+      );
+    }
   }
 
   // --- school
@@ -503,7 +576,7 @@ function yearlyTick(c: Ctx): string | null {
   } else if (p.school === 'university') {
     p.schoolYears++;
     const fee = tuitionFor(p.countryId);
-    if (!h.has('scholarship') && fee > 0) h.money(-fee); // tuition: none at a Turkish state university
+    if (!h.has('scholarship') && fee > 0) h.money(-fee, 'education'); // tuition: none at a Turkish state university
     // round 6: medicine takes six years, a few majors five, an English prep year one more (degree.ts)
     if (p.schoolYears >= degreeYears(p)) {
       p.school = null;
@@ -528,17 +601,18 @@ function yearlyTick(c: Ctx): string | null {
     salary = salaryFor(job, p.jobLevel, country.wageFactor, p.jobYears);
     p.lastSalary = salary;
     const peak = engineExt(p).peakJob;
-    if (!job.partTime && (!peak || salary >= peak.salary)) engineExt(p).peakJob = { id: job.id, level: p.jobLevel, salary };
+    if (!job.partTime && (!peak || salary >= peak.salary)) engineExt(p).peakJob = { id: job.id, level: p.jobLevel, salary, ...(p.careerDistinction && { distinction: p.careerDistinction }) };
     p.jobYears++;
     if (!job.partTime) addServiceYear(p, age); // round 7: the pension follows the years of service (economy.ts)
     // ranked jobs (soldier, officer) climb by years of service in their own yearly logic instead.
     // Round 5: performance-driven, after a minimum stay that grows toward the top (context.minYearsAtLevel)
     const perf = driftPerformance(p);
     const roll = rng.chance(promotionOdds(job, p.jobLevel, perf, age));
-    if (!job.ranked && roll && yearsAtLevel(s) >= minYearsAtLevel(p.jobLevel, job.titles.length)) {
+    // playtest round 2: no promotions for a body at the end of its strength (health 0 at 85 got a promotion)
+    if (!job.ranked && roll && p.stats.health >= 15 && yearsAtLevel(s) >= minYearsAtLevel(p.jobLevel, job.titles.length)) {
       const pct = stepRaisePct(p.jobLevel);
       if (h.promote()) {
-        h.log(c.t(`You were promoted to ${h.jobTitle()}. Salary +${pct}%.`, `${h.jobTitle()} oldun. Maaşına %${pct} zam!`), 'good');
+        h.log(rotateWith(c, 'promoted', PROMOTED, { T: h.jobTitle() ?? '', p: pct }, s.year), 'good');
         h.stat('happiness', 6);
       }
     }
@@ -547,19 +621,34 @@ function yearlyTick(c: Ctx): string | null {
   // with them; nobody starts adult life with a teenager's debt
   if (p.money < 0 && parentsCover(c)) {
     if (age > 18) h.log(c.t(`Your parents quietly covered your ${h.fmt(-p.money)} overdraft. Nobody mentioned it at dinner.`, `Ailen ${h.fmt(-p.money)} tutarındaki eksi bakiyeni sessizce kapattı. Akşam yemeğinde kimse lafını etmedi.`));
-    p.money = 0;
+    h.money(-p.money, 'family');
   }
   if (age >= 18) {
     const kids = h.relatives('child').filter((k) => h.ageOf(k.person) < 18).length + raisedGrandkids(s).filter((g) => ageOf(s, g) < 18).length;
     const b = yearBudget(p, age, salary, !!h.partner(), kids);
     const net = safetyNet(p, age, b);
-    h.money(b.pay + b.support + net - b.cost);
-    if (p.home.owned) p.home.value = Math.round(p.home.value * (1 + HOME_GROWTH));
+    h.money(b.pay + b.support + net - b.cost, budgetCashParts(b, net));
+    const level = lifestyleOf(p);
+    const lines = b.lines ? (Object.fromEntries(Object.entries(b.lines).map(([key, v]) => [key, Math.round(v)])) as unknown as BudgetLines) : undefined;
+    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned };
+    // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
+    if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
+      if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
+      if (level === 'lavish') {
+        h.stat('happiness', LIFESTYLE_MOOD.lavish);
+        if (age % 3 === 0) h.stat('looks', 1);
+        // a generous host: friends and partner feel it
+        for (const r of p.relations) if (r.kind === 'friend' || r.kind === 'partner' || r.kind === 'spouse') r.closeness = Math.min(100, r.closeness + 2);
+      }
+    }
+    warnBudget(c, b.pay + b.support + net - b.cost, !!job?.partTime);
+    // a cosy, well-kept home holds its value better (engine/home.ts comfortOf): it sells for more and the heir gets more
+    if (p.home.owned) p.home.value = Math.round(p.home.value * (1 + HOME_GROWTH + (comfortOf(p.home.furniture) >= COMFORT_COSY ? COSY_HOME_GROWTH : 0)));
     // the instalment left with the budget; book it on the loan (paused in prison, like the budget)
     if (p.home.loan && p.jailYears === 0 && payMortgage(p))
       h.log(say(c, 'engine.mortgage_done', MORTGAGE_DONE), 'good');
   } else if (salary) {
-    h.money(salary * 0.75); // a teenager's wages, no bills yet
+    h.money(salary * 0.75, 'pay'); // a teenager's wages, no bills yet
   }
   if (age === 65 && job && !p.retired) scheduled = scheduled ?? 'base.retirement';
   if (p.money >= 0 && h.has('debt_plan')) h.unflag('debt_plan');
@@ -585,6 +674,10 @@ function yearlyTick(c: Ctx): string | null {
       scheduled = court;
     }
   }
+
+  // --- a pack's milestone that can wait a year: only when nothing above took the slot (ContentPack.lateSchedule)
+  if (!scheduled && p.jailYears === 0)
+    for (const pack of enabledPacks(s.enabledPacks)) if (!scheduled && pack.lateSchedule) scheduled = pack.lateSchedule(c);
 
   // --- nudges the engine opens as scheduled events (at most one scheduled event a year)
   if (!scheduled && p.jailYears === 0) scheduled = lifeNudge(c, country.costOfLiving);
@@ -634,7 +727,8 @@ function yearlyTick(c: Ctx): string | null {
       const labelTr = rel.step
         ? f ? 'Üvey annen' : 'Üvey baban'
         : { mother: 'Annen', father: 'Baban', sibling: person.birthYear < p.birthYear ? (f ? 'Ablan' : 'Ağabeyin') : f ? 'Kız kardeşin' : 'Erkek kardeşin', spouse: f ? 'Karın' : 'Kocan', partner: 'Sevgilin', ex: 'Eski sevgilin', child: f ? 'Kızın' : 'Oğlun', friend: 'Arkadaşın', grandparent: f ? (rel.side === 'mother' ? 'Anneannen' : rel.side === 'father' ? 'Babaannen' : 'Büyükannen') : 'Deden' }[rel.kind];
-      h.log(c.t(`Your ${label} ${person.firstName} passed away at ${pa}.`, `${labelTr} ${person.firstName}, ${pa} yaşında hayata gözlerini yumdu.`), 'bad');
+      // round 4 (dynasty repetition): the line turns over for the family, without an RNG call (repeat-lines.ts)
+      h.log(rotateWith(c, 'relative_died', RELATIVE_DIED, { L: labelTr, l: labelTr.toLocaleLowerCase('tr'), label, N: person.firstName, a: pa, He: f ? 'She' : 'He' }, s.year), 'bad');
       h.stat('happiness', -Math.round(rel.closeness / 6));
       // a child or a partner: the year belongs to the loss (playtest 3: a class reunion right after a daughter died)
       if (rel.kind === 'child' && loss?.kind !== 'child') loss = { person, kind: 'child' };
@@ -651,16 +745,18 @@ function yearlyTick(c: Ctx): string | null {
         const years = record ? s.year - record.deathYear : 0;
         const left = Math.max(0, person.estate) * Math.max(ESTATE_FLOOR, 1 - ESTATE_DRAWDOWN * years);
         inheritance = Math.round(left - inheritanceTax(left, country.wageFactor));
-      } else if (lucky && rel.kind !== 'grandparent') inheritance = Math.round(rng.int(2000, 40000) * country.wageFactor);
+      } else if (lucky && rel.kind !== 'grandparent') inheritance = Math.round((ragsFounder(s) ? rng.int(200, 3000) : rng.int(2000, 40000)) * country.wageFactor);
       person.estate = undefined;
       if (inheritance > 0) {
-        h.money(inheritance);
+        h.money(inheritance, 'inheritance');
         h.log(c.t(`You inherited ${h.fmt(inheritance)} from ${person.firstName}.`, `${abl(person.firstName)} sana ${h.fmt(inheritance)} miras kaldı.`));
       }
     }
   }
   syncGrandkids(c);
   growUpHeirs(c);
+  tickNpcPlans(s);
+  tickFamilyReferral(s);
   if (loss) {
     // the grief event takes this year's scheduled slot; whatever it pushed aside opens next year
     h.flag('mourning');
@@ -671,6 +767,57 @@ function yearlyTick(c: Ctx): string | null {
     scheduled = ev;
   }
   return scheduled;
+}
+
+/** Happiness at or under this is a low mood; two years of it in a row start to wear on the body (bodyAndMind). */
+export const LOW_MOOD = 10;
+
+const FRAIL_LINES: Pair[] = [
+  ['Your doctor looked at your results for a long time. "Your body is running on fumes. Rest, eat, and come and see me."', 'Doktor tahlillerine uzun uzun baktı. "Vücudun alarm veriyor. Dinlen, iyi beslen, bana da gel."'],
+  ['Stairs have become a negotiation. Something has to change: a doctor, a walk, a proper night of sleep.', 'Merdiven çıkmak artık başlı başına bir iş. Bir şeylerin değişmesi lazım: bir doktor, bir yürüyüş, deliksiz bir uyku.'],
+  ['You fainted in the queue at the bank. The cashier said you should see a doctor before you see her again.', 'Bankadaki sırada bayıldın. Gişedeki kadın, onu bir daha görmeden önce bir doktora görünmeni söyledi.'],
+  ['Your body sent a clear message this year. It is tired, and it would like you to look after it.', 'Vücudun bu yıl net bir mesaj gönderdi: yorgun ve biraz ilgi istiyor.'],
+];
+const FRAIL_ELDER: Pair[] = [
+  ['You need a hand to get out of a chair now. Your doctor wants to see you more often.', 'Artık sandalyeden kalkarken bir ele ihtiyacın oluyor. Doktorun seni daha sık görmek istiyor.'],
+  ['The family has started whispering about your health when they think you cannot hear. You can hear.', 'Ailen, duymadığını sandığında sağlığın hakkında fısıldaşmaya başladı. Duyuyorsun.'],
+];
+const MOOD_LINES: Pair[] = [
+  ['You have not felt like yourself for a long time. Sleep is bad, food is grey. Someone to talk to would help.', 'Uzun zamandır kendin gibi hissetmiyorsun. Uyku kötü, yemeklerin tadı yok. Konuşacak biri iyi gelirdi.'],
+  ['Getting out of bed has become the hardest part of the day. Your body is starting to feel it too.', 'Yataktan kalkmak günün en zor kısmı oldu. Vücudun da bunu hissetmeye başladı.'],
+  ['A friend said you look tired. You have looked tired for two years. Maybe it is time to ask for help.', 'Bir arkadaşın yorgun göründüğünü söyledi. İki yıldır yorgun görünüyorsun. Belki yardım istemenin vakti gelmiştir.'],
+];
+
+/**
+ * Playtest round 2 (P1): health 0 and happiness 0 had almost no consequences. Once a year, before the mortality roll:
+ * - Health under FRAIL_HEALTH: a warning that names the way back (a doctor, the gym, rest), at most every 4 years.
+ *   The risk itself is in playerMortality.
+ * - Happiness at LOW_MOOD or under for two years in a row starts to cost health (2 a year) and brings a warning every
+ *   3 years; the Body & Mind pack may also start a depression that can be treated (health/state.ts).
+ * Recoverable by design: the drift pulls happiness back toward 60 and the doctor and gym still lift health.
+ * Line picks use the say() pools (one rng call each, the same in both languages).
+ */
+export function bodyAndMind(c: Ctx): void {
+  const { p, s } = c;
+  if (c.age < 16) return;
+  const eng = engineExt(p);
+  if (p.stats.happiness <= LOW_MOOD) eng.lowMood = (eng.lowMood ?? 0) + 1;
+  else eng.lowMood = 0;
+  if ((eng.lowMood ?? 0) >= 2) {
+    c.h.stat('health', -2);
+    if (eng.moodWarn === undefined || s.year - eng.moodWarn >= 3) {
+      eng.moodWarn = s.year;
+      c.h.log(say(c, 'engine.low_mood', MOOD_LINES), 'bad');
+    }
+  }
+  eng.frailYears = p.stats.health < FRAIL_HEALTH ? (eng.frailYears ?? 0) + 1 : 0;
+  // playtest round 3 (Y2): no separate warning line within three years of the Body & Mind wake-up call, which says it
+  const wake = p.eventLastAge['hl.wakeup'];
+  const wokeLately = wake !== undefined && c.age - wake < 3;
+  if (p.stats.health < FRAIL_HEALTH && !wokeLately && (eng.frailWarn === undefined || s.year - eng.frailWarn >= 4)) {
+    eng.frailWarn = s.year;
+    c.h.log(c.age >= 70 ? say(c, 'engine.frail.elder', FRAIL_ELDER) : say(c, 'engine.frail', FRAIL_LINES), 'bad');
+  }
 }
 
 /** Engine bookkeeping kept on the player (p.ext.engine; optional, so old saves load). */
@@ -685,8 +832,56 @@ interface EngineExt {
    * The best-paid job of this life (id, rung, salary), kept when the job ends: quitting, a firing, prison or a later
    * odd job cleared the title, and a surgeon's life record read "University graduate". Older saves lack it.
    */
-  peakJob?: { id: string; level: number; salary: number };
+  peakJob?: { id: string; level: number; salary: number; distinction?: Person['careerDistinction'] };
+  /** The year in which the yearly draw opened a decision; once it is resolved the year may get a second one (see choose). */
+  follow?: number;
+  /** Year of the last warning about a worn-down body (bodyAndMind). */
+  frailWarn?: number;
+  /** Years in a row with health under FRAIL_HEALTH. */
+  frailYears?: number;
+  /** Years in a row with happiness at LOW_MOOD or below. */
+  lowMood?: number;
+  /** Year of the last warning about a long low mood. */
+  moodWarn?: number;
+  /** Last year's household budget, for the Bank breakdown on the Life screen (friend playtest, 2026-12-10). */
+  budget?: YearMoney;
+  /** This life's lifestyle (economy.ts lifestyleOf); unset = normal. */
+  lifestyle?: Lifestyle;
 }
+/**
+ * One year's household budget as the Life screen shows it when the Bank tile is tapped: gross salary, take-home pay,
+ * pension or benefits, living costs and spending, and what was left for savings. A friend's cabin crew showed a
+ * salary of 612k a year while the bank grew by ~50k, and nothing said where the rest went.
+ */
+export interface YearMoney {
+  year: number;
+  age: number;
+  gross: number;
+  pay: number;
+  support: number;
+  cost: number;
+  /** The lifestyle part of `cost`, and the level chosen that year. */
+  lifestyle?: number;
+  level?: Lifestyle;
+  saved: number;
+  /** `cost` split by what it pays for, rounded (money P0, 2026-12-11; older saves have none). */
+  lines?: BudgetLines;
+  /** Whether the home was owned that year (rent or upkeep on the Housing line). */
+  owned?: boolean;
+  /**
+   * Yearly money the packs paid outside the budget right after it (economy.ts bookYearLine): rent of a bigger home or
+   * a home's tier upkeep, a small business's profit, rent from let property. Positive = money in.
+   */
+  extra?: Partial<Record<YearLineKey, number>>;
+}
+/** Yearly happiness cost of a frugal life and gain of a lavish one. */
+export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };
+/** Sets this life's lifestyle (the Bank breakdown on the Life screen). */
+export function setLifestyle(s: GameState, level: Lifestyle): void {
+  engineExt(s.player).lifestyle = level;
+}
+/** Last year's budget, when the life has one (from 18). */
+export const lastYearMoney = (p: Player): YearMoney | undefined => (p.ext?.engine as EngineExt | undefined)?.budget;
 const engineExt = (p: Player): EngineExt => ((p.ext ??= {}).engine ??= {}) as EngineExt;
 
 /** Times an event opened this life (scheduled ones too) and years since it last did. */
@@ -695,6 +890,59 @@ const yearsSince = (p: Player, age: number, id: string) => (p.eventLastAge[id] =
 
 /** Most bank letters per life (review item 6: the same red letter four times in one life). */
 export const DEBT_LETTERS_PER_LIFE = 2;
+
+/** Years between two "your savings are running out" warnings. */
+export const BUDGET_WARN_GAP = 6;
+/** The warning comes when the savings would last fewer years than this at the current rate. */
+export const BUDGET_WARN_YEARS = 4;
+
+/**
+ * Playtest round 4 (P1): a part-time worker or a pensioner whose costs ran ahead of the income slid into debt without
+ * a word; the first word was the overdraft. When a year ends in the red and the savings would be gone within a few
+ * years, the log says so once (at most every BUDGET_WARN_GAP years), with the likely reason and a way out. Also the
+ * rent of a home above the baseline, paid after the budget (houseOnYear), counts. No RNG.
+ */
+/** A number rounded to `digits` significant figures (for "about" amounts). */
+const roundSig = (x: number, digits: number) => {
+  if (x === 0) return 0;
+  const f = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.abs(x))) - digits + 1));
+  return Math.round(x / f) * f;
+};
+
+function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
+  const { p, h, age } = c;
+  if (age < 23 || p.jailYears > 0 || p.money < 0) return; // a debt already has its own warning (watchDebt)
+  const tier = currentTier(p);
+  const def = homeTier(tier);
+  const col = getCountry(p.countryId).costOfLiving;
+  const homeExtra = def && !p.home.owned && tier !== 'parents' ? Math.max(0, col * def.rent) : def && p.home.owned ? col * def.upkeep : 0;
+  const yearNet = budgetNet - homeExtra;
+  if (yearNet >= 0) return;
+  // round 5: this runs before this year's rent or upkeep is taken (houseOnYear), so take it off first; the warning
+  // said one year too many next to the bank balance on screen
+  const years = Math.max(0, p.money - homeExtra) / -yearNet;
+  if (years >= BUDGET_WARN_YEARS) return;
+  const last = p.flags.budget_warned;
+  if (last !== undefined && c.s.year - last < BUDGET_WARN_GAP) return;
+  p.flags.budget_warned = c.s.year;
+  const pensioner = p.retired || (!p.jobId && age >= PENSION_AGE);
+  const [why, whyTr, out, outTr] = partTime
+    ? ['your part-time job pays the basics, with no raises and nothing toward a pension', 'yarı zamanlı işin temel giderleri karşılıyor ama zam da emeklilik de getirmiyor', 'A full-time job from the listings would change that.', 'İş ilanlarındaki tam zamanlı bir iş bunu değiştirir.']
+    : pensioner
+      ? ['your pension does not cover what you spend', 'emekli maaşın harcamalarını karşılamıyor', 'A cheaper home or a smaller budget would help.', 'Daha ucuz bir ev ya da daha küçük bir bütçe işe yarar.']
+      : homeExtra > 0 && -yearNet <= homeExtra * 1.5
+        ? ['your home costs more than your income covers', 'evin gelirinin karşılayabileceğinden pahalı', 'A cheaper home would help.', 'Daha ucuz bir ev işe yarar.']
+        : ['you spend more than you earn', 'kazandığından fazlasını harcıyorsun', 'A better job, a cheaper home or fewer outings would help.', 'Daha iyi bir iş, daha ucuz bir ev ya da daha az gezme işe yarar.'];
+  const n = Math.max(1, Math.round(years));
+  const loss = roundSig(-yearNet, 2); // "about ₺200,000", not "about ₺203,484"
+  h.log(
+    c.t(
+      `Your savings shrink by about ${h.fmt(loss)} a year: ${why}. At this rate they run out in ${n === 1 ? 'about a year' : `about ${n} years`}. ${out}`,
+      `Birikimin yılda yaklaşık ${h.fmt(loss)} eriyor: ${whyTr}. Bu gidişle ${n === 1 ? 'bir yıl' : `${n} yıl`} içinde biter. ${outTr}`,
+    ),
+    'bad',
+  );
+}
 
 /**
  * The yearly life-stage nudge, if any (round 4, review items 3 and 6). Each one is a scheduled event with choices,
@@ -745,6 +993,9 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   if (!p.jobId && !p.school && !p.retired && age >= 19 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 2 && opened(p, 'base.job_board') < 8) {
     if (rng.chance(0.5)) return 'base.job_board';
   }
+  // playtest round 4 (P1): a part-time job taken as a student stayed for life, with no raises and no pension, and the
+  // job board only ever came to the jobless. A part-timer past 24 sees the listings now and then (no RNG).
+  if (p.jobId && h.job()?.partTime && !p.school && age >= 24 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 4 && opened(p, 'base.job_board') < 8) return 'base.job_board';
   return null;
 }
 
@@ -761,7 +1012,10 @@ export const DEBT_WARN_MIN = 0.05;
  */
 export function parentsCover(c: Ctx): boolean {
   const { p } = c;
+  // round 5 (P1): a loan taken to found a company (Boss pack, flag 'own_loan') is the founder's own debt to repay
+  if (p.flags.own_loan !== undefined) return false;
   if (c.age <= 18) return true;
+  if (ragsFounder(c.s)) return false; // the challenge founder really starts from nothing (playtest round 2, #12)
   if (c.age >= PARENTS_HOME_AGE || p.home.owned || currentTier(p) !== 'parents' || p.retired) return false;
   if (-p.money > 0.5 * getCountry(p.countryId).costOfLiving) return false;
   return c.h.relatives(['mother', 'father']).length > 0;
@@ -777,8 +1031,15 @@ export function watchDebt(c: Ctx): void {
   eng.debtWarned = true;
   // the way out depends on the life: a working player is not told to find a job (review 5 §3.7)
   const working = !!p.jobId && p.jailYears === 0;
+  // round 5 (P2): a 73-year-old pensioner was told to find a job
+  const retired = !working && (p.retired || c.age >= PENSION_AGE);
   c.h.log(
-    working
+    retired
+      ? c.t(
+          `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. A cheaper home, selling something or help from family will get you out.`,
+          `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Daha ucuz bir ev, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
+        )
+      : working
       ? c.t(
           `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. Spending less for a while, selling something or help from family will get you out.`,
           `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Bir süre harcamaları kısmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
@@ -807,6 +1068,9 @@ export interface HeirCard extends HeirOption {
   /** What that home is worth (0 without one). With brothers and sisters the home counts towards the heir's part, so
    * a valuable home can leave `money` at 0: the card shows the home's value next to the cash. */
   homeValue: number;
+  /** A small business and things owned, which go to whoever continues (playtest round 3: the card said $68.6K and the
+   * heir got $97K). 0 without either. */
+  estate: number;
   /** Names of the heirlooms they would carry on (every heirloom goes to whoever continues). */
   heirlooms: string[];
   /** Their own children and partner, as far as the family records know. */
@@ -815,6 +1079,23 @@ export interface HeirCard extends HeirOption {
   /** Named as heir in the will (flag heir:<id>). */
   named: boolean;
 }
+
+/**
+ * The part of a dead player's debt that the estate covers (playtest round 2, #21). Debts are paid from the estate
+ * before anything is shared out: what the home, the business and the things can cover comes to the heir with them;
+ * whatever they cannot cover dies with the player. Read while s.player is still the old player. No RNG.
+ */
+export function estateDebt(s: GameState): { owed: number; carried: number } {
+  const owed = Math.max(0, -s.player.money);
+  if (!owed) return { owed: 0, carried: 0 };
+  // Launch P0 (gap doc İ7): a hand-over is not a death. The heir takes the family's books as they are, debt included;
+  // before, everything above the home and the business vanished, so passing the torch wiped a debt for free.
+  if (s.dead?.handedOver) return { owed, carried: Math.round(owed) };
+  return { owed, carried: Math.round(Math.min(owed, Math.max(0, homeEquity(s.player.home) + packNetWorth(s)))) };
+}
+
+/** What the heir will owe if the player passes the torch now (all of the debt; see estateDebt). No RNG. */
+export const torchDebt = (s: GameState): number => Math.max(0, Math.round(-s.player.money));
 
 /** The share of the cash an heir starts with, as continueAsChild computes it (no RNG). */
 function heirShare(s: GameState, kind: HeirOption['kind']): { money: number; homeTookShare: boolean } {
@@ -825,24 +1106,13 @@ function heirShare(s: GameState, kind: HeirOption['kind']): { money: number; hom
   const splitWays = Math.max(1, livingChildren(s).length + (kind === 'grandchild' ? 1 : 0));
   const cash = handed ? savings * HANDOVER_GIFT : savings;
   const tax = inheritanceTax(cash, wageFactor);
-  const homeValue = homeEquity(prev.home);
+  // money P0 (2026-12-11): let flats and land go to the heir like the home, so they count towards the heir's part too
+  const homeValue = homeEquity(prev.home) + packInKind(s);
   const share = splitWays > 1 ? Math.max(0, (cash - tax + homeValue) / splitWays - homeValue) : cash - tax;
-  return { money: Math.round(share), homeTookShare: splitWays > 1 && homeValue > 0 };
+  return { money: Math.round(share), homeTookShare: splitWays > 1 && homeEquity(prev.home) > 0 };
 }
 
-/**
- * What an adult heir has put by of their own before taking over (review 5 §3.9: 43% of heirs started with nothing,
- * as if a 40-year-old with a job had never saved a penny). A share of a year's pay for each working year (up to
- * twelve), or a small cushion without a job. No RNG; the same on the heir card and at the hand-over.
- */
-export function heirOwnSavings(s: GameState, q: Person): number {
-  const age = ageOf(s, q);
-  if (age < 20) return 0;
-  const country = getCountry(s.player.countryId);
-  const job = q.jobId ? allJobs(s.enabledPacks).find((j) => j.id === q.jobId) : undefined;
-  if (job) return Math.round(salaryFor(job, heirLevel(job.titles.length, age), country.wageFactor) * 0.08 * Math.min(12, Math.max(1, age - 21)));
-  return Math.round(country.costOfLiving * 0.25);
-}
+export { heirOwnSavings } from './context';
 
 /**
  * The heir options with what the picker should show: age, job, closeness, starting money, the home and the
@@ -858,7 +1128,7 @@ export function heirCards(s: GameState): HeirCard[] {
       const q = o.person;
       const age = ageOf(s, q);
       const rel = s.player.relations.find((r) => r.personId === q.id);
-      const money = heirShare(s, o.kind).money + heirOwnSavings(s, q);
+      const money = heirShare(s, o.kind).money + heirOwnSavings(s, q) - estateDebt(s).carried;
       return {
         ...o,
         age,
@@ -866,8 +1136,9 @@ export function heirCards(s: GameState): HeirCard[] {
         student: age >= 6 && age < 18,
         closeness: rel?.closeness,
         money,
-        home: s.player.home.owned,
-        homeValue: homeEquity(s.player.home),
+        home: s.player.home.owned || heirOwnFlat(s, q) > 0,
+        homeValue: s.player.home.owned ? homeEquity(s.player.home) : heirOwnFlat(s, q),
+        estate: Math.max(0, Math.round(packNetWorth(s) - Math.max(0, estateDebt(s).carried - homeEquity(s.player.home)))),
         heirlooms,
         kids: Math.max(q.childIds?.length ?? 0, q.kids ?? 0),
         stats: { ...q.stats },
@@ -998,20 +1269,7 @@ export function grandchildren(s: GameState): { person: Person; parent: Person }[
   return out;
 }
 
-/**
- * Yearly rituals and anniversaries that may come back every few years for a whole life (round 4, review item 10:
- * every other choice event fires at most twice per life). Content can also set `maxPerLife` itself.
- */
-export const RECURRING_EVENTS = new Set<string>([
-  'base.hl_ritual',
-  'base.anniversary',
-  'base.ch_birthday',
-  'base.coworker_birthday',
-  'tr.bayram',
-  'tr.bayram_yolu',
-  'tr.kurban',
-  'tr.iftar',
-]);
+export { RECURRING_EVENTS } from './event-repeat';
 
 /** Default number of times a choice event may fire at random in one life (review item 10). */
 export const DEFAULT_MAX_PER_LIFE = 2;
@@ -1039,32 +1297,45 @@ function eligible(c: Ctx, def: EventDef): boolean {
   }
   // round 7: prison (only events marked inJail fire inside) and the state an event needs (engine/continuity.ts);
   // anniversaries are opened by the engine on their round years, never at random
-  if (ANNIVERSARY_EVENTS.has(def.id) || !stateAllows(c.s, def)) return false;
+  if (ANNIVERSARY_EVENTS.has(def.id) || !stateAllows(c.s, def) || repeatBlocked(c.s, def)) return false;
   return def.when ? def.when(c) : true;
 }
 
 /**
  * Dynasty-wide repeats (review 5 §3.5: the grandson lived his grandfather's appendicitis, model trains and pot of
- * sarma under another name). A random event that fired in one of the last DYNASTY_REPEAT_LIVES lives of the
- * family comes back with only DYNASTY_REPEAT_FACTOR of its weight. Rituals and anniversaries, a pack's own yearly
- * loop and grief (which follows a real death) are exempt. Weights only: the number of RNG calls does not change.
+ * sarma under another name; round 4: half of the fifth generation's events were old). The event's repeat policy
+ * and the family's event history set the weight (engine/event-repeat.ts). Kept for callers of the old name.
  */
-export const DYNASTY_REPEAT_LIVES = 2;
-export const DYNASTY_REPEAT_FACTOR = 0.05;
-const dynastyExempt = (def: EventDef) => RECURRING_EVENTS.has(def.id) || def.id.startsWith('base.grief') || (def.cooldown !== undefined && def.cooldown <= 2 && !def.once);
-
-/** Weight multiplier for an event already seen by an earlier life of the dynasty. */
 export function dynastyRepeatFactor(s: GameState, def: EventDef): number {
-  const at = s.dynasty.eventMemory?.[def.id];
-  if (at === undefined || dynastyExempt(def)) return 1;
-  const ago = s.dynasty.lives.length - at;
-  return ago >= 1 && ago <= DYNASTY_REPEAT_LIVES ? DYNASTY_REPEAT_FACTOR : 1;
+  return repeatFactor(s, s.player, def);
 }
 
+/**
+ * The older events were written with weights of 4-10 when the pool was a few hundred events; today the eligible pool
+ * adds up to thousands, and a 6 fires in about one life of a thousand. A plain weight (not a function) never counts
+ * for less than this, so the quiet small moments of every age still turn up.
+ */
+export const WEIGHT_FLOOR = 40;
+/** Career moments (base.job_*) only exist while the player has that job; once a life that has it is looking for them, they need real weight. */
+export const JOB_WEIGHT_FLOOR = 260;
+
+/** Sims and tests only: told the id of every event the yearly random draw picks (scripts/dynasty-repeat-sim.ts). */
+export const drawTap: { fn?: (id: string) => void } = {};
+
 function pickRandomEvent(s: GameState): EventDef | undefined {
+  const ev = drawRandomEvent(s);
+  if (ev) drawTap.fn?.(ev.id);
+  return ev;
+}
+
+function drawRandomEvent(s: GameState): EventDef | undefined {
   const c = makeCtx(s);
   const pool = eventsFor(s.enabledPacks).filter((d) => eligible(c, d));
-  return c.rng.weighted(pool, (d) => (typeof d.weight === 'function' ? d.weight(c) : d.weight ?? 10) * dynastyRepeatFactor(s, d));
+  // pack content is not diluted by the free events (the base pool grew by hundreds): its eligible events count double
+  return c.rng.weighted(pool, (d) => {
+    const w = typeof d.weight === 'function' ? d.weight(c) : Math.max(d.weight ?? 10, d.weight === 0 ? 0 : d.id.startsWith('base.job_') ? JOB_WEIGHT_FLOOR : WEIGHT_FLOOR);
+    return w * repeatFactor(s, s.player, d) * (d.id.startsWith('base.') ? 1 : 2);
+  });
 }
 
 /** Runs an event: applies it directly, or opens it as a pending choice. Returns true if a choice is pending. */
@@ -1079,13 +1350,13 @@ export function openEvent(s: GameState, def: EventDef): boolean {
 }
 
 function openEventInner(s: GameState, def: EventDef): boolean {
-  const c = makeCtx(s);
+  const c = makeCtx(s, {}, eventCashCategory(def.id, def.category));
   def.setup?.(c);
   s.player.eventLastAge[def.id] = c.age;
   const counts = (s.player.eventCount ??= {});
   counts[def.id] = (counts[def.id] ?? 0) + 1;
   // remembered for the whole family (not for a Daily Challenge, which is a single life)
-  if (!def.scheduled && !s.daily) (s.dynasty.eventMemory ??= {})[def.id] = s.dynasty.lives.length;
+  rememberEvent(s, def);
   const body = txt(def.text, c) ?? '';
   if (!def.choices || def.choices.length === 0) {
     const line = def.apply?.(c);
@@ -1108,16 +1379,21 @@ function openEventInner(s: GameState, def: EventDef): boolean {
 
 export function ageUp(s: GameState): void {
   if (s.pending || s.dead) return;
+  closeCashYear(s);
   s.year++;
+  startCashYear(s);
+  s.player.lastChange = undefined;
   s.player.actionsThisYear = {};
   s.player.bonusActions = 0;
+  keepPortraits(s); // a new relative gets their face once, and keeps it (engine/portraits.ts)
   const c = makeCtx(s);
   const logStart = s.player.log.length;
   const scheduled = yearlyTick(c);
   goalChapter(s); // round 6: new goals at 30 and 50 (goals.ts)
 
   const country = getCountry(s.player.countryId);
-  if (c.rng.chance(annualMortality(c.age, s.player.stats.health, country.mortalityShift, PLAYER_HEALTH_PIVOT))) {
+  bodyAndMind(c);
+  if (c.rng.chance(playerMortality(c.age, s.player.stats.health, country.mortalityShift, engineExt(s.player).frailYears ?? 0))) {
     s.player.deathCause = deathCause(c);
   }
   if (s.player.deathCause) return finishLife(s);
@@ -1144,7 +1420,10 @@ export function ageUp(s: GameState): void {
   }
   if (c.rng.chance(0.85)) {
     const ev = pickRandomEvent(s);
-    if (ev && openEvent(s, ev)) return;
+    if (ev && openEvent(s, ev)) {
+      engineExt(s.player).follow = s.year;
+      return;
+    }
     if (s.player.deathCause) return finishLife(s);
     if (c.rng.chance(0.35)) {
       const ev2 = pickRandomEvent(s);
@@ -1157,24 +1436,60 @@ export function ageUp(s: GameState): void {
   if (s.player.deathCause) finishLife(s);
 }
 
+/**
+ * Launch P0: an open question whose event no longer exists (removed or renamed in an update) or that offers no
+ * choice the player can still take would block the year forever (ageUp and every activity wait on it). It is
+ * dropped instead: nothing was resolved yet, so dropping it changes no stat, and the year plays on.
+ * Returns true when it dropped the question.
+ */
+export function healPending(s: GameState): boolean {
+  const pend = s.pending;
+  if (!pend) return false;
+  const def = findEvent(pend.eventId)?.def;
+  // a choice an update removed is taken off the card, so no button does nothing
+  const shown = (Array.isArray(pend.choices) ? pend.choices : []).filter((x) => !!def?.choices?.some((d) => d.id === x.id));
+  if (def && shown.some((x) => !x.disabled)) {
+    pend.choices = shown;
+    return false;
+  }
+  s.pending = null;
+  return true;
+}
+
 export function choose(s: GameState, choiceId: string): void {
   const pend = s.pending;
   if (!pend) return;
   const found = findEvent(pend.eventId);
   const ch = found?.def.choices?.find((x) => x.id === choiceId);
   const shown = pend.choices.find((x) => x.id === choiceId);
-  if (!found || !ch || !shown || shown.disabled) return;
+  if (!found || !ch) {
+    healPending(s); // an event or choice an update removed: never leave the player stuck on it
+    return;
+  }
+  if (!shown || shown.disabled) return;
   s.pending = null;
-  const c = makeCtx(s, { ...pend.vars });
+  const c = makeCtx(s, { ...pend.vars }, eventCashCategory(pend.eventId, found.def.category));
   const logStart = s.player.log.length;
+  const before = { money: s.player.money, ...s.player.stats };
   const prevSrc = logTap.src;
   logTap.src = pend.eventId;
+  let next: string | undefined;
   try {
     const line = ch.resolve(c);
     const tone = typeof ch.tone === 'function' ? ch.tone(c) : ch.tone;
     if (line) c.h.log(line, tone);
+    next = ch.next?.(c);
   } finally {
     logTap.src = prevSrc;
+  }
+  {
+    const ch2: NonNullable<GameState['player']['lastChange']> = {};
+    for (const k of ['money', 'happiness', 'health', 'smarts', 'looks'] as const) {
+      const now = k === 'money' ? s.player.money : s.player.stats[k];
+      const d = Math.round(now - before[k]);
+      if (d) ch2[k] = d;
+    }
+    s.player.lastChange = Object.keys(ch2).length ? ch2 : undefined;
   }
   markTravelled(s.player, pend.eventId, choiceId, s.year); // round 7: a trip abroad unlocks the travel events
   // the event's title goes on the first line it wrote, so the log reads in context (review item 4)
@@ -1182,7 +1497,30 @@ export function choose(s: GameState, choiceId: string): void {
   if (first && pend.title && !first.title) first.title = pend.title;
   checkGoals(s);
   watchDebt(c);
-  if (s.player.deathCause) finishLife(s);
+  keepPortraits(s); // someone met in this answer gets their face now, before other faces are handed out
+  if (s.player.deathCause) return finishLife(s);
+  // a mini-game's next round opens at once, and the year's follow-on waits until the game is over
+  const nextDef = next ? findEvent(next)?.def : undefined;
+  if (nextDef && openEvent(s, nextDef)) return;
+  followOn(s);
+}
+
+/**
+ * A year is not over after one decision: BitLife gives one to three a year and so do we. When the yearly draw opened
+ * a decision and the player has resolved it, a second random event may follow in the same year (more often for a
+ * child, whose moments are light). Only the yearly draw does this, never an activity, a scheduled life-stage event,
+ * grief or an anniversary, and never twice in a year.
+ */
+export const FOLLOW_ON_CHANCE = { child: 0.5, rest: 0.4 };
+function followOn(s: GameState): void {
+  const eng = engineExt(s.player);
+  if (eng.follow !== s.year || s.pending || s.dead) return;
+  eng.follow = undefined;
+  const c = makeCtx(s);
+  if (!c.rng.chance(c.age < 13 ? FOLLOW_ON_CHANCE.child : FOLLOW_ON_CHANCE.rest)) return;
+  const ev = pickRandomEvent(s);
+  if (ev) openEvent(s, ev);
+  if (s.player.deathCause && !s.pending) finishLife(s);
 }
 
 export function rewindsLeft(s: GameState): number {
@@ -1205,6 +1543,12 @@ export function rewind(s: GameState): void {
 }
 
 // ---------------------------------------------------------------- activities
+
+/** Marks an activity that opened only locked options this year: free, and not offered again until next year. */
+export const deadEndKey = (id: string) => `rel:dead:${id}`;
+/** Choice ids that mean "never mind" in the events activities open (base.pet_adopt, adopt, ad_trip, lz_holiday,
+ * lz_shop, hlf_antique, lg.sue, ab_choose). */
+const BACK_OUT = new Set(['none', 'later', 'home', 'leave', 'drop', 'stay']);
 
 export function activityUsesLeft(s: GameState): number {
   const used = Object.entries(s.player.actionsThisYear)
@@ -1231,9 +1575,10 @@ export function doActivity(s: GameState, id: string): void {
   if (s.pending || s.dead) return;
   const def = findActivity(s.enabledPacks, id);
   if (!def) return;
-  const c = makeCtx(s);
+  const c = makeCtx(s, {}, activityCashCategory(id, def.group));
   if (c.age < def.minAge || (def.maxAge !== undefined && c.age > def.maxAge)) return;
   if ((s.player.actionsThisYear[id] ?? 0) >= (def.perYear ?? 1)) return;
+  if (s.player.actionsThisYear[deadEndKey(id)]) return; // looked at this year, nothing on offer
   if (activityUsesLeft(s) <= 0) return;
   if (def.available && !def.available(c)) return;
   if (s.player.jailYears > 0 && !allowedInJail(def)) return;
@@ -1244,6 +1589,18 @@ export function doActivity(s: GameState, id: string): void {
   } else {
     const found = findEvent(result.event);
     if (found) openEvent(s, found.def);
+    // playtest round 2 (#9): a holiday, a shop or a pet with every option locked left only "never mind" and still
+    // used up one of the year's activities. Such a dead end is free; it can't be reopened this year (no rerolls).
+    const pend = (s as { pending?: GameState['pending'] }).pending; // set by openEvent (TS narrowed it to null above)
+    // playtest round 3 (Y6): only when the one open choice is a way out ("Just looking", "Stay home after all"); a
+    // handwritten letter or a picnic is a real thing to do and uses up the activity like any other
+    const open = pend?.choices.filter((x) => !x.disabled) ?? [];
+    if (pend && pend.choices.length >= 2 && open.length === 1 && BACK_OUT.has(open[0].id)) {
+      s.player.actionsThisYear[id] = Math.max(0, (s.player.actionsThisYear[id] ?? 1) - 1);
+      if (!s.player.actionsThisYear[id]) delete s.player.actionsThisYear[id];
+      s.player.actionsThisYear[deadEndKey(id)] = 1;
+      pend.body += c.t(' (Nothing here is within reach right now, so this did not use up an activity.)', ' (Şu an buradaki hiçbir seçenek elinin altında değil; bu yüzden bir aktivite hakkı gitmedi.)');
+    }
   }
   checkGoals(s);
   watchDebt(c);
@@ -1255,17 +1612,64 @@ export function buyFurniture(s: GameState, id: string): boolean {
   const p = s.player;
   if (!item || p.home.furniture.includes(id) || p.jailYears > 0) return false;
   if (item.slot === 'garden' && !hasGarden(p)) return false; // garden pieces need a home with a garden
+  // a piece already in storage goes back in for free (friend playtest 2026-12-11: it was lost when replaced)
+  if (p.home.stored?.includes(id)) return placeFurniture(s, id);
   const price = Math.round(item.price * getCountry(p.countryId).wageFactor);
   if (p.money < price) return false;
   const c = makeCtx(s);
-  c.h.money(-price);
+  c.h.money(-price, 'assetPurchase');
   c.h.stat('happiness', item.happiness);
-  p.home.furniture = p.home.furniture.filter((f) => furniture(f)?.slot !== item.slot);
-  p.home.furniture.push(id);
+  const old = swapIn(p, item);
   c.h.log(c.t(`You bought a ${item.name.toLowerCase()} for ${c.h.fmt(price)}.`, `${c.h.fmt(price)} verip ${item.nameTr.toLocaleLowerCase('tr')} aldın.`));
+  // friend playtest (2026-12-11): the piece it replaces is kept in storage (it used to go second-hand for a third of
+  // its price, so trying a new look lost money and the old piece was gone); it can be put back or sold from the list
+  if (old) c.h.log(c.t(`The old ${old.name.toLowerCase()} went into storage.`, `Eski ${old.nameTr.toLocaleLowerCase('tr')} depoya kaldırıldı.`));
   checkGoals(s);
   return true;
 }
+
+/** Places `item` in its spot; the piece that was there goes into storage. Returns that piece. No RNG, no money. */
+function swapIn(p: GameState['player'], item: FurnitureDef): FurnitureDef | undefined {
+  const old = p.home.furniture.map((f) => furniture(f)).find((f) => f?.slot === item.slot);
+  p.home.furniture = p.home.furniture.filter((f) => furniture(f)?.slot !== item.slot);
+  p.home.furniture.push(item.id);
+  const stored = (p.home.stored ?? []).filter((f) => f !== item.id);
+  if (old && !stored.includes(old.id)) stored.push(old.id);
+  if (stored.length) p.home.stored = stored;
+  else delete p.home.stored;
+  return old;
+}
+
+/** Puts a stored piece back in its spot, free; whatever stood there goes into storage. No happiness (that came with the purchase). */
+export function placeFurniture(s: GameState, id: string): boolean {
+  const item = furniture(id);
+  const p = s.player;
+  if (!item || !p.home.stored?.includes(id) || p.jailYears > 0) return false;
+  if (item.slot === 'garden' && !hasGarden(p)) return false;
+  swapIn(p, item);
+  return true;
+}
+
+/** What a stored piece fetches second-hand: a third of its price. */
+export function storedSalePrice(s: GameState, id: string): number {
+  return Math.round(furniturePrice(s, id) / 3);
+}
+
+/** Sells a stored piece second-hand, for a third of its price. */
+export function sellStoredFurniture(s: GameState, id: string): boolean {
+  const item = furniture(id);
+  const p = s.player;
+  if (!item || !p.home.stored?.includes(id)) return false;
+  const back = storedSalePrice(s, id);
+  const c = makeCtx(s);
+  c.h.money(back, 'assetSale');
+  p.home.stored = p.home.stored.filter((f) => f !== id);
+  if (!p.home.stored.length) delete p.home.stored;
+  c.h.log(c.t(`You sold the ${item.name.toLowerCase()} second-hand for ${c.h.fmt(back)}.`, `${cap1Tr(item.nameTr)} ${c.h.fmt(back)} karşılığında ikinci ele gitti.`));
+  return true;
+}
+
+const cap1Tr = (t: string) => t.charAt(0).toLocaleUpperCase('tr') + t.slice(1);
 
 export function furniturePrice(s: GameState, id: string): number {
   const item = furniture(id);
@@ -1278,7 +1682,7 @@ export function furniturePrice(s: GameState, id: string): number {
 const HEIRLOOM_WORDS: Record<string, [string, string]> = {
   clock: ['Wind the clock, {heir}.', 'Saati kurmayı unutma, {heir}.'],
   ring: ['Give the ring to someone who makes you laugh, {heir}.', 'Yüzüğü seni güldüren birine tak, {heir}.'],
-  piano: ['Keep the piano tuned, {heir}. Play it badly, but often.', 'Piyanonun akordunu bozma, {heir}. Kötü çal ama sık çal.'],
+  gramophone: ['Wind the gramophone gently, {heir}. Play the old records, and loudly.', 'Gramofonu nazikçe kur, {heir}. Eski plakları çal, hem de yüksek sesle.'],
   quilt: ['Use the quilt, {heir}. It was made for cold nights, not for cupboards.', 'Yorganı dolapta saklama, {heir}. O soğuk geceler için dikildi.'],
   recipes: ['Page twelve of the recipe book, {heir}. Use less salt than it says.', 'Tarif defterinin on ikinci sayfası, {heir}. Yazandan az tuz koy.'],
   trophy: ['Polish the trophy, {heir}. And tell them I was fast.', 'Kupayı parlat, {heir}. Bir de herkese ne kadar hızlı olduğumu anlat.'],
@@ -1291,6 +1695,15 @@ const FINAL_WORDS: [string, string][] = [
   ['I regret nothing. Well, almost nothing.', 'Hiçbir şeyden pişman değilim. Yani, neredeyse hiçbir şeyden.'],
   ['Look after each other.', 'Birbirinize iyi bakın.'],
   ['Tell them I was funny.', 'Herkese ne kadar komik olduğumu anlatın.'],
+  ['Water the plants.', 'Çiçekleri sulayın.'],
+  ['It went by so fast.', 'Ne çabuk geçti.'],
+];
+
+/** Last words with no one in the family left to hear them. */
+const ALONE_WORDS: [string, string][] = [
+  ['Open the window. I want to hear the street.', 'Pencereyi açın. Sokağın sesini duymak istiyorum.'],
+  ['It was a good run.', 'Güzel bir yolculuktu.'],
+  ['Give my books to someone who will read them.', 'Kitaplarımı okuyacak birine verin.'],
   ['Water the plants.', 'Çiçekleri sulayın.'],
   ['It went by so fast.', 'Ne çabuk geçti.'],
 ];
@@ -1412,13 +1825,13 @@ export function careerLine(s: GameState, c: Ctx = makeCtx(s)): string {
   const p = s.player;
   const jobs = allJobs(s.enabledPacks);
   const cur = p.jobId ? jobs.find((j) => j.id === p.jobId) : undefined;
-  if (cur) return titleFor(cur, p.jobLevel, c.lang);
+  if (cur) return careerTitle(cur, p.jobLevel, c.lang, p.careerDistinction);
   if (p.jobId && p.jobTitle) return p.jobTitle;
   const peak = engineExt(p).peakJob;
   const peakDef = peak ? jobs.find((j) => j.id === peak.id) : undefined;
   const lvl = peakDef ? Math.min(peak!.level, peakDef.titles.length - 1) : 0;
-  const peakEn = peakDef ? titleFor(peakDef, lvl, 'en') : undefined;
-  const peakTr = peakDef ? titleFor(peakDef, lvl, 'tr') : undefined;
+  const peakEn = peakDef ? careerTitle(peakDef, lvl, 'en', peak?.distinction) : undefined;
+  const peakTr = peakDef ? careerTitle(peakDef, lvl, 'tr', peak?.distinction) : undefined;
   const last = lastJobOf(p);
   const lastDef = last ? jobs.find((j) => j.id === last.id) : undefined;
   if (p.retired && p.jobTitle) {
@@ -1436,11 +1849,28 @@ export function careerLine(s: GameState, c: Ctx = makeCtx(s)): string {
     return retiredish ? c.t(`Retired ${peakEn}`, `Emekli ${peakTr}`) : c.t(`Former ${peakEn}`, `Eski ${peakTr}`);
   }
   if (p.jobTitle) return p.retired ? c.t(`Retired ${p.jobTitle}`, `Emekli ${p.jobTitle}`) : p.jobTitle;
+  // thirty years of part-time work is still a working life (playtest round 2, #25: "No career")
+  if (lastDef) {
+    const en = titleFor(lastDef, Math.min(last!.level, lastDef.titles.length - 1), 'en');
+    const tr = titleFor(lastDef, Math.min(last!.level, lastDef.titles.length - 1), 'tr');
+    return c.t(`Former ${en}`, `Eski ${tr}`);
+  }
   return p.education === 'university' ? c.t('University graduate', 'Üniversite mezunu') : c.t('No career', 'Kariyeri yok');
+}
+
+/** Dynasty Challenge: what the life being played would score if it ended today (the Life header shows it). No RNG. */
+export function challengeLiveScore(s: GameState): number {
+  if (!s.challenge || s.challenge.done || s.dead) return 0;
+  const p = s.player;
+  const kids = p.relations.filter((r) => r.kind === 'child');
+  const grandchildren = kids.reduce((n, r) => n + (s.people[r.personId]?.kids ?? 0), 0);
+  const netWorth = p.money + homeEquity(p.home) + packNetWorth(s);
+  return scoreLife({ age: s.year - p.birthYear, netWorth, children: kids.length, grandchildren }, getCountry(p.countryId).wageFactor, goalsReached(s), s.dynasty.heirlooms.length);
 }
 
 /** Ends the player's life (death or hand-over) and records it in the family history. */
 function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
+  closeCashYear(s);
   checkGoals(s);
   const p = s.player;
   const c = makeCtx(s);
@@ -1455,15 +1885,20 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
   const named = aliveKids.find((k) => `heir:${k.person.id}` in p.flags)?.person; // chosen in the will
   const heir = handover?.heir ?? named ?? [...aliveKids].sort((a, b) => b.rel.closeness - a.rel.closeness)[0]?.person ?? heirOptions(s)[0]?.person;
   const age = s.year - p.birthYear;
+  // heirlooms this life had restored count again (engine/family-invest.ts RESTORE_LEGACY)
+  const restored = s.dynasty.heirlooms.filter((x) => x.restoredGen === s.dynasty.generation).length;
   const legacy = Math.round(
-    age * 10 + Math.max(0, netWorth) / 1000 + children.length * 80 + grandkids * 40 + p.achievements.length * 150 + s.dynasty.heirlooms.length * 50,
+    age * 10 + Math.max(0, netWorth) / 1000 + children.length * 80 + grandkids * 40 + p.achievements.length * 150 + s.dynasty.heirlooms.length * 50 + restored * RESTORE_LEGACY,
   );
   const career = careerLine(s, c);
   // heirloom words only for the types the family really owns, and only with someone to say them to
   const owned = [...new Set(s.dynasty.heirlooms.map((x) => x.defId))].filter((id) => HEIRLOOM_WORDS[id]);
   const aboutHeirloom = c.rng.chance(0.35) && !handover && !!heir && owned.length > 0;
-  const words = handover ? HANDOVER_WORDS : aboutHeirloom ? owned.map((id) => HEIRLOOM_WORDS[id]) : FINAL_WORDS;
-  const picked = c.rng.pick(words);
+  // playtest round 3: "Don't fight over the furniture." with nobody to fight, and the same words as the parent
+  const words = handover ? HANDOVER_WORDS : aboutHeirloom ? owned.map((id) => HEIRLOOM_WORDS[id]) : heir ? FINAL_WORDS : ALONE_WORDS;
+  let picked = c.rng.pick(words);
+  const lastWords = s.dynasty.lives[s.dynasty.lives.length - 1]?.finalWords;
+  if (lastWords && words.length > 1 && (lastWords === picked[0] || lastWords === picked[1])) picked = words[(words.indexOf(picked) + 1) % words.length];
   const finalWords = c.t(picked[0], picked[1]).replace('{heir}', heir?.firstName ?? '');
   const record: LifeRecord = {
     personId: p.id,
@@ -1478,6 +1913,8 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
     generation: s.dynasty.generation,
     partnerName: partner ? partner.firstName : undefined,
     partnerYears: partnerRel ? (partner?.deathYear ?? s.year) - partnerRel.sinceYear : undefined,
+    // playtest round 3: a divorce read "Never settled down" next to "Get married ✓"
+    hadPartner: p.relations.some((r) => r.kind === 'ex' || r.kind === 'spouse' || r.kind === 'partner'),
     children: children.length,
     grandchildren: grandkids,
     netWorth,
@@ -1499,8 +1936,10 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
   }
   s.dead = record;
   s.pending = null;
+  for (const f of Object.keys(p.flags)) if (f.startsWith('mr_')) (s.dynasty.echoes ??= {})[f] = { generation: s.dynasty.generation, name: p.firstName };
   s.dynasty.lives.push(record);
   s.dynasty.legacyScore += legacy;
+  noteChallengeLife(s, record);
   // keep the finished life in the people table: the family tree shows it, and after a hand-over it lives on as a relative
   const asPerson: Person = {
     id: p.id,
@@ -1512,6 +1951,8 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
     stats: { ...p.stats },
     jobTitle: p.retired && p.jobTitle ? c.t(`Retired ${p.jobTitle}`, `Emekli ${p.jobTitle}`) : p.jobTitle,
     kids: children.length,
+    ...(p.careerDistinction && { careerDistinction: p.careerDistinction, jobId: p.jobId, education: p.education, major: p.major }),
+    ...(p.npcPlan && { npcPlan: { ...p.npcPlan }, jobId: p.jobId, education: p.education, major: p.major }),
     // the portrait keeps its tone once the life is a relative of the heir (engine/skin.ts)
     skin: skinTone(s, p),
   };
@@ -1543,9 +1984,6 @@ function heirJobPool(s: GameState, education: Education, smarts: number, gender?
   return matched.length ? matched : options;
 }
 
-/** The rung an heir of this age has reached in their job. */
-const heirLevel = (titles: number, age: number) => Math.min(titles - 1, Math.floor(Math.max(0, age - 22) / 8));
-
 /**
  * Relatives settle their education and a job when they reach 22, so the heir picker and the family screen show
  * what they do (review item 5) and an heir keeps that job when they take over. Round 5 (review 5 §3.9): every adult
@@ -1557,7 +1995,8 @@ const heirLevel = (titles: number, age: number) => Math.min(titles - 1, Math.flo
 function growUpHeirs(c: Ctx): void {
   const { s, rng } = c;
   const kin = s.player.relations
-    .filter((r) => r.kind === 'mother' || r.kind === 'father' || r.kind === 'sibling' || r.kind === 'spouse' || r.kind === 'partner')
+    .filter((r) => r.kind === 'mother' || r.kind === 'father' || r.kind === 'sibling' || r.kind === 'spouse' || r.kind === 'partner'
+      || (r.kind === 'friend' && !!s.people[r.personId]?.npcPlan?.jobId && !!s.people[r.personId].jobId))
     .map((r) => s.people[r.personId])
     .filter((q): q is Person => !!q);
   const people = [...new Set([...livingChildren(s), ...grandchildren(s).map((g) => g.person), ...niblings(s).map((g) => g.person), ...kin])];
@@ -1566,6 +2005,8 @@ function growUpHeirs(c: Ctx): void {
     if (q.deathYear !== undefined || q.id === s.player.id) continue;
     const age = ageOf(s, q);
     if (age < 22) continue;
+    // The career a former course participant actually played is final when they pass the torch.
+    if ((q.npcPlan || q.careerDistinction) && q.estate !== undefined) continue;
     // a relative created with only a title (the player's parents): find the job behind it, no RNG
     if (q.jobId === undefined && q.jobTitle) {
       const j = jobs.find((x) => x.titles.includes(q.jobTitle!) || !!x.titlesTr?.includes(q.jobTitle!));
@@ -1575,8 +2016,9 @@ function growUpHeirs(c: Ctx): void {
     if (q.jobId === undefined || retry) {
       if (q.jobId === undefined) q.education = q.education ?? educationForAge(age, q.stats.smarts, rng.chance);
       const pool = heirJobPool(s, q.education ?? 'highschool', q.stats.smarts, q.gender);
-      if (pool.length && rng.chance(retry ? 0.5 : 0.9)) {
-        const job = rng.pick(pool);
+      if (pool.length && (rng.chance(retry ? 0.5 : 0.9) || !!q.invest?.abroad)) {
+        // a degree from abroad opens the best-paid door the relative qualifies for (engine/family-invest.ts)
+        const job = bestJob(q, pool, rng.pick(pool));
         q.jobId = job.id;
         if (q.education === 'university') q.major = majorForJob(job.id);
       } else q.jobId = null;
@@ -1590,7 +2032,7 @@ export function heirJobTitle(s: GameState, q: Person): string | undefined {
   if (!q.jobId) return q.jobId === null ? undefined : q.jobTitle;
   const job = allJobs(s.enabledPacks).find((j) => j.id === q.jobId);
   if (!job) return q.jobTitle;
-  const t = titleFor(job, heirLevel(job.titles.length, ageOf(s, q)), s.lang);
+  const t = titleFor(job, heirRung(q, job, ageOf(s, q)), s.lang);
   return ageOf(s, q) > 65 ? (s.lang === 'tr' ? `Emekli ${t}` : `Retired ${t}`) : t;
 }
 
@@ -1615,6 +2057,7 @@ export function continueAsChild(s: GameState, heirId: string): void {
   const kids = livingChildren(s);
   const age = ageOf(s, child);
   const savings = Math.max(0, prev.money);
+  const debt = estateDebt(s);
   const wageFactor = getCountry(prev.countryId).wageFactor;
   // the estate is split between all living children; the heir also gets the home (and any business, through
   // the packs). At death the cash pays inheritance tax first. A hand-over gives each child their share of half
@@ -1627,9 +2070,10 @@ export function continueAsChild(s: GameState, heirId: string): void {
   const splitWays = Math.max(1, kids.length + (opt.kind === 'grandchild' ? 1 : 0));
   const handed = handedOver ? savings * HANDOVER_GIFT : savings;
   const tax = inheritanceTax(handed, wageFactor);
-  const homeValue = homeEquity(prev.home);
+  // money P0 (2026-12-11): let flats and land go to the heir like the home, so they count towards the heir's part too
+  const homeValue = homeEquity(prev.home) + packInKind(s);
   const share = splitWays > 1 ? Math.max(0, (handed - tax + homeValue) / splitWays - homeValue) : handed - tax;
-  const homeTookShare = splitWays > 1 && homeValue > 0;
+  const homeTookShare = splitWays > 1 && homeEquity(prev.home) > 0;
   const prevPerson = s.people[prev.id];
   if (handedOver && prevPerson) prevPerson.estate = Math.round((savings * (1 - HANDOVER_GIFT)) / splitWays);
 
@@ -1637,25 +2081,45 @@ export function continueAsChild(s: GameState, heirId: string): void {
   for (const r of prev.relations) if (s.people[r.personId]) keepSkin(s, s.people[r.personId]);
   for (const g of [...grandchildren(s), ...niblings(s)]) keepSkin(s, g.person);
   keepSkin(s, child);
+  // and their portrait identities, so nobody changes face when the family is seen from the heir (engine/portraits.ts)
+  keepPortraits(s);
+  if (prevPerson && prevPerson.portrait === undefined && prev.portrait) prevPerson.portrait = prev.portrait;
+  for (const g of [...grandchildren(s), ...niblings(s)]) keepPortrait(s, g.person);
+  keepPortrait(s, child);
   const { childIds: ownKids = [], kids: kidCount = 0 } = child;
+  // Once this person is playable, work and study are their player's choices. Keep earned qualifications.
+  if (child.npcPlan && child.npcPlan.completedYear === undefined) delete child.npcPlan;
   const np = makePlayer({ ...child }, prev.countryId, prev.city);
   delete np.childIds;
   delete np.kids;
   delete np.estate;
   np.money = Math.round(share);
+  // a flat the family bought the heir becomes the family's home when the parents rented (engine/family-invest.ts)
+  const ownFlat = heirOwnFlat(s, child);
   // the heir's own savings come on top (computed before the job below, from the record the heir card read)
   const own = heirOwnSavings(s, child);
   np.education = child.education ?? educationForAge(age, child.stats.smarts, rng.chance);
   np.school = age >= 6 && age < 14 ? 'primary' : age >= 14 && age < 18 ? 'highschool' : null;
   // the home comes with whatever is still owed on it
-  np.home = prev.home.owned ? { ...prev.home, furniture: [...prev.home.furniture], loan: prev.home.loan ? { ...prev.home.loan } : undefined } : np.home;
+  np.home = prev.home.owned
+    ? { ...prev.home, furniture: [...prev.home.furniture], loan: prev.home.loan ? { ...prev.home.loan } : undefined }
+    : ownFlat > 0
+      ? { name: c.t('Flat', 'Daire'), value: ownFlat, owned: true, furniture: prev.home.furniture.filter((id) => furniture(id)?.slot !== 'garden') }
+      : // a renting family's furniture still goes to the heir (garden pieces need a garden to stand in)
+        { ...np.home, furniture: prev.home.furniture.filter((id) => furniture(id)?.slot !== 'garden') };
+  if (!prev.home.owned && ownFlat > 0) np.ext = { ...(np.ext ?? {}), house: { tier: 'flat' } };
+  // stored pieces go to the heir too, and so do garden pieces that have no garden to stand in now (friend playtest 2026-12-11)
+  const keep = [...(prev.home.stored ?? []), ...prev.home.furniture.filter((id) => !np.home.furniture.includes(id))];
+  if (keep.length) np.home.stored = [...new Set(keep)];
+  else delete np.home.stored;
+  delete np.invest;
   if (!np.home.loan) delete np.home.loan;
   // the job the heir already had (growUpHeirs, shown on the heir card); older saves and heirs under 22 draw one
   const known = child.jobId ? allJobs(s.enabledPacks).find((j) => j.id === child.jobId) : undefined;
   delete np.jobTitle;
   if (known) {
     np.jobId = known.id;
-    np.jobLevel = heirLevel(known.titles.length, age);
+    np.jobLevel = heirRung(child, known, age);
     np.jobTitle = titleFor(known, np.jobLevel, s.lang);
   } else if (child.jobId === undefined && age >= 20 && rng.chance(0.75)) {
     // a graduate works in a graduate job when there is one (no doctors down the mine)
@@ -1718,21 +2182,35 @@ export function continueAsChild(s: GameState, heirId: string): void {
   for (let i = ownKids.length; i < kidCount; i++) {
     c2.h.addRelation(c2.h.newPerson({ age: rng.int(0, Math.max(0, age - 22)), lastName: child.lastName }), 'child', rng.int(60, 95));
   }
-  if (age >= 26 && rng.chance(0.6)) {
+  // playtest round 2 (P1): the spouse the log named ("Your son Kuzey married Hilal") is the one the heir lives with. A
+  // random spouse is drawn only when the family never heard of a wedding (older saves, or the wedding flag without a
+  // name), and an heir the log never married stays single unless they already have children.
+  const settled = !!prev.flags[KID_WED_FLAG + child.id];
+  const knownPartner = child.partnerName;
+  const drawSpouse = knownPartner ? true : settled ? age >= 26 || kidCount > 0 : kidCount > 0 && rng.chance(0.6);
+  if (drawSpouse) {
     const spouse = c2.h.newPerson({ gender: child.gender === 'female' ? 'male' : 'female', age: age + rng.int(-4, 4) });
-    c2.h.addRelation(spouse, 'spouse', rng.int(55, 90));
+    if (knownPartner) spouse.firstName = knownPartner;
+    c2.h.addRelation(spouse, knownPartner && child.partnerKind === 'partner' ? 'partner' : 'spouse', rng.int(55, 90));
     // married years ago, not this morning: a wedding in their twenties, before the eldest child (playtest 2:
     // a 40-year-old celebrating a "1st anniversary")
     const rel = np.relations[np.relations.length - 1];
     const eldest = Math.min(s.year, ...np.relations.filter((r) => r.kind === 'child').map((r) => s.people[r.personId]?.birthYear ?? s.year));
     const wedding = Math.min(child.birthYear + rng.int(23, 30), eldest - 1, s.year - 1);
     rel.sinceYear = Math.max(child.birthYear + 18, wedding);
+    // the wedding the family saw happened in a known year
+    const seen = prev.flags[KID_WED_FLAG + child.id];
+    if (typeof seen === 'number' && seen <= s.year) rel.sinceYear = seen;
     for (const r of np.relations) if (r.kind === 'child' && s.people[r.personId] && !s.people[r.personId].coParentId) s.people[r.personId].coParentId = spouse.id;
   }
+  // the family's story goes with the family: events an ancestor lived through do not start over, and what the family
+  // owns and has settled (the seat, the feud, the flat, the plot) stays flagged. The pack hooks below add their own.
+  carryFamilyStory(prev, np, eventsFor(s.enabledPacks), age, s.year);
   for (const pack of enabledPacks(s.enabledPacks)) {
     const line = pack.onInherit?.(prev, np, s);
     if (line) c2.h.log(line, 'big');
   }
+  const transferredCash = np.money; // net cash share, including liquidations and trusts settled by the estate hooks
   // the heirlooms go to whoever carries on, whatever the will said
   const lastLife = s.dynasty.lives[s.dynasty.lives.length - 1];
   if (lastLife && s.dynasty.heirlooms.length) {
@@ -1864,6 +2342,32 @@ export function continueAsChild(s: GameState, heirId: string): void {
     np.money += own;
     c2.h.log(c2.t(`You also had savings of your own put by: ${c2.h.fmt(own)}.`, `Kenarda kendi birikimin de vardı: ${c2.h.fmt(own)}.`));
   }
+  if (debt.carried > 0 && handedOver) {
+    // the old player is alive: never "died owing" (the TR line told a living mother she had died in debt)
+    np.money -= debt.carried;
+    c2.h.log(
+      c2.t(
+        `${prev.firstName} handed the family over with a debt of ${c2.h.fmt(debt.carried)}. It came with everything else, and it is yours to pay now.`,
+        `${prev.firstName} bayrağı ${c2.h.fmt(debt.carried)} borçla devretti. Borç da her şeyle birlikte sana geçti; artık onu sen ödeyeceksin.`,
+      ),
+      'big',
+    );
+  } else if (debt.carried > 0) {
+    np.money -= debt.carried;
+    const pron = prev.gender === 'female' ? 'her' : 'him';
+    c2.h.log(
+      debt.carried < debt.owed
+        ? c2.t(
+            `${prev.firstName} died owing ${c2.h.fmt(debt.owed)}. The estate covers ${c2.h.fmt(debt.carried)} of it, and that is now yours to pay; the rest died with ${pron}.`,
+            `${prev.firstName} ${c2.h.fmt(debt.owed)} borçla öldü. Bunun ${c2.h.fmt(debt.carried)} kadarını miras karşılıyor ve onu artık sen ödeyeceksin; gerisi onunla birlikte gitti.`,
+          )
+        : c2.t(
+            `${prev.firstName} died owing ${c2.h.fmt(debt.owed)}. The debt came with the estate, and it is yours to pay now.`,
+            `${prev.firstName} ${c2.h.fmt(debt.owed)} borçla öldü. Borç mirasla birlikte geldi; artık onu sen ödeyeceksin.`,
+          ),
+      'big',
+    );
+  }
   if (np.home.loan)
     c2.h.log(
       c2.t(
@@ -1872,6 +2376,7 @@ export function continueAsChild(s: GameState, heirId: string): void {
       ),
     );
   assignGoals(s, c2.rng);
+  startHeirCashYear(s, own, transferredCash, debt.carried, !!handedOver);
 }
 
 // ---------------------------------------------------------------- quiet years

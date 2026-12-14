@@ -5,13 +5,16 @@ import { COUNTRIES, getCountry, firstNames } from '../../engine/world';
 import { newGame } from '../../engine/game';
 import { cityName } from '../../engine/places';
 import { Logo, Scene, Wordmark } from '../brand/Brand';
-import { T } from '../../i18n/ui';
+import { T, fmtInt } from '../../i18n/ui';
 import { DailyCard } from './Daily';
 import { deviceLang } from '../app-state';
 import { LangSwitch } from './Intro';
 import { countRandomLife, randomLifeCountry, randomLivesStarted } from '../../engine/new-life';
 import { setDailyRegion } from '../../engine/daily';
 import { Icon } from '../icons';
+import { fmtShort } from '../money';
+import { CLIMB_USD } from '../../engine/challenge';
+import { FeedbackCard } from '../FeedbackSheet';
 
 // a Turkish phone plays the Türkiye daily plan, even when the family screen (not this one) opens first
 setDailyRegion(deviceLang() === 'tr' ? 'tr' : 'global');
@@ -45,8 +48,8 @@ export function NewLife({ app }: { app: AppApi }) {
     app.start(newGame({ firstName, lastName, gender, countryId, city }, app.profile));
   };
 
-  /** One tap to a fresh random family: the quickest way into the game. */
-  const quickStart = () => {
+  /** One tap to a fresh random family: the quickest way into the game. A Dynasty Challenge run starts the same way. */
+  const quickStart = (challenge = false) => {
     const g: Gender = Math.random() < 0.5 ? 'female' : 'male';
     // round 7: the first random life on a Turkish phone is in Türkiye, later ones about 80% of the time
     const c = getCountry(randomLifeCountry(trDevice, randomLivesStarted() === 0 && !app.family, Math.random(), Math.random()));
@@ -60,6 +63,7 @@ export function NewLife({ app }: { app: AppApi }) {
           gender: g,
           countryId: c.id,
           city: c.cities[Math.floor(Math.random() * c.cities.length)],
+          challenge,
         },
         app.profile,
       ),
@@ -87,11 +91,28 @@ export function NewLife({ app }: { app: AppApi }) {
         </p>
       </div>
 
-      <button type="button" class="btn primary" onClick={quickStart} style={{ minHeight: '56px' }}>
+      <button type="button" class="btn primary" onClick={() => quickStart()} style={{ minHeight: '56px' }}>
         {T('Start a random life')}
       </button>
 
+      <FeedbackCard app={app} />
+
       <DailyCard app={app} />
+
+      <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <h2 class="title-l">{T('Dynasty Challenge')}</h2>
+        <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>
+          {T('Ten generations, starting with nothing. Every life scores points.')}
+        </p>
+        <p class="muted" style={{ margin: 0, lineHeight: 1.5, fontSize: 'calc(13px * var(--fs, 1))' }}>
+          {/* playtest round 3 (Y11): in the player's money, not dollars */}
+          {T('Points: 10 a year lived, 1 for each {per} left (up to 2,000), 80 a child, 40 a grandchild, 150 a life goal, 50 an heirloom, and 300 for a life that ends worth over {climb}. The founder gets no help from home after 18. Only a full run of ten lives sets a best.', { per: fmtShort(1000 * getCountry(countryId).wageFactor, countryId, app.lang), climb: fmtShort(CLIMB_USD * getCountry(countryId).wageFactor, countryId, app.lang) })}
+        </p>
+        {!!app.profile.challenge?.best && <div class="muted num">{T('Best: {n} points', { n: fmtInt(app.profile.challenge.best) })}</div>}
+        <button type="button" class="btn" onClick={() => quickStart(true)}>
+          {T('Start the challenge')}
+        </button>
+      </div>
 
       <div class="card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div class="section-head">

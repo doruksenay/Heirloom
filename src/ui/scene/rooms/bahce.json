@@ -1,0 +1,74 @@
+{
+ "id": "bahce",
+ "title": "Bahçe (G1, sahne hattı)",
+ "camera": {
+  "horizon": 205,
+  "vpX": 510,
+  "backY": 325,
+  "s0": 1.06,
+  "D": 446,
+  "viewBox": [
+   0,
+   0,
+   1024,
+   572
+  ]
+ },
+ "shell": "bahce-bos.webp",
+ "reference": "bahce-kamera-incil.webp",
+ "floor": [],
+ "items": [
+  {
+   "id": "garden_mangal",
+   "asset": "garden_mangal-sahne",
+   "x": -88.3,
+   "z": 272.8,
+   "slot": "garden",
+   "alts": {
+    "garden_mangal": "garden_mangal-sahne"
+   }
+  },
+  {
+   "id": "garden_fountain",
+   "asset": "garden_fountain-sahne",
+   "x": 3.1,
+   "z": 148.7,
+   "slot": "garden",
+   "alts": {
+    "garden_fountain": "garden_fountain-sahne"
+   }
+  },
+  {
+   "id": "garden_hammock",
+   "asset": "garden_hammock-sahne",
+   "x": 210.1,
+   "z": 125.5,
+   "slot": "garden",
+   "alts": {
+    "garden_hammock": "garden_hammock-sahne"
+   },
+   "ties": [
+    [
+     722,
+     222,
+     16
+    ],
+    [
+     925,
+     255,
+     30
+    ]
+   ]
+  },
+  {
+   "id": "patio_bistro",
+   "asset": "patio_bistro",
+   "x": -102.0,
+   "z": 289.9,
+   "showIf": {
+    "slot": "garden",
+    "not": "garden_mangal"
+   }
+  }
+ ]
+}

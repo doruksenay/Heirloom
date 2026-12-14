@@ -8,6 +8,7 @@ import { adultMoreActivities, adultMoreEvents } from '../src/content/base/events
 import { BASE_JOBS } from '../src/engine/careers';
 import type { Ctx, EventDef } from '../src/content/types';
 import type { GameState, Lang, Profile } from '../src/engine/types';
+import { breathe } from './_breathe';
 
 // Round 4 (adult agent): the 30+ events, the new activities and the nine new heirloom types.
 
@@ -93,12 +94,13 @@ describe('round 4 adult content', () => {
     for (const e of adultMoreEvents) expect(e.id.startsWith('base.')).toBe(true);
   });
 
-  it('every event opens and resolves in both languages, with the same rng, clean Turkish and no digit suffixes', () => {
+  it('every event opens and resolves in both languages, with the same rng, clean Turkish and no digit suffixes', { timeout: 400_000 }, async () => {
     let opened = 0;
     const never = new Set(adultMoreEvents.filter((e) => !e.scheduled).map((e) => e.id));
     const problems: string[] = [];
     for (const age of [28, 33, 40, 50, 62, 72, 80, 90, 100]) {
       for (let v = 0; v < 6; v++) {
+        await breathe();
         for (const country of ['tr', 'us']) {
           const en = family(age, 'en', country, v);
           const tr = family(age, 'tr', country, v);
@@ -122,7 +124,7 @@ describe('round 4 adult content', () => {
     expect(opened).toBeGreaterThan(1000);
     // every random event can actually fire in some family
     expect([...never]).toEqual([]);
-  }, 300_000);
+  });
 
   it('the new activities run at their ages', () => {
     for (const lang of ['en', 'tr'] as Lang[]) {

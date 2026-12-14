@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Api } from '../server/src/logic';
 import { MemoryStore } from '../server/src/store';
-import { planCategories } from '../server/src/plan';
+import { planCategories, SCORE_LIMITS } from '../server/src/plan';
 import type { GameState, Profile } from '../src/engine/types';
 import { newGame, ageUp, choose } from '../src/engine/game';
 
@@ -203,7 +203,7 @@ describe('cloud client: grants and gift codes', () => {
   it('merges grants and takes back only what the cloud added', () => {
     let p: Profile = { ...baseProfile(), entitlements: ['pack.fame'] };
     p = cloud.applyGrants(p, ['bundle.all', 'premium.no_ads', 'not.a.product']);
-    expect(p.entitlements.sort()).toEqual(['bundle.all', 'pack.boss', 'pack.campus', 'pack.crime_world', 'pack.fame', 'premium.no_ads'].sort());
+    expect(p.entitlements.sort()).toEqual(['bundle.all', 'pack.abroad', 'pack.boss', 'pack.campus', 'pack.care', 'pack.crime_world', 'pack.eras', 'pack.fame', 'pack.homestead', 'pack.lineage', 'pack.property', 'premium.no_ads'].sort());
     expect(p.cloud?.added).not.toContain('pack.fame'); // bought, not granted
     p = cloud.applyGrants(p, ['premium.no_ads']);
     expect(p.entitlements.sort()).toEqual(['pack.fame', 'premium.no_ads']);
@@ -266,7 +266,8 @@ describe('cloud client: Daily leaderboard', () => {
     }
     const h = makeHost();
     h.profile = { ...h.profile, cloud: { board: true, nickname: 'Ada' } };
-    const scores = Object.fromEntries(cats.map((c) => [c, c === 'age' ? 99 : 1_000]));
+    // high scores, but inside what the server accepts for each category (family, pets and loved top out at 80-120)
+    const scores = Object.fromEntries(cats.map((c) => [c, c === 'age' ? 99 : Math.min(1_000, SCORE_LIMITS[c][1])]));
     const r = await cloud.submitDaily({ date, scores, medals: {} });
     expect(r?.n).toBe(10);
     for (const c of cats) expect(r?.pct[c]).toBe(100);

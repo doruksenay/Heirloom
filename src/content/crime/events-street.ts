@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
-import { acc, cap, gen, nm, officeJob, wage } from '../base/util';
-import { companyOf } from '../boss/state';
+import { acc, cap, gen, nm, officeJob, wage, earn } from '../base/util';
+import { companyOf } from '../shared/boss-state';
 import { say, sayWith, type Pair } from '../base/lines';
 import { inTr } from '../base/events-flavour';
 import { arrest, convict, convictFor, crimeState, free, gotAway, heatOf, peekCrime, petty, sentenceFor } from './state';
@@ -190,7 +190,7 @@ export const streetEvents: EventDef[] = [
         badge: 'No way back',
         resolve: (c) => {
           c.h.flag('gang');
-          c.h.money(wage(c, 5000));
+          c.h.money(earn(c, 5000));
           c.h.stat('happiness', -4);
           return c.t('You joined the crew. The money is good. The sleep is not.', 'Çeteye katıldın. Para iyi. Uyku o kadar değil.');
         },

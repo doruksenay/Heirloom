@@ -1,0 +1,108 @@
+{
+ "id": "yatak-iskandinav",
+ "title": "Yatak odası · İskandinav (Golden Scene P0 rev2)",
+ "camera": {
+  "horizon": 269,
+  "vpX": 520,
+  "backY": 388,
+  "s0": 1.1,
+  "D": 492,
+  "viewBox": [
+   26,
+   22,
+   986,
+   550
+  ]
+ },
+ "shell": "yatak-bos.webp",
+ "reference": "yatak-kamera-incil.webp",
+ "floor": [
+  {
+   "img": "rug_wool-zemin.png",
+   "rect": [
+    -140,
+    90,
+    60,
+    268
+   ],
+   "src": "rug_stripe-ust.png",
+   "opacity": 0.93
+  }
+ ],
+ "window": "1024,60 1024,560 700,572 820,330",
+ "items": [
+  {
+   "id": "art1",
+   "asset": "art_botanical",
+   "x": -47,
+   "h": 112
+  },
+  {
+   "id": "art2",
+   "asset": "art_print",
+   "x": 9,
+   "h": 122
+  },
+  {
+   "id": "bed",
+   "asset": "bed_platform-sahne",
+   "x": -25,
+   "z": 215,
+   "slot": "bed",
+   "alts": {
+    "bed_platform": "bed_platform-sahne",
+    "bed_mattress": {
+     "asset": "bed_mattress-sahne",
+     "z": 208
+    },
+    "bed_water": "bed_water-sahne"
+   }
+  },
+  {
+   "id": "night",
+   "asset": "nightstand_lamp-sahne",
+   "z": 30,
+   "beside": {
+    "ref": "bed",
+    "edge": "headR",
+    "gap": 2
+   },
+   "x": 98
+  },
+  {
+   "id": "wardrobe",
+   "asset": "wardrobe_oak-sahne",
+   "x": -220,
+   "z": 205
+  },
+  {
+   "id": "desk",
+   "asset": "desk_oak-sahne",
+   "x": 188.5,
+   "z": 196,
+   "slot": "desk",
+   "alts": {
+    "desk_oak": "desk_oak-sahne",
+    "desk_fold": {
+     "asset": "desk_fold-sahne",
+     "x": 182
+    },
+    "desk_inlay": {
+     "asset": "desk_inlay-sahne",
+     "x": 182
+    }
+   }
+  },
+  {
+   "id": "basket",
+   "asset": "petbed_basket",
+   "x": -156,
+   "z": 94,
+   "slot": "petbed",
+   "alts": {
+    "petbed_basket": "petbed_basket"
+   }
+  }
+ ],
+ "overlapOk": []
+}

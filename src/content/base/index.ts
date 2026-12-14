@@ -1,7 +1,9 @@
+import { estateNetWorth, estateOnInherit, estateTiles } from './estate';
 import type { ContentPack, EventDef } from '../types';
 import { youngEvents } from './events-young';
 import { adultEvents } from './events-adult';
 import { scheduledEvents } from './events-scheduled';
+import { legalSchedule } from './street-legal';
 import { moreEvents } from './events-more';
 import { baseActivities } from './activities';
 import { midlifeEvents } from './events-midlife';
@@ -13,6 +15,8 @@ import { careerEvents } from './events-careers';
 import { careerActivities, careerOnYear } from './activities-careers';
 import { petEvents } from './events-pets';
 import { heirloomEvents } from './events-heirloom';
+import { heirloomMomentEvents } from './events-heirloom-moments';
+import { morePetEvents } from './events-pets-more';
 import { homeActivities, homeOnInherit, homeOnYear, homeTiles } from './activities-home';
 import { griefEvents } from './events-grief';
 import { adoptionActivities, adoptionEvents } from './adoption';
@@ -21,6 +25,42 @@ import { adultMoreActivities, adultMoreEvents, adultMoreOnYear } from './events-
 import { streetActivities, streetEvents, streetNetWorth, streetOnYear, streetTiles } from './street';
 import { abroadActivities, abroadEvents, abroadOnYear } from './abroad';
 import { kidMilestoneEvents, kidMilestonesOnYear } from './kid-milestones';
+import { earlyR8Events } from './events-early-r8';
+import { ancestorEvents } from './events-ancestors';
+import { legendEvents } from './events-legend';
+import { kidWaveEvents } from './events-w-kid';
+import { serviceWaveEvents } from './events-w-service';
+import { moralWaveEvents } from './events-w-moral';
+import { bodyWaveEvents } from './events-w-body';
+import { loveWaveEvents } from './events-w-love';
+import { echoWaveEvents } from './events-w-echo';
+import { progressBeatEvents } from './progress-beats';
+import { echoEvents } from './events-echoes';
+import { fixedWeight } from './quick-event';
+import { expansionEvents } from './events-expansion';
+import { growingEvents } from './events-growing';
+import { softwareDecisions, softwareReviewDue } from './software-decisions';
+import { jobEvents } from './events-jobs';
+import { lifeEvents } from './events-life';
+import { lifestageEvents } from './events-lifestage';
+import { loveNightActivities, loveNightEvents } from './love-nightlife';
+import { fightPanel, fightRibbons, fightSchedule } from './fight';
+import { carOnInherit, carSchedule } from './street-cars';
+import { generationEvents } from './gen-exclusive';
+import { siblingBusinessOnYear, siblingBusinessRequest, siblingBusinessSchedule, siblingRepayment } from './sibling-business';
+
+/**
+ * The five content waves (love, body, moral, service/travel, first twelve years) were tuned on their own; together they
+ * add ~260 events to a pool that draws about one event a year, so they are scaled down to leave room for the older
+ * and pack events (the packs' "every event fires" tests are the canary). Weight functions keep their shape.
+ */
+const WAVE_SCALE = 0.6;
+const scaled = (evs: EventDef[]): EventDef[] =>
+  evs.map((e) => {
+    const w = e.weight;
+    if (w === undefined) return e;
+    return { ...e, weight: typeof w === 'number' ? w * WAVE_SCALE : (c) => w(c) * WAVE_SCALE };
+  });
 
 /**
  * Optional choices that spend real money show it (review 5 §3.7: a gap year at 18 quietly started adult life in
@@ -62,12 +102,15 @@ export const basePack: ContentPack = {
     ...childEvents,
     ...teenEvents,
     ...adultEvents,
+    siblingBusinessRequest, siblingRepayment,
     ...moreEvents,
     ...midlifeEvents,
     ...elderEvents,
     ...careerEvents,
     ...petEvents,
+    ...morePetEvents,
     ...heirloomEvents,
+    ...heirloomMomentEvents,
     ...scheduledEvents,
     ...griefEvents,
     ...adoptionEvents,
@@ -76,8 +119,33 @@ export const basePack: ContentPack = {
     ...streetEvents,
     ...abroadEvents,
     ...kidMilestoneEvents,
+    ...earlyR8Events,
+    ...ancestorEvents,
+    ...legendEvents,
+    ...scaled(kidWaveEvents),
+    ...scaled(serviceWaveEvents),
+    ...scaled(moralWaveEvents),
+    ...scaled(bodyWaveEvents),
+    ...scaled(loveWaveEvents),
+    ...echoWaveEvents,
+    ...progressBeatEvents,
+    // round 12: the base events written on feat/heirloom-catalog that never reached this branch
+    ...echoEvents,
+    ...fixedWeight(expansionEvents, 20),
+    ...fixedWeight(growingEvents, 20),
+    ...jobEvents,
+    ...softwareDecisions,
+    ...fixedWeight(lifeEvents, 20),
+    ...fixedWeight(lifestageEvents, 20),
+    ...loveNightEvents,
+    // generation-exclusive decisions (gen 2+ only, from the family's real history)
+    ...generationEvents,
   ],
-  activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities],
+  activities: [...baseActivities, ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities],
+  schedule: (c, current) => carSchedule(c, fightSchedule(c, legalSchedule(c, current))),
+  lateSchedule: (c) => softwareReviewDue(c) ?? siblingBusinessSchedule(c, null),
+  panel: fightPanel,
+  ribbons: fightRibbons,
   onYear: (c) => {
     careerOnYear(c);
     homeOnYear(c);
@@ -86,10 +154,14 @@ export const basePack: ContentPack = {
     streetOnYear(c);
     abroadOnYear(c);
     kidMilestonesOnYear(c);
+    siblingBusinessOnYear(c);
   },
-  onInherit: (prev, next, s) => homeOnInherit(prev, next, s),
-  lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s)],
-  netWorth: (s) => streetNetWorth(s),
+  onInherit: (prev, next, s) => {
+    const lines = [homeOnInherit(prev, next, s), carOnInherit(prev, next, s), estateOnInherit(prev, next, s)].filter((l): l is string => typeof l === 'string' && l.length > 0);
+    return lines.length ? lines.join(' ') : undefined;
+  },
+  lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
+  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s),
 };
 
 markCostly(basePack.events, COSTLY);

@@ -1,8 +1,14 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { choose } from '../../engine/game';
-import { applyToJob, jobListingFor, type JobListing } from '../../content/base/job-board';
+import { trackChoice } from '../playlog';
+import { applyToJob, jobListingFor, kpssNoteFor, type JobListing } from '../../content/base/job-board';
+import { allJobs } from '../../content/registry';
+import type { GameState } from '../../engine/types';
+
+const partTimeNow = (s: GameState) => !!allJobs(s.enabledPacks).find((j) => j.id === s.player.jobId)?.partTime;
 import { Icon } from '../icons';
+import { CareerArt } from '../art/CareerArt';
 import { T, Tn } from '../../i18n/ui';
 
 const ODDS: Record<JobListing['odds'], [string, string]> = {
@@ -18,6 +24,7 @@ const ODDS: Record<JobListing['odds'], [string, string]> = {
 export function JobBoard({ app }: { app: AppApi }) {
   const s = app.game!;
   const rows = jobListingFor(s);
+  const kpssNote = kpssNoteFor(s);
   const [field, setField] = useState<string>('all');
   const [showLocked, setShowLocked] = useState(false);
   const fields = [...new Map(rows.map((r) => [r.field, r.fieldLabel])).entries()];
@@ -27,19 +34,25 @@ export function JobBoard({ app }: { app: AppApi }) {
   const apply = (id: string) =>
     app.act((g) => {
       const ch = applyToJob(g, id);
-      if (ch) choose(g, ch);
+      if (ch) {
+        trackChoice(g, ch);
+        choose(g, ch);
+      }
     });
-  const later = () => app.act((g) => choose(g, 'none'));
+  const later = () => app.act((g) => (trackChoice(g, 'none'), choose(g, 'none')));
 
   return (
     <div class="sheet-backdrop">
       <div class="sheet jobs" role="dialog" aria-modal="true" aria-labelledby="jobs-title">
         <div class="row between">
           <div>
-            <h2 id="jobs-title" class="title-l" style={{ fontSize: '24px' }}>
+            <h2 id="jobs-title" class="title-l" style={{ fontSize: 'calc(24px * var(--fs, 1))' }}>
               {T('Job listings')}
             </h2>
             <div class="muted small">{Tn(rows.filter((r) => r.qualifies).length, '{n} opening you can apply for. Salaries are per year.', '{n} openings you can apply for. Salaries are per year.')}</div>
+            {kpssNote && <div class="muted small">{kpssNote}</div>}
+            {/* round 5: the part-time nudge explains why the board opened; that text never reached the screen */}
+            {s.player.jobId && s.pending?.eventId === 'base.job_board' && partTimeNow(s) && <div class="banner small" style={{ marginTop: '6px' }}>{s.pending.body}</div>}
           </div>
           <button type="button" class="btn small ghost" style={{ border: 'none' }} onClick={later}>
             {T('Later')}
@@ -74,6 +87,7 @@ function JobRow({ r, onApply }: { r: JobListing; onApply?: () => void }) {
   const [odds, oddsCls] = ODDS[r.odds];
   const body = (
     <>
+      <CareerArt jobId={r.id} size={48} />
       <div class="job-main">
         <div class="job-title">{r.title}</div>
         <div class="job-sub">
@@ -82,25 +96,25 @@ function JobRow({ r, onApply }: { r: JobListing; onApply?: () => void }) {
           {r.freelance ? ` · ${T('Freelance')}` : ''}
           {r.levels > 1 && ` · ${T('up to {title}', { title: r.topTitle })}`}
         </div>
-        {r.requirements.length > 0 && (
-          <div class="job-reqs">
-            {r.requirements.map((q) => (
-              <span key={q} class="req">
-                {q}
-              </span>
-            ))}
-          </div>
-        )}
-        {!r.qualifies && r.reason && (
-          <div class="job-why">
-            <Icon name="lock" size={13} /> {r.reason}
-          </div>
-        )}
       </div>
       <div class="job-pay">
         <span class="num">{r.salaryText}</span>
         {r.qualifies && <span class={`odds ${oddsCls}`}>{T(odds)}</span>}
       </div>
+      {r.requirements.length > 0 && (
+        <div class="job-reqs">
+          {r.requirements.map((q) => (
+            <span key={q} class="req">
+              {q}
+            </span>
+          ))}
+        </div>
+      )}
+      {!r.qualifies && r.reason && (
+        <div class="job-why">
+          <Icon name="lock" size={13} /> {r.reason}
+        </div>
+      )}
     </>
   );
   return onApply ? (

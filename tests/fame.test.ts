@@ -11,6 +11,7 @@ import { moreFameActivities } from '../src/content/fame/activities-more';
 import { FAN_CAP, fameState, gainFans, peekFame, type FameState } from '../src/content/fame/state';
 import { FREE_FAN_CAP, freeFans } from '../src/content/base/street-fame';
 import type { GameState, Lang, Profile } from '../src/engine/types';
+import { breathe } from './_breathe';
 
 const profile = (language: Lang): Profile => ({
   entitlements: ['pack.fame', 'pack.culture_tr'],
@@ -108,8 +109,11 @@ const english = (t: string) => (t.replace(/"[^"]*"/g, '').replace(/New York/g, '
 describe('fame expansion v0.7', () => {
   const st: Stats = { fired: new Set(), acts: new Set(), maxFans: 0, maxMoneyUsd: 0, minMoneyUsd: 0, lines: [] };
 
-  it('plays 300 fame-heavy lives: every new event fires, numbers stay sane, Turkish stays Turkish', { timeout: 240_000 }, () => {
-    for (let seed = 1; seed <= 300; seed++) playFameLife(seed, 'tr', st);
+  it('plays 300 fame-heavy lives: every new event fires, numbers stay sane, Turkish stays Turkish', { timeout: 400_000 }, async () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      if (seed % 10 === 0) await breathe();
+      playFameLife(seed, 'tr', st);
+    }
 
     const missing = MORE_FAME_EVENT_IDS.filter((id) => !st.fired.has(id));
     expect(missing).toEqual([]);

@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx } from '../types';
 import { rankPromote } from '../../engine/context';
-import { PART_TIME_JOBS, atAcademy, careersExt, trRules, wage, workKind, wth } from './util';
+import { PART_TIME_JOBS, atAcademy, careersExt, inYears, kpssStatus, trRules, wage, workKind, wth } from './util';
 import { RANK_RULES, majorOf } from '../../engine/careers';
 import { say, sayWith } from './lines';
 import { addPerformance, promoteAnyway, yearsAtLevel } from '../../engine/context';
@@ -195,12 +195,17 @@ export const careerActivities: ActivityDef[] = [
     group: 'Career',
     minAge: 18,
     maxAge: 62,
-    available: (c) => working(c) && c.p.money >= wage(c, 1200),
+    // playtest round 2 (#16): $1,200 for a 30% promotion every year was the one right move; now a course every
+    // three years and a 20% nudge (the yearly promotion roll and the years-at-level rule still apply)
+    available: (c) => working(c) && c.p.money >= wage(c, 1200) && c.s.year - (c.p.flags.career_course ?? -99) >= 3,
+    // playtest round 3 (Y7): say why, instead of "Not right now"
+    lockReason: (c) => (!working(c) ? c.t('Needs a job', 'Bir iş gerekir') : c.s.year - (c.p.flags.career_course ?? -99) < 3 ? inYears(c, 3 - (c.s.year - (c.p.flags.career_course ?? 0))) : c.t('Not enough money', 'Para yetmiyor')),
     run: (c) => {
+      c.p.flags.career_course = c.s.year;
       c.h.money(-wage(c, 1200));
       c.h.stat('smarts', 2);
       c.h.stat('health', -1);
-      if (c.rng.chance(0.3) && ladderPromote(c)) {
+      if (c.rng.chance(0.2) && ladderPromote(c)) {
         c.h.stat('happiness', 5);
         return c.t(
           `You framed your certificate. Your boss noticed and promoted you to ${c.h.jobTitle()}.`,
@@ -230,7 +235,12 @@ export const careerActivities: ActivityDef[] = [
     run: (c) => {
       c.h.money(-wage(c, 150));
       const roll = c.rng.next();
-      if (roll < 0.15 && ladderPromote(c)) {
+      // playtest round 3 (Y12): the shortcut moved here from the night course ($150 for 15% a year, no wait): one
+      // promotion from a taxi ride every 4 years, and never a military rank
+      const last = c.p.flags.net_promo as number | undefined;
+      const open = (last === undefined || c.s.year - last >= 4) && !['soldier', 'officer'].includes(c.p.jobId ?? '');
+      if (roll < 0.15 && open && ladderPromote(c)) {
+        c.p.flags.net_promo = c.s.year;
         c.h.stat('happiness', 6);
         return c.t(
           `You shared a taxi with a director. By the end of the ride you had been promoted to ${c.h.jobTitle()}.`,
@@ -311,7 +321,7 @@ function athleteYear(c: Ctx): void {
   const season = c.rng.next();
   if (season < 0.18) {
     const bonus = wage(c, c.rng.int(4, 20) * 1000 * (p.jobLevel + 1));
-    c.h.money(bonus);
+    c.h.money(bonus, 'work');
     c.h.stat('happiness', 6);
     const up = c.rng.chance(0.5) && c.h.promote();
     c.h.log(
@@ -386,7 +396,7 @@ function artistYear(c: Ctx): void {
     const sale = wage(c, c.rng.int(25, 90) * 1000);
     const i = c.rng.int(0, PAINTINGS.length - 1);
     c.h.flag('breakthrough');
-    c.h.money(sale);
+    c.h.money(sale, 'creative');
     // a structural jump past the one-promotion-a-year rule
     while (p.jobLevel < 2 && promoteAnyway(c));
     promoteAnyway(c);
@@ -416,7 +426,7 @@ function artistYear(c: Ctx): void {
   if (c.rng.chance(0.2)) {
     const sale = wage(c, c.rng.int(3, 25) * 100);
     const i = c.rng.int(0, 3);
-    c.h.money(sale);
+    c.h.money(sale, 'creative');
     const lines: [string, string][] = [
       [
         `A dentist bought a painting for the waiting room. ${c.h.fmt(sale)}.`,
@@ -456,13 +466,13 @@ function seasonYear(
   if (roll < goodOdds) {
     const amt = wage(c, c.rng.int(goodUsd[0], goodUsd[1]) * 100 * scale);
     const [en, tr] = good[c.rng.int(0, good.length - 1)];
-    c.h.money(amt);
+    c.h.money(amt, 'work');
     c.h.stat('happiness', 4);
     c.h.log(c.t(`${en} +${c.h.fmt(amt)}.`, `${tr} Hesabına ${c.h.fmt(amt)} fazladan girdi.`), 'good');
   } else if (roll > 1 - badOdds) {
     const amt = wage(c, c.rng.int(badUsd[0], badUsd[1]) * 100);
     const [en, tr] = bad[c.rng.int(0, bad.length - 1)];
-    c.h.money(-amt);
+    c.h.money(-amt, 'work');
     c.h.stat('happiness', -4);
     c.h.log(c.t(`${en} −${c.h.fmt(amt)}.`, `${tr} Cebinden ${c.h.fmt(amt)} çıktı.`), 'bad');
   }
@@ -806,7 +816,7 @@ function kpssRun(c: Ctx): string {
       : score >= 72
         ? ['Enough for civil-service (memur) and state teaching posts.', 'Memurluk ve öğretmenlik kadroları için yeterli.']
         : score >= 60
-          ? ['Enough for posts such as bekçi, prison officer or the post office; a little short for memur.', 'Bekçilik, infaz koruma ve PTT gibi kadrolara yeter; memurluk için biraz kısa.']
+          ? ['Enough for posts such as bekçi, prison officer, forest ranger, the post office, the fire brigade or imam; a little short for memur.', 'Bekçilik, infaz koruma, orman muhafaza, PTT, itfaiye ve imamlık gibi kadrolara yeter; memurluk için biraz kısa.']
           : ['Not enough for a state post. You can sit it again next year.', 'Bu puanla kadro zor. Seneye yeniden girebilirsin.'];
   return c.t(`You sat the KPSS and scored ${score}. ${v[0]} The score counts for two years.`, `KPSS'ye girdin ve ${score} puan aldın. ${v[1]} Puanın iki yıl geçerli.`);
 }
@@ -822,7 +832,16 @@ const trCareerActivities: ActivityDef[] = [
   {
     id: 'career_kpss',
     label: (c) => c.t('Sit the civil service exam (KPSS)', "KPSS'ye gir"),
-    description: (c) => c.t('Memur and state teaching posts need it; a score counts for two years', 'Memurluk ve öğretmenlik kadroları için; puan iki yıl geçerli'),
+    description: (c) => {
+      const k = kpssStatus(c);
+      if (k?.valid) return c.t(`Your score: ${k.score}, valid until ${k.until}. Sit it again to improve it`, `Puanın ${k.score}, ${k.until} sonuna kadar geçerli. Yükseltmek için yeniden girebilirsin`);
+      if (k) return c.t(`Your ${k.score} from ${k.year} has expired; state posts need a new score`, `${k.year} yılındaki ${k.score} puanının süresi doldu; kadrolar için yeni puan gerekir`);
+      // audit 2026-12-10: name every post that asks for it, not just three (careers.ts KPSS_JOBS)
+      return c.t(
+        'For state posts: memur, teacher, bekçi, prison officer, forest ranger, post office, fire brigade, library, social services, imam, diplomat. Needs a high school diploma; a score counts for two years',
+        'Kadrolar için: memurluk, öğretmenlik, bekçilik, infaz koruma, orman muhafaza, PTT, itfaiye, kütüphane, sosyal hizmet, imamlık, dışişleri. Lise diploması gerekir; puan iki yıl geçerli',
+      );
+    },
     group: 'Career',
     minAge: 18,
     maxAge: 50,

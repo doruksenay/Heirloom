@@ -2,7 +2,7 @@ import type { ActivityDef, Ctx, EventDef } from '../types';
 import { abl, acc, cap, dat, gen, kin, kinWord, loc, nm, wage, wth } from '../base/util';
 import { getCountry } from '../../engine/world';
 import { cityName } from '../../engine/places';
-import { fameLevel, peekFame } from '../fame/state';
+import { fameLevel, peekFame } from '../base/fame-state';
 import { pickIndex, say, sayWith, type Pair } from '../base/lines';
 import {
   INDUSTRIES,
@@ -62,8 +62,8 @@ const feudSibs = (c: Ctx) => c.h.relatives('sibling').filter((k) => c.h.ageOf(k.
 function sellOut(c: Ctx, price: number): number {
   const b = bossState(c.p);
   const comp = b.company!;
-  const payout = saleShare(price, comp.ownership);
-  c.h.money(payout);
+  const payout = saleShare(price, comp.ownership, comp.cash);
+  c.h.money(payout, 'companySale');
   endCompany(c.p, c.s.year);
   b.exits++;
   c.h.achieve('exit');
@@ -856,7 +856,7 @@ export const moreEvents: EventDef[] = [
     id: 'boss.cofounder_clash',
     category: 'business',
     minAge: 18,
-    weight: 12,
+    weight: 140, // 24, then 60; round 12 (Body & Mind joined the pool): 90; content batches 3–11: 140
     cooldown: 5,
     when: (c) => !!co(c) && alive(c, co(c)!.cofounderId),
     setup: (c) => {
@@ -879,7 +879,7 @@ export const moreEvents: EventDef[] = [
         resolve: (c) => {
           const comp = co(c)!;
           const price = Number(c.vars.price);
-          c.h.money(-price);
+          c.h.money(-price, 'companyCapital');
           comp.ownership = Math.min(1, comp.ownership * 1.25);
           comp.cofounderId = undefined;
           return c.t(
@@ -1489,7 +1489,7 @@ export const moreEvents: EventDef[] = [
         resolve: (c) => {
           c.h.flag(`boss_feud:${c.vars.pid}`);
           const price = Number(c.vars.price);
-          c.h.money(-price);
+          c.h.money(-price, 'family');
           c.h.closeness(String(c.vars.pid), 5);
           return c.t(
             `You paid ${nm(c)} ${c.h.fmt(price)} to settle it. Family dinners are polite again. Too polite.`,
@@ -1539,7 +1539,7 @@ export const moreEvents: EventDef[] = [
     title: (c) => c.t(`A buyer offers ${c.h.fmt(Number(c.vars.price))} for the family company.`, `Bir alıcı aile şirketi için ${c.h.fmt(Number(c.vars.price))} teklif ediyor.`),
     text: (c) => {
       const comp = co(c)!;
-      const share = c.h.fmt(saleShare(Number(c.vars.price), comp.ownership));
+      const share = c.h.fmt(saleShare(Number(c.vars.price), comp.ownership, comp.cash));
       return c.t(
         `${comp.founderName} founded ${comp.name} in ${comp.founded}. After taxes, your share would be ${share}.`,
         `${comp.name}, ${comp.founded} yılında ${comp.founderName} tarafından kuruldu. Vergiden sonra payına ${share} kalır.`,
@@ -1683,7 +1683,7 @@ export const moreActivities: ActivityDef[] = [
     description: (c) => c.t('Costs company cash. Could be a hit.', 'Şirket kasasından harcar. Tutarsa çok tutar.'),
     group: 'Business',
     minAge: 18,
-    available: (c) => !!co(c) && c.p.jailYears === 0,
+    available: (c) => !!co(c) && co(c)!.cash >= 0 && c.p.jailYears === 0,
     run: (c) => {
       const comp = co(c)!;
       // each launch is the next product in the industry's list, so a company never launches the same thing twice in a row

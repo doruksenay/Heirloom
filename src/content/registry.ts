@@ -1,21 +1,24 @@
-import type { ActivityDef, ContentPack, EventDef } from './types';
+import type { ActivityDef, ContentPack, EventDef, PackPanel } from './types';
 import type { GameState, Profile } from '../engine/types';
 import type { RibbonDef } from '../engine/ribbons';
 import { BASE_JOBS, type JobDef } from '../engine/careers';
 import { basePack } from './base';
-import { crimePack } from './crime';
 import { cultureTrPack } from './culture-tr';
-import { famePack } from './fame';
-import { bossPack } from './boss';
-import { campusPack } from './campus';
+import { cultureEnPack } from './culture-en';
+import { cultureWorldPack } from './culture-world';
+import { PAID_EARLY, PAID_LATE } from './paid-packs';
+import { healthPack } from './health';
 
 /**
  * Every content pack shipped in the app. Paid packs are bundled but stay
- * switched off until the matching entitlement is owned. Mature packs also
+ * switched off until the matching entitlement is owned (the public web build leaves them out altogether). Mature packs also
  * require the player to opt in to adult content (with an 18+ confirmation).
  * New expansions: create a folder next to base/ and crime/, export a ContentPack, add it here.
  */
-export const PACKS: ContentPack[] = [basePack, famePack, bossPack, campusPack, cultureTrPack, crimePack];
+// The paid packs come from ./paid-packs. Channel builds swap that module for a generated list of the packs the channel
+// ships (src/content/pack-status.ts): the public web build gets none, so their events, jobs and texts are not in the
+// files a browser downloads (scripts/web-guard.mjs, scripts/pack-graph.mjs).
+export const PACKS: ContentPack[] = [basePack, ...PAID_EARLY, cultureTrPack, cultureEnPack, cultureWorldPack, ...PAID_LATE, healthPack]; // health last: its schedule() only takes a slot nobody else wanted
 
 export function getPack(id: string): ContentPack | undefined {
   return PACKS.find((p) => p.id === id);
@@ -67,8 +70,22 @@ export function packRibbons(ids?: string[]): RibbonDef[] {
   return (ids ? enabled(ids) : PACKS).flatMap((p) => p.ribbons ?? []);
 }
 
+/** The paid pack a ribbon comes from (undefined for the free game's ribbons). */
+export function ribbonPack(id: string): ContentPack | undefined {
+  return PACKS.find((p) => p.entitlement !== null && (p.ribbons ?? []).some((r) => r.id === id));
+}
+
 export function packNetWorth(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.netWorth ? p.netWorth(s) : 0), 0);
+}
+
+/** What the packs hand to the heir in kind (ContentPack.inKind). */
+export function packInKind(s: GameState): number {
+  return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.inKind ? p.inKind(s) : 0), 0);
+}
+
+export function packPanels(s: GameState): PackPanel[] {
+  return enabled(s.enabledPacks).flatMap((p) => (p.panel ? [p.panel(s)].filter((x): x is PackPanel => !!x) : []));
 }
 
 export function packTiles(s: GameState): { label: string; value: string }[] {

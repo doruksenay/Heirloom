@@ -1,13 +1,20 @@
+import { GARDEN_TABLE } from './leisure';
+import { mortgagePayoff } from '../../engine/economy';
 import type { Ctx, EventDef } from '../types';
 import { MAX_PETS, addPet, displayName, findPet, nextNum, petAge, petDies, petKind, petNames, petState, petsOf, type Pet, type PetKind } from '../../engine/pets';
 import { currentTier, homeTier, type HomeTier } from '../../engine/home';
-import { acc, cap, da, dat, gen, officeJob, wage, wth } from './util';
+import { acc, cap, da, dat, gen, officeJob, wage, wth, earn } from './util';
 import { coastal, inFlat, inTr } from './events-flavour';
-import { say as sayLine, type Pair } from './lines';
+import { rotate, say as sayLine, type Pair } from './lines';
 import {
   ADOPT_DECLINED,
   adoptableKinds,
   hasPet,
+  homeBudgetPreview,
+  homeMoveRisky,
+  homePurchaseQuote,
+  homeQuoteKey,
+  homeQuoteTerms,
   listingOptions,
   moveTo,
   petById,
@@ -67,7 +74,7 @@ const ADOPT_LINES: Record<PetKind, [string, string]> = {
   fish: ['You bought {n} and a bowl. {n} has a three-second memory and already loves you.', '{acc} ve bir fanus aldın. Üç saniyelik hafızasıyla seni çoktan sevdi.'],
   rabbit: ['{n} the rabbit hopped out of the box and straight under the sofa. Welcome home.', 'Tavşan {n} kutudan fırladı ve doğruca kanepenin altına girdi. Evine hoş geldin.'],
   turtle: ['You adopted {n}, a tortoise of {x}. With luck, {n} will outlive you and meet the next generation.', '{x} yaşında bir kaplumbağa olan {acc} sahiplendin. Şansın yaver giderse senden sonraki kuşakla da tanışacak.'],
-  horse: ['{n} arrived in a trailer and looked over the field like a landlord.', '{n} bir römorkla geldi ve tarlaya ev sahibi edasıyla baktı.'],
+  hamster: ['{n} the hamster arrived in a cage with a wheel, stuffed both cheeks and went straight to sleep.', 'Hamster {n} tekerlekli bir kafesle geldi, iki yanağını da doldurdu ve hemen uyudu.'],
 };
 
 /** "Just looking" at the shelter. Exported for the playtest scripts. */
@@ -115,7 +122,7 @@ function adoptChoice(i: number) {
       const k = kindOf(c);
       const def = petKind(k);
       c.h.money(-adoptPrice(c, k));
-      const age = k === 'turtle' ? c.rng.int(2, 12) : k === 'horse' ? 4 : 0;
+      const age = k === 'turtle' ? c.rng.int(2, 12) : 0;
       const lifespan = c.rng.int(def.life[0], def.life[1]);
       const flagCat = k === 'cat' && !c.h.has('pet_cat');
       const pet = addPet(c.p, { kind: k, name: String(c.vars[`n${i}`]), year: c.s.year, lifespan, age, closeness: 65, flagCat });
@@ -389,10 +396,10 @@ const petEventsOnly: EventDef[] = [
     minAge: 16,
     cooldown: 6,
     weight: 7,
-    when: (c) => petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse', 'bird'], (p) => petAge(p, c.s.year) >= p.lifespan / 2).length > 0,
+    when: (c) => petsOfKinds(c, ['dog', 'cat', 'rabbit', 'bird'], (p) => petAge(p, c.s.year) >= p.lifespan / 2).length > 0,
     setup: (c) => {
-      const pet = pickFrom(c, petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse', 'bird'], (p) => petAge(p, c.s.year) >= p.lifespan / 2));
-      c.vars.amt = wage(c, c.rng.int(15, 40) * (pet.kind === 'horse' ? 200 : 100));
+      pickFrom(c, petsOfKinds(c, ['dog', 'cat', 'rabbit', 'bird'], (p) => petAge(p, c.s.year) >= p.lifespan / 2));
+      c.vars.amt = wage(c, c.rng.int(15, 40) * 100);
     },
     title: sayP('{n} needs surgery.', '{n} ameliyat olmalı.'),
     text: (c) => c.t(`The vet quotes ${c.h.fmt(amt(c))} and says the odds are good.`, `Veteriner ${c.h.fmt(amt(c))} istiyor ve şansının yüksek olduğunu söylüyor.`),
@@ -428,9 +435,9 @@ const petEventsOnly: EventDef[] = [
     category: 'pets',
     minAge: 8,
     cooldown: 6,
-    when: (c) => hasPet(c, ['dog', 'cat', 'rabbit', 'horse']),
+    when: (c) => hasPet(c, ['dog', 'cat', 'rabbit']),
     setup: (c) => {
-      const pool = petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse']);
+      const pool = petsOfKinds(c, ['dog', 'cat', 'rabbit']);
       const best = [...pool].sort((a, b) => (b.tricks ?? 0) - (a.tricks ?? 0))[0];
       c.vars.pet = best.id;
     },
@@ -444,7 +451,7 @@ const petEventsOnly: EventDef[] = [
         resolve: (c) => {
           const pet = petById(c)!;
           if (c.rng.chance(0.15 + (pet.tricks ?? 0) * 0.12 + pet.closeness / 500)) {
-            c.h.money(wage(c, 300));
+            c.h.money(earn(c, 300));
             c.h.stat('happiness', 7);
             petCloser(pet, 5);
             return say(c, pet, '{n} won Best in Show! The trophy is on the shelf; {n} sleeps next to it.', '{n} birinci oldu! Kupa rafta duruyor; {da} hemen yanında uyuyor.');
@@ -571,8 +578,8 @@ const petEventsOnly: EventDef[] = [
     minAge: 5,
     cooldown: 3,
     weight: 25,
-    when: (c) => petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse'], (p) => petAge(p, c.s.year) >= p.lifespan - 1 && p.closeness >= 30).length > 0,
-    setup: (c) => void pickFrom(c, petsOfKinds(c, ['dog', 'cat', 'rabbit', 'horse'], (p) => petAge(p, c.s.year) >= p.lifespan - 1 && p.closeness >= 30)),
+    when: (c) => petsOfKinds(c, ['dog', 'cat', 'rabbit', 'hamster'], (p) => petAge(p, c.s.year) >= p.lifespan - 1 && p.closeness >= 30).length > 0,
+    setup: (c) => void pickFrom(c, petsOfKinds(c, ['dog', 'cat', 'rabbit', 'hamster'], (p) => petAge(p, c.s.year) >= p.lifespan - 1 && p.closeness >= 30)),
     title: sayP('{n} is very old now, but today feels different.', '{n} artık çok yaşlı ama bugün bir başka.'),
     text: sayP('{n} is up early, tail high, looking at you like it is the first day all over again.', '{n} sabah erkenden kalkmış, sana ilk günkü gibi bakıyor.'),
     choices: [
@@ -670,46 +677,6 @@ const petEventsOnly: EventDef[] = [
     ],
   },
   {
-    id: 'base.pet_horse_fair',
-    category: 'pets',
-    minAge: 14,
-    cooldown: 5,
-    when: (c) => hasPet(c, 'horse'),
-    setup: (c) => {
-      pickPet(c, 'horse');
-      c.vars.amt = wage(c, 1500);
-    },
-    title: (c) => c.t('There is a horse race at the village fair.', 'Köy panayırında at yarışı var.'),
-    text: sayP('{n} is snorting at the other horses like it knows something.', '{n} öbür atlara bir şey biliyormuş gibi burnundan soluyor.'),
-    choices: [
-      {
-        id: 'ride',
-        label: (c) => c.t('Ride in the race yourself', 'Yarışa kendin bin'),
-        requires: (c) => c.p.stats.health >= 50,
-        requiresLabel: 'Needs Health 50+',
-        badge: 'Risky',
-        resolve: (c) => {
-          const pet = petById(c)!;
-          if (c.rng.chance(0.25 + pet.closeness / 300)) {
-            c.h.money(amt(c));
-            c.h.stat('happiness', 8);
-            return say(c, pet, `You and {n} won by a nose. The prize is ${c.h.fmt(amt(c))} and a very large ribbon.`, `{wth} burun farkıyla kazandınız. Ödül ${c.h.fmt(amt(c))} ve kocaman bir kurdele.`);
-          }
-          c.h.stat('health', -3);
-          return say(c, pet, '{n} stopped mid-race to eat a flower. You did not stop. Your back remembers.', '{n} yarışın ortasında bir çiçek yemek için durdu. Sen durmadın. Belin hâlâ hatırlıyor.');
-        },
-      },
-      {
-        id: 'show',
-        label: (c) => c.t('Just show off in the parade', 'Sadece geçit töreninde hava at'),
-        resolve: (c) => {
-          c.h.stat('happiness', 3);
-          return say(c, petById(c), 'You braided ribbons into the mane of {n}. Every child at the fair wanted a photo.', '{gen} yelesine kurdeleler ördün. Panayırdaki bütün çocuklar fotoğraf çektirmek istedi.');
-        },
-      },
-    ],
-  },
-  {
     id: 'base.pet_keyboard',
     category: 'pets',
     minAge: 18,
@@ -760,10 +727,10 @@ const petEventsOnly: EventDef[] = [
     minAge: 12,
     once: true,
     weight: 4,
-    when: (c) => hasPet(c, ['dog', 'cat', 'bird', 'rabbit', 'turtle', 'horse']),
+    when: (c) => hasPet(c, ['dog', 'cat', 'bird', 'rabbit', 'turtle', 'hamster']),
     text: '',
     apply: (c) => {
-      const pet = pickPet(c, ['dog', 'cat', 'bird', 'rabbit', 'turtle', 'horse'])!;
+      const pet = pickPet(c, ['dog', 'cat', 'bird', 'rabbit', 'turtle', 'hamster'])!;
       const i = c.rng.int(0, 2);
       const money = wage(c, 250);
       c.h.money(money);
@@ -809,6 +776,27 @@ function listingLabel(c: Ctx, tier: HomeTier, mode: string, loan: boolean): stri
   return loan ? c.t(`Buy a ${word} with a mortgage (${price})`, `Krediyle ${word} al (${price})`) : c.t(`Buy a ${word} outright (${price})`, `Peşin ${word} al (${price})`);
 }
 
+// playtest round 4 (P1): a home that would leave the yearly budget in the red asks again, with the numbers, before
+// the move (base.home_confirm). The player can still take it.
+type HomeOffer = { tier: HomeTier; mode: 'rent' | 'buy' };
+const offerOf = (c: Ctx) => (c.p.ext?.homeOffer as HomeOffer | undefined) ?? undefined;
+function moveOrAsk(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy', shownTerms?: string | number): string {
+  if (mode === 'buy') {
+    const quote = homePurchaseQuote(c, tier);
+    if (!quote) return c.t('That purchase is no longer available.', 'Bu satış artık mümkün değil.');
+    if (shownTerms !== homeQuoteKey(c, tier, quote)) {
+      c.vars.refreshListings = 1;
+      return c.t('The agent sent the current offers for you to review.', 'Emlakçı incelemen için güncel teklifleri gönderdi.');
+    }
+  } else if (c.p.home.owned) return c.t('You kept your current home.', 'Mevcut evinde kaldın.');
+  if (homeMoveRisky(c, tier, mode)) {
+    (c.p.ext ??= {}).homeOffer = { tier, mode } satisfies HomeOffer;
+    return '';
+  }
+  return moveTo(c, tier, mode);
+}
+const askNext = (c: Ctx) => c.vars.refreshListings ? 'base.home_listings' : offerOf(c) ? 'base.home_confirm' : undefined;
+
 function listingChoice(i: number) {
   return {
     id: `l${i}`,
@@ -816,7 +804,8 @@ function listingChoice(i: number) {
     requires: (c: Ctx) => !!c.vars[`t${i}`],
     requiresLabel: 'No opening',
     tone: 'big' as const,
-    resolve: (c: Ctx) => moveTo(c, String(c.vars[`t${i}`]) as HomeTier, String(c.vars[`m${i}`]) as 'rent' | 'buy'),
+    resolve: (c: Ctx) => moveOrAsk(c, String(c.vars[`t${i}`]) as HomeTier, String(c.vars[`m${i}`]) as 'rent' | 'buy', c.vars[`terms${i}`]),
+    next: askNext,
   };
 }
 
@@ -832,6 +821,12 @@ export const LISTINGS_STAY: Pair[] = [
   ['You viewed one flat, heard the neighbor through the wall and went home grateful.', 'Bir daireye bakmaya gittin, duvarın öbür yanındaki komşuyu duydun ve evine şükrederek döndün.'],
   ['You saved three listings "for later." Later never comes. Neither does the moving van.', 'Üç ilanı "Sonra bakarım" diye kaydettin. O sonra hiç gelmez. Nakliye kamyonu da.'],
   ['Your neighbor heard you were looking and brought a cake "so you will miss us." It worked.', 'Komşun ev baktığını duyunca "Gidersen bizi özlersin" diye kek getirdi. İşe yaradı.'],
+  ['You went to an open house just to look at other people\'s kitchens. Yours is fine.', 'Sırf başkalarının mutfaklarına bakmak için bir ev gezisine gittin. Seninki gayet iyi.'],
+  ['The best listing was gone by the time you called. You took it as a sign and stayed.', 'Aradığında en iyi ilan gitmişti bile. Bunu bir işaret sayıp kaldın.'],
+  ['You calculated the moving costs and bought a new rug instead. The room looks new.', 'Taşınma masraflarını hesapladın ve onun yerine yeni bir halı aldın. Oda yeni gibi oldu.'],
+  ['You walked past one of the houses at night. The street was loud. You walked home to your quiet one.', 'Gece evlerden birinin önünden geçtin. Sokak gürültülüydü. Sessiz evine yürüyerek döndün.'],
+  ['You liked one place very much, but not enough to leave the view from your window.', 'Bir yeri çok beğendin ama penceredeki manzaranı bırakacak kadar değil.'],
+  ['You decided this is home for now. You hung the picture that had been leaning against the wall for a year.', 'Şimdilik burasının yuva olduğuna karar verdin. Bir yıldır duvara dayalı duran tabloyu astın.'],
 ];
 
 const homeEvents: EventDef[] = [
@@ -846,12 +841,22 @@ const homeEvents: EventDef[] = [
         const o = plain.splice(c.rng.int(0, plain.length - 1), 1)[0];
         c.vars[`t${i}`] = o.tier;
         c.vars[`m${i}`] = o.mode;
+        if (o.mode === 'buy') c.vars[`terms${i}`] = homeQuoteKey(c, o.tier, homePurchaseQuote(c, o.tier)!);
       }
       const loans = opts.filter((o) => o.loan);
-      if (loans.length) c.vars.loan = loans[c.rng.int(0, loans.length - 1)].tier;
+      if (loans.length) {
+        const tier = loans[c.rng.int(0, loans.length - 1)].tier;
+        c.vars.loan = tier;
+        c.vars.loanTerms = homeQuoteKey(c, tier, homePurchaseQuote(c, tier)!);
+      }
     },
     title: (c) => c.t('The agent sends you three listings.', 'Emlakçı sana üç ilan gönderdi.'),
-    text: (c) => c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.'),
+    text: (c) => {
+      const tier = c.vars.loan as HomeTier | undefined;
+      const quote = tier && homePurchaseQuote(c, tier);
+      if (quote && tier) return c.t(`Mortgage offer for the ${tierWord(c, tier)}. `, `${cap(tierWord(c, tier))} için kredi teklifi. `) + homeQuoteTerms(c, quote);
+      return c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.');
+    },
     choices: [
       listingChoice(0),
       listingChoice(1),
@@ -862,7 +867,8 @@ const homeEvents: EventDef[] = [
         requires: (c) => !!c.vars.loan,
         requiresLabel: 'Not enough savings',
         tone: 'big',
-        resolve: (c) => moveTo(c, String(c.vars.loan) as HomeTier, 'buy'),
+        resolve: (c) => moveOrAsk(c, String(c.vars.loan) as HomeTier, 'buy', c.vars.loanTerms),
+        next: askNext,
       },
       {
         id: 'stay',
@@ -872,14 +878,80 @@ const homeEvents: EventDef[] = [
     ],
   },
   {
+    // playtest round 4 (P1): the budget before a move that would leave it in the red (see moveOrAsk)
+    id: 'base.home_confirm',
+    category: 'money',
+    scheduled: true,
+    setup: (c) => {
+      const o = offerOf(c);
+      if (!o) return;
+      const quote = o.mode === 'buy' && homePurchaseQuote(c, o.tier);
+      if (quote) c.vars.terms = homeQuoteKey(c, o.tier, quote);
+      const { now, after } = homeBudgetPreview(c, o.tier, o.mode);
+      c.vars.income = after.income;
+      c.vars.now = now.costs;
+      c.vars.after = after.costs;
+      c.vars.net = after.net;
+    },
+    title: (c) => c.t('Can you afford it?', 'Bütçen yeter mi?'),
+    text: (c) => {
+      const f = (k: string) => c.h.fmt(Number(c.vars[k] ?? 0));
+      const net = Number(c.vars.net ?? 0);
+      const o = offerOf(c);
+      const quote = o?.mode === 'buy' && homePurchaseQuote(c, o.tier);
+      const terms = quote ? homeQuoteTerms(c, quote) + ' ' : '';
+      const sale = quote && c.p.home.owned ? c.t('Your current home will be sold. ', 'Mevcut evin satılacak. ') : '';
+      return sale + terms + c.t(
+        `Your income: ${f('income')} a year. What you spend now: ${f('now')}. In the new home: ${f('after')}. That leaves ${net < 0 ? '−\u2060' : ''}${c.h.fmt(Math.abs(net))} a year. This move could put you in debt: your income may not cover your living costs.`,
+        `Yıllık gelirin: ${f('income')}. Şu anki giderlerin: ${f('now')}. Yeni evde: ${f('after')}. Yılda ${net < 0 ? '−\u2060' : ''}${c.h.fmt(Math.abs(net))} kalıyor. Bu karar seni borca sokabilir: gelirin yaşam giderlerini karşılamayabilir.`,
+      );
+    },
+    choices: [
+      {
+        id: 'anyway',
+        label: (c) => (offerOf(c)?.mode === 'buy' ? c.t('Buy it anyway', 'Yine de satın al') : c.t('Rent it anyway', 'Yine de kirala')),
+        tone: 'big',
+        resolve: (c) => {
+          const o = offerOf(c);
+          if (!o) return '';
+          const quote = o.mode === 'buy' && homePurchaseQuote(c, o.tier);
+          if (quote) {
+            const { now, after } = homeBudgetPreview(c, o.tier, o.mode);
+            if (c.vars.terms !== homeQuoteKey(c, o.tier, quote) || c.vars.income !== after.income || c.vars.now !== now.costs || c.vars.after !== after.costs) {
+              c.vars.review = 1;
+              return '';
+            }
+          }
+          delete c.p.ext!.homeOffer;
+          if (o.mode === 'rent' && c.p.home.owned) return c.t('You kept your current home.', 'Mevcut evinde kaldın.');
+          return moveTo(c, o.tier, o.mode);
+        },
+        next: (c) => c.vars.review ? 'base.home_confirm' : undefined,
+      },
+      {
+        id: 'back',
+        label: (c) => c.t('Back out', 'Vazgeç'),
+        resolve: (c) => {
+          if (c.p.ext) delete c.p.ext.homeOffer;
+          return rotate(c, 'home.confirm.back', HOME_BACK_OUT, c.s.year);
+        },
+      },
+    ],
+  },
+  {
     id: 'base.home_sell',
     category: 'money',
     scheduled: true, // opened by "Sell your home"
     setup: (c) => {
-      c.vars.amt = Math.round(c.p.home.value * 0.95) - (c.p.home.loan?.balance ?? 0);
+      // playtest round 3 (Y4): the same payoff the sale uses (activities-home.ts moveTo), not every future instalment
+      c.vars.amt = Math.round(c.p.home.value * 0.95) - mortgagePayoff(c.p.home.loan);
     },
     title: (c) => c.t('You call an estate agent.', 'Bir emlakçı çağırdın.'),
-    text: (c) => c.t(`After the fee, the sale would bring in about ${c.h.fmt(amt(c))}.`, `Komisyondan sonra satıştan eline yaklaşık ${c.h.fmt(amt(c))} geçer.`),
+    // playtest round 2 (#21): an underwater home read "would bring in about -$12K"
+    text: (c) =>
+      amt(c) >= 0
+        ? c.t(`After the fee, the sale would bring in about ${c.h.fmt(amt(c))}.`, `Komisyondan sonra satıştan eline yaklaşık ${c.h.fmt(amt(c))} geçer.`)
+        : c.t(`After the fee, the sale would not cover the mortgage: you would still owe about ${c.h.fmt(-amt(c))}.`, `Komisyondan sonra satış krediyi kapatmaya yetmez: yaklaşık ${c.h.fmt(-amt(c))} borcun kalır.`),
     choices: [
       {
         id: 'flat',
@@ -1093,6 +1165,7 @@ const homeEvents: EventDef[] = [
     },
     tone: 'good',
   },
+  GARDEN_TABLE,
 ];
 
 /** A pet's reaction to the move, appended to the moving-day line. */
@@ -1105,3 +1178,12 @@ function petMove(c: Ctx): string {
 }
 
 export const petEvents: EventDef[] = [...petEventsOnly, ...homeEvents];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const HOME_BACK_OUT: Pair[] = [
+  ['You did the sums on the back of the listing and stayed where you are.', 'İlanın arkasında hesap yaptın ve olduğun yerde kaldın.'],
+  ['You looked at the numbers again in daylight and backed out. The agent sighed down the phone.', 'Rakamlara gün ışığında bir daha baktın ve vazgeçtin. Emlakçı telefonda iç çekti.'],
+  ['You asked yourself what you would cut to pay for it. The answer was "everything". You stayed.', 'Bunu ödemek için nelerden kısacağını kendine sordun. Cevap "her şeyden"di. Kaldın.'],
+  ['Too much, too soon. You put the listing on the fridge as a goal instead.', 'Çok fazla, çok erken. İlanı hedef olarak buzdolabına astın.'],
+  ['You slept on it and woke up relieved that you had not signed. That said enough.', 'Üstüne bir gece uyudun ve imzalamadığın için rahatlamış uyandın. Bu yeterince şey söylüyordu.'],
+];

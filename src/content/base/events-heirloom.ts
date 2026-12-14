@@ -120,7 +120,7 @@ const inYear = (y: number): Pair => [`in ${y}`, `${y} yılında`];
 const TALL_TALE: PerType<Pair> = {
   clock: ['it once stopped a bullet in a war (it did not)', 'bir savaşta kurşunu durdurduğunu (durdurmadı)'],
   ring: ['a queen lost it to your family in a card game', 'bir kraliçenin onu iskambilde ailene kaybettiğini'],
-  piano: ['a famous composer once played it, badly', 'ünlü bir bestecinin bir zamanlar onu çaldığını, hem de kötü'],
+  gramophone: ['a famous singer once danced to it at a family wedding', 'ünlü bir şarkıcının bir zamanlar bir aile düğününde onunla dans ettiğini'],
   quilt: ['it once flew, like a carpet, but only on Tuesdays', 'bir zamanlar halı gibi uçtuğunu, ama sadece salı günleri'],
   recipes: ['the soup recipe was smuggled out of a palace kitchen', 'çorba tarifinin bir saray mutfağından kaçırıldığını'],
   trophy: ['it was won against a team of giants', 'bir dev takımına karşı kazanıldığını'],
@@ -131,7 +131,7 @@ const TALL_TALE: PerType<Pair> = {
 const KID_MISHAP: PerType<Pair> = {
   clock: ['dropped it on the rug. It still ticks, a little smugly.', 'halının üstüne düşürdü. Hâlâ çalışıyor, biraz da kendini beğenmiş bir tik takla.'],
   ring: ['rolled it under the fridge. It took a broom, a torch and forty minutes.', 'buzdolabının altına yuvarladı. Bir süpürge, bir el feneri ve kırk dakika sürdü.'],
-  piano: ['found the one key that sticks and played only that one, for an hour.', 'takılan tek tuşu buldu ve bir saat boyunca sadece onu çaldı.'],
+  gramophone: ['found the crank and wound it until the record played twice as fast, for an hour.', 'kolunu buldu ve plak iki kat hızlı çalana kadar kurdu, bir saat boyunca.'],
   quilt: ['spilled juice on a corner. The stain is now part of the family history.', 'bir köşesine meyve suyu döktü. Leke artık aile tarihinin bir parçası.'],
   recipes: ['tore the corner of the soup page. You taped it with great ceremony.', 'çorba sayfasının köşesini yırttı. Büyük bir törenle bantladınız.'],
   trophy: ['wore it as a hat. Briefly. There was a dent, and then a lecture.', 'onu şapka gibi taktı. Kısa bir süre. Önce bir göçük oldu, sonra da bir nutuk.'],
@@ -143,18 +143,18 @@ const KID_MISHAP: PerType<Pair> = {
 const BORROW: PerType<{ ask: (n: string) => Pair; back: (n: string) => Pair; ages: [number, number] }> = {
   clock: {
     ages: [20, 60],
-    ask: (n) => [`${n} asks to borrow the pocket watch for a job interview. "For luck."`, `${n} iş görüşmesi için cep saatini ödünç istiyor. "Uğur getirsin diye."`],
-    back: (n) => [`${n} got the job and brought the watch back with a new strap and the whole interview, word for word.`, `${n} işi aldı ve saati yeni bir kayışla, bir de görüşmeyi kelimesi kelimesine anlatarak geri getirdi.`],
+    ask: (n) => [`${n} asks to borrow the mantel clock for their new flat. "Just until it feels like home."`, `${n} yeni evi için masa saatini ödünç istiyor. "Ev gibi hissettirene kadar."`],
+    back: (n) => [`${n} brought the clock back a year later, freshly oiled, and admitted the new flat had finally started to feel like home.`, `${n} saati bir yıl sonra yağlanmış olarak geri getirdi ve yeni evin sonunda ev gibi hissettirdiğini itiraf etti.`],
   },
   ring: {
     ages: [20, 50],
     ask: (n) => [`${n} asks to wear the family ring at the wedding.`, `${n} düğününde aile yüzüğünü takmak istiyor.`],
     back: (n) => [`The ring came back after the wedding, with a photo of it on ${n}'s hand. You framed the photo.`, `Yüzük düğünden sonra geri geldi; yanında ${gen(n)} elinde çekilmiş bir fotoğrafıyla. Fotoğrafı çerçeveledin.`],
   },
-  piano: {
+  gramophone: {
     ages: [25, 55],
-    ask: (n) => [`${n} asks if a child can practise on the piano after school.`, `${n}, çocuğu okuldan sonra piyanoda çalışabilir mi diye soruyor.`],
-    back: (n) => [`${n}'s child now plays one song very well and very often. The house has never been livelier.`, `${gen(n)} çocuğu artık tek bir şarkıyı çok iyi ve çok sık çalıyor. Ev hiç bu kadar şen olmamıştı.`],
+    ask: (n) => [`${n} asks to borrow the gramophone for a child's school music day.`, `${n}, çocuğunun okuldaki müzik günü için gramofonu ödünç istiyor.`],
+    back: (n) => [`The gramophone came back from ${n}'s family with a drawing of it from every child in the class. The house has never been livelier.`, `Gramofon, ${gen(n)} ailesinden sınıftaki her çocuğun ondan yaptığı bir resimle geri geldi. Ev hiç bu kadar şen olmamıştı.`],
   },
   quilt: {
     ages: [20, 44],
@@ -181,9 +181,9 @@ const BORROW: PerType<{ ask: (n: string) => Pair; back: (n: string) => Pair; age
 
 /** The family ritual around it. */
 const RITUAL: PerType<Pair> = {
-  clock: ['the family winds the pocket watch together at the table, oldest to youngest', 'aile sofrada cep saatini sırayla, en büyükten en küçüğe kuruyor'],
+  clock: ['the family winds the mantel clock together at the table, oldest to youngest', 'aile sofrada masa saatini sırayla, en büyükten en küçüğe kuruyor'],
   ring: ['the ring goes round the table and everyone makes a wish on it', 'yüzük sofrada elden ele dolaşıyor ve herkes onunla bir dilek tutuyor'],
-  piano: ['someone plays the piano and everyone sings, badly and loudly', 'biri piyano çalıyor ve herkes kötü ama bağıra bağıra şarkı söylüyor'],
+  gramophone: ['the oldest record goes on the gramophone and everyone sings along, badly and loudly', 'gramofona en eski plak konuyor ve herkes kötü ama bağıra bağıra eşlik ediyor'],
   quilt: ['the youngest falls asleep under the quilt on the sofa', 'en küçük, kanepede yorganın altında uyuyakalıyor'],
   recipes: ['one dish from the recipe book is cooked exactly as written, stains and all', 'tarif defterinden bir yemek, lekesiyle birlikte tam yazıldığı gibi pişiriliyor'],
   trophy: ['the trophy is polished and the story of the win is told, a little longer every year', 'kupa parlatılıyor ve zaferin hikâyesi anlatılıyor; her yıl biraz daha uzun'],
@@ -192,9 +192,9 @@ const RITUAL: PerType<Pair> = {
 };
 /** Where a previous keeper hid a note. */
 const NOTE_PLACE: PerType<Pair> = {
-  clock: ["Inside the pocket watch's back cover", 'Cep saatinin arka kapağının içinde'],
+  clock: ["Inside the mantel clock's back cover", 'Masa saatinin arka kapağının içinde'],
   ring: ["Under the velvet in the ring's little box", 'Yüzüğün küçük kutusunda, kadifenin altında'],
-  piano: ["Under the piano's lid", 'Piyanonun kapağının altında'],
+  gramophone: ["Inside the gramophone's record sleeve", 'Gramofonun plak kılıfının içinde'],
   quilt: ['Sewn into a corner of the quilt', 'Yorganın bir köşesine dikilmiş'],
   recipes: ['Between two pages of the recipe book', 'Tarif defterinin iki sayfasının arasında'],
   trophy: ["Rolled up inside the trophy's cup", 'Kupanın içine rulo yapılmış'],
@@ -212,9 +212,9 @@ const LESSON: PerType<{ how: Pair; done: (n: string) => Pair }> = {
     how: ['A soft toothbrush, a drop of soap, and never near the sink.', 'Yumuşak bir diş fırçası, bir damla sabun ve asla lavabonun yanında değil.'],
     done: (n) => [`You taught ${n} to clean the ring. ${n} did it over a towel, like you, without being told.`, `${dat(n)} yüzüğü temizlemeyi öğrettin. ${n} sen söylemeden, tıpkı senin gibi bir havlunun üstünde yaptı.`],
   },
-  piano: {
-    how: ['There is one piece every keeper of this piano has learned. It is time.', 'Bu piyanoya bakan herkesin öğrendiği bir parça var. Vakit geldi.'],
-    done: (n) => [`You taught ${n} the family piece, one hand at a time. By winter ${n} played it for everyone.`, `${dat(n)} ailenin parçasını tek tek elleriyle öğrettin. Kış gelmeden ${n} herkese çaldı.`],
+  gramophone: {
+    how: ['Wind it slowly, lift the arm with two fingers, never touch the record. It is time someone else learned.', 'Yavaşça kurulur, kol iki parmakla kaldırılır, plağa asla dokunulmaz. Başka birinin öğrenme vakti geldi.'],
+    done: (n) => [`You taught ${n} to wind the gramophone and set the needle. By winter ${n} was choosing the records for everyone.`, `${dat(n)} gramofonu kurmayı ve iğneyi yerleştirmeyi öğrettin. Kış gelmeden plakları herkes için ${n} seçiyordu.`],
   },
   quilt: {
     how: ['It folds in thirds, with the oldest patch on top, always.', 'Üçe katlanır ve en eski yama her zaman üstte kalır.'],
@@ -237,9 +237,9 @@ const LESSON: PerType<{ how: Pair; done: (n: string) => Pair }> = {
 
 /** A copy for a sibling who wants the heirloom: [what the copy is]. */
 const COPY: PerType<Pair> = {
-  clock: ['a watch of the same make, found after a month of searching', 'bir ay arayıp bulduğun aynı marka bir saat'],
+  clock: ['a clock of the same make, found after a month of searching', 'bir ay arayıp bulduğun aynı marka bir saat'],
   ring: ['a copy from the jeweller, nearly perfect', 'kuyumcudan neredeyse kusursuz bir kopya'],
-  piano: ['a small keyboard and the promise of Sunday visits', 'küçük bir org ve pazar ziyaretleri sözü'],
+  gramophone: ['a record player and a copy of the family\'s favourite record', 'bir pikap ve ailenin en sevdiği plağın bir kopyası'],
   quilt: ['a second quilt sewn from the leftover patches', 'artan yamalardan dikilmiş ikinci bir yorgan'],
   recipes: ['a hand-copied book, every stain drawn in', 'her lekesi tek tek çizilmiş, elle yazılmış bir kopya'],
   trophy: ['a little replica with the same engraving', 'üstünde aynı yazı olan küçük bir kopya'],
@@ -247,11 +247,11 @@ const COPY: PerType<Pair> = {
   ...MORE_COPY,
 };
 
-/** How you sit with it at night, in Turkish (you do not pick up a piano): "piyanonun başına", "yorgana sarınıp". */
+/** How you sit with it at night, in Turkish (you do not pick up a gramophone): "gramofonun başına", "yorgana sarınıp". */
 const SIT_TR: PerType<string> = {
-  clock: 'cep saatini avucuna alıp',
+  clock: 'masa saatini kucağına alıp',
   ring: 'yüzüğü avucuna alıp',
-  piano: 'piyanonun başına',
+  gramophone: 'gramofonun başına',
   quilt: 'yorgana sarınıp',
   recipes: 'tarif defterini kucağına alıp',
   trophy: 'kupayı karşına koyup',
@@ -274,25 +274,25 @@ interface Repair {
 const REPAIRS: PerType<Repair[]> = {
   clock: [
     {
-      title: ['The pocket watch has stopped.', 'Cep saati durdu.'],
+      title: ['The mantel clock has stopped.', 'Masa saati durdu.'],
       text: ['Winding it does nothing. The house sounds wrong without the ticking.', 'Kurmak işe yaramıyor. Tik takı olmadan ev bir tuhaf.'],
-      pro: ['The watchmaker opened it, went quiet and said "they don\'t make them like this any more." It ticks again.', 'Saatçi kapağını açtı, bir süre sustu ve "Artık böylesini yapmıyorlar" dedi. Yeniden tik takları duyuluyor.'],
+      pro: ['The clockmaker opened it, went quiet and said "they don\'t make them like this any more." It ticks again.', 'Saatçi kapağını açtı, bir süre sustu ve "Artık böylesini yapmıyorlar" dedi. Yeniden tik takları duyuluyor.'],
       ok: ['You watched three videos and used a tiny screwdriver. It ticks again. You told everyone.', 'Üç video izledin ve minicik bir tornavida kullandın. Yeniden çalışıyor. Herkese anlattın.'],
       bad: ['You opened it and a spring jumped out. It ticks again, but only when it wants to.', 'Kapağını açtın ve bir yay fırladı. Yeniden çalışıyor ama sadece canı isterse.'],
     },
     {
-      title: ['The pocket watch is running twenty minutes fast.', 'Cep saati yirmi dakika ileri gidiyor.'],
+      title: ['The mantel clock is running twenty minutes fast.', 'Masa saati yirmi dakika ileri gidiyor.'],
       text: ['Every day it gains a little more. The family has started arriving early to everything.', 'Her gün biraz daha ileri gidiyor. Aile her yere erken gitmeye başladı.'],
-      pro: ['The watchmaker adjusted a hair-thin spring and said the watch had been "in a hurry for years".', 'Saatçi kıl inceliğinde bir yayı ayarladı ve saatin "yıllardır aceleci" olduğunu söyledi.'],
+      pro: ['The clockmaker adjusted a hair-thin spring and said the clock had been "in a hurry for years".', 'Saatçi kıl inceliğinde bir yayı ayarladı ve saatin "yıllardır aceleci" olduğunu söyledi.'],
       ok: ['You found the tiny regulator and nudged it a hair. It keeps perfect time now, and oddly, so do you.', 'Minicik ayar kolunu bulup kıl payı oynattın. Artık dakik çalışıyor; tuhaf ama sen de öyle.'],
       bad: ['You nudged the regulator too far. It now runs twenty minutes slow, and the family arrives late to everything instead.', 'Ayar kolunu fazla oynattın. Artık yirmi dakika geri kalıyor; aile de her yere geç kalıyor.'],
     },
     {
-      title: ["The pocket watch's glass has cracked.", 'Cep saatinin camı çatladı.'],
+      title: ["The mantel clock's glass has cracked.", 'Masa saatinin camı çatladı.'],
       text: ['A thin line now runs right across the twelve.', 'İnce bir çizgi tam on ikinin üstünden geçiyor.'],
-      pro: ['The watchmaker found a glass of the right age in a drawer of old parts. It fitted as if it had been waiting.', 'Saatçi eski parçalarla dolu bir çekmecede tam o yaşta bir cam buldu. Sanki onu bekliyormuş gibi oturdu.'],
+      pro: ['The clockmaker found a glass of the right age in a drawer of old parts. It fitted as if it had been waiting.', 'Saatçi eski parçalarla dolu bir çekmecede tam o yaşta bir cam buldu. Sanki onu bekliyormuş gibi oturdu.'],
       ok: ['You ordered a new glass and pressed it in with both thumbs, not breathing. It clicked.', 'Yeni bir cam sipariş ettin ve iki başparmağınla, nefesini tutarak yerine bastırdın. Tık diye oturdu.'],
-      bad: ['The new glass is a little too domed. The watch now looks permanently surprised.', 'Yeni cam biraz fazla bombeli. Saat artık hep şaşırmış gibi bakıyor.'],
+      bad: ['The new glass is a little too domed. The clock now looks permanently surprised.', 'Yeni cam biraz fazla bombeli. Saat artık hep şaşırmış gibi bakıyor.'],
     },
   ],
   ring: [
@@ -318,27 +318,27 @@ const REPAIRS: PerType<Repair[]> = {
       bad: ['You tried to stretch it over a broom handle. It is now slightly oval and fits nobody in a brand-new way.', 'Bir süpürge sapıyla genişletmeye çalıştın. Artık hafif oval ve kimseye yepyeni bir şekilde olmuyor.'],
     },
   ],
-  piano: [
+  gramophone: [
     {
-      title: ['The piano has gone badly out of tune.', 'Piyanonun akordu fena kaçtı.'],
-      text: ['Middle C now sounds like a question.', 'Orta do artık soru sorar gibi çıkıyor.'],
-      pro: ['The tuner worked for three hours and played a waltz at the end. The piano sounds young again.', 'Akortçu üç saat uğraştı ve sonunda bir vals çaldı. Piyano yeniden genç gibi çalıyor.'],
-      ok: ['You tuned it by ear with a borrowed key. It is close enough that nobody has complained.', 'Ödünç bir anahtarla kulaktan akort ettin. Kimse şikâyet etmeyecek kadar yakın oldu.'],
-      bad: ['You tuned it yourself. Every song now sounds faintly like a circus.', 'Kendin akort ettin. Artık her şarkı hafiften sirk müziği gibi çıkıyor.'],
+      title: ['The gramophone has started playing everything too slowly.', 'Gramofon her şeyi fazla yavaş çalmaya başladı.'],
+      text: ['Every singer now sounds like a sleepy uncle.', 'Her şarkıcı artık uykulu bir amca gibi çıkıyor.'],
+      pro: ['The repairman cleaned the governor and set the speed by ear. It sounds young again.', 'Tamirci regülatörü temizledi ve hızı kulaktan ayarladı. Yeniden genç gibi çalıyor.'],
+      ok: ['You cleaned the gears with a toothbrush and a drop of oil. It is close enough that nobody has complained.', 'Dişlileri bir diş fırçası ve bir damla yağla temizledin. Kimse şikâyet etmeyecek kadar düzeldi.'],
+      bad: ['You adjusted it yourself. Now every song sounds faintly like a circus.', 'Kendin ayarladın. Artık her şarkı hafiften sirk müziği gibi çıkıyor.'],
     },
     {
-      title: ['A piano key has stopped coming back up.', 'Piyanonun bir tuşu basınca geri kalkmıyor.'],
-      text: ["It is the F. Half the family's songs need the F.", 'Fa tuşu. Ailenin şarkılarının yarısında fa var.'],
-      pro: ['The technician found a coin from decades ago wedged under the key. He gave you the coin.', 'Teknisyen tuşun altına sıkışmış onlarca yıllık bir bozuk para buldu. Parayı sana verdi.'],
-      ok: ['You took the front off and found a hairpin under the key. The F is free. The hairpin is now a family relic too.', 'Ön kapağı söküp tuşun altında bir toka buldun. Fa kurtuldu. Toka da artık bir aile emaneti.'],
-      bad: ['You freed the F. Now the key next to it sticks instead. You are calling it a fair trade.', 'Fa tuşunu kurtardın; şimdi de yanındaki takılıyor. Buna adil bir takas diyorsun.'],
+      title: ['The gramophone needle has gone blunt.', 'Gramofonun iğnesi körleşti.'],
+      text: ['The family record now crackles like a fire in the rain.', 'Ailenin plağı artık yağmurda yanan bir ateş gibi cızırdıyor.'],
+      pro: ['An old shop still had the right needles in a tin. The shopkeeper gave you the tin.', 'Eski bir dükkânda doğru iğneler hâlâ bir tenekede duruyordu. Dükkâncı tenekeyi sana verdi.'],
+      ok: ['You found a spare needle taped inside the lid, left by someone long ago. It fits.', 'Kapağın içine yıllar önce biri tarafından bantlanmış yedek bir iğne buldun. Tam oturdu.'],
+      bad: ['You sharpened the old needle. The crackle stopped. So did one of the high notes.', 'Eski iğneyi biledin. Cızırtı kesildi. Tiz notalardan biri de.'],
     },
     {
-      title: ['The piano pedal squeaks like a frightened mouse.', 'Piyanonun pedalı korkmuş bir fare gibi gıcırdıyor.'],
-      text: ['Every slow song now has a squeak in it.', 'Artık her ağır şarkıda bir gıcırtı var.'],
-      pro: ['The tuner oiled it and adjusted a spring. The silence afterwards was beautiful.', 'Akortçu yağladı ve bir yayı ayarladı. Ardından gelen sessizlik çok güzeldi.'],
-      ok: ['You oiled the pedal and the squeak gave up. You played the slowest song you know, to check.', 'Pedalı yağladın ve gıcırtı pes etti. Kontrol etmek için bildiğin en ağır şarkıyı çaldın.'],
-      bad: ['You oiled it. Now it does not squeak; it groans, lower and sadder. The family says it suits the slow songs.', 'Yağladın. Artık gıcırdamıyor; daha kalın ve daha hüzünlü bir sesle inliyor. Aile ağır şarkılara yakıştığını söylüyor.'],
+      title: ['The gramophone crank has started to slip.', 'Gramofonun kolu boşa dönmeye başladı.'],
+      text: ['You wind and wind, and the record stops halfway through the chorus.', 'Kuruyorsun, kuruyorsun, plak nakaratın ortasında duruyor.'],
+      pro: ['The repairman replaced a tiny spring. The silence before the music was beautiful.', 'Tamirci minicik bir yayı değiştirdi. Müzikten önceki sessizlik çok güzeldi.'],
+      ok: ['You tightened the screw with a kitchen knife and the crank caught again. You played the longest record you own, to check.', 'Vidayı bir mutfak bıçağıyla sıktın ve kol yeniden tuttu. Kontrol etmek için en uzun plağı çaldın.'],
+      bad: ['It winds again, but now it clicks like a cricket. The family says it keeps time.', 'Yine kuruluyor ama artık cırcır böceği gibi tıkırdıyor. Aile tempoyu tuttuğunu söylüyor.'],
     },
   ],
   quilt: [
@@ -449,10 +449,10 @@ interface Scare {
  */
 type ScareKind = 'lost' | 'damage' | 'lent';
 const DAMAGE_SCARES = new Set([
-  'A pipe burst in the ceiling, right above the piano.',
-  'Two removal men lost their grip on the piano halfway down the stairs.',
-  'Woodworm has been found in the back of the piano.',
-  'A storm blew the window open and rain poured onto the piano.',
+  'A pipe burst in the ceiling, right above the gramophone.',
+  'The removal men dropped the gramophone box halfway down the stairs.',
+  'Woodworm has been found in the gramophone cabinet.',
+  'A storm blew the window open and rain poured onto the gramophone.',
   'Moths have found the quilt.',
   'A pan of boiling milk went over the recipe book.',
   'The nail gave way and the painting crashed down behind the sofa.',
@@ -482,24 +482,24 @@ export const scareKind = (s: { what: Pair }): ScareKind => (DAMAGE_SCARES.has(s.
 const SCARES: PerType<Scare[]> = {
   clock: [
     {
-      what: ['You left the pocket watch in a taxi.', 'Cep saatini taksite unuttun.'],
+      what: ['You left the mantel clock in a taxi on the way back from the repair shop.', 'Tamirden dönerken masa saatini taksite unuttun.'],
       search: ['You called every taxi company in the city. The driver brought it to your door at midnight, ticking.', 'Şehirdeki bütün taksi duraklarını aradın. Şoför gece yarısı kapına getirdi; hâlâ çalışıyordu.'],
       reward: ['A student found it on the back seat, read the engraving and refused the reward. Mostly.', 'Bir öğrenci arka koltukta bulmuş, üstündeki yazıyı okuyup ödülü reddetti. Neredeyse.'],
     },
     {
-      what: ['The pocket watch slipped through a gap in the floorboards.', 'Cep saati döşeme tahtalarının arasındaki bir boşluktan aşağı kaydı.'],
-      search: ['You lifted two floorboards at midnight with a butter knife. It was lying on a bed of dust, still ticking.', 'Gece yarısı bir tereyağı bıçağıyla iki tahtayı kaldırdın. Bir toz yatağının üstünde yatıyordu; hâlâ çalışıyordu.'],
-      reward: ['A carpenter lifted the floor, handed it over and charged you for an hour. Worth every second.', 'Bir marangoz döşemeyi kaldırıp saati eline verdi ve bir saatlik ücret aldı. Her saniyesine değdi.'],
+      what: ['The mantel clock vanished into the removal boxes during the move.', 'Taşınırken masa saati kolilerin arasında kayboldu.'],
+      search: ['You opened forty boxes at midnight with a butter knife. It was in the last one, wrapped in a towel, still ticking.', 'Gece yarısı bir tereyağı bıçağıyla kırk koli açtın. Sonuncusunun içindeydi, bir havluya sarılı, hâlâ çalışıyordu.'],
+      reward: ['The removal company found it in their van, handed it over and charged you for an hour. Worth every second.', 'Nakliye firması saati kamyonda bulup eline verdi ve bir saatlik ücret aldı. Her saniyesine değdi.'],
     },
     {
-      what: ['The pocket watch fell out of your coat on a crowded bus.', 'Cep saati kalabalık bir otobüste paltonun cebinden düştü.'],
-      search: ['You rode the same route back and forth all evening. On the last run the driver held it up at the window.', 'Bütün akşam aynı hatta gidip geldin. Son seferde şoför saati camdan havaya kaldırdı.'],
-      reward: ['A schoolgirl brought it back in her pencil case. She gave the reward to her grandmother, who sent you a thank-you note.', 'Bir kız öğrenci kalem kutusunun içinde geri getirdi. Ödülü ninesine verdi; ninesi de sana bir teşekkür notu yolladı.'],
+      what: ['You took the mantel clock to be repaired, and the shop closed the same week.', 'Masa saatini tamire verdin, dükkân aynı hafta kapandı.'],
+      search: ['You waited outside the shuttered shop all evening. The old repairman finally came back for his tools and held it up at the window.', 'Bütün akşam kepenkli dükkânın önünde bekledin. Yaşlı saatçi sonunda aletlerini almaya geldi ve saati camdan havaya kaldırdı.'],
+      reward: ['The repairman\'s granddaughter brought it back, mended. She gave the reward to her grandmother, who sent you a thank-you note.', 'Saatçinin torunu saati tamir edilmiş olarak geri getirdi. Ödülü ninesine verdi; ninesi de sana bir teşekkür notu yolladı.'],
     },
     {
-      what: ['A visiting child took the pocket watch home in a toy box.', 'Misafirliğe gelen bir çocuk cep saatini oyuncak kutusuna koyup evine götürdü.'],
-      search: ['You drove across town and found it in a toy box between a dinosaur and a sock. The child insisted it was a fair swap.', 'Şehrin öbür ucuna gittin ve onu bir dinozorla bir çorabın arasında buldun. Çocuk bunun adil bir takas olduğunda ısrar etti.'],
-      reward: ["The child's parents found it a week later and brought it back with a cake and a great deal of apologising.", 'Çocuğun ailesi bir hafta sonra buldu; bir kek ve bolca özürle geri getirdi.'],
+      what: ['A visiting child hid the mantel clock in the wardrobe "so it would stop ticking", and forgot which wardrobe.', 'Misafirliğe gelen bir çocuk masa saatini "tıkırdamasın diye" bir dolaba sakladı ve hangi dolap olduğunu unuttu.'],
+      search: ['You opened every wardrobe in the house and found it between a dinosaur and a sock. The child insisted it was resting.', 'Evdeki bütün dolapları açtın ve onu bir dinozorla bir çorabın arasında buldun. Çocuk saatin dinlendiğinde ısrar etti.'],
+      reward: ["The child's parents heard the ticking during the next visit and fetched it out with a cake and a great deal of apologising.", 'Çocuğun ailesi bir sonraki ziyarette tıkırtıyı duydu; saati bir kek ve bolca özürle dolaptan çıkardı.'],
     },
   ],
   ring: [
@@ -524,26 +524,26 @@ const SCARES: PerType<Scare[]> = {
       reward: ['A cousin rang the next morning: it had been in a coat pocket all along. The reward paid for the taxi and a very long story.', 'Ertesi sabah bir kuzen aradı: baştan beri bir montun cebindeymiş. Ödül, taksiye ve çok uzun bir hikâyeye gitti.'],
     },
   ],
-  piano: [
+  gramophone: [
     {
-      what: ['A pipe burst in the ceiling, right above the piano.', 'Tavandaki boru patladı, hem de tam piyanonun üstünde.'],
-      search: ['You held a bucket over it all night. It survived. One key now sounds as if it has a cold.', 'Bütün gece üstünde kova tuttun. Kurtuldu. Bir tuşu artık nezle olmuş gibi çıkıyor.'],
-      reward: ['A neighbour knew a piano restorer. It took a month, and the restorer called it "a fighter".', 'Bir komşun bir piyano ustası tanıyordu. Bir ay sürdü; usta ona "savaşçı" dedi.'],
+      what: ['A pipe burst in the ceiling, right above the gramophone.', 'Tavandaki boru patladı, hem de tam gramofonun üstünde.'],
+      search: ['You held a bucket over it all night. It survived. The horn now hums faintly, as if it has a cold.', 'Bütün gece üstünde kova tuttun. Kurtuldu. Borusu artık nezle olmuş gibi hafifçe uğulduyor.'],
+      reward: ['A neighbour knew an old man who mends gramophones. It took a month, and he called it "a fighter".', 'Bir komşun gramofon tamir eden yaşlı bir usta tanıyordu. Bir ay sürdü; usta ona "savaşçı" dedi.'],
     },
     {
-      what: ['Two removal men lost their grip on the piano halfway down the stairs.', 'İki nakliyeci merdivenin ortasında piyanoyu elinden kaçırdı.'],
-      search: ['You threw yourself under one corner and held it for a long, long second. It survived. So did you, mostly.', 'Köşesinin altına atılıp uzun, çok uzun bir saniye tuttun. Piyano kurtuldu. Sen de, büyük ölçüde.'],
-      reward: ['A piano mover with forty years of stairs behind him took over and talked it down step by step, like a nervous horse.', 'Kırk yılını merdivenlerde geçirmiş bir piyano taşıyıcısı işi devraldı ve ürkek bir atı indirir gibi basamak basamak indirdi.'],
+      what: ['The removal men dropped the gramophone box halfway down the stairs.', 'Nakliyeciler gramofonun kutusunu merdivenin ortasında elinden kaçırdı.'],
+      search: ['You dived and caught the horn a hand above the step. The box landed on your foot. Everything survived, mostly.', 'Atılıp borusunu basamağın bir karış üstünde yakaladın. Kutu ayağına düştü. Her şey kurtuldu, büyük ölçüde.'],
+      reward: ['A repairman with forty years of brass behind him bent the dent out with his thumbs, humming the whole time.', 'Kırk yılını pirinçle geçirmiş bir usta, ezik yeri başparmaklarıyla düzeltti; bu arada hiç susmadan mırıldandı.'],
     },
     {
-      what: ['Woodworm has been found in the back of the piano.', 'Piyanonun arkasında tahta kurdu bulundu.'],
+      what: ['Woodworm has been found in the gramophone cabinet.', 'Gramofonun ahşap kutusunda tahta kurdu bulundu.'],
       search: ['You spent a weekend treating every inch by hand. The worms left. The smell stayed for a month.', 'Bütün hafta sonu her santimini elle ilaçladın. Kurtlar gitti. Koku bir ay kaldı.'],
       reward: ['A restorer saved it and said the worms had "excellent taste in wood".', 'Bir restoratör kurtardı ve kurtların "ahşap konusunda çok zevkli" olduğunu söyledi.'],
     },
     {
-      what: ['A storm blew the window open and rain poured onto the piano.', 'Şiddetli bir fırtına pencereyi açtı ve yağmur piyanonun üstüne boşandı.'],
+      what: ['A storm blew the window open and rain poured onto the gramophone.', 'Şiddetli bir fırtına pencereyi açtı ve yağmur gramofonun üstüne boşandı.'],
       search: ['You dried it with every towel in the house and a hairdryer until three in the morning. It played a slightly damp waltz.', 'Sabahın üçüne kadar evdeki bütün havlular ve bir saç kurutma makinesiyle kuruttun. Biraz nemli bir vals çaldı.'],
-      reward: ['A tuner came at dawn, opened it up and said "you were lucky". He sounded almost disappointed.', 'Bir akortçu şafakta geldi, kapağını açtı ve "Şanslıymışsınız" dedi. Neredeyse hayal kırıklığına uğramış gibiydi.'],
+      reward: ['A repairman came at dawn, opened it up and said "you were lucky". He sounded almost disappointed.', 'Bir usta şafakta geldi, kapağını açtı ve "Şanslıymışsınız" dedi. Neredeyse hayal kırıklığına uğramış gibiydi.'],
     },
   ],
   quilt: [
@@ -640,14 +640,14 @@ const SCARES: PerType<Scare[]> = {
 /** Something new added to the ritual (two per type, used in turn). */
 const RITUAL_NEW: PerType<Pair[]> = {
   clock: [
-    ['This year everyone also said one thing they want to do before the watch is wound again.', 'Bu yıl herkes saat bir daha kurulmadan önce yapmak istediği bir şeyi de söyledi.'],
+    ['This year everyone also said one thing they want to do before the clock is wound again.', 'Bu yıl herkes saat bir daha kurulmadan önce yapmak istediği bir şeyi de söyledi.'],
     ['This year the youngest wound it while everyone counted out loud, twelve turns, never thirteen.', 'Bu yıl saati en küçük kurdu; herkes yüksek sesle saydı: on iki tur, asla on üç değil.'],
   ],
   ring: [
     ['This year everyone wrote their wish down too. The notes are in the ring box now.', 'Bu yıl herkes dileğini bir kâğıda da yazdı. Notlar artık yüzüğün kutusunda.'],
     ['This year you read out the old wishes from the box before anyone made a new one. Two had come true.', 'Bu yıl yeni dilek tutulmadan önce kutudaki eski dilekleri okudun. İkisi gerçek olmuştu.'],
   ],
-  piano: [
+  gramophone: [
     ['This year the youngest picked the song. Nobody knew it. Everyone sang anyway.', 'Bu yıl şarkıyı en küçük seçti. Kimse bilmiyordu. Herkes yine de söyledi.'],
     ['This year you recorded the singing on a phone. It sounds terrible. It will be priceless.', 'Bu yıl şarkıyı telefona kaydettin. Berbat çıktı. Paha biçilmez olacak.'],
   ],
@@ -674,11 +674,11 @@ const RITUAL_NEW: PerType<Pair[]> = {
 const PARTNER_IDEA: PerType<{ idea: (n: string) => Pair; yes: Pair }[]> = {
   clock: [
     {
-      idea: (n) => [`${n} says the pocket watch ticks too loudly at night and wants it out of the bedroom.`, `${n}, cep saatinin gece çok gürültülü çalıştığını söylüyor ve yatak odasından çıkmasını istiyor.`],
-      yes: ['The watch moved to the hall. You both sleep better, and you check on it every morning.', 'Saat koridora taşındı. İkiniz de daha iyi uyuyorsunuz; sen her sabah gidip ona bakıyorsun.'],
+      idea: (n) => [`${n} says the mantel clock ticks too loudly at night and wants it out of the bedroom.`, `${n}, masa saatinin gece çok gürültülü çalıştığını söylüyor ve yatak odasından çıkmasını istiyor.`],
+      yes: ['The clock moved to the hall. You both sleep better, and you check on it every morning.', 'Saat koridora taşındı. İkiniz de daha iyi uyuyorsunuz; sen her sabah gidip ona bakıyorsun.'],
     },
     {
-      idea: (n) => [`${n} wants the pocket watch set into a little wall case "so we actually look at it".`, `${n}, "en azından bakarız" diyerek cep saatini duvarda küçük bir kasaya koydurmak istiyor.`],
+      idea: (n) => [`${n} wants the mantel clock set into a little wall case "so we actually look at it".`, `${n}, "en azından bakarız" diyerek masa saatini duvarda küçük bir kasaya koydurmak istiyor.`],
       yes: ['A clockmaker set it into a little wooden case by the kitchen door. Everyone checks it on the way out now.', 'Bir saatçi onu mutfak kapısının yanına küçük ahşap bir kasayla yerleştirdi. Artık herkes çıkarken ona bakıyor.'],
     },
   ],
@@ -692,14 +692,14 @@ const PARTNER_IDEA: PerType<{ idea: (n: string) => Pair; yes: Pair }[]> = {
       yes: ['The jeweller reset the stone in a lighter setting and kept the old claws in a little envelope. Both are in the box now.', 'Kuyumcu taşı daha hafif bir montüre taktı ve eski tırnakları küçük bir zarfa koydu. İkisi de artık kutuda.'],
     },
   ],
-  piano: [
+  gramophone: [
     {
-      idea: (n) => [`${n} wants to move the piano to make room for a sofa bed.`, `${n}, çekyata yer açmak için piyanonun yerini değiştirmek istiyor.`],
-      yes: ['Four people and a lot of language moved the piano. It sounds different in the new corner. Better, maybe.', 'Dört kişi ve bolca ağır söz piyanoyu taşıdı. Yeni köşesinde başka çalıyor. Belki daha güzel.'],
+      idea: (n) => [`${n} wants to move the gramophone to the bedroom.`, `${n} gramofonu yatak odasına taşımak istiyor.`],
+      yes: ['The gramophone sleeps in the bedroom now. It sounds different in the new corner. Better, maybe.', 'Gramofon artık yatak odasında. Yeni köşesinde başka çalıyor. Belki daha güzel.'],
     },
     {
-      idea: (n) => [`${n} wants to paint the piano white.`, `${n} piyanoyu beyaza boyamak istiyor.`],
-      yes: ['The piano is white now. It looks like a wedding cake and sounds exactly the same. Everyone stopped arguing once they heard it.', 'Piyano artık beyaz. Düğün pastası gibi görünüyor ve sesi tamamen aynı. Duyunca herkes tartışmayı bıraktı.'],
+      idea: (n) => [`${n} wants to polish the brass horn until it shines like new.`, `${n} pirinç borusunu yepyeni gibi parlayana kadar cilalamak istiyor.`],
+      yes: ['The horn shines like a trumpet now and sounds exactly the same. Everyone stopped arguing once they heard it.', 'Boru artık bir trompet gibi parlıyor ve sesi tamamen aynı. Duyunca herkes tartışmayı bıraktı.'],
     },
   ],
   quilt: [
@@ -749,14 +749,14 @@ const PARTNER_IDEA: PerType<{ idea: (n: string) => Pair; yes: Pair }[]> = {
 const SNEAK: PerType<{ plan: Pair; ok: Pair; bad: Pair }[]> = {
   clock: [
     {
-      plan: ['You want to wear the pocket watch to the school dance.', 'Mezuniyet balosunda cep saatini takmak istiyorsun.'],
-      ok: ['You checked the time on the pocket watch all night, very slowly. You were the most interesting person there.', 'Bütün gece saate ağır ağır baktın. Oradaki en ilginç kişi sendin.'],
-      bad: ['The chain caught on a door handle and you came home with the watch in your fist and your heart in your mouth.', 'Zincir bir kapı koluna takıldı; eve saat avucunda, yüreğin ağzında döndün.'],
+      plan: ['You want to bring the mantel clock to school for show-and-tell.', 'Göster-anlat için masa saatini okula götürmek istiyorsun.'],
+      ok: ['You wound it in front of the class, very slowly. For one day you were the most interesting person in school.', 'Sınıfın önünde ağır ağır kurdun. Bir günlüğüne okulun en ilginç kişisi sendin.'],
+      bad: ['The bag strap snapped on the stairs and you came home with the clock in your arms and your heart in your mouth.', 'Çantanın askısı merdivende koptu; eve saat kucağında, yüreğin ağzında döndün.'],
     },
     {
-      plan: ['You want to take the pocket watch into your exams for luck.', 'Şans getirsin diye cep saatini sınava götürmek istiyorsun.'],
-      ok: ['You put it on the desk and checked it every ten minutes. You finished early and felt like a professor.', 'Sıranın üstüne koyup her on dakikada bir baktın. Erken bitirdin ve kendini profesör gibi hissettin.'],
-      bad: ['The invigilator confiscated it as a "suspicious device". You got it back at the end, with a lecture.', 'Gözetmen onu "şüpheli cihaz" diye topladı. Sınavın sonunda bir nutukla birlikte geri aldın.'],
+      plan: ['You want the mantel clock on your desk while you study for your exams.', 'Sınavlara çalışırken masa saatini çalışma masana koymak istiyorsun.'],
+      ok: ['Its ticking kept you at the desk hour after hour. You finished the syllabus early and felt like a professor.', 'Tıkırtısı seni saatlerce masada tuttu. Konuları erken bitirdin ve kendini profesör gibi hissettin.'],
+      bad: ['Its ticking drove you mad by midnight. You moved it to the hallway and studied to the sound of the fridge.', 'Gece yarısına doğru tıkırtısı seni deli etti. Koridora taşıdın ve buzdolabının sesiyle çalıştın.'],
     },
   ],
   ring: [
@@ -771,16 +771,16 @@ const SNEAK: PerType<{ plan: Pair; ok: Pair; bad: Pair }[]> = {
       bad: ['You lost it in the crowd for one horrible minute. A stranger handed it back and said, "Hold on to that."', 'Bir korkunç dakika boyunca kalabalıkta kaybettin. Bir yabancı geri verdi ve "Buna sıkı tutun" dedi.'],
     },
   ],
-  piano: [
+  gramophone: [
     {
-      plan: ['You want to play the piano for your crush on a video call at midnight.', 'Gece yarısı görüntülü aramada hoşlandığın kişiye piyano çalmak istiyorsun.'],
-      ok: ['You played the one piece you know. On the screen, someone was smiling.', 'Bildiğin tek parçayı çaldın. Ekrandaki biri gülümsüyordu.'],
-      bad: ['You played the one piece you know. The whole house woke up, and so did the neighbours.', 'Bildiğin tek parçayı çaldın. Bütün ev uyandı; komşular da.'],
+      plan: ['You want to play the old love song on the gramophone for your crush on a video call at midnight.', 'Gece yarısı görüntülü aramada hoşlandığın kişiye gramofondan eski aşk şarkısını çalmak istiyorsun.'],
+      ok: ['The record crackled, then the song began. On the screen, someone was smiling.', 'Plak cızırdadı, sonra şarkı başladı. Ekrandaki biri gülümsüyordu.'],
+      bad: ['You wound it too hard. The whole house woke up to a very fast love song, and so did the neighbours.', 'Fazla kurdun. Bütün ev çok hızlı bir aşk şarkısıyla uyandı; komşular da.'],
     },
     {
-      plan: ['You want your band round to practise on the piano while everyone is out.', 'Herkes dışarıdayken grubunu piyanoda prova yapmaya çağırmak istiyorsun.'],
-      ok: ['The band played until the walls hummed. Everyone came home at six to find the house very, very clean.', 'Grup duvarlar uğuldayana kadar çaldı. Saat altıda eve dönenler evi çok ama çok temiz buldu.'],
-      bad: ['The drummer put a can of fizzy drink on the piano. It left a mark. The mark is still there.', 'Davulcu piyanonun üstüne bir kutu gazoz koydu. Halka şeklinde iz bıraktı. İz hâlâ orada.'],
+      plan: ['You want your friends round to dance to the gramophone while everyone is out.', 'Herkes dışarıdayken arkadaşlarını gramofonla dans etmeye çağırmak istiyorsun.'],
+      ok: ['You danced until the floor hummed. Everyone came home at six to find the house very, very clean.', 'Yer uğuldayana kadar dans ettiniz. Saat altıda eve dönenler evi çok ama çok temiz buldu.'],
+      bad: ['Someone put a can of fizzy drink on the gramophone. It left a mark. The mark is still there.', 'Biri gramofonun üstüne bir kutu gazoz koydu. Halka şeklinde iz bıraktı. İz hâlâ orada.'],
     },
   ],
   quilt: [
@@ -846,10 +846,10 @@ const QUIET: PerType<Pair[]> = {
     ['You slipped it on your little finger and watched the light move in the stone.', 'Serçe parmağına takıp taşın içinde gezinen ışığı izledin.'],
     ['You read the tiny engraving inside the band with a magnifying glass. It is worn, but you knew the words anyway.', 'Halkanın içindeki minik yazıyı büyüteçle okudun. Aşınmış ama kelimeleri zaten biliyordun.'],
   ],
-  piano: [
-    ['You played three quiet notes so as not to wake anyone.', 'Kimseyi uyandırmamak için üç sessiz nota bastın.'],
-    ['You lifted the lid and breathed in the smell of old wood and felt.', 'Kapağını kaldırıp eski ahşap ve keçe kokusunu içine çektin.'],
-    ['You played the family piece with one finger, so quietly that only the piano heard.', 'Ailenin parçasını tek parmakla, sadece piyanonun duyacağı kadar sessiz çaldın.'],
+  gramophone: [
+    ['You turned the record with one finger and listened to the song without any sound at all.', 'Plağı tek parmakla çevirdin ve şarkıyı hiç ses çıkmadan dinledin.'],
+    ['You lifted the lid and breathed in the smell of old wood and brass.', 'Kapağını kaldırıp eski ahşap ve pirinç kokusunu içine çektin.'],
+    ['You played the family record so quietly that only the gramophone heard.', 'Ailenin plağını, sadece gramofonun duyacağı kadar kısık çaldın.'],
   ],
   quilt: [
     ['You traced the patches with a finger, one dress, one shirt, one curtain at a time.', 'Yamaların üstünde parmağını gezdirdin; bir elbise, bir gömlek, bir perde.'],
@@ -894,7 +894,7 @@ const borrowers = (c: Ctx, it: HeirloomInstance) => {
   return c.h.relatives(['sibling', 'friend']).filter((r) => c.h.ageOf(r.person) >= lo && c.h.ageOf(r.person) <= hi && !lent.has(r.person.firstName));
 };
 /** Heirlooms you can carry out of the house. */
-const PORTABLE: HeirloomType[] = ['clock', 'ring', 'quilt', 'recipes', 'trophy', 'painting', 'camera', 'letters', 'teaset', 'sewing', 'radio', 'kilim', 'typewriter', 'tavla', 'toolbox'];
+const PORTABLE: HeirloomType[] = ['clock', 'ring', 'gramophone', 'quilt', 'recipes', 'trophy', 'painting', 'camera', 'letters', 'teaset', 'sewing', 'radio', 'kilim', 'typewriter', 'tavla', 'toolbox'];
 
 // dynasty-wide spacing: the same heirloom is not nearly lost again within 25 years, and the family as a whole
 // has at most one scare every 12 years (a new heir no longer replays the parent's scare the next decade)
@@ -1154,12 +1154,12 @@ export const heirloomEvents: EventDef[] = [
     minAge: 30,
     cooldown: 20,
     weight: beat(8),
-    // you carry it to the community centre, so not the piano; the same heirloom at most once in thirty years
+    // you carry it to the community centre; the same heirloom at most once in thirty years
     when: (c) => appraiseReady(c).length > 0,
     setup: (c) => {
       pickFrom(c, appraiseReady(c));
       const it = item(c);
-      const factor = it.defId === 'painting' ? 2 : it.defId === 'piano' || it.defId === 'ring' ? 1.4 : 1;
+      const factor = it.defId === 'painting' ? 2 : it.defId === 'gramophone' || it.defId === 'ring' ? 1.4 : 1;
       c.vars.amt = wage(c, Math.round((600 + Math.min(8, it.generations) * c.rng.int(500, 1500) + yearsIn(c, it) * 30) * factor));
     },
     title: (c) => c.t('An antiques expert is valuing family treasures at the community centre.', 'Semt merkezine bir antika uzmanı gelmiş, ailelerin hazinelerine değer biçiyor.'),

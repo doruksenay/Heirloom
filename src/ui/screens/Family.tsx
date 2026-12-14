@@ -1,20 +1,28 @@
+import { PRODUCTS } from '../../platform/purchases';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '../../engine/interactions';
 import { Icon } from '../icons';
+import { RibbonIcon } from '../art/RibbonIcon';
 import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
+import { allJobs, ribbonPack } from '../../content/registry';
 import { T, Tn, fmtInt } from '../../i18n/ui';
 import { Tip } from '../Tip';
-import { ageOf } from '../../engine/context';
-import { TORCH_AGE, canPassTorch, passTorch, playerAge, torchHeirs } from '../../engine/game';
+import { ageOf, fmtMoney } from '../../engine/context';
+import { TORCH_AGE, canPassTorch, grandchildren, passTorch, playerAge, torchDebt, torchHeirs } from '../../engine/game';
 import type { LifeRecord } from '../../engine/types';
 import { track } from '../../platform/analytics';
 import type { Person, Relation, RelationKind } from '../../engine/types';
 import { Avatar } from '../Avatar';
+import { HeirloomArt } from '../art/HeirloomArt';
 import { cityName } from '../../engine/places';
 import { HeirCardView, torchView } from '../HeirCard';
 import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
+import { familyBookText, familyCardData, shareCardImage } from '../chronicle';
+import { portraitProps } from '../../engine/looks';
+import { canHelpNpcPlan, helpNpcPlan } from '../../engine/npc-plans';
+import { titleFor } from '../../engine/careers';
 
 const KIN: Record<RelationKind, [string, string]> = {
   mother: ['Mother', 'Mother'],
@@ -48,6 +56,26 @@ function lifeLine(life: LifeRecord): string {
   return T('{career} · handed over at {age}, lived {died} ({from}–{to})', { career: life.career, age: life.age, died: life.diedYear - life.birthYear, from: life.birthYear, to: life.diedYear });
 }
 
+function trainingCompletionLine(plan: NonNullable<Person['npcPlan']>, year: number, job?: string): string {
+  switch (plan.outcome) {
+    case 'hired':
+      return job
+        ? T('Training completed in {year}; hired as {job}.', { year, job })
+        : T('Training completed in {year}; found a job.', { year });
+    case 'promoted':
+      return job
+        ? T('Training completed in {year}; promoted to {job}.', { year, job })
+        : T('Training completed in {year}; got a promotion.', { year });
+    case 'qualification':
+      return T('Training completed in {year}; earned a qualification.', { year });
+    default:
+      return T('Training completed in {year}', { year });
+  }
+}
+
+// playtest round 3: "Fame paketi" in Turkish; the store's own name for the pack
+const packTitle = (pk: { title: string; entitlement?: string | null }, lang: string) => (lang === 'tr' && PRODUCTS.find((x) => x.id === pk.entitlement)?.titleTr) || pk.title;
+
 export function Family({ app }: { app: AppApi }) {
   const s = app.game!;
   const p = s.player;
@@ -60,11 +88,28 @@ export function Family({ app }: { app: AppApi }) {
     .map((rel) => ({ rel, person: s.people[rel.personId] }))
     .filter((x) => x.person && x.person.deathYear === undefined && x.rel.kind !== 'ex')
     .sort((a, b) => ORDER.indexOf(a.rel.kind) - ORDER.indexOf(b.rel.kind));
+  const kidsKids = grandchildren(s).filter((g) => g.person.deathYear === undefined);
+
+  const shareBookCard = async () => {
+    track('share_card', { kind: 'family', gen: d.generation });
+    const ok = await shareCardImage(app, familyCardData(s), `heirloom-${d.familyName.toLowerCase()}-family.png`, `${T('The {name} family', { name: d.familyName })} · #HeirloomLifeSim`);
+    if (!ok) await shareBook();
+  };
+  const shareBook = async () => {
+    const text = familyBookText(s, app.lang);
+    track('share_family_book', { gen: d.generation });
+    try {
+      await navigator.clipboard.writeText(text);
+      app.toast(T('Family book copied. Paste it anywhere.'));
+    } catch {
+      app.toast(text);
+    }
+  };
 
   return (
     <div class="screen">
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <div class="eyebrow">{T('Dynasty')}</div>
+        <div class="eyebrow">{T('Family album')}</div>
         <h1 class="title-xl">{T('The {name} family', { name: d.familyName })}</h1>
       </div>
       <div class="tiles">
@@ -77,54 +122,77 @@ export function Family({ app }: { app: AppApi }) {
           <span class="k">{T('History')}</span>
         </div>
         <div class="tile">
-          <span class="v num" style={{ color: 'var(--accent)' }}>
+          <span class="v num" style={{ color: 'var(--text-accent)' }}>
             {fmtInt(d.legacyScore)}
           </span>
           <span class="k">{T('Legacy')}</span>
         </div>
       </div>
 
-      <div class="tree" aria-label={T('Generations')}>
-        {d.lives.map((life, i) => (
-          <div class="tree-row" key={life.personId}>
-            <div class="tree-rail">
-              {i > 0 && <div class="line" style={{ flex: 'none', height: '18px' }} />}
-              <div class="dot" style={i > 0 ? { marginTop: 0 } : undefined} />
-              <div class="line" />
-            </div>
-            <div class="tree-body">
-              <div class="eyebrow">{T('Gen {n}', { n: life.generation })}</div>
-              <div class="card tight" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      {d.lives.length > 0 && (
+        <div class="row" style={{ gap: '8px' }}>
+          <button type="button" class="btn" style={{ flex: 1 }} onClick={shareBookCard}>
+            <Icon name="share" size={18} /> {T('Share as a card')}
+          </button>
+          <button type="button" class="btn ghost" style={{ flex: 1 }} onClick={shareBook}>
+            <Icon name="share" size={18} /> {T('Share the family book')}
+          </button>
+        </div>
+      )}
+
+      <div class="album" aria-label={T('Generations')}>
+        {d.lives.map((life, i) => {
+          // older pages fade: the photos of the first generations are the most sepia
+          const fade = d.lives.length > 1 ? Math.round(((d.lives.length - 1 - i) / (d.lives.length - 1)) * 70) / 100 : 0;
+          return (
+            <figure class="polaroid" key={life.personId} style={{ '--tilt': `${i % 2 ? 1.2 : -1.2}deg`, '--fade': String(fade) }}>
+              <div class="photo">
+                <Avatar id={life.personId + life.name} gender={life.gender} age={life.age} size={84} label={life.name} {...(s.people[life.personId]?.portrait ? portraitProps(s, s.people[life.personId]) : {})} frame={life.generation === 1 ? 'founder' : life.handedOver && !life.diedYear ? 'family' : 'deceased'} />
+              </div>
+              <figcaption>
+                <div class="eyebrow">{T('Gen {n}', { n: life.generation })}</div>
                 <div class="item-title">
                   {life.name}
                   {life.partnerName ? ` & ${life.partnerName}` : ''}
                 </div>
                 <div class="item-sub">{lifeLine(life)}</div>
+                {life.finalWords && <div class="item-sub hand">{`"${life.finalWords}"`}</div>}
                 {life.heirloomNote && <span class="chip accent" style={{ alignSelf: 'flex-start', marginTop: '4px' }}>{life.handedOver ? T('Handed on {item}', { item: life.heirloomNote }) : T('Left {item}', { item: life.heirloomNote })}</span>}
-              </div>
-            </div>
+              </figcaption>
+            </figure>
+          );
+        })}
+        <figure class="polaroid you" style={{ '--tilt': '0deg', '--fade': '0' }}>
+          <div class="photo">
+            <Avatar id={p.id + p.firstName} gender={p.gender} age={Math.max(age, 1)} size={84} label={p.firstName} tone={skinTone(s, p)} {...portraitProps(s, p)} frame={d.generation === 1 ? 'founder' : 'player'} />
           </div>
-        ))}
-        <div class="tree-row you">
-          <div class="tree-rail">
-            {d.lives.length > 0 && <div class="line" style={{ flex: 'none', height: '18px' }} />}
-            <div class="dot" style={d.lives.length > 0 ? { marginTop: 0 } : undefined} />
-          </div>
-          <div class="tree-body">
-            <div class="eyebrow" style={{ color: 'var(--accent)' }}>
+          <figcaption>
+            <div class="eyebrow" style={{ color: 'var(--text-accent)' }}>
               {T('Gen {n} · You', { n: d.generation })}
             </div>
-            <div class="card tight" style={{ border: '1px solid var(--accent)' }}>
-              <div class="item-title">
-                {p.firstName} {p.lastName}
-              </div>
-              <div class="item-sub">
-                {playerAge(s)} · {p.jobTitle && p.jobId ? p.jobTitle : cityName(p.city, app.lang)}
-              </div>
+            <div class="item-title">
+              {p.firstName} {p.lastName}
             </div>
-          </div>
-        </div>
+            <div class="item-sub">
+              {playerAge(s)} · {p.jobTitle && p.jobId ? p.jobTitle : cityName(p.city, app.lang)}
+            </div>
+          </figcaption>
+        </figure>
       </div>
+
+      {d.heirlooms.length > 0 && (
+        <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <h2 class="title-l">{T('Keepsake box')}</h2>
+          <div class="keepsakes">
+            {d.heirlooms.map((h) => (
+              <div class="keepsake" key={h.uid}>
+                <HeirloomArt id={h.defId} size={64} label={h.name} />
+                <span class="item-sub">{h.name}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <h2 class="title-l">{T('Living family')}</h2>
@@ -137,37 +205,79 @@ export function Family({ app }: { app: AppApi }) {
         <div class="list">
           {living.map(({ rel, person }) => (
             <button type="button" class="item" key={person.id} onClick={() => setOpenId(person.id)} aria-label={T('{name}: open interactions', { name: person.firstName })}>
-              <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={44} label={person.firstName} tone={skinTone(s, person)} />
-              <div class="grow" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <div class="row between">
-                  <div class="item-title">
+              <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={44} label={person.firstName} tone={skinTone(s, person)} {...portraitProps(s, person)} frame={rel.kind === 'friend' ? 'friend' : rel.kind === 'ex' ? 'npc' : 'family'} />
+              {/* round 5 (P2): the closeness bar took most of the card and every close child's card looked the same;
+                  now the name and kin lead, and closeness is a number with a thin line under it */}
+              <div class="grow fam-card">
+                <div class="row between" style={{ gap: '8px' }}>
+                  <div class="item-title fam-name">
                     {person.firstName} {person.lastName}
                   </div>
-                  <span class="item-sub">{kinLabel(rel, person, p, app.lang)} · {ageOf(s, person)}</span>
+                  <span class="fam-close num" aria-hidden="true">{rel.closeness}%</span>
                 </div>
-                <div class="bar" role="meter" aria-label={T('Closeness with {name}', { name: person.firstName })} aria-valuenow={rel.closeness} aria-valuemin={0} aria-valuemax={100}>
+                <span class="item-sub">{kinLabel(rel, person, p, app.lang)} · {ageOf(s, person)}</span>
+                <div class="bar thin" role="meter" aria-label={T('Closeness with {name}', { name: person.firstName })} aria-valuenow={rel.closeness} aria-valuemin={0} aria-valuemax={100}>
                   <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
                 </div>
+                {person.npcPlan && (
+                  <span class="item-sub">
+                    {person.npcPlan.completedYear !== undefined
+                      ? T('Training completed in {year}', { year: person.npcPlan.completedYear })
+                      : T('Training since {year} · {progress}/{required} steps', { year: person.npcPlan.startedYear, progress: person.npcPlan.progress, required: person.npcPlan.required })}
+                  </span>
+                )}
               </div>
             </button>
           ))}
         </div>
+        {/* the grandchildren (playtest round 2, #19: a player with five children could not see any of theirs) */}
+        {kidsKids.length > 0 && (
+          <>
+            <h3 class="eyebrow" style={{ margin: '6px 0 0' }}>{T('Grandchildren')}</h3>
+            <div class="list">
+              {kidsKids.map(({ person, parent }) => (
+                <div class="item" key={person.id}>
+                  <Avatar id={person.id + person.firstName} gender={person.gender} age={ageOf(s, person)} size={36} label={person.firstName} tone={skinTone(s, person)} {...portraitProps(s, person)} frame="family" />
+                  <div class="grow row between">
+                    <div class="item-title">{person.firstName} {person.lastName}</div>
+                    <span class="item-sub">{T('{parent}\'s child · {n}', { parent: parent.firstName, n: ageOf(s, person) })}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </section>
       {age >= TORCH_AGE && !s.dead && !s.daily && <TorchCard app={app} onOpen={() => setTorchOpen(true)} />}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="section-head">
           <h2 class="title-l">{T('Ribbons')}</h2>
-          <span class="muted num" style={{ fontSize: '13px' }}>
+          <span class="muted num" style={{ fontSize: 'calc(13px * var(--fs, 1))' }}>
             {T('{n}/{max} collected', { n: (app.profile.ribbons ?? []).length, max: allRibbons().length })}
           </span>
         </div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+        <div class="muted" style={{ fontSize: 'calc(13px * var(--fs, 1))' }}>{T('Tap a ribbon to see how to earn it.')}</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: '8px' }}>
           {allRibbons().map((rb) => {
             const got = (app.profile.ribbons ?? []).includes(rb.id);
+            // playtest round 2 (#13): a tap says how to earn it (title= never shows on a phone), and ribbons from a
+            // pack the player does not have are marked instead of looking like plain "???"
+            const pack = ribbonPack(rb.id);
+            const locked = !!pack && !s.enabledPacks.includes(pack.id);
             return (
-              <span key={rb.id} class={`chip ${got ? 'accent' : ''}`} title={ribbonDesc(rb, app.lang)} style={got ? undefined : { opacity: 0.55 }}>
-                {got ? ribbonName(rb, app.lang) : '???'}
-              </span>
+              <button
+                type="button"
+                key={rb.id}
+                title={ribbonDesc(rb, app.lang)}
+                aria-label={got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : ribbonDesc(rb, app.lang)}
+                onClick={() => app.toast(got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : locked ? `${ribbonDesc(rb, app.lang)} (${T('{pack} pack', { pack: packTitle(pack!, app.lang) })})` : ribbonDesc(rb, app.lang))}
+                style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 4px 6px', borderRadius: '12px', background: 'var(--surface)', border: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', opacity: got ? 1 : locked ? 0.45 : 0.7, textAlign: 'center', minWidth: 0, minHeight: '44px' }}
+              >
+                <RibbonIcon id={rb.id} size={44} locked={!got} />
+                <span class="muted" style={{ fontSize: 'calc(11px * var(--fs, 1))', fontWeight: 700, lineHeight: 1.2, color: got ? 'var(--text-soft)' : undefined, overflowWrap: 'anywhere' }}>
+                  {got ? ribbonName(rb, app.lang) : locked ? T('Pack') : '???'}
+                </span>
+              </button>
             );
           })}
         </div>
@@ -183,9 +293,16 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
   const person = s.people[personId];
   const rel = s.player.relations.find((r) => r.personId === personId);
   if (!person || !rel) return null;
+  const loan = person.siblingBusiness?.lenderId === s.player.id ? person.siblingBusiness : undefined;
   const options = interactionsFor(s, personId);
   const left = INTERACTIONS_PER_PERSON - usesWith(s, personId);
   const age = ageOf(s, person);
+  const trainingJob = person.npcPlan?.jobId
+    ? allJobs(s.enabledPacks).find((job) => job.id === person.npcPlan?.jobId)
+    : undefined;
+  const trainingTitle = trainingJob && person.npcPlan?.level !== undefined
+    ? titleFor(trainingJob, person.npcPlan.level, app.lang)
+    : undefined;
   const run = (id: string) => {
     let line: string | null = null;
     app.act((g) => {
@@ -197,9 +314,9 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="person-name">
         <div class="row">
-          <Avatar id={person.id + person.firstName} gender={person.gender} age={age} size={64} label={person.firstName} tone={skinTone(s, person)} />
+          <Avatar id={person.id + person.firstName} gender={person.gender} age={age} size={64} label={person.firstName} tone={skinTone(s, person)} {...portraitProps(s, person)} frame="selected" />
           <div class="grow">
-            <h2 id="person-name" class="title-l" style={{ fontSize: '22px' }}>
+            <h2 id="person-name" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>
               {person.firstName} {person.lastName}
             </h2>
             <div class="muted">
@@ -221,10 +338,55 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
           </div>
         </div>
         <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>
+        {loan && (
+          <section class="card tight" aria-label={T('Repair shop loan')}>
+            <div class="eyebrow">{T('Repair shop loan')}</div>
+            <div>{T('You lent {amount} in {year}.', { amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear })}</div>
+            {loan.remaining > 0 ? (
+              <>
+                <strong>{T('Still owed to you: {amount}', { amount: fmtMoney(loan.remaining, s.player.countryId, app.lang) })}</strong>
+                <div class="item-sub">{loan.state === 'failed' ? T('The repair shop closed.') : loan.state === 'growing' ? T('The repair shop expanded.') : T('The repair shop is open.')}</div>
+              </>
+            ) : <strong>{T('The loan was repaid in full.')}</strong>}
+          </section>
+        )}
+        {person.npcPlan && (
+          <section class="card tight" aria-label={T('Occupational training')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div class="eyebrow">{T('Occupational training')}</div>
+            {person.npcPlan.completedYear !== undefined ? (
+              <>
+                <div class="item-sub">{trainingCompletionLine(person.npcPlan, person.npcPlan.completedYear, trainingTitle)}</div>
+                {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
+              </>
+            ) : (
+              <>
+                <div class="item-sub">{T('Training since {year} · {progress} of {required} steps', { year: person.npcPlan.startedYear, progress: person.npcPlan.progress, required: person.npcPlan.required })}</div>
+                <div class="bar" role="meter" aria-label={T('Training progress for {name}', { name: person.firstName })} aria-valuenow={person.npcPlan.progress} aria-valuemin={0} aria-valuemax={person.npcPlan.required}>
+                  <div style={{ width: `${Math.min(100, Math.max(0, (person.npcPlan.progress / Math.max(1, person.npcPlan.required)) * 100))}%`, background: 'var(--text-accent)' }} />
+                </div>
+                {canHelpNpcPlan(s, personId) && !person.npcPlan.helped && (
+                  <button
+                    type="button"
+                    class="btn"
+                    onClick={() => {
+                      let helped = false;
+                      app.act((g) => { helped = helpNpcPlan(g, personId); });
+                      if (helped) app.toast(T('You prepared together.'));
+                    }}
+                  >
+                    {T('Practice together')}
+                  </button>
+                )}
+                {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
+              </>
+            )}
+          </section>
+        )}
         <div class="list" style={{ gap: '8px' }}>
           {options.map((o) => (
             <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => run(o.id)}>
               <span>{o.label}</span>
+              {o.reason && <span class="chip">{o.reason}</span>}
               {(o.id === 'divorce' || o.id === 'breakup' || o.id === 'argue') && <span class="chip bad">{T('Risky')}</span>}
               {o.id === 'gift' && <Icon name="bag" size={18} />}
             </button>
@@ -279,7 +441,7 @@ function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="torch-title">
         <div class="row between">
-          <h2 id="torch-title" class="title-l" style={{ fontSize: '22px' }}>
+          <h2 id="torch-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>
             {T('Who carries on?')}
           </h2>
           <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>
@@ -299,6 +461,11 @@ function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
               name: chosen.person.firstName,
             })}
           </p>
+        )}
+        {chosen && torchDebt(s) > 0 && (
+          <div class="banner">
+            {T('You owe {debt}. The debt goes to {name} with the family.', { debt: fmtMoney(torchDebt(s), s.player.countryId, app.lang), name: chosen.person.firstName })}
+          </div>
         )}
         <button type="button" class="btn primary" disabled={!chosen} onClick={confirm} style={{ minHeight: '58px' }}>
           {chosen ? T('Hand over to {name}', { name: chosen.person.firstName }) : T('Pick someone first')}

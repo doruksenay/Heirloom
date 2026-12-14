@@ -6,7 +6,7 @@ import { createRng } from '../src/engine/rng';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 
 const profile = (language: Lang): Profile => ({
-  entitlements: ['pack.crime_world', 'pack.culture_tr', 'pack.fame', 'pack.boss', 'pack.campus', 'premium.no_ads'],
+  entitlements: ['pack.crime_world', 'pack.culture_tr', 'pack.fame', 'pack.boss', 'pack.campus', 'pack.lineage', 'pack.property', 'pack.care', 'pack.homestead', 'pack.abroad', 'pack.eras', 'premium.no_ads'],
   settings: { themeId: 'evening', adultContent: true, sound: true, language },
 });
 

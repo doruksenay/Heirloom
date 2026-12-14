@@ -7,6 +7,7 @@ import { COUNTRIES, getCountry } from '../src/engine/world';
 import { INTERACTIONS, interact, interactionsFor, stageOf } from '../src/engine/interactions';
 import { isCoastal, seaName } from '../src/engine/places';
 import type { GameState, Lang, Person, Profile, RelationKind } from '../src/engine/types';
+import { breathe } from './_breathe';
 
 const ALL_PACKS = ['pack.crime_world', 'pack.culture_tr', 'pack.fame', 'pack.boss', 'pack.campus'];
 const profile = (language: Lang, full: boolean): Profile => ({
@@ -176,11 +177,12 @@ describe('names in the family', () => {
     }
   });
 
-  it('across 300 lives, no partner shares a first name with family or ancestors, and no two living siblings or children share one', { timeout: 240_000 }, () => {
+  it('across 300 lives, no partner shares a first name with family or ancestors, and no two living siblings or children share one', { timeout: 240_000 }, async () => {
     const problems: string[] = [];
     let lives = 0;
     let partners = 0;
     for (let seed = 1; lives < 300; seed++) {
+      if (seed % 10 === 0) await breathe();
       const s = start(seed, seed % 3 === 0 ? 'tr' : 'en');
       const bot = createRng(seed * 101 + 9);
       for (let g = 0; g < 3 && lives < 300; g++) {

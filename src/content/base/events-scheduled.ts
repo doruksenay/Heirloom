@@ -2,14 +2,14 @@ import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { keepWorkingLine, retirementLine } from '../../engine/common-lines';
 import { MAX_HIRE_AGE, aOrAn, acc, cap, dat, eligibleJobs, familyFirstNames, gen, nm, wage, who, wth } from './util';
 import { da } from '../../i18n/tr-grammar';
-import { say, sayWith, type Pair } from './lines';
+import { rotate, say, sayWith, type Pair } from './lines';
 import type { Gender, Person } from '../../engine/types';
 import { furniture as furnitureItem } from '../../engine/home';
 import { tuitionFor } from '../../engine/economy';
 import { atParents, inTr, livesWith } from './events-flavour';
 import { firstNames } from '../../engine/world';
 import { EDUCATION_RANK, titleFor, type JobDef } from '../../engine/careers';
-import { MAJORS, peekCampus } from '../campus/state';
+import { MAJORS, peekCampus } from '../shared/campus-state';
 import { moveTo } from './activities-home';
 import { homeEquity } from '../../engine/economy';
 import { adoptChild, adoptTone, canAdopt } from './adoption';
@@ -494,6 +494,7 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'try',
         label: (c) => c.t('Start trying', 'Denemeye başlayın'),
         requires: (c) => canHaveBaby(c),
+        requiresLabel: 'Not possible for you two', // playtest round 3: a greyed-out choice with no reason
         resolve: (c) => {
           c.h.flag('trying');
           c.h.closeness(String(c.vars.pid), 5);
@@ -564,6 +565,7 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'try',
         label: (c) => c.t('Try for a baby', 'Bebek için deneyin'),
         requires: (c) => canHaveBaby(c),
+        requiresLabel: 'Not possible for you two', // playtest round 3: a greyed-out choice with no reason
         resolve: (c) => {
           c.h.flag('trying');
           return sayWith(c, 'nudge.try', TRY_LINES, c.h.partner()!.person.firstName);
@@ -574,6 +576,7 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'nibling',
         label: (c) => c.t('Spend time with your niece or nephew', 'Yeğeninle vakit geçir'),
         requires: (c) => !!c.vars.nib,
+        requiresLabel: 'No niece or nephew',
         resolve: (c) => {
           const n = c.h.person(String(c.vars.nib)).firstName;
           c.h.stat('happiness', 4);
@@ -589,10 +592,7 @@ const NUDGE_EVENTS: EventDef[] = [
         label: (c) => c.t('Make peace with it', 'Kabullen'),
         resolve: (c) => {
           c.h.stat('happiness', 2);
-          return c.t(
-            'You decided a life does not need an heir to have been worth it. You still wrote down the family stories, just in case.',
-            'Bir hayatın değerli olması için varis gerekmediğine karar verdin. Yine de aile hikâyelerini ne olur ne olmaz diye yazıya döktün.',
-          );
+          return rotate(c, 'no_heir.peace', NO_HEIR_PEACE, c.s.year);
         },
       },
     ],
@@ -831,6 +831,7 @@ export const scheduledEvents: EventDef[] = [
             ? c.t(`Talk it over with your ${c.h.partner()!.person.gender === 'female' ? 'wife' : 'husband'}`, 'Eşinle konuş')
             : c.t('Talk it over with your partner', 'Sevgilinle konuş'),
         requires: (c) => !!c.h.partner(),
+        requiresLabel: 'No partner',
         resolve: (c) => {
           const p = c.h.partner()!;
           c.h.closeness(p.person.id, 6);
@@ -896,7 +897,8 @@ export const scheduledEvents: EventDef[] = [
         id: 'sell',
         label: (c) => (c.p.home.owned ? c.t('Sell the house and rent', 'Evi sat, kiraya geç') : c.t('Sell your furniture', 'Eşyalarını sat')),
         badge: 'Big change',
-        requires: (c) => (c.p.home.owned && c.p.home.value > 0) || c.p.home.furniture.length > 0,
+        requires: (c) => (c.p.home.owned && c.p.home.value > 0) || c.p.home.furniture.length > 0 || !!c.p.home.stored?.length,
+        requiresLabel: 'Nothing to sell', // playtest round 2 (#21): it was greyed out with no reason
         resolve: (c) => {
           c.h.stat('happiness', -6);
           if (c.p.home.owned) return `${moveTo(c, 'flat', 'rent')} ${c.t('The bank sent a thank-you letter. In black ink.', 'Banka bir teşekkür mektubu gönderdi. Bu sefer siyah mürekkeple.')}`;
@@ -965,8 +967,9 @@ export const scheduledEvents: EventDef[] = [
 /** Sells every piece of furniture at 40% of its price (a way out of debt). Returns the money raised. */
 function sellFurniture(c: Ctx): number {
   const wf = wage(c, 1000) / 1000;
-  const sale = Math.round(c.p.home.furniture.reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
+  const sale = Math.round([...c.p.home.furniture, ...(c.p.home.stored ?? [])].reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
   c.p.home.furniture = [];
+  delete c.p.home.stored;
   c.h.money(sale);
   return sale;
 }
@@ -998,3 +1001,12 @@ function propose(c: Ctx, bonus: number, cost: number): string {
     `${nm(c)} "Biraz daha zamana ihtiyacım var" dedi. Tatlıya kimse dokunmadı.`,
   );
 }
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const NO_HEIR_PEACE: Pair[] = [
+  ['You decided a life does not need an heir to have been worth it. You still wrote down the family stories, just in case.', 'Bir hayatın değerli olması için varis gerekmediğine karar verdin. Yine de aile hikâyelerini ne olur ne olmaz diye yazıya döktün.'],
+  ['You made peace with it on a long walk. The family name will live in other people\'s stories, and that is enough.', 'Bununla uzun bir yürüyüşte barıştın. Aile adı başkalarının hikâyelerinde yaşayacak; bu yeter.'],
+  ['You gave the old photographs to a museum and the recipes to a neighbour. Things will go on, just not in a straight line.', 'Eski fotoğrafları bir müzeye, tarifleri bir komşuya verdin. Hayat sürecek; yalnızca dümdüz bir çizgide değil.'],
+  ['You decided to spend the years on the people who are here. They were glad you did.', 'Yılları burada olan insanlara ayırmaya karar verdin. Buna sevindiler.'],
+  ['You wrote a long letter to whoever finds it one day. It made you feel less like the end of something.', 'Bir gün onu bulacak kişiye uzun bir mektup yazdın. Kendini bir şeyin sonu gibi daha az hissettin.'],
+];

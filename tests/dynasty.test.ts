@@ -155,7 +155,8 @@ describe('pass the torch', () => {
       finished++;
       expect(mom.deathYear).toBeGreaterThan(life.deathYear);
       expect(s.dynasty.lives[0].diedYear).toBe(mom.deathYear);
-      expect(s.player.log.some((l) => l.text.startsWith(`Your mother ${old.firstName} passed away`))).toBe(true);
+      // round 4: the death line turns over per family (content/base/repeat-lines.ts RELATIVE_DIED)
+      expect(s.player.log.some((l) => l.text.includes(`your mother ${old.firstName}`) || l.text.startsWith(`Your mother ${old.firstName}`))).toBe(true);
       expect(s.player.log.some((l) => l.text.includes(`from ${old.firstName}.`) && l.text.startsWith('You inherited'))).toBe(true);
       expect(mom.estate).toBeUndefined();
     }
@@ -263,6 +264,8 @@ describe('inheritance and family history (playtest 2)', () => {
     let seen = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const { s, a } = estate(seed);
+      // playtest round 2: only a child the family saw marry has a spouse at the handover; this one married at 27
+      if (seed % 2) s.player.flags[`kid_wed:${a.id}`] = a.birthYear + 27;
       continueAsChild(s, a.id);
       const sp = s.player.relations.find((r) => r.kind === 'spouse');
       if (!sp) continue;

@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { acc, cap, dat, gen, wage, wth } from './util';
+import { acc, cap, dat, gen, wage, wth, earn } from './util';
 import { byCountry, he, him, his, inTr, thinWalls, trHome } from './events-flavour';
 import { say, type Pair } from './lines';
 import { T, ch, num, nmv, pv, noMourn, pickKid, hasKidAged, afford, partnered, setPartner } from './adult-kit';
@@ -182,7 +182,7 @@ export const parentingEvents: EventDef[] = [
     choices: [
       ch('listen', 'Listen to the whole story first', 'Önce bütün hikâyeyi dinle', (c) => {
         c.h.closeness(kidId(c), 6);
-        return c.t(`It turned out ${kid(c)} stepped in to protect a smaller kid. You backed ${herHim(c)} with the head teacher and bought ice cream on the way home.`, `Meğer ${kid(c)} daha küçük bir çocuğu korumak için araya girmiş. Müdürün yanında arkasında durdun ve dönüşte dondurma aldın.`);
+        return c.t(`It turned out ${kid(c)} stepped in to protect a smaller kid. You backed ${herHim(c)} with the head teacher and bought ice cream on the way home.`, `Meğer ${kid(c)} daha küçük bir çocuğu korumak için araya girmiş. Okul müdürünün karşısında arkasında durdun ve dönüşte dondurma aldın.`);
       }, { tone: 'good' }),
       ch('punish', 'Ground them for a month', 'Bir ay ceza ver', (c) => {
         c.h.closeness(kidId(c), -6);
@@ -457,7 +457,7 @@ export const parentingEvents: EventDef[] = [
         return c.t(`The few months became two years. You cooked together, argued about the thermostat and became friends. Gerald thrived.`, `Birkaç ay iki yıl oldu. Birlikte yemek yaptınız, kombi ayarı yüzünden tartıştınız ve arkadaş oldunuz. Gerald serpildi.`);
       }, { tone: 'good' }),
       ch('rent', 'Charge a small rent', 'Küçük bir kira iste', (c) => {
-        c.h.money(wage(c, 1200));
+        c.h.money(earn(c, 1200));
         c.h.closeness(kidId(c), -1);
         return c.t(`${kid(c)} paid rent on time every month. On moving out, you gave it all back as a deposit for the new flat.`, `${kid(c)} kirayı her ay zamanında ödedi. Taşınırken hepsini yeni evin depozitosu olarak geri verdin.`);
       }),

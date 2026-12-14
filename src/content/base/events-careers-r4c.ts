@@ -2,6 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import { PART_TIME_JOBS } from './util';
 import { inTr } from './events-flavour';
 import { L, cash, fire, onAny, promo } from './career-helpers';
+import { jobEventsA } from './job-events-a';
 
 // Round 4 careers, part C: outdoors and animals, freelancers and performers, Türkiye's esnaf, part-time work.
 
@@ -1061,4 +1062,6 @@ export const careerEventsR4c: EventDef[] = [
       },
     ],
   },
+  // job events, group A (Dec 2026 content round)
+  ...jobEventsA,
 ];

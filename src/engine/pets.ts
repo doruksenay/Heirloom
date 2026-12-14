@@ -2,7 +2,7 @@
 // and a name can run in the family line: Karabaş, Karabaş II, Karabaş III...
 import type { Lang, Player, StatKey } from './types';
 
-export type PetKind = 'dog' | 'cat' | 'bird' | 'fish' | 'rabbit' | 'turtle' | 'horse';
+export type PetKind = 'dog' | 'cat' | 'bird' | 'fish' | 'rabbit' | 'turtle' | 'hamster';
 
 export interface Pet {
   id: string;
@@ -24,7 +24,7 @@ export interface Pet {
   flagCat?: boolean;
   /** Pet it was born to, for puppies of the family line. */
   parentId?: string;
-  /** Left the family alive (ran off, moved to a stable...). */
+  /** Left the family alive (ran off, went to live with a friend...). */
   gone?: boolean;
   /** How it died: 'age' for old age; anything else is an accident, illness or a choice. */
   cause?: string;
@@ -116,14 +116,14 @@ export const PET_KINDS: PetKindDef[] = [
     names: ['Tosbik', 'Leonardo', 'Sheldon', 'Yavaş', 'Franklin', 'Ninja', 'Sabır', 'Tosun', 'Kaplan'],
   },
   {
-    kind: 'horse',
-    name: 'horse',
-    nameTr: 'at',
-    life: [25, 32],
-    fx: { health: 2, happiness: 2 },
-    price: 6000,
-    neglect: 8,
-    names: ['Rüzgâr', 'Yıldız', 'Kısmet', 'Spirit', 'Ruby', 'Atlas', 'Storm', 'Maple', 'Doru', 'Karayel', 'Şahin'],
+    kind: 'hamster',
+    name: 'hamster',
+    nameTr: 'hamster',
+    life: [2, 4],
+    fx: { happiness: 1 },
+    price: 60,
+    neglect: 5,
+    names: ['Fındık', 'Nugget', 'Peanut', 'Cips', 'Pamuk', 'Biscuit', 'Tarçın', 'Mochi', 'Bıdık', 'Ceviz', 'Waffle'],
   },
 ];
 
@@ -153,6 +153,7 @@ export const TURKISH_PET_NAMES = new Set([
   'Pofuduk', 'Havuç', 'Kartopu', 'Kar Tanesi', 'Ponpon', 'Zıpzıp',
   'Tosbik', 'Yavaş', 'Sabır', 'Tosun', 'Kaplan',
   'Rüzgâr', 'Yıldız', 'Kısmet', 'Doru', 'Karayel', 'Şahin',
+  'Bıdık', 'Ceviz', 'Cips',
 ]);
 
 /** International pet names that Turkish families really use (Max the dog, Luna the cat, Nemo the goldfish). */
@@ -175,12 +176,20 @@ export function petState(p: HasExt): PetState {
     st = { pets: [], names: {}, nextId: 1 };
     p.ext.pets = st;
   }
+  dropUnknownKinds(st);
   return st;
+}
+
+/** Old dev saves may hold a kind that left the game (the horse, 2026-12-10): such pets are dropped, not crashed on. */
+function dropUnknownKinds(st: PetState | undefined): void {
+  if (st && st.pets.some((x) => !PET_KINDS.some((d) => d.kind === x.kind))) st.pets = st.pets.filter((x) => PET_KINDS.some((d) => d.kind === x.kind));
 }
 
 /** Read-only view; never creates state. */
 export function petsOf(p: HasExt): Pet[] {
-  return ((p.ext?.pets as PetState | undefined)?.pets ?? []);
+  const st = p.ext?.pets as PetState | undefined;
+  dropUnknownKinds(st);
+  return st?.pets ?? [];
 }
 
 export const alivePets = (p: HasExt, kinds?: PetKind | PetKind[]): Pet[] => {

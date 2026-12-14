@@ -1,5 +1,6 @@
 import { KEYS } from './config';
 import { isNative, platform } from './native';
+import { appUserIdOf } from './recovery';
 
 /**
  * Store products and the purchase provider.
@@ -29,7 +30,18 @@ export interface Product {
   grants?: string[];
 }
 
-export const PACK_IDS = ['pack.crime_world', 'pack.fame', 'pack.boss', 'pack.campus'] as const;
+export const PACK_IDS = [
+  'pack.crime_world',
+  'pack.fame',
+  'pack.boss',
+  'pack.campus',
+  'pack.lineage',
+  'pack.property',
+  'pack.care',
+  'pack.homestead',
+  'pack.abroad',
+  'pack.eras',
+] as const;
 export const BUNDLE_ID = 'bundle.all';
 export const PLUS_ID = 'premium.no_ads';
 
@@ -39,12 +51,12 @@ export const PRODUCTS: Product[] = [
     kind: 'bundle',
     title: 'All packs',
     titleTr: 'Tüm paketler',
-    description: 'Crime World, Fame, Boss and Campus in one purchase, for a little more than the price of two.',
-    descriptionTr: 'Suç Dünyası, Şöhret, Patron ve Kampüs tek seferde; ikisinin fiyatına çok yakın.',
+    description: 'Every expansion in one purchase: Crime World, Fame, Boss, Campus, Lineage, Property, Care, Homestead, Abroad and Eras.',
+    descriptionTr: 'Bütün genişlemeler tek seferde: Suç Dünyası, Şöhret, Patron, Kampüs, Soy, Mülk ve Yatırım, Bakım ve Yaşlanma, Köy ve Toprak, Gurbet ve Çağlar.',
     price: '$9.99',
     grants: [...PACK_IDS],
-    includes: ['All four expansions, now and forever', 'Packs you already own still count', 'One purchase, no subscription'],
-    includesTr: ['Dört genişlemenin hepsi, kalıcı olarak', 'Önceden aldığın paketler de geçerli', 'Tek ödeme, abonelik yok'],
+    includes: ['All ten expansions, now and forever', 'Packs you already own still count', 'One purchase, no subscription'],
+    includesTr: ['On genişlemenin hepsi, kalıcı olarak', 'Önceden aldığın paketler de geçerli', 'Tek ödeme, abonelik yok'],
   },
   {
     id: 'free.culture_tr', // not a store product: the pack has no entitlement (src/content/culture-tr)
@@ -85,12 +97,12 @@ export const PRODUCTS: Product[] = [
     id: 'pack.boss',
     kind: 'expansion',
     title: 'Boss',
-    description: 'Start a café, a tea brand, a tech startup or a game studio. Hire, raise money, sell it or take it public, and pass the family business down.',
+    description: 'Start a café, a tea brand, a fashion label, a food delivery app, a tech startup or a game studio. Hire, raise money, sell it or take it public, and pass the family business down.',
     titleTr: 'Patron',
-    descriptionTr: 'Kafe, çay markası, teknoloji girişimi ya da oyun stüdyosu kur. Çalışan al, yatırım topla, sat ya da halka aç; aile şirketini çocuğuna bırak.',
+    descriptionTr: 'Kafe, çay markası, moda markası, yemek siparişi, teknoloji girişimi ya da oyun stüdyosu kur. Çalışan al, yatırım topla, sat ya da halka aç; aile şirketini çocuğuna bırak.',
     price: '$4.99',
-    includes: ['Four kinds of company to build', 'Staff, investors, rivals and a stock listing', 'A family business your heirs inherit'],
-    includesTr: ['Kurabileceğin dört tür şirket', 'Çalışanlar, yatırımcılar, rakipler ve borsa', 'Varislerine kalan bir aile şirketi'],
+    includes: ['Six kinds of company to build', 'Staff, investors, rivals and a stock listing', 'A family business your heirs inherit'],
+    includesTr: ['Kurabileceğin altı tür şirket', 'Çalışanlar, yatırımcılar, rakipler ve borsa', 'Varislerine kalan bir aile şirketi'],
   },
   {
     id: 'pack.campus',
@@ -103,6 +115,12 @@ export const PRODUCTS: Product[] = [
     includes: ['Majors, grades and a GPA to chase', 'Clubs, internships and a year abroad', 'Master\'s and PhD paths'],
     includesTr: ['Bölümler, notlar ve peşine düşülecek bir ortalama', 'Kulüpler, stajlar ve yurt dışında bir yıl', 'Yüksek lisans ve doktora yolları'],
   },
+  { id: 'pack.lineage', kind: 'expansion', title: 'Lineage', description: 'The family name as something you keep: a crest, a family seat, a rule for who comes next, an old feud and a letter to those who follow.', titleTr: 'Soy', descriptionTr: 'Aile adını yaşatmak: bir arma, bir aile köşkü, sıradakinin nasıl seçileceğine dair bir kural, eski bir husumet ve ardından gelenlere bir mektup.', price: '$3.99' },
+  { id: 'pack.property', kind: 'expansion', title: 'Property', description: 'A flat to let, a few shares, a plot of land and the decisions around money that sits still. Rent arrives every year.', titleTr: 'Mülk ve Yatırım', descriptionTr: 'Kiraya verilecek bir daire, birkaç hisse, bir parça arsa ve duran paranın etrafındaki kararlar. Kira her yıl gelir.', price: '$3.99' },
+  { id: 'pack.care', kind: 'expansion', title: 'Care', description: 'Looking after the people who looked after you, and the slower years of your own body: doctors, routines, good days and quiet ones.', titleTr: 'Bakım ve Yaşlanma', descriptionTr: 'Sana bakanlara bakmak ve kendi bedeninin yavaşlayan yılları: doktorlar, rutinler, iyi günler ve sessiz günler.', price: '$2.99' },
+  { id: 'pack.homestead', kind: 'expansion', title: 'Homestead', description: 'A plot of earth, the seasons, hens, bees and an orchard, and a village that notices everything. The garden pays a harvest every year.', titleTr: 'Köy ve Toprak', descriptionTr: 'Bir parça toprak, mevsimler, tavuklar, arılar, bir meyve bahçesi ve her şeyi fark eden bir köy. Bahçe her yıl hasat verir.', price: '$2.99' },
+  { id: 'pack.abroad', kind: 'expansion', title: 'Abroad', description: 'Family far away, a contract in another country, a language that splits in two and the long way home.', titleTr: 'Gurbet', descriptionTr: 'Uzaktaki aile, başka bir ülkede bir sözleşme, ikiye bölünen bir dil ve eve dönen uzun yol.', price: '$3.99' },
+  { id: 'pack.eras', kind: 'expansion', title: 'Eras', description: 'The calendar moves on: the quiet screens, the warm decades, the long mend and the far shore. Each generation meets a different world.', titleTr: 'Çağlar', descriptionTr: 'Takvim ilerler: sessiz ekranlar, sıcak on yıllar, uzun onarım ve uzak kıyı. Her kuşak farklı bir dünyayla karşılaşır.', price: '$2.99' },
   { id: 'theme.coal', kind: 'theme', title: 'Coal & Gold', description: 'Mine-shaft black with gold seams and ring gauges.', titleTr: 'Kömür & Altın', descriptionTr: 'Maden karası üstüne altın damarlar ve halka göstergeler.', price: '$1.99' },
   { id: 'theme.bloom', kind: 'theme', title: 'Bloom', description: 'Soft pastels and bubbly shapes.', titleTr: 'Çiçek', descriptionTr: 'Yumuşak pastel renkler ve tombul şekiller.', price: '$1.99' },
   {
@@ -160,39 +178,134 @@ export function formatPrice(amount: number, currency: string, lang: 'en' | 'tr')
   }
 }
 
+/** How a purchase ended. Only 'ok' unlocks anything. */
+export type PurchaseResult = 'ok' | 'cancelled' | 'pending' | 'failed' | 'unavailable';
+
 export interface PurchaseProvider {
+  /**
+   * 'store': real purchases (RevenueCat). 'test': everything unlocks for free; only in dev and test builds, never in a
+   * production build. 'off': no store (a production build without keys, or the public web build): nothing is sold.
+   */
+  readonly kind: 'store' | 'test' | 'off';
+  /** Kept for the banner: true only for the free test store. */
   readonly isDev: boolean;
-  purchase(productId: string): Promise<boolean>;
-  restore(): Promise<string[]>;
+  readonly mark?: string;
+  /** `active`: every store entitlement the account owns after the purchase, when the store reported it. */
+  purchase(productId: string): Promise<{ result: PurchaseResult; active?: string[] }>;
+  /** Asks the store to restore. Every active entitlement, or null when the store could not be reached. */
+  restore(): Promise<string[] | null>;
+  /** The entitlements the store knows of now, without a sign-in prompt (null when it cannot tell). */
+  current(): Promise<string[] | null>;
+  /** Calls back whenever the store's view changes (a refund, a revoke, a purchase finished elsewhere). */
+  watch(cb: (active: string[]) => void): void;
   /** Localized prices from the store, by product id (empty when unknown). */
   prices(): Promise<Record<string, ShownPrice>>;
+  /**
+   * Recovery code: signs in as the store customer that code belongs to (RevenueCat logIn) and returns its active
+   * entitlements; null when the store could not be reached or there is no store.
+   */
+  recover(code: string): Promise<string[] | null>;
 }
 
-export const DevPurchaseProvider: PurchaseProvider = {
-  isDev: true,
+/**
+ * Launch P0: the free test store exists only outside production builds. Vite replaces import.meta.env.MODE at build
+ * time, so in `vite build` (mode "production") this is the constant false and the test store is dropped from the
+ * bundle altogether: a production build cannot unlock anything for free, whatever its keys. scripts/release-guard.mjs
+ * checks the built files for TEST_STORE_MARK.
+ */
+// The public web alpha (mode "web") counts as a release: no test store there either.
+export const TEST_STORE_ALLOWED: boolean = import.meta.env.MODE !== 'production' && import.meta.env.MODE !== 'web';
+/**
+ * Friends' test link (vite build --mode staging, Doruk 2026-12-10): every pack and theme is owned from the first launch,
+ * so testers play the whole game without visiting the Store. The internal lab build (--mode lab, pack lab) does the same.
+ * A constant false in production and web builds.
+ */
+export const STAGING_OWNS_ALL: boolean = import.meta.env.MODE === 'staging' || import.meta.env.MODE === 'lab';
+/** The entitlements a staging install starts with: the bundle (all packs) and both themes. */
+export const STAGING_GRANTS = ['bundle.all', 'theme.coal', 'theme.bloom'];
+
+export const TEST_STORE_MARK = 'heirloom-test-store-unlocks-everything';
+
+const TestPurchaseProvider: PurchaseProvider | null = TEST_STORE_ALLOWED
+  ? {
+      kind: 'test',
+      isDev: true,
+      mark: TEST_STORE_MARK, // found by scripts/release-guard.mjs if this ever reaches a production build
+      async purchase() {
+        return { result: 'ok' }; // test build: everything unlocks for free
+      },
+      async restore() {
+        return null; // nothing to restore from; local unlocks stay as they are
+      },
+      async current() {
+        return null;
+      },
+      watch() {},
+      async prices() {
+        return {}; // no store: the screen shows fallbackPrice
+      },
+      async recover() {
+        return null;
+      },
+    }
+  : null;
+
+/** No store at all: nothing can be bought, and nothing that was bought is taken away. */
+export const NoStoreProvider: PurchaseProvider = {
+  kind: 'off',
+  isDev: false,
   async purchase() {
-    return true; // test build: everything unlocks for free
+    return { result: 'unavailable' };
   },
   async restore() {
-    return [];
+    return null;
   },
+  async current() {
+    return null;
+  },
+  watch() {},
   async prices() {
-    return {}; // no store: the screen shows fallbackPrice
+    return {};
+  },
+  async recover() {
+    return null;
   },
 };
 
 let configured = false;
+let storeUser: string | undefined;
+/** The recovery code this install's store customer is known by. Set by the app before the store is first used. */
+export function setStoreUser(code: string | undefined): void {
+  storeUser = code;
+}
 async function revenueCat() {
   const { Purchases } = await import('@revenuecat/purchases-capacitor');
   if (!configured) {
-    await Purchases.configure({ apiKey: platform() === 'ios' ? KEYS.revenuecat.ios : KEYS.revenuecat.android });
+    await Purchases.configure({
+      apiKey: platform() === 'ios' ? KEYS.revenuecat.ios : KEYS.revenuecat.android,
+      appUserID: storeUser ? appUserIdOf(storeUser) : undefined,
+    });
     configured = true;
   }
   return Purchases;
 }
 
+type CustomerInfoLike = { entitlements: { active: Record<string, unknown> } };
+const activeOf = (info: CustomerInfoLike): string[] => Object.keys(info.entitlements.active);
+
+/** Reads a RevenueCat / StoreKit / Play error into a result. Exported for tests. */
+export function resultOfError(err: unknown): PurchaseResult {
+  const e = (err ?? {}) as { code?: string | number; userCancelled?: boolean; message?: string };
+  const code = String(e.code ?? '');
+  if (e.userCancelled || code === '1' || /cancel/i.test(code)) return 'cancelled';
+  // RevenueCat PURCHASE_NOT_ALLOWED etc. are failures; PAYMENT_PENDING (20) is "Ask to Buy" or a slow card
+  if (code === '20' || /pending/i.test(code) || /pending/i.test(e.message ?? '')) return 'pending';
+  return 'failed';
+}
+
 /** Real store purchases through RevenueCat. Each product id must also exist as a RevenueCat entitlement. */
 export const RevenueCatProvider: PurchaseProvider = {
+  kind: 'store',
   isDev: false,
   async purchase(productId) {
     try {
@@ -201,20 +314,47 @@ export const RevenueCatProvider: PurchaseProvider = {
       const pkg = Object.values(offerings.all)
         .flatMap((o) => o.availablePackages)
         .find((p) => p.product.identifier === productId);
-      if (!pkg) return false;
-      const result = await Purchases.purchasePackage({ aPackage: pkg });
-      return productId in result.customerInfo.entitlements.active;
-    } catch {
-      return false; // cancelled or failed
+      if (!pkg) return { result: 'unavailable' };
+      const { customerInfo } = await Purchases.purchasePackage({ aPackage: pkg });
+      const active = activeOf(customerInfo);
+      // paid, but the store has not granted it yet (a deferred payment): not unlocked, not lost either
+      return { result: active.includes(productId) ? 'ok' : 'pending', active };
+    } catch (err) {
+      return { result: resultOfError(err) };
     }
   },
   async restore() {
     try {
       const Purchases = await revenueCat();
       const { customerInfo } = await Purchases.restorePurchases();
-      return Object.keys(customerInfo.entitlements.active);
+      return activeOf(customerInfo);
     } catch {
-      return [];
+      return null; // offline or the store is down: change nothing
+    }
+  },
+  async current() {
+    try {
+      const Purchases = await revenueCat();
+      const { customerInfo } = await Purchases.getCustomerInfo();
+      return activeOf(customerInfo);
+    } catch {
+      return null;
+    }
+  },
+  watch(cb) {
+    void revenueCat()
+      .then((Purchases) => Purchases.addCustomerInfoUpdateListener((info) => cb(activeOf(info))))
+      .catch(() => {
+        /* no store on this device: nothing to watch */
+      });
+  },
+  async recover(code) {
+    try {
+      const Purchases = await revenueCat();
+      const { customerInfo } = await Purchases.logIn({ appUserID: appUserIdOf(code) });
+      return activeOf(customerInfo);
+    } catch {
+      return null;
     }
   },
   async prices() {
@@ -231,7 +371,29 @@ export const RevenueCatProvider: PurchaseProvider = {
   },
 };
 
-const hasStoreKey = () => (platform() === 'ios' ? !!KEYS.revenuecat.ios : !!KEYS.revenuecat.android);
+/**
+ * Which store a build uses. A phone with a RevenueCat key sells for real. Without a key (or in the browser) only a
+ * dev or test build gets the free test store; a production build gets no store. Before, a keyless phone build
+ * unlocked every purchase for free (gap doc T1). Pure, for tests.
+ */
+export function pickStore(o: { native: boolean; hasKey: boolean; testAllowed: boolean }): PurchaseProvider['kind'] {
+  if (o.native && o.hasKey) return 'store';
+  return o.testAllowed ? 'test' : 'off';
+}
 
-/** Phones with RevenueCat keys use real purchases; the browser and keyless test builds unlock for free. */
-export const purchases: PurchaseProvider = isNative() && hasStoreKey() ? RevenueCatProvider : DevPurchaseProvider;
+const hasStoreKey = () => (platform() === 'ios' ? !!KEYS.revenuecat.ios : !!KEYS.revenuecat.android);
+const kind = pickStore({ native: isNative(), hasKey: hasStoreKey(), testAllowed: TEST_STORE_ALLOWED });
+export const purchases: PurchaseProvider = kind === 'store' ? RevenueCatProvider : kind === 'test' && TestPurchaseProvider ? TestPurchaseProvider : NoStoreProvider;
+
+/** Every entitlement the store can grant or take back: the products on sale and what the bundle unlocks. */
+export const STORE_ENTITLEMENTS: ReadonlySet<string> = new Set(PRODUCTS.filter((p) => !p.free).flatMap((p) => [p.id, ...(p.grants ?? [])]));
+
+/**
+ * Makes the profile's store entitlements match what the store says is active now: a refunded or revoked purchase is
+ * taken away (before, "restore" only ever added). Entitlements the store does not sell (a cloud gift code, kept in
+ * cloud.added) stay. `active` must be the store's complete list; never call this with a partial or failed answer.
+ */
+export function syncStoreEntitlements(owned: string[], active: string[], keep: string[] = []): string[] {
+  const kept = owned.filter((e) => !STORE_ENTITLEMENTS.has(e) || keep.includes(e));
+  return expandEntitlements([...kept, ...active.filter((e) => STORE_ENTITLEMENTS.has(e))]);
+}

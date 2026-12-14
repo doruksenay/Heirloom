@@ -733,41 +733,41 @@ export const moreEvents: EventDef[] = [
 
   // ------------------------------------------------ new heirlooms
   {
-    id: 'base.piano',
+    id: 'base.gramophone',
     category: 'heirloom',
     minAge: 25,
     once: true,
-    when: (c) => !c.h.hasHeirloom('piano') && c.h.relatives('child').some((k) => c.h.ageOf(k.person) >= 5 && c.h.ageOf(k.person) <= 12),
+    when: (c) => !c.h.hasHeirloom('gramophone') && c.h.relatives('child').some((k) => c.h.ageOf(k.person) >= 5 && c.h.ageOf(k.person) <= 12),
     setup: (c) => {
       c.vars.amt = wage(c, 2500);
       c.vars.pid = c.h.relatives('child').find((k) => c.h.ageOf(k.person) >= 5 && c.h.ageOf(k.person) <= 12)!.person.id;
     },
-    title: (c) => c.t(`${nm(c)} wants piano lessons.`, `${nm(c)} piyano dersi almak istiyor.`),
+    title: (c) => c.t(`${nm(c)} wants to hear real records.`, `${nm(c)} gerçek plak dinlemek istiyor.`),
     text: (c) =>
       c.t(
-        `An old upright piano is for sale for ${c.h.fmt(Number(c.vars.amt))}.`,
-        `Eski bir duvar piyanosu ${c.h.fmt(Number(c.vars.amt))} fiyatla satılıkmış.`,
+        `A working wind-up gramophone, with a box of records, is for sale for ${c.h.fmt(Number(c.vars.amt))}.`,
+        `Çalışan, kollu eski bir gramofon bir kutu plakla birlikte ${c.h.fmt(Number(c.vars.amt))} fiyatla satılıkmış.`,
       ),
     choices: [
       {
         id: 'buy',
-        label: (c) => c.t('Buy the piano', 'Piyanoyu al'),
+        label: (c) => c.t('Buy the gramophone', 'Gramofonu al'),
         requires: (c) => c.p.money >= Number(c.vars.amt),
         requiresLabel: 'Not enough money',
         resolve: (c) => {
           c.h.money(-Number(c.vars.amt));
           c.h.addHeirloom(
-            'piano',
-            c.t(`${c.p.firstName}'s upright piano`, `${gen(c.p.firstName)} duvar piyanosu`),
+            'gramophone',
+            c.t(`${c.p.firstName}'s gramophone`, `${gen(c.p.firstName)} gramofonu`),
             c.t(
-              `${c.p.firstName} bought it in ${c.s.year} so ${nm(c)} could learn to play.`,
-              `${c.p.firstName} bunu ${c.s.year} yılında, ${nm(c)} çalmayı öğrensin diye aldı.`,
+              `${c.p.firstName} bought it in ${c.s.year} so ${nm(c)} could grow up with music.`,
+              `${c.p.firstName} bunu ${c.s.year} yılında, ${nm(c)} müzikle büyüsün diye aldı.`,
             ),
           );
           c.h.closeness(String(c.vars.pid), 10);
           return c.t(
-            `You bought the piano. ${nm(c)} played "Chopsticks" 400 times the first week.`,
-            `Piyanoyu aldın. ${nm(c)} ilk hafta "Kedi Valsi"ni 400 kere çaldı.`,
+            `You bought the gramophone. ${nm(c)} played the same record 400 times the first week.`,
+            `Gramofonu aldın. ${nm(c)} ilk hafta aynı plağı 400 kere çaldı.`,
           );
         },
         tone: 'good',

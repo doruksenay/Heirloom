@@ -1,17 +1,37 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
-import { PRODUCTS, PACK_IDS, expandEntitlements, fallbackPrice, formatPrice, purchases, type Product, type ShownPrice } from '../../platform/purchases';
+import { PRODUCTS, PACK_IDS, expandEntitlements, fallbackPrice, formatPrice, purchases, syncStoreEntitlements, type Product, type ShownPrice } from '../../platform/purchases';
 import { THEMES } from '../../themes/registry';
 import { Icon } from '../icons';
 import { Cover, ThemeSwatch } from '../brand/covers';
 import { T, Tn } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
+import { PurchaseCodeBox } from './Backup';
+import { WebPacks } from './WebPacks';
+import { WEB_PUBLIC } from '../../platform/channel';
 
 type Section = 'packs' | 'theme' | 'premium';
 
+/** Round 5 (P2): where the next visit to the Store opens. Settings sets 'theme' when a locked theme is tapped. */
+let openOn: Section = 'packs';
+export const openStoreOn = (sec: Section) => {
+  openOn = sec;
+};
+
+/** The Store; in the public web alpha the "coming with the mobile version" packs page instead (nothing is sold there). */
 export function Store({ app }: { app: AppApi }) {
-  const [section, setSection] = useState<Section>('packs');
+  return WEB_PUBLIC ? <WebPacks app={app} /> : <StoreScreen app={app} />;
+}
+
+function StoreScreen({ app }: { app: AppApi }) {
+  const [section, setSection] = useState<Section>(() => {
+    const first = openOn;
+    openOn = 'packs';
+    return first;
+  });
   const [confirming, setConfirming] = useState<string | null>(null);
+  // P1: after the first real purchase, one card with the recovery code (shown once per install)
+  const [codeCard, setCodeCard] = useState(false);
   // the store's own localized prices (RevenueCat); until they load, or in the test build, a local approximation
   const [storePrices, setStorePrices] = useState<Record<string, ShownPrice>>({});
   useEffect(() => {
@@ -37,15 +57,24 @@ export function Store({ app }: { app: AppApi }) {
       return;
     }
     track('purchase_start', { id: prod.id });
-    const ok = await purchases.purchase(prod.id);
-    track(ok ? 'purchase_done' : 'purchase_cancel', { id: prod.id });
-    if (!ok) return app.toast(T('Purchase was cancelled.'));
+    const { result, active } = await purchases.purchase(prod.id);
+    track(result === 'ok' ? 'purchase_done' : result === 'cancelled' ? 'purchase_cancel' : `purchase_${result}`, { id: prod.id });
+    // a deferred payment the store finishes later arrives through the store listener (app-state)
+    if (result === 'pending') return app.toast(T('Payment is pending. The pack unlocks as soon as the store confirms it.'));
+    if (result === 'unavailable') return app.toast(T('The store is not available right now. Nothing was charged.'));
+    if (result === 'failed') return app.toast(T('The purchase did not go through. Nothing was charged.'));
+    if (result !== 'ok') return app.toast(T('Purchase was cancelled.'));
     app.updateProfile((p) => ({
       ...p,
-      entitlements: expandEntitlements([...p.entitlements, prod.id]),
+      // with a real store the account's whole list is the truth; the test store just adds the product
+      entitlements: active ? syncStoreEntitlements([...p.entitlements, prod.id], active, p.cloud?.added ?? []) : expandEntitlements([...p.entitlements, prod.id]),
       settings: prod.mature ? { ...p.settings, adultContent: true } : p.settings,
     }));
     setConfirming(null);
+    if (purchases.kind === 'store' && !app.profile.purchaseCodeShown) {
+      setCodeCard(true);
+      app.updateProfile((p) => ({ ...p, purchaseCodeShown: true }));
+    }
     app.toast(prod.kind === 'theme' ? T('{name} unlocked. Pick it in Settings.', { name: title(prod) }) : T('{name} unlocked.', { name: title(prod) }));
   };
 
@@ -62,8 +91,13 @@ export function Store({ app }: { app: AppApi }) {
           class="btn small ghost"
           onClick={async () => {
             const restored = await purchases.restore();
-            track('restore', { count: restored.length });
-            app.updateProfile((p) => ({ ...p, entitlements: expandEntitlements([...p.entitlements, ...restored]) }));
+            track('restore', { count: restored?.length ?? -1 });
+            if (restored === null) {
+              app.toast(purchases.kind === 'store' ? T('Could not reach the store. Check your connection and try again.') : T('No purchases to restore.'));
+              return;
+            }
+            // the store's list is complete: what it no longer has (a refund) goes, what it has comes back
+            app.updateProfile((p) => ({ ...p, entitlements: syncStoreEntitlements(p.entitlements, restored, p.cloud?.added ?? []) }));
             app.toast(restored.length ? Tn(restored.length, 'Restored {n} purchase.', 'Restored {n} purchases.') : T('No purchases to restore.'));
           }}
         >
@@ -71,6 +105,17 @@ export function Store({ app }: { app: AppApi }) {
         </button>
       </div>
       {purchases.isDev && <div class="banner">{T('Test build: every purchase is free.')}</div>}
+      {purchases.kind === 'off' && <div class="banner">{T('Purchases are only available in the app.')}</div>}
+      {codeCard && (
+        <section class="card" role="status" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div class="item-title">{T('Keep your purchase code')}</div>
+          <div class="item-sub">{T('If you change phones or Apple ID, this code brings your purchases back. You can find it later in Settings.')}</div>
+          <PurchaseCodeBox app={app} />
+          <button type="button" class="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setCodeCard(false)}>
+            {T('Got it')}
+          </button>
+        </section>
+      )}
       <p class="muted store-lede">{T('The whole life is free: jobs, love, family, street crime, a first taste of fame and Türkiye. Packs add depth on top.')}</p>
       <div class="seg" role="tablist" aria-label={T('Store sections')}>
         {(['packs', 'theme', 'premium'] as const).map((k) => (
@@ -114,7 +159,7 @@ export function Store({ app }: { app: AppApi }) {
                   </div>
                 )}
                 <div class="row between pack-foot">
-                  <span class="muted" style={{ fontSize: '13px' }}>
+                  <span class="muted" style={{ fontSize: 'calc(13px * var(--fs, 1))' }}>
                     {prod.free
                       ? T('Included for everyone')
                       : prod.mature

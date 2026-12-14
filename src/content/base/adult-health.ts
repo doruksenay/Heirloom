@@ -283,7 +283,7 @@ export const healthEvents: EventDef[] = [
           return c.t('You poured it all away and took up evening walks. The first week was hard. The fourth was easy. You sleep better than you have in years.', 'Hepsini döktün ve akşam yürüyüşlerine başladın. İlk hafta zordu. Dördüncü kolaydı. Yıllardır olmadığı kadar iyi uyuyorsun.');
         }
         c.h.flag(DRINK);
-        return c.t('You stopped for ten days. Then a bad day at work. Then another. It is harder than you thought.', 'On gün bıraktın. Sonra işte kötü bir gün. Sonra bir tane daha. Sandığından zor.');
+        return c.t('You stopped for ten days. Then a bad day. Then another. It is harder than you thought.', 'On gün bıraktın. Sonra kötü bir gün. Sonra bir tane daha. Sandığından zor.');
       }, { badge: 'Risky' }),
       ch('help', 'Talk to your doctor', 'Doktoruna anlat', (c) => {
         c.h.money(-wage(c, 200));
@@ -723,7 +723,7 @@ export const healthEvents: EventDef[] = [
       }),
       ch('back', 'Go straight back to normal', 'Hemen eski düzene dön', (c) => {
         c.h.stat('health', -2);
-        return c.t('Back at work in a week, back to old habits in a month. The cardiologist has stopped smiling at you.', 'Bir haftada işe, bir ayda eski alışkanlıklara döndün. Kardiyolog artık sana gülümsemiyor.');
+        return c.t('Back on your feet in a week, back to old habits in a month. The cardiologist has stopped smiling at you.', 'Bir haftada ayağa kalktın, bir ayda eski alışkanlıklarına döndün. Kardiyolog artık sana gülümsemiyor.');
       }),
     ],
   },
@@ -813,5 +813,21 @@ const THERAPY: Pair[] = [
   ['You learned a word for something you have felt for twenty years. Having the word helps.', 'Yirmi yıldır hissettiğin bir şeyin adını öğrendin. Adını bilmek iyi geliyor.'],
   ['You sat in silence for a while, and the therapist let you. That was the best part.', 'Bir süre sessizce oturdun ve terapist buna izin verdi. En güzel kısmı oydu.'],
   ['You practised saying no. You said no to the receptionist on the way out. Progress.', 'Hayır demeyi çalıştın. Çıkarken resepsiyondakine hayır dedin. İlerleme.'],
+  ['You arrived with a list of things to talk about and talked about none of them. The thing you did talk about mattered more.', 'Konuşacakların için bir listeyle geldin ve hiçbirinden bahsetmedin. Bahsettiğin şey daha önemliydi.'],
+  ['The therapist pointed out that you apologise a lot. You apologised. Then you both laughed.', 'Terapist çok özür dilediğini söyledi. Özür diledin. Sonra ikiniz de güldünüz.'],
+  ['A hard session. You went for a long walk afterwards and felt, by the end, a little more like yourself.', 'Zor bir seans. Sonrasında uzun bir yürüyüşe çıktın ve sonunda biraz daha kendin gibi hissettin.'],
+  ['You noticed you were holding your breath while you talked about work. Now you notice it everywhere.', 'İşten bahsederken nefesini tuttuğunu fark ettin. Artık her yerde fark ediyorsun.'],
+  ['Homework this week: one evening with no phone. It was the longest evening of your life, and the calmest.', 'Bu haftanın ödevi: telefonsuz bir akşam. Hayatının en uzun akşamıydı; en sakini de.'],
+  ['You talked about a memory you had not thought about in years. It was smaller than you remembered, and that helped.', 'Yıllardır aklına gelmeyen bir anıdan bahsettin. Hatırladığından küçüktü ve bu iyi geldi.'],
+  ['You talked about a small argument with a friend and found it was not small at all.', 'Bir arkadaşınla küçük bir tartışmayı konuştun ve hiç de küçük olmadığını gördün.'],
+  ['The therapist said "that sounds exhausting" and you realised it was. You slept ten hours that night.', 'Terapist "Kulağa çok yorucu geliyor," dedi ve öyle olduğunu fark ettin. O gece on saat uyudun.'],
+  ['A good session. You laughed twice, which surprised you both.', 'İyi bir seanstı. İki kere güldün; ikinizi de şaşırttı.'],
+  ['You spent the hour talking about work and the last five minutes on what really mattered. Next week, earlier.', 'Saatin tamamını işten bahsederek, son beş dakikayı da asıl önemli olana ayırarak geçirdin. Haftaya daha erken.'],
+  ['You drew your family as a map on a piece of paper. Some of the roads surprised you.', 'Aileni bir kâğıda harita gibi çizdin. Bazı yollar seni şaşırttı.'],
+  ['The therapist asked what you do for fun. You could not answer. That became the homework.', 'Terapist eğlenmek için ne yaptığını sordu. Cevap veremedin. Ödev de bu oldu.'],
+  ['You talked about being tired, and then about why. The why took the whole hour.', 'Yorgun olmaktan bahsettin, sonra nedeninden. Nedeni bütün saati aldı.'],
+  ['You admitted something out loud that you had only ever thought. The room did not fall down.', 'Yalnızca aklından geçirdiğin bir şeyi yüksek sesle itiraf ettin. Oda başına yıkılmadı.'],
+  ['A quiet session, mostly about sleep. You left with three small changes and tried all of them.', 'Çoğunlukla uyku üzerine sakin bir seans. Üç küçük değişiklikle çıktın ve hepsini denedin.'],
+  ['You were angry for most of the hour, and the therapist said that was useful. It felt useful.', 'Saatin çoğunda öfkeliydin; terapist bunun faydalı olduğunu söyledi. Faydalı da hissettirdi.'],
 ];
 
