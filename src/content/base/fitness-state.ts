@@ -94,6 +94,11 @@ export function injuryRisk(p: Player, year: number): number {
   return clamp(x, 0.02, 0.75);
 }
 
+/** Fatigue alone makes a hard session or camp riskier than for a fresh body (its load would pass what the body carries). No RNG. */
+export function tiredForHard(p: Player, year: number): boolean {
+  return conditioning(p, year).fatigue + LOAD.hard > loadCap(ageOf(p, year));
+}
+
 /** The conditioning a session would add now. No RNG. */
 export function sessionGain(p: Player, year: number, kind: TrainingKind): number {
   const age = ageOf(p, year);
