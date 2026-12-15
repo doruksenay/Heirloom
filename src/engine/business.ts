@@ -234,16 +234,24 @@ export const BIZ_KINDS: Record<string, BizKind> = {
       T({ sales: 11, materials: { rate: [0.4, 0.35, 0.33] }, rent: 1.1, staff: 3.2, energy: { fixed: 0.3, rate: 0.03 }, other: { fixed: 0.35, rate: 0.02 }, capacity: 1.5, staffShare: 0.7, fitOut: 3, workingCapital: 1.1 }, 0.01, 0.9),
     ],
   },
-  // a doctor's, dentist's, lawyer's or psychologist's own practice: few materials, expensive staff and insurance
+  // a doctor's, dentist's, lawyer's or psychologist's own practice: few materials, expensive staff and insurance.
+  // Denge-2 (2026-12-15): before, a practice kept 86% of every lira of sales against fixed bills of a fifth of an ordinary
+  // year (break-even at 30% of the customers), so it never lost money, not even in a slump, and an ordinary year paid
+  // 12–15 col after tax against a specialist's salary of about 8 col (TR sim: 99% of doctor and lawyer lives owned one,
+  // 0 loss years). A clinic's costs are mostly fixed: nurses, a secretary, an assistant, the equipment lease, insurance
+  // and the accountant are due whether the waiting room is full or not. Now the fixed bills are three fifths of an
+  // ordinary year's sales (break-even at about 70% of the customers): a slump loses money, an ordinary year at a settled
+  // name pays a little above the salary (TR doctor ≈ ₺3.0M a year on average against a specialist's ≈ ₺2.5M), a good year
+  // much more, and the fit-out and the till cost twice what they did (₺2.6M for a doctor in TR).
   practice: {
     id: 'practice',
     unit: ['visit', 'muayene'],
     elasticity: 0.8,
     tiers: [
-      T({ sales: 3, materials: { rate: 0.1 }, rent: 0.3, staff: 0.3, energy: { fixed: 0.05 }, other: { fixed: 0.2, rate: 0.03 }, capacity: 1.3, staffShare: 0, fitOut: 0.5, workingCapital: 0.2 }, 0.005),
-      T({ sales: 8, materials: { rate: 0.1 }, rent: 0.8, staff: 1.5, energy: { fixed: 0.1 }, other: { fixed: 0.5, rate: 0.03 }, capacity: 1.3, staffShare: 0.2, fitOut: 1.5, workingCapital: 0.6 }, 0.005, 0.6),
-      T({ sales: 20, materials: { rate: [0.12, 0.1, 0.1] }, rent: 1.2, staff: 3, energy: { fixed: 0.2, rate: 0.01 }, other: { fixed: 0.6, rate: 0.03 }, capacity: 1.4, staffShare: 0.35, fitOut: 3, workingCapital: 1.5 }, 0.005, 1),
-      T({ sales: 40, materials: { rate: [0.12, 0.1, 0.1] }, rent: 2.4, staff: 8, energy: { fixed: 0.4, rate: 0.01 }, other: { fixed: 1.5, rate: 0.03 }, capacity: 1.4, staffShare: 0.6, fitOut: 6, workingCapital: 3 }, 0.005, 1.5),
+      T({ sales: 4, materials: { rate: 0.08 }, rent: 0.35, staff: 0.8, energy: { fixed: 0.06, rate: 0.01 }, other: { fixed: 0.6, rate: 0.04 }, capacity: 1.3, staffShare: 0, fitOut: 0.8, workingCapital: 0.4 }, 0.005),
+      T({ sales: 11.5, materials: { rate: 0.08 }, rent: 0.8, staff: 4, energy: { fixed: 0.15, rate: 0.01 }, other: { fixed: 1.8, rate: 0.04 }, capacity: 1.4, staffShare: 0.2, fitOut: 2.5, workingCapital: 1 }, 0.005, 0.6),
+      T({ sales: 31.5, materials: { rate: [0.1, 0.08, 0.08] }, rent: 1.5, staff: 13, energy: { fixed: 0.4, rate: 0.01 }, other: { fixed: 4.1, rate: 0.04 }, capacity: 1.5, staffShare: 0.35, fitOut: 6, workingCapital: 2.5 }, 0.005, 1),
+      T({ sales: 63, materials: { rate: [0.1, 0.08, 0.08] }, rent: 2.8, staff: 27, energy: { fixed: 0.8, rate: 0.01 }, other: { fixed: 8.2, rate: 0.04 }, capacity: 1.5, staffShare: 0.6, fitOut: 11, workingCapital: 5 }, 0.005, 1.5),
     ],
   },
   pharmacy: {

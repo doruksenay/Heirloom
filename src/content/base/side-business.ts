@@ -2,13 +2,13 @@ import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { inYears, wage, earnOrPay } from './util';
 import { getCountry } from '../../engine/world';
-import { addPerformance } from '../../engine/context';
+import { addPerformance, lastJobOf } from '../../engine/context';
 import { bookOwnerProfit } from '../../engine/econ-status';
 import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
 import { lemonadeBeat } from './progress-beats';
-import { BIZ_KINDS, OVERDUE, SPOTS, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
+import { BIZ_KINDS, LOYALTY_MAX, LOYALTY_STEP, OVERDUE, SPOTS, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
 import { OWNER_JOBS, ownsJobBusiness as ownsJobBiz } from '../../engine/income-groups';
 
 // A small business of your own (content plan batch 8, free): a market stall, an online craft shop, tutoring, home
@@ -221,14 +221,39 @@ const unitOf = (c: Ctx, b: SideExt) => colOf(c) * (b.scale ?? 1);
 /** Whether the player owns the business of their own job (engine/income-groups.ts). */
 export const ownsJobBusiness = (p: Player) => ownsJobBiz(p);
 
+/**
+ * Businesses whose work needs the trade's licence (a doctor's or lawyer's practice, a pharmacy). Denge-2 (2026-12-15):
+ * an owner without it (an heir who is not a doctor, a doctor who changed jobs) can keep the books and hire, but cannot
+ * see the patients: their own hours count at most as a manager's evenings (SHOP.hours.job), so the practice sells less
+ * and pays a cover for the rest. Before, a jobless heir of 18 ran a medical practice full time for sixty years.
+ */
+export const LICENSED_KINDS: ReadonlySet<string> = new Set(['practice', 'pharmacy']);
+/** Whether the owner may practise in this business: it needs no licence, or they hold (or retired from) its job. */
+export function licensedOwner(p: Player, b: Pick<SideExt, 'kind' | 'job'>): boolean {
+  if (!LICENSED_KINDS.has(b.kind) || !b.job) return true;
+  if (p.jobId === b.job) return true;
+  return !!p.retired && lastJobOf(p)?.id === b.job;
+}
+
 /** The owner's hours this year (1 = full time). */
-export function ownerHours(c: Ctx, b: Pick<SideExt, 'pushed'>): number {
+export function ownerHours(c: Ctx, b: Pick<SideExt, 'pushed'> & Partial<Pick<SideExt, 'kind' | 'job'>>): number {
   const p = c.p;
   const H = SHOP.hours;
   let h: number = ownsJobBusiness(p) ? H.full : p.retired ? (c.age >= 75 ? H.job : H.retired) : p.jobId ? (c.h.job()?.partTime ? H.partTime : H.job) : p.school === 'university' ? H.student : H.full;
+  if (b.kind && !licensedOwner(p, { kind: b.kind, job: b.job })) h = Math.min(h, H.job);
   if (b.pushed === c.s.year) h += H.push;
   return h;
 }
+
+/**
+ * The name extra hours win (sb_push). Denge-2 (2026-12-15): before, +3 every year whatever the name, so an owner who
+ * pushed every year settled at a name of 88–97 (the drift back to 50 is 12% of the gap a year): the customers then
+ * outnumbered what the shop could serve by 40–60%, a slump only shortened the queue, and the small-business route lost
+ * money in 0.8% of its years (mechanic 7.7%). Extra hours still add the hours (capacity) every year, but the name they
+ * win shrinks as it grows: +3 up to a name of 50, nothing from PUSH_REP_TOP. A name above that comes from the events.
+ */
+export const PUSH_REP_TOP = 75;
+export const pushRep = (rep: number) => Math.round(3 * Math.max(0, Math.min(1, (PUSH_REP_TOP - rep) / (PUSH_REP_TOP - 50))) * 10) / 10;
 
 /** A full-time owner: a business and no job, school or retirement, or the owner of their own trade's shop. */
 export const fullTimeOwner = (p: Player) => (!!peek(p) && !p.jobId && !p.retired && !p.school) || ownsJobBusiness(p);
@@ -283,15 +308,40 @@ export const openGap = (b: SideExt) => Math.max(0, Math.round((b.payables ?? 0) 
  * fixed, a ±50% swing of customers every year made a third of all shop years a loss; a street's ordinary year moves
  * the customers by up to ±20% (0.8–1.2), one year in about seventeen is a slump with half to two thirds of them
  * (0.5–0.65, the brief's "bad year") and one in twenty-five a boom (1.25–1.45). Before: 0.5–1.5 even, 0.35–0.49 one in fourteen.
+ * Denge-2 (2026-12-15): a settled shop sells 25–40% above the data's ordinary year (its name and its regulars), so with
+ * slumps one year in seventeen and ordinary years never below 0.8 a well-run small business lost money in under 1% of
+ * its years (TR sim). Slumps now come about one year in eight (a crisis, an earthquake, a road dug up for a year) and
+ * an ordinary year ranges 0.72–1.33 (a boom up to 1.53); the mean stays near 1 and the brief's bad year is still half the
+ * customers. More variance rather than more competition (COMPETITION): the loss years come back with less of the
+ * settled shop's income gone (sim, smallbiz: κ 0.5 with slumps 1 in 10 gave 8.2% loss years at 1.64 col a year, κ 0.25
+ * with these draws 7.3% at 2.13 col).
  */
-export const LUCK = { slump: 0.06, boom: 0.04 } as const;
+export const LUCK = { slump: 0.12, boom: 0.04, lo: 0.72, hi: 1.33 } as const;
 export const luckOf = (u: number) =>
-  u < LUCK.slump ? 0.5 + (u / LUCK.slump) * 0.15 : u >= 1 - LUCK.boom ? 1.25 + ((u - (1 - LUCK.boom)) / LUCK.boom) * 0.2 : 0.8 + ((u - LUCK.slump) / (1 - LUCK.slump - LUCK.boom)) * 0.4;
+  u < LUCK.slump
+    ? 0.5 + (u / LUCK.slump) * 0.15
+    : u >= 1 - LUCK.boom
+      ? LUCK.hi + ((u - (1 - LUCK.boom)) / LUCK.boom) * 0.2
+      : LUCK.lo + ((u - LUCK.slump) / (1 - LUCK.slump - LUCK.boom)) * (LUCK.hi - LUCK.lo);
 
 /** One year of the local market: a step of up to ±MARKET.step, and back toward 1 by MARKET.back of the gap. */
 // round 2: a smaller yearly step that drifts back faster (before: step 0.15, back 0.1); the street still has good and bad decades
 export const MARKET = { step: 0.08, back: 0.15, min: 0.5, max: 1.5 } as const;
-export const marketStep = (m: number, v: number) => Math.round(Math.max(MARKET.min, Math.min(MARKET.max, m + (1 - m) * MARKET.back + (v - 0.5) * 2 * MARKET.step)) * 1000) / 1000;
+/**
+ * Denge-2 (2026-12-15): competition answers success. A shop whose name and regulars draw more customers than an
+ * ordinary shop of its size (the data's volume 1) draws competitors too: the local market drifts back toward
+ * 1 − COMPETITION × that excess instead of toward 1 (a new bakery two streets away, a second clinic in the building).
+ * Before, a settled shop's name (≈70 with extra hours) and regulars (+12%) put it 30–40% above the data's ordinary year
+ * for good, so a slump only shortened the queue and the bakery table's ordinary and bad years were never what a
+ * settled shop saw. The pull is slow (MARKET.back a year): a new name is rewarded for years before the street fills up.
+ */
+export const COMPETITION = 0.25;
+/** How far this shop's name and regulars put it above an ordinary shop (0 when not above). No RNG. */
+export const crowding = (rep: number, yearsOpen: number) => Math.max(0, (0.5 + rep / 100) * (1 + Math.min(LOYALTY_MAX, LOYALTY_STEP * Math.max(0, yearsOpen))) - 1);
+export const marketStep = (m: number, v: number, crowd = 0) => {
+  const target = 1 - COMPETITION * crowd;
+  return Math.round(Math.max(MARKET.min, Math.min(MARKET.max, m + (target - m) * MARKET.back + (v - 0.5) * 2 * MARKET.step)) * 1000) / 1000;
+};
 
 /** Years before a buyer pays the full multiple of a year's profit for the name and the customers. */
 export const SALE_FULL_YEARS = 8;
@@ -493,7 +543,7 @@ function migrate(b: SideExt): void {
  * Simulation switch (scripts/econ-v2/shop2-paired.ts only, never set by the game): forces a year's sales luck, e.g. two
  * bad years in a row, while the random draw still happens so the rest of the life keeps its stream.
  */
-export const SHOP_SIM: { luck?: (year: number) => number | undefined } = {};
+export const SHOP_SIM: { luck?: (year: number) => number | undefined; /** Diagnostics: the booked year (scripts/econ-v2/fixbal-diag.ts). */ onYear?: (c: Ctx, b: SideExt, luck: number) => void } = {};
 
 export function sideOnYear(c: Ctx): void {
   const b = peek(c.p);
@@ -590,10 +640,11 @@ export function sideOnYear(c: Ctx): void {
   if (!b.payables) delete b.payables;
   if (!b.overdue) delete b.overdue;
   b.year = { y: c.s.year, pnl, cash, reasons: twoReasons(pnl, prev, tierOf(b).sales * unitOf(c, b)), state, ...(famName && { fam: famName }) };
+  SHOP_SIM.onYear?.(c, b, luck);
   delete b.books;
   if (b.kit === undefined) b.kit = kitOf(c, b);
   // the local market moves for next year (a second number from the same draw, so the game's random stream is not shifted)
-  if (marketU !== undefined) b.market = marketStep(b.market ?? 1, marketU);
+  if (marketU !== undefined) b.market = marketStep(b.market ?? 1, marketU, crowding(b.rep, c.s.year - b.since));
   if (state !== 'ok' && !prev) remember(c, b, 'gap', cash.gap);
   if (jailed) {
     c.h.log(bizCard(c, b), 'bad');
@@ -1210,7 +1261,7 @@ export const sideActivities: ActivityDef[] = [
     run: (c) => {
       const b = peek(c.p)!;
       b.pushed = c.s.year;
-      b.rep = clampRep(b.rep + 3);
+      b.rep = clampRep(b.rep + pushRep(b.rep));
       c.h.stat('health', -1);
       c.h.stat('happiness', 1);
       const [en, tr] = pickFrom(c, 'sb_push', PUSH);

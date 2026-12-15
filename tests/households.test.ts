@@ -25,10 +25,12 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // first made, against the game without households: the same 16 families played with householdsYear() switched off
 // altogether (a scratch run with the householdsYear(c) call in game.ts removed: no household is ever created) give
 // exactly these hashes
-// Play test UI fixes (2026-12-15, econ-v2/fixui): every family changed again only in its saved text and records (the
-// minus sign U+2212 in money, the budget record's business line, the heir's job settled when the life closes, the
-// shop's new-boss mark); regenerated and checked the same way, against a scratch run with householdsYear(c) removed
-const PRE_HOUSEHOLD_HASHES = ['8327e464eed8f33c','fc84d03826d21005','b3fc5e0c63264ba3','0d6198ec9cbcc9f7','b29d87b6bb78544e','3ced73df8fd8a2fb','bfa51f300d033b2b','45fc6fbb0ba94959','cf54bc8e77624ca6','c7981616d5c7c81a','3f85d49e7dd769ec','e651ad48578f7ca1','a812b603bad77903','d26c0c6ced597004','bc3bd3e6bd0e2bd5','2b9b7cdb9f77570c'];
+// Balance fixes denge-2 (2026-12-15): 7 of the 16 families changed again (business luck draws, the push name cap, the
+// market's competition and the practice's costs); regenerated and checked the same way, against a scratch run with the
+// householdsYear(c) call in game.ts removed (no household ever created): identical hashes
+// UI fixes + balance fixes merged (2026-12-15): regenerated on the merged tree, checked the same way (scratch run
+// without householdsYear(c)): identical hashes
+const PRE_HOUSEHOLD_HASHES = ['8327e464eed8f33c', 'fc84d03826d21005', '0d68eda425b42304', '0d6198ec9cbcc9f7', 'a070ed6400bade83', 'd6f937c8624c202f', '9a8ab85842934cf0', '45fc6fbb0ba94959', 'cf54bc8e77624ca6', 'fc61cd887d2760d4', '3f85d49e7dd769ec', '61ab0c305e92cd40', 'ee28d5c167c6116f', '2d03a6ae62a4861f', 'bc3bd3e6bd0e2bd5', '2b9b7cdb9f77570c'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>

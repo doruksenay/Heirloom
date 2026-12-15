@@ -531,12 +531,13 @@ describe('§4 the year-end card', () => {
 });
 
 describe('§3 the year\'s luck moves the customers within a street\'s range', () => {
-  it('ordinary years ±20%, a slump (half to two thirds) about one year in seventeen, a rare boom; mean near 1', () => {
+  // denge-2 (2026-12-15): slumps one year in eight (was seventeen), ordinary years 0.72–1.33 (was 0.8–1.2), boom to 1.53
+  it('ordinary years about ±25%, a slump (half to two thirds) about one year in eight, a rare boom; mean near 1', () => {
     const xs = Array.from({ length: 10_000 }, (_, i) => luckOf((i + 0.5) / 10_000));
     expect(Math.min(...xs)).toBeGreaterThanOrEqual(0.5);
-    expect(Math.max(...xs)).toBeLessThanOrEqual(1.45);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(LUCK.hi + 0.2 + 1e-9);
     expect(xs.filter((x) => x <= 0.65).length / xs.length).toBeCloseTo(LUCK.slump, 2);
-    expect(xs.filter((x) => x >= 0.8 && x <= 1.2).length / xs.length).toBeCloseTo(1 - LUCK.slump - LUCK.boom, 2);
+    expect(xs.filter((x) => x >= LUCK.lo && x <= LUCK.hi).length / xs.length).toBeCloseTo(1 - LUCK.slump - LUCK.boom, 2);
     const mean = xs.reduce((a, x) => a + x, 0) / xs.length;
     expect(mean).toBeGreaterThan(0.97);
     expect(mean).toBeLessThan(1.01);
