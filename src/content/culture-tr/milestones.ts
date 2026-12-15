@@ -80,9 +80,17 @@ const weddingDue = (c: Ctx) =>
   !peekTr(c.p)?.wed &&
   c.p.achievements.includes('married') &&
   c.h.relatives('spouse').some((s) => c.s.year - s.rel.sinceYear <= 2);
+/**
+ * The last age a call-up comes (play test 2026-12-15 item 14: a 39-year-old shop owner got "your papers have arrived").
+ * In Türkiye the call-up comes at 20; a postponement (sevk tehiri) moves it a year, a student's deferment (tecil) runs
+ * to 29 for high school and 33 for a degree. The duty lasts to 41 on paper, but a man past his deferment age who was
+ * never called is not sent a fresh celp in the game: like an heir who takes over at 30 or older (trOnInherit), he is
+ * taken to have served.
+ */
+export const askerlikLastAge = (p: Pick<Player, 'education'>) => (p.education === 'university' ? 33 : 29);
 const askerlikDue = (c: Ctx) => {
   const st = peekTr(c.p);
-  return c.p.gender === 'male' && c.age >= 20 && c.age <= 41 && c.p.school === null && !st?.asker && (st?.tecilYear === undefined || c.s.year > st.tecilYear);
+  return c.p.gender === 'male' && c.age >= 20 && c.age <= askerlikLastAge(c.p) && c.p.school === null && !st?.asker && (st?.tecilYear === undefined || c.s.year > st.tecilYear);
 };
 const tapuDue = (c: Ctx) => {
   const moved = c.p.ext?.house ? houseState(c.p).movedYear : undefined;
@@ -692,7 +700,7 @@ const askerlik: EventDef = {
     {
       id: 'defer',
       label: (c) => c.t('Ask for a year of postponement (sevk tehiri)', 'Bir yıl sevk tehiri iste'),
-      hidden: (c) => (peekTr(c.p)?.tecil ?? 0) >= 2 || c.age >= 38,
+      hidden: (c) => (peekTr(c.p)?.tecil ?? 0) >= 2 || c.age >= askerlikLastAge(c.p),
       resolve: (c) => {
         const st = trState(c.p);
         st.tecil = (st.tecil ?? 0) + 1;
