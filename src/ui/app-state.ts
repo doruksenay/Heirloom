@@ -1,3 +1,4 @@
+import { WEB_PUBLIC } from '../platform/channel';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { GameState, Profile } from '../engine/types';
 import { refreshPacks } from '../engine/game';
@@ -198,6 +199,9 @@ export function useApp(): AppApi {
     daily,
     mode,
     playDaily() {
+      if (WEB_PUBLIC && !family && !profile.alphaNoticeSeen) {
+        api.updateProfile((p) => ({ ...p, alphaNoticeSeen: true }));
+      }
       const today = todayKey();
       if (daily && daily.daily?.date === today) {
         setMode('daily');
@@ -225,6 +229,9 @@ export function useApp(): AppApi {
     },
     act,
     start(g) {
+      if (WEB_PUBLIC && !family && !profile.alphaNoticeSeen) {
+        api.updateProfile((p) => ({ ...p, alphaNoticeSeen: true }));
+      }
       track('life_start', { country: g.player.countryId, packs: g.enabledPacks.length, pack_ids: g.enabledPacks.join(','), first_family: !(profile.tips ?? []).length });
       saveGame(g);
       setFamily(g);
