@@ -389,6 +389,17 @@ export const sideIncome = (p: Player): number => {
 };
 
 /**
+ * Economy V2 (shopkeeping, 2026-12-15): a jobless adult who runs a small business of their own (p.ext.side) is
+ * self-employed, not out of work: no "odd jobs and benefits" top-up. Before, the top-up filled every full-time
+ * shopkeeper up to 70% of the living costs, so the first 70% of the shop's profit was worth nothing, and in a loss year
+ * the benefits paid most of the loss. The safety net for a household already in debt still applies.
+ */
+export const selfEmployed = (p: Player): boolean => {
+  const side = (p.ext as Record<string, unknown> | undefined)?.side;
+  return !!side && typeof side === 'object' && !p.jobId && !p.retired;
+};
+
+/**
  * The owner's share of last year's profit of a Boss company (content/boss keeps it on p.ext.boss.company); 0 without
  * one. Playtest round 4: a founder with a profitable company and no job drew unemployment benefits on top. The profit
  * stays in the company (only dividends reach the account), so it counts for the means test, not for spending.
@@ -457,7 +468,8 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   let hardship = false;
   if (!salary) {
     if (p.retired || age >= PENSION_AGE) support = pensionFor(p, basic, age);
-    else if (age >= 23 && !atParents) {
+    else if (age >= 23 && !atParents && !selfEmployed(p)) {
+      // (shop V2: a full-time small-business owner is self-employed: no odd-jobs benefits; the floor below still applies)
       // Economy V2: benefits by country, household and the length of the spell (odd jobs included)
       const spell = (p.ext?.econ as EconExt | undefined)?.jobless ?? 0;
       support = Math.max(0, benefitShare(p.countryId, spell) * basic - other - companyIncome(p));

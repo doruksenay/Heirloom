@@ -19,7 +19,7 @@ import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, repayFamily } from '../content/base/debt-cascade';
 import { econOf, payScar, trackEconYear } from './econ-status';
@@ -1025,7 +1025,7 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   // work: an adult who has gone without a job for a while sees this week's listings
   // (round 5: the job board with salaries, not the old salary-less 'base.job_search', kept only for old saves)
   // software pilot: a full-time founder of their own small business is working, not jobless (content/base/software.ts)
-  if (!p.jobId && !p.school && !p.retired && !fullTimeFounder(p) && age >= 19 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 2 && opened(p, 'base.job_board') < 8) {
+  if (!p.jobId && !p.school && !p.retired && !fullTimeFounder(p) && !selfEmployed(p) && age >= 19 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 2 && opened(p, 'base.job_board') < 8) {
     if (rng.chance(0.5)) return 'base.job_board';
   }
   // playtest round 4 (P1): a part-time job taken as a student stayed for life, with no raises and no pension, and the

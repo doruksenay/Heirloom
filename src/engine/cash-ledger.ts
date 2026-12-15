@@ -10,7 +10,7 @@ const LABELS = {
   care: ['Care and medicine', 'Bakım ve ilaç'], lifestyle: ['Lifestyle spending', 'Yaşam tarzı harcamaları'],
   wealth: ['Spending from savings', 'Birikimden yapılan harcamalar'], interest: ['Interest on debt', 'Borç faizi'],
   plan: ['Repayment plan savings', 'Ödeme planı tasarrufu'], home: ['Housing adjustment', 'Konut gideri farkı'],
-  side: ['Business profit', 'İşletme kârı'], rentIn: ['Rental income', 'Kira geliri'], divIn: ['Dividends', 'Temettü'],
+  side: ['Business profit or loss', 'İşletme kârı / zararı'], rentIn: ['Rental income', 'Kira geliri'], divIn: ['Dividends', 'Temettü'],
   propCost: ['Investment property upkeep', 'Yatırım mülkü giderleri'], propLoan: ['Investment property loan instalment', 'Yatırım mülkü kredi taksiti'],
   familyLoanIn: ['Family loan repayments received', 'Aileden alınan borç geri ödemesi'], familyLoanOut: ['Loan to family', 'Aileye verilen borç'],
   assetPurchase: ['Asset purchases and down payments', 'Varlık alımları ve peşinatlar'], assetSale: ['Net sale proceeds', 'Net satış geliri'],

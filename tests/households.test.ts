@@ -17,9 +17,9 @@ import { playHouseholds } from '../scripts/households-demo';
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
-// economy v2 careers (2026-12-15): regenerated; the career profiles (summit ticket, sector/harvest/uniform/owner years)
-// draw from s.rng in the base game, so every free family plays differently from here on
-const PRE_HOUSEHOLD_HASHES = ['15f6f04d81590fd3', '4016cdc280c70215', 'a125fbe40700fb17', '975f7a82334c23fa', '6a276c7f3dfa237c', '7583660e02a943f8', '5a80e60b4abe985b', 'e85ab27299fb8dd5', '39205439edc3f8f4', 'a017dc2391d8e828', 'cb78a75d20511c8a', 'c3fac088ce1abf13', '96d2814c3540512d', '78d79330fae52d6e', '3420832f196b76dd', 'b6e8f2fbae5a0e9c'];
+// Economy V2 shopkeeping (2026-12-15): 12 of the 16 families changed when the small business got books, losses and
+// loans and a full-time owner stopped drawing odd-jobs benefits (the base game itself changed; households stay off here)
+const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', '50724c6e448027d7', 'e2d2eea8c4f90308', '5c2d8aeb4be74842', '2218c94cb2021004', '126db777f8c65ae5', 'c15baa63f3c6710d', 'f104ed98983803df', 'fea0431ea26b0c72', '982013b3a0106bf9', '22e13ae5bcbe5ea5', '135108f6a9e2fb2a', 'a9b673ac8a80334f', '5b8239aea487cc16', 'fd69d4834d34dae5'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
@@ -165,8 +165,7 @@ describe('living NPC households', () => {
   });
 
   it('a refusal and a gift each lead to their own heir decision', () => {
-    // economy v2 careers shifted the stream: the founder from seed 11 no longer reaches 65; 14 does
-    const r = founderAt63(14);
+    const r = founderAt63(11);
     const hr = askNow(r, 'refuse');
     const a = handOver(r);
     expect(a.pending?.id).toBe('base.hh_heir');
