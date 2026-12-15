@@ -15,13 +15,13 @@ import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
-import { activityCashCategory, budgetCashParts, changeCash, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear } from './cash-ledger';
+import { activityCashCategory, budgetCashParts, changeCash, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear, type CashCategory } from './cash-ledger';
 import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
 import { instalmentSplit } from './money-story';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, trueUpSupport, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, sideIncome, payMortgage, safetyNet, trueUpSupport, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, repayFamily } from '../content/base/debt-cascade';
 import { econOf, payScar, trackEconYear } from './econ-status';
@@ -660,7 +660,13 @@ function yearlyTick(c: Ctx): string | null {
     const lines = b.lines ? (Object.fromEntries(Object.entries(b.lines).map(([key, v]) => [key, Math.round(v)])) as unknown as BudgetLines) : undefined;
     // econ v2 (interface): the instalment's interest and principal, read before payMortgage books it (money-story.ts)
     const loanSplit = lines?.instalment ? instalmentSplit(p.home.loan, lines.instalment) : undefined;
-    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned, ...(b.surplus !== undefined && { surplus: Math.round(b.surplus) }), ...(loanSplit && { loanSplit: { interest: loanSplit.interest, principal: loanSplit.principal } }) };
+    // play test 2026-12-15 (item 5): the business's books run before the budget (shop-owner.ts shopSchedule), so what
+    // they paid home this year is already in the year's statement: it starts the record's yearly lines
+    const pre = p.cashLedger?.find((x) => x.year === s.year)?.credits;
+    const preLines: Partial<Record<YearLineKey, number>> = {};
+    if (pre?.companyDistribution) preLines.companyDistribution = pre.companyDistribution;
+    if (pre?.side) preLines.side = pre.side;
+    engineExt(p).budget = { year: s.year, age, gross: salary, ...(Object.keys(preLines).length && { extra: preLines }), pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned, ...(b.surplus !== undefined && { surplus: Math.round(b.surplus) }), ...(loanSplit && { loanSplit: { interest: loanSplit.interest, principal: loanSplit.principal } }) };
     // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
     if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
       if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
@@ -958,14 +964,35 @@ const roundSig = (x: number, digits: number) => {
   return Math.round(x / f) * f;
 };
 
-function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
+/**
+ * Money the household gets every year outside the budget, as this year's and last year's statements booked it: what
+ * a business paid home (its till's wage and payout, a company's dividends), its profit or loss, rent and fund returns,
+ * less the investment property's costs. With no statement at all: what the business paid at its last books.
+ * Play test 2026-12-15 (item 5): the "savings shrink" warning saw only the pension of an owner whose shop paid
+ * ₺604,280 a year, and said the savings would run out in 4 years while they grew. No RNG.
+ */
+export function outsideIncome(p: Player, year: number): number {
+  const now = p.cashLedger?.find((x) => x.year === year);
+  const last = p.cashLedger?.find((x) => x.year === year - 1);
+  // the shop's books run before the budget (this year's payout is booked); a company's dividends, rent and fund
+  // returns come later in the year (last year's stand for them): the larger of the two for each
+  const pick = (k: CashCategory, side: 'credits' | 'debits') => {
+    const a = now?.[side][k] ?? 0;
+    const b = last?.[side][k] ?? 0;
+    return Math.abs(a) >= Math.abs(b) ? a : b;
+  };
+  if (!now && !last) return Math.max(0, sideIncome(p));
+  return Math.round(pick('companyDistribution', 'credits') + pick('side', 'credits') + pick('side', 'debits') + pick('rentIn', 'credits') + pick('divIn', 'credits') + pick('propCost', 'debits') + pick('propLoan', 'debits'));
+}
+
+export function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   const { p, h, age } = c;
   if (age < 23 || p.jailYears > 0 || p.money < 0) return; // a debt already has its own warning (watchDebt)
   const tier = currentTier(p);
   const def = homeTier(tier);
   const col = getCountry(p.countryId).costOfLiving;
   const homeExtra = def && !p.home.owned && tier !== 'parents' ? Math.max(0, col * def.rent) : def && p.home.owned ? col * def.upkeep : 0;
-  const yearNet = budgetNet - homeExtra;
+  const yearNet = budgetNet - homeExtra + outsideIncome(p, c.s.year);
   if (yearNet >= 0) return;
   // round 5: this runs before this year's rent or upkeep is taken (houseOnYear), so take it off first; the warning
   // said one year too many next to the bank balance on screen
@@ -1148,11 +1175,25 @@ function econYear(c: Ctx, hardship: boolean, income: number): void {
     h.stat('happiness', -3);
     if (e.hardshipY === undefined) {
       e.hardshipY = s.year;
+      // play test 2026-12-15 (item 7): "₺0 a year in benefits" for a shop owner whose business pays the household; the
+      // amount is named only when there is one, and the business when there is one
+      const support = Math.round(income);
+      const biz = !!(p.ext as Record<string, unknown> | undefined)?.side;
       h.log(
-        c.t(
-          `The savings are gone and there is no wage. The household lives on the bare minimum now: ${h.fmt(Math.round(income))} a year in benefits, the cheapest of everything, nothing extra.`,
-          `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: yılda ${h.fmt(Math.round(income))} sosyal destek, her şeyin en ucuzu, fazlası yok.`,
-        ),
+        biz
+          ? c.t(
+              `The savings are gone and there is no wage: what the business pays home is all there is. The household cuts back to the bare minimum: the cheapest of everything, nothing extra.`,
+              `Birikim bitti, maaş yok: eve yalnız işletmenin verdiği giriyor. Hane asgariye indi: her şeyin en ucuzu, fazlası yok.`,
+            )
+          : support > 0
+            ? c.t(
+                `The savings are gone and there is no wage. The household lives on the bare minimum now: ${h.fmt(support)} a year in benefits, the cheapest of everything, nothing extra.`,
+                `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: yılda ${h.fmt(support)} sosyal destek, her şeyin en ucuzu, fazlası yok.`,
+              )
+            : c.t(
+                `The savings are gone and there is no wage. The household lives on the bare minimum now: the cheapest of everything, nothing extra.`,
+                `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: her şeyin en ucuzu, fazlası yok.`,
+              ),
         'bad',
       );
     }

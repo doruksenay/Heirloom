@@ -129,7 +129,9 @@ export function budgetCashParts(b: Budget, safety: number): CashPortion[] {
   return parts.filter((r) => r.amount !== 0);
 }
 
-const YEAR_EXTRAS = new Set<YearLineKey>(['home', 'side', 'rentIn', 'divIn', 'propCost', 'propLoan', 'familyLoanIn', 'familyLoanOut']);
+// play test 2026-12-15 (item 5): what a business pays the household (wage and payout from its till, a Boss company's
+// dividends) is a yearly income too; the budget sheet and its "yearly gap" did not see it
+const YEAR_EXTRAS = new Set<YearLineKey>(['home', 'side', 'rentIn', 'divIn', 'propCost', 'propLoan', 'familyLoanIn', 'familyLoanOut', 'companyDistribution']);
 
 /** One authoritative write to cash. Also supply the older annual-budget breakdown for its existing readers. */
 export function changeCash(s: GameState, delta: number, source: CashCategory | CashPortion[], p = s.player): void {

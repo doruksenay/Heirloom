@@ -97,6 +97,8 @@ export interface BizYear {
   cash: CashYear;
   reasons: Reason[];
   state: 'ok' | 'gap' | 'overdue';
+  /** The family a loan instalment was paid back to this year (its name: the loan is gone once it is paid off). */
+  fam?: string;
 }
 
 /** One year of a small business's books (local money): sales, what the sales cost, the fixed bills, the profit. */
@@ -464,9 +466,15 @@ export function bizCard(c: Pick<Ctx, 't' | 'h' | 'lang'>, b: SideExt): string {
       : k.state === 'gap'
         ? c.t(` The till is short by ${f(b.payables ?? 0)}, due next year.`, ` Kasada ${f(b.payables ?? 0)} açık var; vadesi gelecek yıl.`)
         : '';
+  // play test 2026-12-15 (item 8): a relative's loan paid back by the till this year, on its own line
+  const fam = k.fam && k.cash.familyRepay > 0
+    ? b.famLoan
+      ? c.t(` Paid back to the ${k.fam} family: ${f(k.cash.familyRepay)} (still owed ${f(b.famLoan.left)}).`, ` ${k.fam} ailesine ${f(k.cash.familyRepay)} ödendi (kalan borç ${f(b.famLoan.left)}).`)
+      : c.t(` Paid back to the ${k.fam} family: ${f(k.cash.familyRepay)}; the family loan is paid off.`, ` ${k.fam} ailesine ${f(k.cash.familyRepay)} ödendi; aile borcu kapandı.`)
+    : '';
   return c.t(
-    `${nm} ${k.y}: sales ${f(k.pnl.revenue)}, costs ${f(costs)}, result ${sign(k.pnl.result)}${f(k.pnl.result)}. Till ${f(k.cash.closing)}, debts ${f(debt)}, home ${f(home)}. Why: ${why}.${state}`,
-    `${nm} ${k.y}: ciro ${f(k.pnl.revenue)}, gider ${f(costs)}, sonuç ${sign(k.pnl.result)}${f(k.pnl.result)}. Kasa ${f(k.cash.closing)}, borç ${f(debt)}, eve giren ${f(home)}. Neden: ${why}.${state}`,
+    `${nm} ${k.y}: sales ${f(k.pnl.revenue)}, costs ${f(costs)}, result ${sign(k.pnl.result)}${f(k.pnl.result)}. Till ${f(k.cash.closing)}, debts ${f(debt)}, home ${f(home)}.${fam} Why: ${why}.${state}`,
+    `${nm} ${k.y}: ciro ${f(k.pnl.revenue)}, gider ${f(costs)}, sonuç ${sign(k.pnl.result)}${f(k.pnl.result)}. Kasa ${f(k.cash.closing)}, borç ${f(debt)}, eve giren ${f(home)}.${fam} Neden: ${why}.${state}`,
   );
 }
 
@@ -540,6 +548,7 @@ export function sideOnYear(c: Ctx): void {
     b.loan.left = Math.round(b.loan.left - principal);
     if (b.loan.left <= 0) delete b.loan;
   }
+  const famName = cash.familyRepay > 0 ? b.famLoan?.name : undefined;
   repayFamily(c, b, cash.familyRepay);
   const home = cash.wage + cash.toOwner;
   if (home > 0) c.h.money(home, 'companyDistribution');
@@ -579,7 +588,7 @@ export function sideOnYear(c: Ctx): void {
   }
   if (!b.payables) delete b.payables;
   if (!b.overdue) delete b.overdue;
-  b.year = { y: c.s.year, pnl, cash, reasons: twoReasons(pnl, prev, tierOf(b).sales * unitOf(c, b)), state };
+  b.year = { y: c.s.year, pnl, cash, reasons: twoReasons(pnl, prev, tierOf(b).sales * unitOf(c, b)), state, ...(famName && { fam: famName }) };
   delete b.books;
   if (b.kit === undefined) b.kit = kitOf(c, b);
   // the local market moves for next year (a second number from the same draw, so the game's random stream is not shifted)
