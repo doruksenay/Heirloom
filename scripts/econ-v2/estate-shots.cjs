@@ -21,8 +21,8 @@ fs.mkdirSync(outdir, { recursive: true });
     }, st);
     const p = await ctx.newPage();
     p.on('pageerror', (e) => console.error('pageerror', lang, e.message));
-    await p.goto('http://localhost:5173/');
-    await p.waitForSelector('.heir-list', { timeout: 30000 });
+    await p.goto('http://localhost:5173/', { timeout: 240000 });
+    await p.waitForSelector('.heir-list', { timeout: 120000 });
     await p.waitForTimeout(600);
     await p.locator('button.heir').filter({ hasText: 'Elif' }).first().click();
     await p.waitForTimeout(400);
@@ -32,6 +32,18 @@ fs.mkdirSync(outdir, { recursive: true });
     await p.locator('button.heir').filter({ hasText: 'Elif' }).first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await p.waitForTimeout(200);
     await p.screenshot({ path: path.join(outdir, `${lang}-varis-secimi.png`) });
+    // the keep-or-sell choice under the table, and the table after choosing to sell
+    const banner = p.locator('.banner').filter({ hasText: lang === 'tr' ? /Evi tut/ : /Keep the home/ }).first();
+    if (await banner.count()) {
+      await banner.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await p.waitForTimeout(200);
+      await p.screenshot({ path: path.join(outdir, `${lang}-evi-tut-ya-da-sat.png`) });
+      await banner.locator('button').nth(1).click();
+      await p.waitForTimeout(300);
+      await table.screenshot({ path: path.join(outdir, `${lang}-devir-dokumu-ev-satilirsa.png`) });
+      await banner.locator('button').nth(0).click();
+      await p.waitForTimeout(300);
+    }
     // continue, and the first lines of the new life
     await p.locator('button.btn.primary').filter({ hasText: lang === 'tr' ? /olarak devam et/ : /Continue as/ }).last().click();
     await p.waitForTimeout(1200);

@@ -69,7 +69,7 @@ export function EstateBreakdown({ st, countryId, lang }: { st: EstateSettlement;
       <span class={r.sub ? 'muted' : r.total ? undefined : 'muted'} style={{ fontSize: r.sub ? 'calc(12px * var(--fs, 1))' : undefined }}>
         {r.label}
       </span>
-      <span class={`num${r.amount < 0 ? ' tone-bad' : ''}`} style={{ fontWeight: r.sub ? 500 : 600, textAlign: 'right', color: r.total ? 'var(--accent)' : undefined }}>
+      <span class={`num${r.amount < 0 ? ' tone-bad' : ''}`} style={{ fontWeight: r.sub ? 500 : 600, textAlign: 'right', whiteSpace: 'nowrap', paddingLeft: '10px', color: r.total ? 'var(--accent)' : undefined }}>
         {fmtMoney(r.amount, countryId, lang)}
       </span>
     </div>
@@ -80,7 +80,7 @@ export function EstateBreakdown({ st, countryId, lang }: { st: EstateSettlement;
       {main.map(line)}
       {others.length > 0 && (
         <>
-          <div class="muted" style={{ marginTop: '10px', fontSize: 'calc(12px * var(--fs, 1))', fontWeight: 700 }}>{T('What went to others')}</div>
+          <div class="muted" style={{ marginTop: '10px', fontSize: 'calc(12px * var(--fs, 1))', fontWeight: 700 }}>{T('Tax, the other heirs and notes')}</div>
           {others.map(line)}
         </>
       )}

@@ -24,7 +24,7 @@ export const TR_ESTATE: Record<string, string> = {
   '{name} keeps to live on': 'Ebeveynde kalan birikim ({name})',
   'Your part of it later, before tax and spending': 'İleride sana düşecek pay (vergi ve harcamadan önce)',
   'How the estate was settled': 'Miras nasıl paylaşıldı',
-  'What went to others': 'Başkalarına gidenler',
+  'Tax, the other heirs and notes': 'Vergi, diğer mirasçılar ve notlar',
   "The family home is worth more than {name}'s part. Keep it and pay the brothers and sisters, or sell it and share the money.":
     'Aile evi, varisin ({name}) payından değerli. Evi tutup kardeşlerin payını öde ya da evi satıp parayı paylaştır.',
   'Keep the home': 'Evi tut',
