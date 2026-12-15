@@ -77,6 +77,28 @@ export interface PtYear {
   share: number;
   /** What happened besides trading. */
   ev?: 'open' | 'call' | 'cover' | 'closed' | 'sold' | 'bought' | 'heir' | 'newPartner';
+  /**
+   * The till's own movements, so every line balances (05-DUKKAN): open + result + inPlayer + inPartner + disposal
+   * + writeOff - invest - toPlayer - toPartner = till. Lines from saves before this have no `open` and are not checked.
+   */
+  open?: number;
+  /** Put from the till into fittings (the opening fit-out). */
+  invest?: number;
+  /** Fittings sold into the till when the shop closed. */
+  disposal?: number;
+  /** An overdrawn till nobody pays when the shop closes (limited liability). */
+  writeOff?: number;
+  /** Share prices paid this year between the families, outside the till: who paid, and which holder was paid or paid. */
+  deals?: PtDeal[];
+}
+
+/** A share price instalment between the two families. It never passes through the shop's till. */
+export interface PtDeal {
+  /** 'partner': the friend's household paid the player's family; 'player': the player's family paid the household. */
+  payer: 'partner' | 'player';
+  amt: number;
+  /** The family member who held the family's side when it was paid (the heir after a succession). */
+  holderId: string;
 }
 
 /** A share sold to the other side, paid in yearly instalments. */
@@ -103,7 +125,10 @@ export interface Partnership {
   /** The friend who runs the shop (their household's child; a successor of the same household after a death). */
   partnerId: string;
   partnerName: string;
-  /** Capital put in by each side over the years. */
+  /**
+   * Capital put in by each side over the years: history only, never changed by a sale or a buyout. Who owns the shop
+   * now is playerShare(pt), which also reads `solo` and `state` (a sold or closed shop is owned by nobody here).
+   */
   playerPut: number;
   partnerPut: number;
   /** The size of the shop: the starting capital (the yearly result is a share of it). */
@@ -128,8 +153,12 @@ export const partnershipsOf = (s: GameState): Partnership[] => s.partnerships ??
 export const partnershipHousehold = (s: GameState, pt: Partnership): Household | undefined => s.households?.list.find((h) => h.id === pt.hhId);
 const col = (s: GameState) => getCountry(s.player.countryId).costOfLiving;
 
-/** The player's family share in percent (0–100). The friend's is the rest. */
-export function playerShare(pt: Pick<Partnership, 'playerPut' | 'partnerPut' | 'solo'>): number {
+/**
+ * The player's family share in percent (0–100) as it stands now; the friend's is the rest. A closed shop, or one
+ * whose share was sold, is owned by nobody on the player's side (0), whatever the capital history says.
+ */
+export function playerShare(pt: Pick<Partnership, 'playerPut' | 'partnerPut' | 'solo'> & Partial<Pick<Partnership, 'state'>>): number {
+  if (pt.state === 'closed') return 0;
   if (pt.solo || pt.partnerPut <= 0) return 100;
   if (pt.playerPut <= 0) return 0;
   const raw = (100 * pt.playerPut) / (pt.playerPut + pt.partnerPut);
@@ -216,7 +245,7 @@ export function earlierDecision(s: GameState, hh: Household): number | undefined
 function line(pt: Partnership, y: number): PtYear {
   let e = pt.book[pt.book.length - 1];
   if (!e || e.y !== y) {
-    e = { y, result: 0, toPlayer: 0, toPartner: 0, inPlayer: 0, inPartner: 0, till: pt.till, share: playerShare(pt) };
+    e = { y, result: 0, toPlayer: 0, toPartner: 0, inPlayer: 0, inPartner: 0, till: pt.till, share: playerShare(pt), open: pt.till };
     pt.book.push(e);
     if (pt.book.length > BOOK_YEARS) pt.book.splice(0, pt.book.length - BOOK_YEARS);
   }
@@ -256,8 +285,10 @@ export function openPartnership(s: GameState, hh: Household, kid: Person, minor:
   hh.cash -= theirs;
   hh.band = bandOf(hh.cash, col(s));
   const e = line(pt, s.year);
+  e.open = 0;
   e.inPlayer = mine;
   e.inPartner = theirs;
+  e.invest = pt.fittings;
   e.ev = 'open';
   close(pt, e);
   list.push(pt);
@@ -293,6 +324,12 @@ export function yearMargin(s: GameState, pt: Partnership, y: number): number {
   return d < 6 - Math.round(shift / 4) ? MARGINS.crisis : d < 25 - shift ? MARGINS.bad : d < 65 - shift ? MARGINS.ok : MARGINS.good;
 }
 
+/** A share price instalment, written on the year's line of the shop's book (it never touches the till). */
+function deal(pt: Partnership, y: number, payer: PtDeal['payer'], amt: number): void {
+  const e = line(pt, y);
+  (e.deals ??= []).push({ payer, amt, holderId: pt.holderId });
+}
+
 /** A buyout instalment, at most once a year. The friend's household pays only while its till allows. */
 function payBuyout(s: GameState, pt: Partnership, hh: Household | undefined, out: PartnershipNews[]): void {
   const bo = pt.buyout;
@@ -311,6 +348,7 @@ function payBuyout(s: GameState, pt: Partnership, hh: Household | undefined, out
     }
     hh.cash -= amt;
     changeCash(s, amt, 'companySale');
+    deal(pt, s.year, 'partner', amt);
     out.push({ pt, k: 'boIn', amt });
   } else {
     if (!hh || hh.archived) {
@@ -320,6 +358,7 @@ function payBuyout(s: GameState, pt: Partnership, hh: Household | undefined, out
     }
     changeCash(s, -amt, 'companyCapital');
     hh.cash += amt;
+    deal(pt, s.year, 'player', amt);
     out.push({ pt, k: 'boOut', amt });
   }
   bo.remaining -= amt;
@@ -426,13 +465,14 @@ function record(s: GameState, pt: Partnership, kind: HhDecision['kind'], amt?: n
 export function payCall(s: GameState, pt: Partnership): void {
   const { need, mine, theirs } = callParts(pt);
   const hh = partnershipHousehold(s, pt)!;
+  // the year's line first, so it opens with the till as it stood before the money came in
+  const e = line(pt, s.year);
   changeCash(s, -mine, 'companyCapital');
   hh.cash -= theirs;
   hh.band = bandOf(hh.cash, col(s));
   pt.playerPut += mine;
   pt.partnerPut += theirs;
   pt.till += need;
-  const e = line(pt, s.year);
   e.inPlayer += mine;
   e.inPartner += theirs;
   delete pt.due;
@@ -443,10 +483,10 @@ export function payCall(s: GameState, pt: Partnership): void {
 /** The player refills the till alone: the friend's share shrinks (dilution). */
 export function coverCall(s: GameState, pt: Partnership): void {
   const { need } = callParts(pt);
+  const e = line(pt, s.year);
   changeCash(s, -need, 'companyCapital');
   pt.playerPut += need;
   pt.till += need;
-  const e = line(pt, s.year);
   e.inPlayer += need;
   e.ev = 'cover';
   delete pt.due;
@@ -457,7 +497,8 @@ export function coverCall(s: GameState, pt: Partnership): void {
 /** Closes the shop: the fittings sell for half, the till pays what the shop owes, the rest is split by share. */
 export function closeShop(s: GameState, pt: Partnership): { mine: number; theirs: number } {
   const hh = partnershipHousehold(s, pt);
-  const left = Math.max(0, Math.round(pt.fittings * FIRE_SALE) + pt.till);
+  const disposal = Math.round(pt.fittings * FIRE_SALE);
+  const left = Math.max(0, disposal + pt.till);
   const sh = playerShare(pt);
   const mine = Math.round((left * sh) / 100);
   const theirs = left - mine;
@@ -467,6 +508,8 @@ export function closeShop(s: GameState, pt: Partnership): { mine: number; theirs
     hh.band = bandOf(hh.cash, col(s));
   }
   const e = line(pt, s.year);
+  e.disposal = (e.disposal ?? 0) + disposal;
+  if (disposal + pt.till < 0) e.writeOff = (e.writeOff ?? 0) - (disposal + pt.till);
   e.toPlayer += mine;
   e.toPartner += theirs;
   e.ev = 'closed';
@@ -477,6 +520,8 @@ export function closeShop(s: GameState, pt: Partnership): { mine: number; theirs
   pt.closedHow = 'closed';
   delete pt.due;
   close(pt, e);
+  // the closing line keeps the share the last money was split by; the shop itself is owned by nobody now
+  e.share = sh;
   record(s, pt, 'ptClose', mine);
   return { mine, theirs };
 }
@@ -487,13 +532,13 @@ export function sellShare(s: GameState, pt: Partnership): number {
   const { need } = callParts(pt);
   // priced as the shop stands, overdrawn till and all: the friend's refill afterwards is theirs alone
   const price = buyoutPrice(pt, playerShare(pt));
+  const e = line(pt, s.year);
   if (need) {
     hh.cash -= need;
     pt.partnerPut += need;
     pt.till += need;
   }
   pt.buyout = { payer: 'partner', y: s.year, total: price, remaining: price, instalment: Math.ceil(price / BUYOUT_YEARS) };
-  const e = line(pt, s.year);
   e.inPartner += need;
   e.ev = 'sold';
   pt.state = 'closed';
@@ -501,7 +546,6 @@ export function sellShare(s: GameState, pt: Partnership): number {
   pt.closedHow = 'sold';
   delete pt.due;
   close(pt, e);
-  e.share = 0;
   hh.band = bandOf(hh.cash, col(s));
   record(s, pt, 'ptSell', price);
   return price;
@@ -511,7 +555,8 @@ export function sellShare(s: GameState, pt: Partnership): number {
 export function buyOut(s: GameState, pt: Partnership): number {
   const price = buyoutPrice(pt, 100 - playerShare(pt));
   pt.buyout = { payer: 'player', y: s.year, total: price, remaining: price, instalment: Math.ceil(price / BUYOUT_YEARS) };
-  // the first instalment is paid on the day
+  // the first instalment is paid on the day, from the player's own decision; it goes to the friend's household, not
+  // into the till, so it is a deal on the book and not capital put in (both sides' capital history stays as it was)
   const first = Math.min(price, pt.buyout.instalment);
   if (first) {
     changeCash(s, -first, 'companyCapital');
@@ -519,12 +564,10 @@ export function buyOut(s: GameState, pt: Partnership): number {
     if (hh && !hh.archived) hh.cash += first;
     pt.buyout.remaining -= first;
     pt.buyout.lastPaidY = s.year;
+    deal(pt, s.year, 'player', first);
   }
   const e = line(pt, s.year);
-  e.inPlayer += first;
   e.ev = 'bought';
-  pt.playerPut += pt.partnerPut;
-  pt.partnerPut = 0;
   pt.solo = true;
   delete pt.due;
   close(pt, e);

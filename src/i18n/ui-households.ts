@@ -11,7 +11,9 @@ export const TR_HOUSEHOLDS: Record<string, string> = {
   'Hide their story': 'Hikâyelerini gizle',
   // a shop shared with another family (ui/Partnership.tsx)
   'Your share · {name}’s share': 'Senin payın · {name} payı',
-  'Capital put in: you · {name}': 'Konulan sermaye: sen · {name}',
+  'Capital put in over the years: you · {name}': 'Yıllar içinde konulan sermaye: sen · {name}',
+  'Share price the {family} family paid you in {year}': '{year}: {family} ailesinin sana ödediği pay bedeli',
+  'Share price you paid the {family} family in {year}': '{year}: {family} ailesine ödediğin pay bedeli',
   'Till · book value': 'Kasa · defter değeri',
   'Result in {year}': '{year} sonucu',
   'Paid out in {year}: you · {name}': '{year} dağıtılan kâr: sen · {name}',
