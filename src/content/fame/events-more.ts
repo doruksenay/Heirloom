@@ -4,6 +4,7 @@ import { acc, cap, dat, gen, kin, wage, wth } from '../base/util';
 import { fameState, gainFans, isPath, loseFans, peekFame, songTitle, type FameState } from './state';
 import { compact, fameOf, free, hasPath, motherAlive } from './util';
 import { aliveKin } from '../base/kin';
+import { houseState } from '../../engine/home';
 
 // Fame v0.7: 31 more events. Music, social media, acting, and the life around fame (dynasty included).
 
@@ -1292,6 +1293,7 @@ export const moreFameEvents: EventDef[] = [
           // the old home's mortgage is paid off from the sale
           c.h.money(old - (c.p.home.loan?.balance ?? 0) - price);
           c.p.home = { name: c.t('Your mansion', 'Malikânen'), value: price, owned: true, furniture: c.p.home.furniture };
+          houseState(c.p).tier = 'villa'; // housing V2: valued, kept and taxed as a villa (it was a 'flat' before)
           c.h.stat('happiness', 10);
           c.h.achieve('homeowner');
           return old

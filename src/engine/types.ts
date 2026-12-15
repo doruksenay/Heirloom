@@ -198,6 +198,24 @@ export interface Home {
   stored?: string[];
   /** A mortgage on the owned home (economy.ts). Older saves carried the loan as negative money instead. */
   loan?: Mortgage;
+  // ---- housing economy V2 (engine/housing.ts). All optional: a home without them (older saves, a home just bought)
+  // gets them derived the first time they are needed. They travel with the home object to the heir.
+  /** The tier the building fields describe: another tier (a downsize in place) means another building. */
+  bTier?: string;
+  /** Year the building was built (or rebuilt by an urban renewal). */
+  builtYear?: number;
+  /** Year of the last major (comprehensive) renovation. */
+  majorRenoYear?: number;
+  /** Year of the last urban renewal (kentsel dönüşüm) of this building. */
+  renewedYear?: number;
+  /** Physical condition, 0-100. */
+  condition?: number;
+  /** This home's premium over a typical home of its tier in its city (size, floor, location), around 1. */
+  premium?: number;
+  /** Maintenance history: running share of the yearly maintenance paid (about the last ten years), 0-1. */
+  kept?: number;
+  /** Maintenance history: years in a row the maintenance was not paid in full. */
+  neglect?: number;
 }
 
 /** A home loan: paid in equal yearly instalments, interest included. All amounts in game dollars. */

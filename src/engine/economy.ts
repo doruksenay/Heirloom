@@ -1,6 +1,7 @@
 import type { Home, Mortgage, Player } from './types';
 import { getCountry } from './world';
 import { currentTier } from './home';
+import { playerUpkeep } from './housing';
 
 /**
  * The yearly household budget. All amounts are game (US-baseline) dollars per year.
@@ -29,7 +30,10 @@ export const HOME_UPKEEP = 0.012;
 export const HOME_UPKEEP_FLOOR = 0.12;
 export const HOME_UPKEEP_INCOME = 0.08;
 
-/** Yearly value-based upkeep of an owned home for a household with this yearly income (pay + pension or benefits). */
+/**
+ * The round-2 value-based upkeep with its relief cap. Kept for old callers; the budget uses housing.ts playerUpkeep
+ * (housing V2: tax on the value, maintenance on the building, deferred maintenance wears the building).
+ */
 export function homeUpkeep(value: number, income: number, costOfLiving: number): number {
   return Math.min(HOME_UPKEEP * Math.max(0, value), Math.max(HOME_UPKEEP_FLOOR * costOfLiving, HOME_UPKEEP_INCOME * income));
 }
@@ -386,7 +390,8 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
     cost += rich;
     wealth = creep + rich;
   }
-  const upkeep = p.home.owned ? homeUpkeep(p.home.value, pay + support, col) : 0;
+  // housing V2 (engine/housing.ts): property tax + maintenance by the building's age; the relief cap defers maintenance
+  const upkeep = p.home.owned ? playerUpkeep(p, pay + support, p.birthYear + age) : 0;
   cost += upkeep;
   const unsecured = -p.money - homeEquity(p.home);
   const interest = p.money < 0 && unsecured > 0 ? DEBT_RATE * unsecured : 0;

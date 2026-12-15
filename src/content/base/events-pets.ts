@@ -1,3 +1,4 @@
+import { playerImprove } from '../../engine/housing';
 import { GARDEN_TABLE } from './leisure';
 import { mortgagePayoff } from '../../engine/economy';
 import type { Ctx, EventDef } from '../types';
@@ -1056,7 +1057,7 @@ const homeEvents: EventDef[] = [
         requiresLabel: 'Not enough money',
         resolve: (c) => {
           c.h.money(-amt(c));
-          c.p.home.value += Math.round(amt(c) * 0.5);
+          playerImprove(c.p, c.s.year, { condition: 6 }); // housing V2
           return c.t('The roofer fixed it in a day and told you about every roof he has ever met.', 'Çatıcı bir günde tamir etti ve tanıdığı bütün çatıları tek tek anlattı.');
         },
       },
@@ -1066,7 +1067,7 @@ const homeEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.5)) {
-            c.p.home.value = Math.max(0, c.p.home.value - amt(c));
+            playerImprove(c.p, c.s.year, { condition: -15 }); // housing V2: the damage shows in the condition and the value
             c.h.stat('happiness', -4);
             return c.t('A storm came. The ceiling came down. The house is worth less, and so is your sofa.', 'Bir fırtına koptu. Tavan çöktü. Evin değeri düştü, kanepenin de.');
           }

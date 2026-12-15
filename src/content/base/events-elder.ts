@@ -1,3 +1,4 @@
+import { forgetBuilding } from '../../engine/housing';
 import { startStory } from '../../engine/home-story';
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
@@ -1520,6 +1521,7 @@ export const elderEvents: EventDef[] = [
         resolve: (c) => {
           const amt = Number(c.vars.amt);
           c.p.home.value = Number(c.vars.flat);
+          forgetBuilding(c.p.home); // housing V2: another home, its building is derived again
           c.p.home.name = c.t('Your small flat', 'Küçük dairen');
           houseState(c.p).tier = 'flat';
           startStory(c.p, c.s.year); // living homes: another home, its own story

@@ -1,3 +1,4 @@
+import { playerImprove } from '../../engine/housing';
 import { hasCar, removeCar } from './street-cars';
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { acc, cap, da, dat, gen, kin, loc, nm, single, wage, who, wth, employee, workKind, type WorkKind, quietInMourning } from './util';
@@ -533,7 +534,7 @@ export const moreEvents: EventDef[] = [
         resolve: (c) => {
           const amt = Number(c.vars.amt);
           c.h.money(-amt);
-          c.p.home.value += Math.round(amt * 1.3);
+          playerImprove(c.p, c.s.year, { condition: 18 }); // housing V2: the kitchen lifts the condition, the value follows
           c.h.stat('happiness', 6);
           return c.t(
             'You renovated the kitchen. The house is worth more and you finally have a drawer that closes.',

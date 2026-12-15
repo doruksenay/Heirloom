@@ -6,7 +6,8 @@ import { createRng, randomSeed, type Rng } from './rng';
 import { getCountry } from './world';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
-import { COMFORT_COSY, COSY_HOME_GROWTH, comfortOf, currentTier, furniture, hasGarden, homeTier, type FurnitureDef } from './home';
+import { playerHousingYear } from './housing';
+import { COMFORT_COSY, comfortOf, currentTier, furniture, hasGarden, homeTier, type FurnitureDef } from './home';
 import { keepSkin, skinTone } from './skin';
 import { keepPortrait, keepPortraits } from './portraits';
 import { ribbonFor } from './ribbons';
@@ -18,7 +19,7 @@ import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
@@ -650,8 +651,9 @@ function yearlyTick(c: Ctx): string | null {
       }
     }
     warnBudget(c, b.pay + b.support + net - b.cost, !!job?.partTime);
-    // a cosy, well-kept home holds its value better (engine/home.ts comfortOf): it sells for more and the heir gets more
-    if (p.home.owned) p.home.value = Math.round(p.home.value * (1 + HOME_GROWTH + (comfortOf(p.home.furniture) >= COMFORT_COSY ? COSY_HOME_GROWTH : 0)));
+    // housing V2 (engine/housing.ts): the building wears, the upkeep paid above keeps it, the value follows the city's
+    // reference price for its age and condition (no more compounding for ever); a cosy, lived-in home wears more slowly
+    if (p.home.owned) playerHousingYear(p, s.year, b.lines?.upkeep ?? 0, comfortOf(p.home.furniture) >= COMFORT_COSY);
     // the instalment left with the budget; book it on the loan (paused in prison, like the budget)
     if (p.home.loan && p.jailYears === 0 && payMortgage(p))
       h.log(say(c, 'engine.mortgage_done', MORTGAGE_DONE), 'good');

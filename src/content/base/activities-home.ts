@@ -1,3 +1,4 @@
+import { buildingOf, homeSince, placeOf } from '../../engine/housing';
 import type { ActivityDef, Ctx } from '../types';
 import type { GameState, Mortgage, Player, StatKey } from '../../engine/types';
 import { getCountry } from '../../engine/world';
@@ -651,6 +652,13 @@ export function homeTiles(s: GameState): { label: string; value: string }[] {
   const out = n ? [{ label: 'Pets', value: String(n) }] : [];
   // home comfort, once there is something to furnish (comfortOnYear)
   if (s.year - s.player.birthYear >= 18 && s.player.home.furniture.length) out.push({ label: s.lang === 'tr' ? 'Ev konforu' : 'Home comfort', value: `${comfortOf(s.player.home.furniture)}/100` });
+  // housing V2: the owned building's age and condition (engine/housing.ts), derived for a home that has no record yet
+  const home = s.player.home;
+  if (home.owned) {
+    const b = buildingOf(home, placeOf(s.player, s.year), homeSince(s.player, s.year));
+    const age = Math.max(0, s.year - b.builtYear);
+    out.push({ label: s.lang === 'tr' ? 'Bina' : 'Building', value: s.lang === 'tr' ? `${age} yaşında · kondisyon ${Math.round(b.condition)}/100` : `${age} yrs old · condition ${Math.round(b.condition)}/100` });
+  }
   return out;
 }
 
