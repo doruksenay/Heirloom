@@ -21,6 +21,7 @@ import { EDUCATION_RANK, JOB_MAJORS, majorOf, setMajor, type MajorId } from '../
 import { applyToJob, jobListing, JOB_BOARD_EVENT } from '../../src/content/base/job-board';
 import { jobGaps } from '../../src/content/base/util';
 import { saleValue, sideBiz } from '../../src/content/base/side-business';
+import { thingsWorth } from '../../src/content/base/estate';
 
 // ------------------------------------------------------------------ matrix vocabulary
 
@@ -87,6 +88,10 @@ export interface GenRow {
   inheritance: number; inheritanceCash: number; ownSavings: number;
   homeOwned: boolean; homeValue: number; homeEquity: number; mortgage: number;
   bizValue: number; packNW: number; debt: number;
+  /** Owned things (leisure assets: gold, art, collections, boats), part of packNetWorth on the before tree. */
+  thingsValue: number;
+  /** Ledger totals per category over the life (credits positive, debits negative), heir transfers excluded. */
+  cats: Record<string, number>;
   adultYears: number; unemployedYears: number; jobYears: number; negCashYears: number; negNWYears: number;
   bankruptcies: number | null; bankruptcyRecoveryYears: number | null;
   /** Sim-derived: episodes of net worth below minus one year of living costs, how many ended, and years to get back to zero. */
@@ -122,7 +127,10 @@ interface Life {
   heldTarget: boolean; peak: number; lastHop: number; hopGap: number; hopIx: number; lastJob: string | null;
 }
 
-export interface PlayOpts { mode: Mode; route: Route; style: Lifestyle; klass: Klass; country: string; idx: number; gens: number; }
+export interface PlayOpts { mode: Mode; route: Route; style: Lifestyle; klass: Klass; country: string; idx: number; gens: number;
+  /** Diagnostics only: called with the state at the end of each life (before the heir takes over). */
+  onLifeEnd?: (s: GameState, row: GenRow) => void;
+}
 
 export function playDynasty(o: PlayOpts): DynastyResult {
   const t0 = Date.now();
@@ -444,7 +452,7 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       ...ledger,
       inheritance: Math.round(inheritance), inheritanceCash: Math.round(inheritanceCash), ownSavings: Math.round(ownSavings),
       homeOwned: p.home.owned, homeValue: p.home.owned ? Math.round(p.home.value) : 0, homeEquity: Math.round(homeEquity(p.home)), mortgage: Math.round(mortgage),
-      bizValue: biz ? Math.round(saleValue(ctx(), biz)) : 0, packNW: Math.round(packNetWorth(s)),
+      bizValue: biz ? Math.round(saleValue(ctx(), biz)) : 0, packNW: Math.round(packNetWorth(s)), thingsValue: Math.round(thingsWorth(p, s.year)),
       debt: Math.round(Math.max(0, -p.money) + mortgage),
       adultYears: counters.adult, unemployedYears: counters.unemployed, jobYears: counters.job, negCashYears: counters.negCash, negNWYears: counters.negNW,
       bankruptcies: num('bankruptcies', 'bankruptcyCount', 'bankrupt'), bankruptcyRecoveryYears: num('recoveryYears', 'bankruptcyRecoveryYears', 'recovery'),
@@ -456,6 +464,7 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       finalJob: p.jobId ?? (p.retired ? `retired:${p.jobTitle ?? ''}` : null), education: p.education,
       col, rate: getCountry(p.countryId).currency.rate, wageFactor: wf,
     });
+    o.onLifeEnd?.(s, rows[rows.length - 1]);
     if (g === o.gens) break;
     // ---- the heir: the one handed over to; at a death the named heir, else the closest child, else the first option
     const opts = heirOptions(s);
@@ -496,9 +505,11 @@ const TRANSFER = new Set(['inheritance', 'family', 'inheritedDebt']);
  * Reconciliation: opening + credits + debits must equal closing, and each year must open where the last one closed.
  */
 function sumLedger(per: LedgerYear[]) {
-  if (!per.length) return { income: null, expense: null, pay: null, support: null, interest: null, unlabelled: null, ledgerYears: 0, ledgerMismatch: 0 };
+  if (!per.length) return { income: null, expense: null, pay: null, support: null, interest: null, unlabelled: null, ledgerYears: 0, ledgerMismatch: 0, cats: {} };
   per.sort((a, b) => a.year - b.year);
   let income = 0, expense = 0, pay = 0, support = 0, interest = 0, unlabelled = 0, mismatch = 0;
+  const cats: Record<string, number> = {};
+  const add = (k: string, v: number) => (cats[k] = (cats[k] ?? 0) + v);
   per.forEach((y, i) => {
     const heirYear = y.openingKind === 'heirSavings';
     let sum = 0;
@@ -506,6 +517,7 @@ function sumLedger(per: LedgerYear[]) {
       sum += v ?? 0;
       if (heirYear && TRANSFER.has(k)) continue;
       income += v ?? 0;
+      add(k, v ?? 0);
       if (k === 'pay') pay += v ?? 0;
       if (k === 'support') support += v ?? 0;
       if (k === 'other') unlabelled += v ?? 0;
@@ -514,6 +526,7 @@ function sumLedger(per: LedgerYear[]) {
       sum += v ?? 0;
       if (heirYear && TRANSFER.has(k)) continue;
       expense += -(v ?? 0);
+      add(k, v ?? 0);
       if (k === 'interest') interest += -(v ?? 0);
       if (k === 'other') unlabelled += v ?? 0;
     }
@@ -522,5 +535,5 @@ function sumLedger(per: LedgerYear[]) {
     if (prev && prev.year === y.year - 1 && Math.abs(prev.closing - y.opening) > 1) mismatch++;
   });
   const r = Math.round;
-  return { income: r(income), expense: r(expense), pay: r(pay), support: r(support), interest: r(interest), unlabelled: r(unlabelled), ledgerYears: per.length, ledgerMismatch: mismatch };
+  return { income: r(income), expense: r(expense), pay: r(pay), support: r(support), interest: r(interest), unlabelled: r(unlabelled), ledgerYears: per.length, ledgerMismatch: mismatch, cats: Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, r(v)])) };
 }

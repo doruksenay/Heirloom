@@ -89,9 +89,9 @@ function nwTable(title: string, rows: GenRow[], by: (r: GenRow) => string, label
   const g = group(rows, by);
   const body = [...g.entries()].sort(([a], [b]) => routeOrder(a, b)).map(([k, rs]) => {
     const nw = rs.map((r) => loc(r, r.endNW));
-    return [label(k), rs.length, ...five(nw), share(rs.filter((r) => r.endNW < 0).length, rs.length), share(rs.filter((r) => r.homeOwned).length, rs.length)];
+    return [label(k), rs.length, ...five(nw), m(pct(rs.map((r) => loc(r, r.endNW - (r.thingsValue ?? 0))), 0.5)), share(rs.filter((r) => r.endNW < 0).length, rs.length), share(rs.filter((r) => r.homeOwned).length, rs.length)];
   });
-  return table(title, ['grup', 'n', 'ort.', 'medyan', 'P10', 'P90', 'P99', 'net borçlu', 'ev sahibi'], body, note);
+  return table(title, ['grup', 'n', 'ort.', 'medyan', 'P10', 'P90', 'P99', 'eşya hariç medyan', 'net borçlu', 'ev sahibi'], body, note);
 }
 
 /** Every measured quantity for one group, mean/median/P10/P90/P99 apart. */
@@ -110,6 +110,7 @@ function detailTable(title: string, rows: GenRow[]) {
     ['konut değeri', (r) => r.homeValue, true],
     ['işletme değeri (yan iş satış değeri)', (r) => r.bizValue, true],
     ['paket varlıkları (packNetWorth)', (r) => r.packNW, true],
+    ['  eşyalar (altın, sanat, koleksiyon, tekne)', (r) => r.thingsValue ?? null, true],
     ['borç (eksi nakit + konut kredisi)', (r) => r.debt, true],
     ['işsiz yıllar', (r) => r.unemployedYears, false],
     ['eksi nakitte yıllar', (r) => r.negCashYears, false],
@@ -207,7 +208,7 @@ export function tables(ds: DynastyResult[]): string {
       ['olmayan', not.length, ...five(not.map((r) => loc(r, r.endNW)))],
     ]));
     const top = [...last].sort((a, b) => b.endNW - a.endNW).slice(0, 10);
-    out.push(table('En zengin 10 aile (son nesil)', ['yol', 'tarz', 'sınıf', 'seed', 'nesil', 'net servet', 'konut öz varlığı', 'konut payı', 'nakit', 'paket'], top.map((r) => [ROUTE_TR[r.route], r.style, r.klass, r.idx, r.gen, m(loc(r, r.endNW)), m(loc(r, r.homeEquity)), share(r.homeEquity, r.endNW), m(loc(r, r.endCash)), m(loc(r, r.packNW))])));
+    out.push(table('En zengin 10 aile (son nesil)', ['yol', 'tarz', 'sınıf', 'seed', 'nesil', 'net servet', 'konut öz varlığı', 'konut payı', 'nakit', 'paket', 'eşyalar'], top.map((r) => [ROUTE_TR[r.route], r.style, r.klass, r.idx, r.gen, m(loc(r, r.endNW)), m(loc(r, r.homeEquity)), share(r.homeEquity, r.endNW), m(loc(r, r.endCash)), m(loc(r, r.packNW)), m(loc(r, r.thingsValue ?? 0))])));
     for (const route of ['doctor', 'teacher', 'barista', 'unemployed', 'smallbiz', 'property']) {
       const rs = R.filter((r) => r.route === route && r.style === 'normal');
       if (rs.length) out.push(detailTable(`Ayrıntı: ${ROUTE_TR[route as keyof typeof ROUTE_TR]} · normal (tüm nesiller, TL)`, rs));
@@ -275,8 +276,53 @@ export function targets(ds: DynastyResult[]): string {
   return table('Denge hedefleri: gözlem tablosu (TR, iki mod birlikte)', ['hedef', 'ölçülen', 'değerlendirme'], rowsT, 'Eşikler yalnızca gözlem içindir (hiçbir sonuç zorlanmadı): tutumlu net borçla ölüm < %5; normalde eksi nakit görenler ≥ %15 ama net borçla ölüm < %15; lüks + düşük gelirde net borçla ölüm ≥ %20 veya eksi nakit ≥ %50; işsiz medyanı öğretmenin %20\'sinin altında; işletme P90 > meslek P90; işletme hayatlarının ≥ %10\'u sermaye kaybı; zengin + lüksün ≥ %10\'u servetinin yarısını kaybeder; yoksul başlayanların ≥ %30\'u orta sınıfa çıkar. Meslekler: doktor, hemşire, polis, yazılım, öğretmen, avukat, barista, tamirci, çiftçi.');
 }
 
+/** GPT's independent test (main 80c86b5), the same questions on this run: controlled mode, TR, generation 10. */
+export function gptCheck(ds: DynastyResult[]): string {
+  const out: string[] = ['## GPT bulgularıyla karşılaştırma (TR, kontrollü mod, 10. nesil)'];
+  const C = ds.filter((d) => d.country === 'tr' && d.mode === 'controlled');
+  const gpt: Record<string, [number, number]> = { doctor: [5.71, 2.92], nurse: [4.16, 2.0], police: [4.13, 1.96], engineer: [3.86, 1.99], teacher: [3.13, 2.01], barista: [1.67, 1.23], farmer: [1.57, 1.34], mechanic: [1.57, 1.14], artist: [1.25, 1.29], boxer: [1.16, 1.15] };
+  const g10 = (route: string, style: string, klass?: string) => C.filter((d) => d.route === route && d.style === style && (!klass || d.klass === klass) && d.rows.length >= 10).map((d) => d.rows[9]);
+  const body = Object.keys(gpt).map((route) => {
+    const n = g10(route, 'normal');
+    const l = g10(route, 'lavish');
+    const nm = g10(route, 'normal', 'middle');
+    const lm = g10(route, 'lavish', 'middle');
+    const md = (rs: GenRow[]) => (rs.length ? `${m(pct(rs.map((r) => loc(r, r.endNW)), 0.5))} (${rs.length})` : '-');
+    const nx = (rs: GenRow[]) => (rs.length ? m(pct(rs.map((r) => loc(r, r.endNW - (r.thingsValue ?? 0))), 0.5)) : '-');
+    return [ROUTE_TR[route as keyof typeof ROUTE_TR], `${gpt[route][0]} Mn / ${gpt[route][1]} Mn`, md(n), md(l), md(nm), md(lm), `${nx(n)} / ${nx(l)}`];
+  });
+  out.push(table('10. nesil medyan net servet: GPT (normal / lüks) ve bu koşu', ['meslek', 'GPT normal / lüks', 'bu koşu normal (tüm sınıflar)', 'lüks (tüm sınıflar)', 'normal, orta sınıf', 'lüks, orta sınıf', 'eşya hariç normal / lüks'], body, 'Parantez içinde 10. nesle ulaşan aile sayısı. GPT orta sınıf benzeri bir başlangıç ve normal + lüks kullandı; birebir aynı bot değil.'));
+  const careers = C.filter((d) => JOB_ROUTES.includes(d.route) && d.rows.length >= 10);
+  const pos = careers.filter((d) => d.rows[9].endNW > 0);
+  const midDebt = careers.filter((d) => d.rows.slice(0, 9).some((r) => r.endNW < 0));
+  const last = careers.map((d) => d.rows[9]);
+  const own = last.filter((r) => r.homeEquity > 0);
+  const not = last.filter((r) => r.homeEquity <= 0);
+  const top = [...last].sort((a, b) => b.endNW - a.endNW);
+  const top10own = top.slice(0, 10).filter((r) => r.homeEquity > 0).length;
+  const max = top[0];
+  const hop = C.filter((d) => d.route === 'jobhopper' && d.rows.length);
+  const hopDebt = hop.filter((d) => d.rows[d.rows.length - 1].endNW < 0);
+  const un = C.filter((d) => d.route === 'unemployed');
+  const unRows = un.flatMap((d) => d.rows);
+  const unLast = un.map((d) => d.rows[d.rows.length - 1]).filter(Boolean);
+  out.push(table('Diğer GPT soruları', ['soru', 'GPT', 'bu koşu'], [
+    ['10. nesle ulaşan meslek ailelerinden pozitif servetle biten', '481 / 481', `${pos.length} / ${careers.length}`],
+    ['ara nesli net borçla kapatan meslek ailesi', '2', `${midDebt.length} / ${careers.length}`],
+    ['en zengin 10 ailenin ev sahibi olanı', '10 / 10', `${top10own} / 10`],
+    ['konutta öz varlığı olan ailelerin 10. nesil medyanı', '21,62 Mn', `${m(pct(own.map((r) => loc(r, r.endNW)), 0.5))} (n=${own.length})`],
+    ['olmayanların medyanı', '1,75 Mn', `${m(pct(not.map((r) => loc(r, r.endNW)), 0.5))} (n=${not.length})`],
+    ['en zengin aile ve evin payı', '192 Mn, 185,9 Mn tek ev', max ? `${m(loc(max, max.endNW))} (${ROUTE_TR[max.route]}, ${max.style}, ${max.klass}), konut öz varlığı ${m(loc(max, max.homeEquity))} (${share(max.homeEquity, max.endNW)}), eşyalar ${m(loc(max, max.thingsValue ?? 0))} (${share(max.thingsValue ?? 0, max.endNW)})` : '-'],
+    ['en zengin 10 ailenin servetinde eşyaların payı (toplam)', '-', share(top.slice(0, 10).reduce((x, r) => x + (r.thingsValue ?? 0), 0), top.slice(0, 10).reduce((x, r) => x + r.endNW, 0))],
+    ['sürekli iş değiştiren aileler net borçla biten', '1 / 31', `${hopDebt.length} / ${hop.length}`],
+    ['işsiz aileler: son nesil medyan NW, net borçla biten', '-', `${m(pct(unLast.map((r) => loc(r, r.endNW)), 0.5))}, ${share(unLast.filter((r) => r.endNW < 0).length, unLast.length)} (n=${unLast.length})`],
+    ['işsiz hayatlar: eksi nakitte geçen yıl (ort.), 10 nesle ulaşan soy', '-', `${(mean(unRows.map((r) => r.negCashYears)) || 0).toFixed(1)} yıl, ${un.filter((d) => d.rows.length >= 10).length} / ${un.length}`],
+  ]));
+  return out.join('\n\n');
+}
+
 // ------------------------------------------------------------------ CSV and series
-const COLS: (keyof GenRow)[] = ['mode', 'route', 'style', 'klass', 'country', 'seed', 'idx', 'gen', 'famGen', 'ageStart', 'ageEnd', 'endCause', 'handedOver', 'startCash', 'endCash', 'startNW', 'endNW', 'income', 'expense', 'pay', 'support', 'interest', 'unlabelled', 'ledgerYears', 'ledgerMismatch', 'inheritance', 'inheritanceCash', 'ownSavings', 'homeOwned', 'homeValue', 'homeEquity', 'mortgage', 'bizValue', 'packNW', 'debt', 'adultYears', 'unemployedYears', 'jobYears', 'negCashYears', 'negNWYears', 'bankruptcies', 'bankruptcyRecoveryYears', 'insolvEpisodes', 'insolvRecovered', 'insolvRecoveryYears', 'classStart', 'classEnd', 'target', 'targetReached', 'peakRung', 'topRung', 'reachedTop', 'finalJob', 'education', 'col', 'rate', 'wageFactor'];
+const COLS: (keyof GenRow)[] = ['mode', 'route', 'style', 'klass', 'country', 'seed', 'idx', 'gen', 'famGen', 'ageStart', 'ageEnd', 'endCause', 'handedOver', 'startCash', 'endCash', 'startNW', 'endNW', 'income', 'expense', 'pay', 'support', 'interest', 'unlabelled', 'ledgerYears', 'ledgerMismatch', 'inheritance', 'inheritanceCash', 'ownSavings', 'homeOwned', 'homeValue', 'homeEquity', 'mortgage', 'bizValue', 'packNW', 'thingsValue', 'debt', 'adultYears', 'unemployedYears', 'jobYears', 'negCashYears', 'negNWYears', 'bankruptcies', 'bankruptcyRecoveryYears', 'insolvEpisodes', 'insolvRecovered', 'insolvRecoveryYears', 'classStart', 'classEnd', 'target', 'targetReached', 'peakRung', 'topRung', 'reachedTop', 'finalJob', 'education', 'col', 'rate', 'wageFactor'];
 const csvCell = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'string' && /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : String(v));
 function csv(ds: DynastyResult[]) {
   const lines = [[...COLS, 'endNW_loc', 'endCash_loc', 'startNW_loc', 'lineageEnd'].join(',')];
@@ -342,6 +388,6 @@ if (a0 === 'compare') {
   writeFileSync(join(a0, 'rows.csv'), csv(ds));
   writeFileSync(join(a0, 'dynasties.csv'), ['country,mode,route,style,klass,idx,seed,gens,lineageEnd,ms', ...ds.map((d) => [d.country, d.mode, d.route, d.style, d.klass, d.idx, d.seed, d.gens, d.lineageEnd, d.ms].join(','))].join('\n') + '\n');
   writeFileSync(join(a0, 'series.json'), JSON.stringify(series(ds)));
-  writeFileSync(join(a0, 'tables.md'), `# Ekonomi V2 matris simülasyonu — tablolar\n\n${tables(ds)}\n\n${targets(ds)}\n`);
+  writeFileSync(join(a0, 'tables.md'), `# Ekonomi V2 matris simülasyonu — tablolar\n\n${tables(ds)}\n\n${gptCheck(ds)}\n\n${targets(ds)}\n`);
   console.log(`${ds.length} dynasties, ${ds.reduce((x, d) => x + d.rows.length, 0)} lives -> ${a0}`);
 }
