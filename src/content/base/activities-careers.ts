@@ -404,7 +404,8 @@ const ARTIST_SALES = [
 function artistYear(c: Ctx): void {
   const { p } = c;
   // economy v2: a gallery artist is closer to the big break than a painter selling at street fairs
-  const chance = c.h.has('breakthrough') ? 0.004 : (p.jobLevel >= 2 ? 0.012 : 0.006) + p.stats.smarts / 8000;
+  // (measured 2026-12-15: 0.6% + smarts/8000 a year made a third to a half of all painters "renowned" by 65; now about one in eight)
+  const chance = c.h.has('breakthrough') ? 0.002 : p.jobLevel >= 2 ? 0.004 + p.stats.smarts / 20000 : 0.001 + p.stats.smarts / 40000;
   if (c.rng.chance(chance)) {
     const sale = wage(c, c.rng.int(25, 90) * 1000);
     const i = c.rng.int(0, PAINTINGS.length - 1);

@@ -198,6 +198,8 @@ describe('career progress through work actions', () => {
     const principalPath = reload(technical);
     expect(careerProgressView(principalPath)?.routes.map((option) => option.id)).toEqual(['principal']);
     expect(requestCareerPromotion(principalPath, 'cto')).toBe(false);
+    // economy v2: the top post must have an opening (careers.ts summit ticket); this life holds an open one
+    (principalPath.player.ext as Record<string, unknown>).summit = { job: 'engineer', u: 0 };
     earnPromotion(principalPath, 'principal', ['design', 'mentor']);
     expect(principalPath.player.jobLevel).toBe(4);
     expect(principalPath.player.jobTitle).toMatch(/principal/i);
@@ -214,6 +216,7 @@ describe('career progress through work actions', () => {
     const executivePath = reload(management);
     expect(careerProgressView(executivePath)?.routes.map((option) => option.id)).toEqual(['cto']);
     expect(requestCareerPromotion(executivePath, 'principal')).toBe(false);
+    (executivePath.player.ext as Record<string, unknown>).summit = { job: 'engineer', u: 0 };
     earnPromotion(executivePath, 'cto', ['leadership', 'mentor', 'deliver']);
     expect(executivePath.player.jobLevel).toBe(4);
     expect(executivePath.player.jobTitle).toMatch(/cto|chief technology/i);
