@@ -3,6 +3,7 @@ import type { Player, StatKey } from '../../engine/types';
 import { inYears, wage, earnOrPay } from './util';
 import { getCountry } from '../../engine/world';
 import { addPerformance } from '../../engine/context';
+import { bookOwnerProfit } from '../../engine/econ-status';
 import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
@@ -523,6 +524,9 @@ export function sideOnYear(c: Ctx): void {
   b.paidY = c.s.year;
   b.prevLast = b.last;
   b.last = pnl.result;
+  // household income V2 contract (hane-geliri/SOZLESME.md): the owner family's share of this year's profit counts for the
+  // means test whether it was paid out or kept in the till; a loss counts as no income (it is not topped up)
+  if (pnl.result > 0) bookOwnerProfit(c.p, c.s.year, pnl.result * (b.share ?? 1));
   // the bills: paid, due next year (a gap), or overdue (last year's bills still unpaid, no deferral)
   // Last year's bills are paid from what the till held at the start of the year plus the money put in for them (the
   // gap decision); this year's sales pay this year's costs. Only the part of the old bills that this could not cover is
