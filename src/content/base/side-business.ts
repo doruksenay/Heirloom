@@ -167,8 +167,12 @@ const clampRep = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 export const SHOP = {
   /** The owner's hours: full time, beside a full-time job, beside a part-time job, retired, at university; extra hours. */
   hours: { full: 1, job: 0.35, partTime: 0.7, retired: 0.6, student: 0.5, push: 0.15 },
-  /** The name a growth step needs (from 0 to 1, 1 to 2, 2 to 3): the shop the whole town uses is a well-known one. */
-  growRep: [35, 50, 75],
+  /**
+   * The name a growth step needs (from 0 to 1, 1 to 2, 2 to 3): the shop the whole town uses is a well-known one.
+   * Round 2: 75 → 65 for the last step; with the name pulled back to 50 every year, 75 was out of reach for a shop that
+   * did everything right (the paired test: no bakery grew in 10 years).
+   */
+  growRep: [35, 50, 65],
   /** An equipment loan pays this share of a growth step, at this rate, over this many years. */
   loanShare: 0.7,
   loanRate: 0.08,
@@ -179,6 +183,7 @@ export const SHOP = {
   /** The name drifts toward this each year; an owner who is there full time pulls it up, one with a job lets it slip. */
   repHome: 50,
   repPull: 0.12,
+  presence: 1.5,
   /** Event money (a big order, a fine) grows with the size of the business. */
   eventScale: [1, 1.6, 2.5, 4],
 } as const;
@@ -251,11 +256,19 @@ export const tillOf = (b: SideExt) => Math.round((b.cash ?? 0) + (b.inflow?.loan
 /** The gap still open: bills due (or overdue) that the till cannot pay (0 when there is none). */
 export const openGap = (b: SideExt) => Math.max(0, Math.round((b.payables ?? 0) + (b.overdue ?? 0) - tillOf(b)));
 
-/** The year's luck from one draw: mostly 0.5–1.5, and one year in fourteen a slump (0.35–0.49). */
-export const luckOf = (u: number) => (u < 0.07 ? 0.35 + u * 2 : 0.5 + ((u - 0.07) / 0.93) * 1);
+/**
+ * The year's luck from one draw; it multiplies the customers (demand), not the profit. Round 2: with rent and staff
+ * fixed, a ±50% swing of customers every year made a third of all shop years a loss; a street's ordinary year moves
+ * the customers by up to ±20% (0.8–1.2), one year in about seventeen is a slump with half to two thirds of them
+ * (0.5–0.65, the brief's "bad year") and one in twenty-five a boom (1.25–1.45). Before: 0.5–1.5 even, 0.35–0.49 one in fourteen.
+ */
+export const LUCK = { slump: 0.06, boom: 0.04 } as const;
+export const luckOf = (u: number) =>
+  u < LUCK.slump ? 0.5 + (u / LUCK.slump) * 0.15 : u >= 1 - LUCK.boom ? 1.25 + ((u - (1 - LUCK.boom)) / LUCK.boom) * 0.2 : 0.8 + ((u - LUCK.slump) / (1 - LUCK.slump - LUCK.boom)) * 0.4;
 
 /** One year of the local market: a step of up to ±MARKET.step, and back toward 1 by MARKET.back of the gap. */
-export const MARKET = { step: 0.15, back: 0.1, min: 0.5, max: 1.5 } as const;
+// round 2: a smaller yearly step that drifts back faster (before: step 0.15, back 0.1); the street still has good and bad decades
+export const MARKET = { step: 0.08, back: 0.15, min: 0.5, max: 1.5 } as const;
 export const marketStep = (m: number, v: number) => Math.round(Math.max(MARKET.min, Math.min(MARKET.max, m + (1 - m) * MARKET.back + (v - 0.5) * 2 * MARKET.step)) * 1000) / 1000;
 
 /** Years before a buyer pays the full multiple of a year's profit for the name and the customers. */
@@ -391,6 +404,10 @@ const LINE_LOSS: Pair[] = [
   ['{x} lost {m} this year. The rent and the wages came first; the till paid for it.', '{x} bu yıl {m} zarar etti. Kira ve maaşlar önce geldi; açığı kasa karşıladı.'],
   ['A losing year for {x}: {m} out of the reserve. You started checking the till twice a day.', '{x} için zararlı bir yıl: yedekten {m} gitti. Kasayı günde iki kez saymaya başladın.'],
 ];
+/** A loss the till could not carry (the gap or overdue card follows): never "the till paid for it". */
+const LINE_LOSS_GAP: Pair[] = [
+  ['{x} lost {m} this year, and the till could not cover it: bills are left unpaid.', '{x} bu yıl {m} zarar etti ve kasa bunu karşılayamadı: ödenmemiş faturalar kaldı.'],
+];
 const LINE_FULL: Pair[] = [
   ['{x} turned customers away this year: there were not enough hours in your evenings.', '{x} bu yıl müşteri geri çevirdi: akşamların yetmedi.'],
   ['Customers queued at {x} and some gave up. You can only be in two places so often.', '{x} önünde kuyruk vardı, bazıları beklemeden gitti. İnsan iki yerde birden ancak bu kadar olabiliyor.'],
@@ -443,6 +460,12 @@ function migrate(b: SideExt): void {
  * the payout home, the state of the bills, the drift of the name, the toll of two jobs and the year-end card. A year is
  * booked once (b.year.y), so loading a save again books nothing twice.
  */
+/**
+ * Simulation switch (scripts/econ-v2/shop2-paired.ts only, never set by the game): forces a year's sales luck, e.g. two
+ * bad years in a row, while the random draw still happens so the rest of the life keeps its stream.
+ */
+export const SHOP_SIM: { luck?: (year: number) => number | undefined } = {};
+
 export function sideOnYear(c: Ctx): void {
   const b = peek(c.p);
   if (!b) return;
@@ -458,7 +481,7 @@ export function sideOnYear(c: Ctx): void {
     b.lean = true;
   } else {
     const u = c.rng.next();
-    luck = luckOf(u);
+    luck = SHOP_SIM.luck?.(c.s.year) ?? luckOf(u);
     marketU = (u * 9973) % 1;
     hours = ownerHours(c, b);
   }
@@ -501,12 +524,18 @@ export function sideOnYear(c: Ctx): void {
   b.prevLast = b.last;
   b.last = pnl.result;
   // the bills: paid, due next year (a gap), or overdue (last year's bills still unpaid, no deferral)
+  // Last year's bills are paid from what the till held at the start of the year plus the money put in for them (the
+  // gap decision); this year's sales pay this year's costs. Only the part of the old bills that this could not cover is
+  // overdue. (Before the fix any gap following a gap was overdue, even when the savings had paid the old bills in full.)
+  const startTill = Math.max(0, (b.cash ?? 0) + (inflow.loan ?? 0) + (inflow.capital ?? 0) + (inflow.family ?? 0) + (inflow.partner ?? 0));
+  const oldUnpaid = Math.max(0, arrears - startTill);
   let state: BizYear['state'] = 'ok';
   if (cash.gap > 0) {
     const deferred = b.deferY === c.s.year;
-    if (arrears > 0 && !deferred) {
-      b.overdue = cash.gap;
-      b.payables = 0;
+    const od = deferred ? 0 : Math.min(cash.gap, oldUnpaid);
+    if (od > 0) {
+      b.overdue = od;
+      b.payables = cash.gap - od;
       b.overdueY ??= c.s.year;
       state = 'overdue';
     } else {
@@ -535,7 +564,8 @@ export function sideOnYear(c: Ctx): void {
     return;
   }
   // the name: the market pulls it to the middle; the owner's presence pulls it up, an absent owner lets it slip
-  const presence = hours >= 0.9 ? 0.5 : hours <= 0.45 ? -1 : 0;
+  // round 2: a full-time owner +1.5 a year (before +0.5): the name settles near 62 instead of 54
+  const presence = hours >= 0.9 ? SHOP.presence : hours <= 0.45 ? -1 : 0;
   b.rep = clampRep(b.rep + (SHOP.repHome - b.rep) * SHOP.repPull + presence + (luck > 1.1 ? 3 : luck < 0.8 ? -4 : 0) - (state === 'overdue' ? 3 : 0));
   // two jobs at once: the day job's performance and the body pay for a bigger business (careers.ts drifts it back)
   if (c.p.jobId && !c.p.retired && !c.h.job()?.partTime && !ownsJobBusiness(c.p)) {
@@ -549,7 +579,7 @@ export function sideOnYear(c: Ctx): void {
     const [en, tr] = lines[(c.s.year + b.since) % lines.length];
     c.h.log(c.t(en, tr).replace(/^\{x\}/, cap(x)).replace('{x}', x).replace('{m}', m), tone);
   };
-  if (pnl.result < 0) put(LINE_LOSS, 'bad');
+  if (pnl.result < 0) put(state === 'ok' ? LINE_LOSS : LINE_LOSS_GAP, 'bad');
   else if (luck > 1.2) put(LINE_GOOD, 'good');
   else if (luck < 0.78) put(pnl.result < 0.3 * colOf(c) ? [LINE_BAD[1]] : [LINE_BAD[0]]);
   else if (pnl.demand > pnl.capacity * 1.25 && hours < 0.9 && c.s.year % 3 === 0) put(LINE_FULL);

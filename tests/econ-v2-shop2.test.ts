@@ -8,7 +8,7 @@ import { BASE_JOBS, titleFor } from '../src/engine/careers';
 import { cashStatements, type CashCategory } from '../src/engine/cash-ledger';
 import { findEvent } from '../src/content/registry';
 import { businessWorth } from '../src/content/base/estate';
-import { bizCard, bizDebts, closeOut, luckOf, ownerEquity, sideBiz, sideOnYear, tillOf, type SideExt } from '../src/content/base/side-business';
+import { bizCard, bizDebts, closeOut, LUCK, luckOf, SHOP_SIM, ownerEquity, sideBiz, sideOnYear, tillOf, type SideExt } from '../src/content/base/side-business';
 import { forkCost, gapEvent, helperHousehold, manageEvent, migrateCareerShop, ownerFork, shopChoice } from '../src/content/base/shop-owner';
 import { checkGame } from '../src/platform/save-guard';
 import type { GameState, Lang } from '../src/engine/types';
@@ -44,12 +44,14 @@ function tableShop(s: GameState, cash: number): SideExt {
   (s.player.ext ??= {}).side = b;
   return b;
 }
-/** Forces the next yearly draw to a luck (luckOf is linear from u = 0.07). */
-const uFor = (luck: number) => 0.07 + ((luck - 0.5) / 1) * 0.93;
+/** Forces the next yearly luck (the SHOP_SIM switch, one shot); the draw itself is 0.5, so the market does not step. */
 function forceLuck(s: GameState, luck: number): ReturnType<typeof makeCtx> {
   const c = makeCtx(s);
-  const u = uFor(luck);
-  (c.rng as { next: () => number }).next = () => u;
+  (c.rng as { next: () => number }).next = () => 0.5;
+  SHOP_SIM.luck = () => {
+    SHOP_SIM.luck = undefined;
+    return luck;
+  };
   return c;
 }
 const settle = (s: GameState, prefer: Record<string, string> = {}) => {
@@ -294,6 +296,9 @@ describe('§4 distress: distinct states, no money from nowhere', () => {
     const b = tableShop(s, 0);
     sideOnYear(forceLuck(s, 0.5));
     expect(b.year!.state).toBe('gap');
+    // the log never says the till paid for a loss it could not pay
+    expect(s.player.log.filter((l) => l.year === s.year).some((l) => /açığı kasa karşıladı|yedekten/.test(l.text))).toBe(false);
+    expect(s.player.log.some((l) => /kasa bunu karşılayamadı/.test(l.text))).toBe(true);
     s.year++;
     sideOnYear(forceLuck(s, 0.6));
     expect(sideBiz(s.player)!.year!.state).toBe('overdue');
@@ -314,6 +319,28 @@ describe('§4 distress: distinct states, no money from nowhere', () => {
     one.year++;
     sideOnYear(forceLuck(one, 1.5));
     expect(sideBiz(one.player)?.year?.state).toBe('ok');
+  });
+
+  it('a gap paid in full from savings leaves nothing overdue: a second bad year is a new gap, not a step to liquidation', () => {
+    const s = life(45);
+    s.player.money = 100_000;
+    const b = tableShop(s, 5_000);
+    sideOnYear(forceLuck(s, 0.5));
+    expect(b.year!.state).toBe('gap');
+    doActivity(s, 'sb_gap');
+    expect(s.pending?.eventId).toBe('base.sb_gap');
+    choose(s, 'savings');
+    s.year++;
+    sideOnYear(forceLuck(s, 0.5));
+    const b2 = sideBiz(s.player)!;
+    expect(b2.year!.state).toBe('gap');
+    expect(b2.overdue ?? 0).toBe(0);
+    expect(b2.payables).toBeGreaterThan(0);
+    // a gap left unanswered ("wait") does become overdue
+    s.player.actionsThisYear = {};
+    s.year++;
+    sideOnYear(forceLuck(s, 1));
+    expect(sideBiz(s.player)!.year!.state).toBe('overdue');
   });
 
   it('a voluntary closure is not a liquidation; the old debt is not wiped by closing and reopening the same year', () => {
@@ -480,6 +507,18 @@ describe('§4 the year-end card', () => {
       const card = bizCard(makeCtx(s), b);
       expect(card).toMatch(lang === 'tr' ? /ciro .*gider .*sonuç .*Kasa .*borç .*eve giren .*Neden: .*;/ : /sales .*costs .*result .*Till .*debts .*home .*Why: .*;/);
     }
-    expect(luckOf(uFor(0.5))).toBeCloseTo(0.5, 9);
+  });
+});
+
+describe('§3 the year\'s luck moves the customers within a street\'s range', () => {
+  it('ordinary years ±20%, a slump (half to two thirds) about one year in seventeen, a rare boom; mean near 1', () => {
+    const xs = Array.from({ length: 10_000 }, (_, i) => luckOf((i + 0.5) / 10_000));
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(0.5);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(1.45);
+    expect(xs.filter((x) => x <= 0.65).length / xs.length).toBeCloseTo(LUCK.slump, 2);
+    expect(xs.filter((x) => x >= 0.8 && x <= 1.2).length / xs.length).toBeCloseTo(1 - LUCK.slump - LUCK.boom, 2);
+    const mean = xs.reduce((a, x) => a + x, 0) / xs.length;
+    expect(mean).toBeGreaterThan(0.97);
+    expect(mean).toBeLessThan(1.01);
   });
 });
