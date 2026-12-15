@@ -13,28 +13,58 @@ import { localizeEn } from '../i18n/dialect';
 import { HEIRLOOMS } from './heirlooms';
 import { giftsToHeir } from './family-invest';
 import { heirRung } from './npc-plans';
+import {
+  IN_WORK_FLOOR, LIFESTYLE_FRUGAL, LIFESTYLE_LAVISH, LIFESTYLE_SHARE, LIFESTYLE_SHARE_SAVING, NET_PAY, OWNER_DISCOUNT, PARENTS_HOME_AGE,
+  RICH_CUSHION, RICH_SPEND, SAVINGS_CUSHION, WEALTH_CUSHION, WEALTH_SPEND, lifestyleOf,
+} from './economy';
 
 export const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
 
+/** Econ v2: an heir's own working life starts at this age (the age growUpHeirs settles a job). */
+export const HEIR_WORK_START = 22;
+/** A jobless adult heir past the parents' home age owes about one year's shortfall of benefits against the basics. */
+export const HEIR_JOBLESS_DEBT_COL = 0.3;
+
 /**
- * What an adult heir has put by of their own before taking over (review 5 §3.9: 43% of heirs started with nothing,
- * as if a 40-year-old with a job had never saved a penny). A share of a year's pay for each working year (up to
- * twelve), or a small cushion without a job. No RNG; the same on the heir card and at the hand-over.
+ * What an adult heir has put by of their own before taking over (review 5 §3.9; econ v2, 2026-12-15). Before, a
+ * synthetic 8% of today's salary for up to twelve years, whatever the job history, the home or the family's habits.
+ * Now the heir's real working life is replayed with the player's own budget rules (economy.ts yearBudget): every year
+ * from HEIR_WORK_START (or the year a course got them hired) the pay of the rung they held at that age, the basic costs
+ * of a household like theirs (a partner shares them, children add to them, a flat the family bought them saves the
+ * rent), the low-pay top-up, and the share of what is left that a household with the family's lifestyle spends; savings
+ * above a cushion are spent down like the player's (WEALTH_SPEND, RICH_SPEND). A 40-year-old surgeon therefore brings far
+ * more than a 25-year-old barista; a jobless adult brings a small debt. Plus the family's gifts (giftsToHeir). Pure and
+ * without RNG: the same on the heir card, in the settlement and at the hand-over.
  */
 export function heirOwnSavings(s: GameState, q: Person): number {
   const age = ageOf(s, q);
   if (age < 20) return 0;
   const country = getCountry(s.player.countryId);
+  const col = country.costOfLiving;
   const job = q.jobId ? allJobs(s.enabledPacks).find((j) => j.id === q.jobId) : undefined;
   // plus what the family gave them: starting capital, and their own flat sold when the family home comes with it
   const gifts = giftsToHeir(s, q);
-  if (job) {
-    const hired = q.npcPlan?.outcome === 'hired' && q.npcPlan.jobId === job.id ? q.npcPlan.completedYear : undefined;
-    const yearsWorked = hired === undefined ? Math.max(1, age - 21) : Math.max(0, s.year - hired);
-    const wagesSaved = salaryFor(job, heirRung(q, job, age), country.wageFactor) * 0.08 * Math.min(12, yearsWorked);
-    return Math.round(wagesSaved + (hired === undefined ? 0 : country.costOfLiving * 0.25)) + gifts;
+  if (!job) return (q.jobId === null && age >= PARENTS_HOME_AGE ? -Math.round(HEIR_JOBLESS_DEBT_COL * col) : 0) + gifts;
+  const hired = q.npcPlan?.outcome === 'hired' && q.npcPlan.jobId === job.id ? q.npcPlan.completedYear : undefined;
+  const from = hired === undefined ? HEIR_WORK_START : Math.max(HEIR_WORK_START, hired - q.birthYear);
+  const style = lifestyleOf(s.player);
+  const kids = Math.max(q.childIds?.length ?? 0, q.kids ?? 0);
+  const partnered = !!q.partnerName || kids > 0;
+  const ownFlat = !!q.invest?.home;
+  let saved = hired === undefined ? 0 : col * 0.25;
+  for (let y = from; y < age; y++) {
+    const pay = salaryFor(job, heirRung(q, job, y), country.wageFactor) * NET_PAY;
+    const adults = col * (partnered && y >= 28 ? 0.7 : 1);
+    let cost = adults * (1 + (y >= 28 && y < 52 ? kids : 0) * 0.22);
+    const support = Math.max(0, IN_WORK_FLOOR * cost - pay);
+    const share = style === 'frugal' ? LIFESTYLE_FRUGAL : style === 'lavish' ? LIFESTYLE_LAVISH : saved < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
+    const spare = Math.max(0, pay + support - cost);
+    cost += share * spare;
+    if (ownFlat) cost *= OWNER_DISCOUNT;
+    const creep = WEALTH_SPEND * Math.max(0, saved - WEALTH_CUSHION * col) + RICH_SPEND * Math.max(0, saved - RICH_CUSHION * col);
+    saved += pay + support - cost - creep;
   }
-  return Math.round(country.costOfLiving * 0.25) + gifts;
+  return Math.round(saved) + gifts;
 }
 
 const formatters = new Map<string, Intl.NumberFormat>();

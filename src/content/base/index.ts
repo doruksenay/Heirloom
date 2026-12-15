@@ -9,7 +9,7 @@ import { householdClaims, householdsOnInherit } from '../../engine/households';
 import { householdMeet } from './family-meet';
 import { bridgeSchedule, familyShopTerms } from './family-shop-bridge';
 import { partnershipCall, partnershipOffer, partnershipOut, partnershipSchedule } from './partnership';
-import { partnershipWorth, partnershipsOnInherit } from '../../engine/partnership';
+import { partnershipDebts, partnershipWorth, partnershipsOnInherit } from '../../engine/partnership';
 import { householdMemory, memorySchedule } from './family-memory';
 import { legalSchedule } from './street-legal';
 import { moreEvents } from './events-more';
@@ -48,7 +48,7 @@ import { fixedWeight } from './quick-event';
 import { expansionEvents } from './events-expansion';
 import { growingEvents } from './events-growing';
 import { softwareDecisions, softwareReviewDue } from './software-decisions';
-import { softwareActivities, softwareAfterInherit, softwareEvents, softwareLate, softwareOnInherit, softwareOnYear, softwarePanel, softwareSchedule, startupPanel, swInKind, swNetWorthOf } from './software';
+import { softwareActivities, softwareAfterInherit, softwareEvents, softwareLate, softwareOnInherit, softwareOnYear, softwarePanel, softwareSchedule, startupPanel, swDebts, swInKind, swNetWorthOf } from './software';
 import { jobEvents } from './events-jobs';
 import { lifeEvents } from './events-life';
 import { lifestageEvents } from './events-lifestage';
@@ -195,6 +195,8 @@ export const basePack: ContentPack = {
   // a family loan still owed to the player goes to the heir in kind, like the home (family-loan.ts, households.ts)
   // so does the family's share of a shop shared with another family, and a buyout still owed either way (partnership.ts)
   inKind: (s) => familyLoanClaims(s) + householdClaims(s) + swInKind(s) + Math.max(0, partnershipWorth(s)),
+  // econ v2 (engine/estate.ts): the software business's loans and a buy-out owed to a partner family go with the business
+  inheritDebts: (s) => swDebts(s) + partnershipDebts(s),
   afterInherit: (s) => familyLoanAfterInherit(s) ?? householdAfterInherit(s) ?? softwareAfterInherit(s),
 };
 
