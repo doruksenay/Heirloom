@@ -22,6 +22,7 @@ import { applyToJob, jobListing, JOB_BOARD_EVENT } from '../../src/content/base/
 import { jobGaps } from '../../src/content/base/util';
 import { saleValue, sideBiz } from '../../src/content/base/side-business';
 import { thingsWorth } from '../../src/content/base/estate';
+import { applyCareerAction, careerProgressView, requestCareerPromotion } from '../../src/engine/career-progress';
 
 // ------------------------------------------------------------------ matrix vocabulary
 
@@ -271,7 +272,22 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       if (o.route === 'property' && a >= 22) run('prop_listings');
       if (o.mode === 'controlled') controlledYear(a);
       else realYear(a);
+      careerPath();
       if (s.player.jobId && !s.player.retired) run('work_hard');
+    };
+    /**
+     * Jobs with a practice path (mechanic, baker, hairdresser, software engineer) climb by recorded work and a review,
+     * not by the yearly roll: do the work the path asks for, then ask for the review when every requirement is met.
+     */
+    const careerPath = () => {
+      if (s.pending || s.dead) return;
+      const view = careerProgressView(s);
+      if (!view) return;
+      const ready = view.routes.find((r) => !r.reason);
+      if (ready) requestCareerPromotion(s, ready.id);
+      for (const a of view.actions) if (!a.reason) applyCareerAction(s, a.id);
+      const again = careerProgressView(s)?.routes.find((r) => !r.reason);
+      if (again) requestCareerPromotion(s, again.id);
     };
     const controlledYear = (a: number) => {
       const p = s.player;
@@ -290,7 +306,7 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       if (!target) return;
       if (SPORT.includes(o.route)) {
         // given the sports career once at 24; after it ends, plays on like a real player (job board)
-        if (a >= 24 && !life.heldTarget && p.jobId !== target) assign(target);
+        if (a >= 24 && a < 34 && !life.heldTarget && p.jobId !== target) assign(target);
         else if (life.heldTarget && !p.jobId) realJobHunt(a);
         if (o.route === 'boxer') boxerYear(a);
         return;
