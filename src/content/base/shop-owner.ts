@@ -201,6 +201,37 @@ const forkChoice = (mode: 'open' | 'buy' | 'partner'): ChoiceDef => ({
   resolve: (c) => takeShop(c, mode),
 });
 
+/**
+ * "Your own …?" in Turkish, with the possessive the place takes (play test 2026-12-15 item 15: "Kendi fırın?"). Every
+ * place of OWNER_JOBS (engine/income-groups.ts); a place missing here falls back to "Kendi işin: …".
+ */
+const OWN_PLACE_TR: Record<string, string> = {
+  fırın: 'fırının',
+  'simit fırını': 'simit fırının',
+  'kasap dükkânı': 'kasap dükkânın',
+  'çiçekçi dükkânı': 'çiçekçi dükkânın',
+  'döner salonu': 'döner salonun',
+  'kuyumcu dükkânı': 'kuyumcu dükkânın',
+  'kuaför salonu': 'kuaför salonun',
+  tamirhane: 'tamirhanen',
+  terzihane: 'terzihanen',
+  'mobilya atölyesi': 'mobilya atölyen',
+  'metal atölyesi': 'metal atölyen',
+  kahvehane: 'kahvehanen',
+  'fotoğraf stüdyosu': 'fotoğraf stüdyon',
+  muayenehane: 'muayenehanen',
+  eczane: 'eczanen',
+  'avukatlık bürosu': 'avukatlık büron',
+  'danışmanlık merkezi': 'danışmanlık merkezin',
+  'veteriner kliniği': 'veteriner kliniğin',
+};
+/** The fork's title: "A bakery of your own?" / "Kendi fırının?". Exported for tests. */
+export function ownPlaceTitle(c: Pick<Ctx, 't'>, place: readonly [string, string]): string {
+  const [en, tr] = place;
+  const own = OWN_PLACE_TR[tr];
+  return c.t(`${/^[aeiou]/i.test(en) ? 'An' : 'A'} ${en} of your own?`, own ? `Kendi ${own}?` : `Kendi işin: ${tr}?`);
+}
+
 export const shopChoice: EventDef = {
   id: 'base.shop_choice',
   category: 'work',
@@ -208,7 +239,7 @@ export const shopChoice: EventDef = {
   when: (c) => !!ownerFork(c),
   title: (c) => {
     const f = ownerFork(c);
-    return f ? c.t(`A shop of your own, ${f.own.place[0]}?`, `Kendi ${f.own.place[1]}?`) : '';
+    return f ? ownPlaceTitle(c, f.own.place) : '';
   },
   text: (c) => {
     const f = ownerFork(c)!;
