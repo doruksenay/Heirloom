@@ -1,7 +1,7 @@
 import { FamilyStoryPrompt } from '../FamilyStory';
 import type { AppApi } from '../app-state';
 import { uniYearLabel } from '../../engine/degree';
-import { TORCH_AGE, ageUp, canPassTorch, canRewind, choose, lifeStage, nextSalaryOf, playerAge, rewind, rewindsLeft } from '../../engine/game';
+import { TORCH_AGE, ageUp, canPassTorch, canRewind, choose, lifeStage, playerAge, rewind, rewindsLeft } from '../../engine/game';
 import { useEffect, useState } from 'preact/hooks';
 import { JOB_BOARD_EVENT } from '../../content/base/job-board';
 import { JobBoard } from './JobBoard';
