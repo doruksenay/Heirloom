@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { choose, continueAsChild, doActivity, finishLife, newGame } from '../src/engine/game';
 import { makeCtx, performanceOf } from '../src/engine/context';
 import { getCountry } from '../src/engine/world';
-import { NET_PAY, selfEmployed, yearBudget } from '../src/engine/economy';
+import { HARDSHIP_BASICS, NET_PAY, benefitShare, safetyNet, selfEmployed, yearBudget } from '../src/engine/economy';
 import { salaryFor } from '../src/engine/careers';
 import { allJobs } from '../src/content/registry';
 import { businessWorth } from '../src/content/base/estate';
@@ -125,15 +125,24 @@ describe('Economy V2 · shopkeeping', () => {
     expect(performanceOf(t.player)).toBe(q0);
   });
 
-  it('a full-time owner is self-employed: no odd-jobs benefits, but the safety net in debt stays (economy.ts hook)', () => {
+  // household income V2 (2026-12-15): the rule is "no odd-jobs benefit for a full-time owner, but the last-resort floor
+  // when the savings are gone". The old expectation (70% of the living costs) predates the V2 benefit table (TR: 60%).
+  it('a full-time owner is self-employed: no odd-jobs benefits, but the last-resort floor without savings stays (economy.ts hook)', () => {
     const s = fresh();
     s.player.money = 50_000;
     const col = colOf(s);
     const jobless = yearBudget(s.player, 35, 0, false, 0);
-    expect(jobless.support).toBeCloseTo(col * 0.7, 0);
+    expect(jobless.support).toBeCloseTo(col * benefitShare('tr', 0), 0);
     own(s, { last: 1000 });
     expect(selfEmployed(s.player)).toBe(true);
     expect(yearBudget(s.player, 35, 0, false, 0).support).toBe(0);
+    expect(yearBudget(s.player, 35, 0, false, 0).net ?? 0).toBe(0); // savings first
+    // no savings, a shop that earned nothing: the floor (the cut basics) is still there
+    s.player.money = 0;
+    own(s, { last: 0 });
+    const broke = yearBudget(s.player, 35, 0, false, 0);
+    expect(broke.support).toBe(0);
+    expect(safetyNet(s.player, 35, broke)).toBeCloseTo(HARDSHIP_BASICS * col, 0);
     s.player.jobId = 'retail';
     expect(selfEmployed(s.player)).toBe(false);
   });

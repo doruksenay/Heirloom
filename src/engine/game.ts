@@ -14,12 +14,12 @@ import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
-import { activityCashCategory, budgetCashParts, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear } from './cash-ledger';
+import { activityCashCategory, budgetCashParts, changeCash, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear } from './cash-ledger';
 import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, trueUpSupport, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, repayFamily } from '../content/base/debt-cascade';
 import { econOf, payScar, trackEconYear } from './econ-status';
@@ -640,12 +640,15 @@ function yearlyTick(c: Ctx): string | null {
   }
   if (age >= 18) {
     const kids = h.relatives('child').filter((k) => h.ageOf(k.person) < 18).length + raisedGrandkids(s).filter((g) => ageOf(s, g) < 18).length;
-    const b = yearBudget(p, age, salary, !!h.partner(), kids);
+    const b = yearBudget(p, age, salary, !!h.partner(), kids, { year: s.year });
     const net = safetyNet(p, age, b);
+    // household income V2: the means test waits for the year-end true-up (settleSupport) on this year's real income
+    if (b.means) econOf(p).mt = b.means;
+    else delete econOf(p).mt;
     h.money(b.pay + b.support + net - b.cost, budgetCashParts(b, net));
     const level = lifestyleOf(p);
     const lines = b.lines ? (Object.fromEntries(Object.entries(b.lines).map(([key, v]) => [key, Math.round(v)])) as unknown as BudgetLines) : undefined;
-    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned };
+    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned, ...(b.surplus !== undefined && { surplus: Math.round(b.surplus) }) };
     // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
     if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
       if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
@@ -898,6 +901,13 @@ export interface YearMoney {
    * a home's tier upkeep, a small business's profit, rent from let property. Positive = money in.
    */
   extra?: Partial<Record<YearLineKey, number>>;
+  /**
+   * Household income V2: the year-end true-up of the support on the year's real income (settleSupport), already in
+   * `support` and `saved`. Positive = paid on top, negative = clawed back.
+   */
+  trueUp?: number;
+  /** Household income V2: the money left above the basics this year (economy.ts Budget.surplus), for debt texts. */
+  surplus?: number;
 }
 /** Yearly happiness cost of a frugal life and gain of a lavish one. */
 export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };
@@ -1484,8 +1494,29 @@ function openEventInner(s: GameState, def: EventDef): boolean {
   return true;
 }
 
+/**
+ * Household income V2 (hane-geliri/SOZLESME.md): the year-end true-up. The budget paid support on an estimate of the
+ * year's business, rent and dividend income (last year's); now that the year is over, the support is recomputed on what
+ * the household really received this year (cash ledger) and the difference is paid or clawed back on the support line.
+ * Called just before the year's cash statement closes (ageUp, closeLife). No RNG.
+ */
+export function settleSupport(s: GameState): number {
+  const p = s.player;
+  const d = trueUpSupport(p, s.year);
+  if (!d) return 0;
+  changeCash(s, d, 'support');
+  const b = engineExt(p).budget;
+  if (b && b.year === s.year) {
+    b.support += d;
+    if (typeof b.saved === 'number') b.saved += d;
+    b.trueUp = (b.trueUp ?? 0) + d;
+  }
+  return d;
+}
+
 export function ageUp(s: GameState): void {
   if (s.pending || s.dead) return;
+  settleSupport(s);
   closeCashYear(s);
   s.year++;
   startCashYear(s);
@@ -1978,6 +2009,7 @@ export function challengeLiveScore(s: GameState): number {
 
 /** Ends the player's life (death or hand-over) and records it in the family history. */
 function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
+  settleSupport(s);
   closeCashYear(s);
   checkGoals(s);
   const p = s.player;

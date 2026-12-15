@@ -1,4 +1,5 @@
 import type { Player } from './types';
+import type { MeansTest } from './economy';
 import { stableSeed } from './rng';
 
 /**
@@ -62,6 +63,23 @@ export interface EconExt {
   scar?: { f: number; until: number };
   /** Last year the tracker ran (one count per year, even when the tick runs twice in a test). */
   y?: number;
+  /** Household income V2: this year's means test, waiting for the year-end true-up (economy.ts MeansTest). */
+  mt?: MeansTest;
+  /** Last realized means-test income (business, rent, dividends), the next budget's estimate. */
+  mi?: { y: number; v: number };
+  /** The owners' share of this year's business profit, booked by business packs (bookOwnerProfit). */
+  biz?: { y: number; v: number };
+}
+
+/**
+ * Household income contract (hane-geliri/SOZLESME.md): a business pack reports the household's share of this year's
+ * business result, paid out or kept in the business, once per business per year. The means test counts the larger of
+ * this and the business cash the household drew, so profit kept inside a business does not unlock support.
+ */
+export function bookOwnerProfit(p: Pick<Player, 'ext'>, year: number, amount: number): void {
+  const e = econOf(p);
+  if (!e.biz || e.biz.y !== year) e.biz = { y: year, v: 0 };
+  e.biz.v += Math.round(amount);
 }
 
 export const econOf = (p: Pick<Player, 'ext'>): EconExt => ((p.ext ??= {}).econ ??= {}) as EconExt;

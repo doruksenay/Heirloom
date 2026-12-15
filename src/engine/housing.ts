@@ -256,13 +256,16 @@ export function maintenanceDue(b: Building, at: HomePlace): number {
  * The year's upkeep of an owned home. `income` is the household's pay plus pension or benefits; `inDebt` households
  * pay only the essentials and put the rest off.
  */
-export function upkeepBill(value: number, b: Building, at: HomePlace, income: number, inDebt: boolean): UpkeepBill {
+export function upkeepBill(value: number, b: Building, at: HomePlace, income: number, inDebt: boolean | number): UpkeepBill {
   const col = getCountry(at.countryId).costOfLiving;
   const tax = PROPERTY_TAX * Math.max(0, value);
   const maintenance = maintenanceDue(b, at);
   const essential = tax + ESSENTIAL_SHARE * maintenance;
-  const relief = Math.max(RELIEF_COL * col, RELIEF_INCOME * Math.max(0, income));
-  const paid = Math.min(tax + maintenance, inDebt ? essential : Math.max(essential, relief));
+  // household income V2 (hook): `inDebt` may be the debt itself; the deferrable part shrinks coin for coin with the
+  // debt instead of vanishing at the first coin of it (₺40 more savings cost ₺29,000 of upkeep before)
+  const debt = typeof inDebt === 'number' ? Math.max(0, inDebt) : inDebt ? Infinity : 0;
+  const relief = Math.max(RELIEF_COL * col, RELIEF_INCOME * Math.max(0, income)) - debt;
+  const paid = Math.min(tax + maintenance, Math.max(essential, relief));
   return { tax, maintenance, essential, paid };
 }
 
@@ -417,7 +420,7 @@ export function playerUpkeep(p: Player, income: number, year: number): number {
   if (!p.home.owned) return 0;
   const at = placeOf(p, year);
   const b = buildingOf(p.home, at, homeSince(p, year));
-  return upkeepBill(p.home.value, b, at, income, p.money < 0).paid;
+  return upkeepBill(p.home.value, b, at, income, Math.max(0, -p.money)).paid;
 }
 
 /** The yearly housing step for the player (game.ts yearlyTick, after the budget). */

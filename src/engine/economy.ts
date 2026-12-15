@@ -116,7 +116,7 @@ export function onFloor(p: Pick<Player, 'money' | 'retired' | 'school' | 'home' 
  * `floor`: living on the floor (onFloor), where unsecured interest is capped at PLAN_RATE (collection stops at what a
  * household on benefits can pay), and frozen with a plan.
  */
-export function debtInterest(p: Pick<Player, 'money' | 'home' | 'countryId' | 'flags' | 'retired'>, working: boolean, floor = false): DebtInterest {
+export function debtInterest(p: Pick<Player, 'money' | 'home' | 'countryId' | 'flags' | 'retired'>, working: boolean, floor = false, surplus?: number): DebtInterest {
   const col = getCountry(p.countryId).costOfLiving;
   const debt = Math.max(0, -p.money);
   const free = Math.min(debt, OVERDRAFT_FREE * col);
@@ -129,11 +129,34 @@ export function debtInterest(p: Pick<Player, 'money' | 'home' | 'countryId' | 'f
     sr = Math.min(sr, PLAN_RATE);
     ur = Math.min(ur, PLAN_RATE);
   }
-  if (floor) ur = Math.min(ur, PLAN_RATE);
-  const frozen = plan && !working && !p.retired;
-  const interest = frozen ? 0 : secured * sr + unsecured * ur;
-  return { debt, free, secured, unsecured, securedRate: sr, unsecuredRate: ur, plan, frozen, floor, interest };
+  if (surplus === undefined) {
+    if (floor) ur = Math.min(ur, PLAN_RATE);
+    const frozen = plan && !working && !p.retired;
+    const interest = frozen ? 0 : secured * sr + unsecured * ur;
+    return { debt, free, secured, unsecured, securedRate: sr, unsecuredRate: ur, plan, frozen, floor, interest };
+  }
+  // household income V2 (Doruk 12:52 item 2): collection follows what the household has above its basics, the same for
+  // a worker and for someone out of work. Unsecured interest above PLAN_RATE is charged only up to COLLECT_SHARE of the
+  // money left above the basics (`surplus`), and a plan's interest only up to COLLECT_SHARE of it (none without a
+  // surplus: the old freeze). Before, the 2% cap and the freeze switched on with the job's loss, so an indebted worker
+  // could end a year poorer than by quitting.
+  const room = COLLECT_SHARE * Math.max(0, surplus);
+  let interest: number;
+  if (plan) interest = Math.min(secured * sr + unsecured * ur, room);
+  else interest = secured * sr + Math.min(unsecured * ur, unsecured * Math.min(ur, PLAN_RATE) + room);
+  const capped = interest < secured * sr + unsecured * ur - 0.5;
+  const frozen = plan && interest < 0.5 && secured + unsecured > 0;
+  const effUr = unsecured > 0 ? (interest - (plan ? 0 : secured * sr)) / unsecured : ur;
+  return { debt, free, secured, unsecured, securedRate: sr, unsecuredRate: plan ? ur : Math.max(0, Math.min(ur, effUr)), plan, frozen, floor: !plan && capped, interest };
 }
+/** Unsecured interest above PLAN_RATE (and a plan's interest) is collected only up to this share of the money left above the basics. */
+export const COLLECT_SHARE = 0.5;
+
+/** The money left above the basics in this year's budget (game.ts keeps it on the year's record), for debtInterest. */
+export const lastSurplus = (p: Pick<Player, 'ext'>, year: number): number | undefined => {
+  const b = (p.ext?.engine as { budget?: { year: number; surplus?: number } } | undefined)?.budget;
+  return b && b.year === year && typeof b.surplus === 'number' ? b.surplus : undefined;
+};
 
 /** Debt that nothing secures (what the bank letter and the cascade look at). */
 export const unsecuredDebt = (p: Pick<Player, 'money' | 'home' | 'countryId' | 'flags' | 'retired'>) => {
@@ -298,6 +321,8 @@ export const PARENTS_HOME_SHARE = 0.25;
 /**
  * Low pay is topped up to this share of the household's basic costs (in-work benefits, round 7): a full-time job never
  * leaves a household short of the basics, while the jobless get odd jobs and benefits and, in debt, the safety net.
+ * Household income V2: what the lowest wage ends with; the top-up now tapers (MEANS_TAPER, IN_WORK_TOP), so a higher
+ * wage always ends higher (before, every wage below 1.05 × basics ended at exactly 1.05 × basics).
  */
 export const IN_WORK_FLOOR = 1.05;
 
@@ -313,6 +338,11 @@ export interface Budget {
   /** Economy V2: living on the floor this year (jobless, no savings): the basics this costs, which the safety net covers. */
   hardship?: boolean;
   floor?: number;
+  /** Household income V2: the last-resort floor top-up of this budget (safetyNet), and the means test for the true-up. */
+  net?: number;
+  means?: MeansTest;
+  /** The money left above the basics, care and the instalment (before lifestyle and interest): what debt collection sees. */
+  surplus?: number;
   /** `cost` split by what it pays for (money P0, 2026-12-11): the lines add up to `cost`. */
   lines?: BudgetLines;
 }
@@ -431,7 +461,25 @@ export const lifestyleOf = (p: Player): Lifestyle => {
   const v = (p.ext?.engine as { lifestyle?: unknown } | undefined)?.lifestyle;
   return v === 'frugal' || v === 'lavish' ? v : 'normal';
 };
-/** Share of the money left above the basics that the household spends this year. */
+/**
+ * Economy V2 · household income (2026-12-15, Doruk 12:52 item 3): what the household spends of the money left above the
+ * basics (`surplus`), continuous in its savings. Before, the share jumped at two balances: 85% → 60% of the surplus
+ * when the savings fell 1 coin below SAVINGS_CUSHION years of living costs, 60% → 45% at 1 coin of debt (a teacher with
+ * ₺299,960 spent ₺75,000 less that year than with ₺300,000). Now a household below its cushion saves the extra
+ * (normal share − saving share) of the surplus only until the cushion is reached, and one in debt cuts back the extra
+ * only as far as the debt goes: the same shares far from the edges, no jump at them.
+ */
+export function lifestyleSpend(p: Pick<Player, 'money' | 'ext'>, surplus: number, col: number): number {
+  const x = Math.max(0, surplus);
+  if (!x) return 0;
+  const level = lifestyleOf(p as Player);
+  const full = level === 'frugal' ? LIFESTYLE_FRUGAL : level === 'lavish' ? LIFESTYLE_LAVISH : LIFESTYLE_SHARE;
+  const save = level === 'normal' ? LIFESTYLE_SHARE_SAVING : full;
+  const debt = Math.min(LIFESTYLE_SHARE_IN_DEBT, full);
+  const m = p.money;
+  return full * x - Math.min((full - save) * x, Math.max(0, SAVINGS_CUSHION * col - m)) - Math.min((save - debt) * x, Math.max(0, -m));
+}
+/** Share of the money left above the basics that the household spends this year (lifestyleSpend of 1 coin). */
 export function lifestyleShare(p: Player, col: number): number {
   const level = lifestyleOf(p);
   if (p.money < 0) return Math.min(LIFESTYLE_SHARE_IN_DEBT, level === 'frugal' ? LIFESTYLE_FRUGAL : LIFESTYLE_SHARE_IN_DEBT);
@@ -440,12 +488,108 @@ export function lifestyleShare(p: Player, col: number): number {
   return p.money < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
 }
 
-export function yearBudget(p: Player, age: number, salary: number, partner: boolean, kidsAtHome: number): Budget {
+/**
+ * Economy V2 · household income (Doruk 12:52 items 2–4, shop brief §3.5–3.6). One means test for every income support:
+ * support = max(0, guarantee − MEANS_TAPER × income). Each coin of wage or business income takes 75 kuruş of support
+ * away, never more, so more income always leaves the household with more money (before: a coin of business profit took a
+ * whole coin of benefit, and every wage below the in-work floor ended at the same 1.05 × basics).
+ * - Out of work (23–64, outside the parents' home, not a full-time owner): guarantee = benefitShare × basics.
+ * - In work: guarantee = MEANS_TAPER × IN_WORK_TOP × (basics + care), basics without the rent part for an owner (support
+ *   never pays a home loan: Doruk 12:52 item 1). The lowest wage in the game (0.45 × basics, part time) ends at 1.05 ×
+ *   basics as before; a barista (1.08) at 1.21, a wage of 1.25 × basics or more gets nothing. A worker also keeps what
+ *   the out-of-work guarantee would leave at that income, so working is never worse than quitting.
+ * - The last-resort floor (jobless or pensioner, no savings): see floorNet.
+ */
+export const MEANS_TAPER = 0.75;
+export const IN_WORK_TOP = 1.25;
+
+/**
+ * The year's means test, kept on p.ext.econ.mt for the year-end true-up (game.ts settleSupport): the support as a
+ * function of the household's realized income this year, and what was paid on the estimate at the budget.
+ */
+export interface MeansTest {
+  /** Year. */
+  y: number;
+  /** support(I) = max(0, g − t × I); a pension: g = the pension, t = 0. */
+  g: number;
+  t: number;
+  /** The floor (0 = not eligible: working, a student, at the parents'). need: the normal basics and care; cut: how far
+   * the basics can be cut (HARDSHIP_BASICS); m: the savings at the budget (0 in debt); a: assets above the asset test. */
+  floor?: { need: number; cut: number; m: number; a: number };
+  /** The income the budget estimated (last year's realized), and the support + floor paid on it. */
+  est: number;
+  paid: number;
+}
+
+/** Support + last-resort floor of this means test at a realized income `income` (business, rent, dividends). */
+export function supportAt(mt: Pick<MeansTest, 'g' | 't' | 'floor'>, income: number): { support: number; net: number; short: number } {
+  const i = Math.max(0, income);
+  const support = Math.max(0, mt.g - mt.t * i);
+  if (!mt.floor) return { support, net: 0, short: 0 };
+  // savings first: the shortfall of the normal basics after support, the income (tapered) and the savings
+  const short = Math.max(0, mt.floor.need - support - MEANS_TAPER * i - mt.floor.m);
+  // the household cuts the basics first (cheaper food, no outings), then the floor covers the rest unless the home (or a
+  // business's cash) can carry it: assets above ASSET_TEST years of living costs count coin for coin
+  const net = Math.max(0, short - mt.floor.cut - mt.floor.a);
+  return { support, net, short };
+}
+
+/**
+ * Last year's realized means-test income (the budget's estimate this year). Older saves and the first year: last year's
+ * small-business profit and the company profit share, as before.
+ */
+export function estimatedIncome(p: Player, year: number): number {
+  const e = p.ext?.econ as EconExt | undefined;
+  if (e?.mi && e.mi.y === year - 1) return e.mi.v;
+  return Math.max(0, sideIncome(p)) + companyIncome(p);
+}
+
+/** The household's business, rent and dividend cash of `year` from the cash ledger (credits only). */
+export const MEANS_CASH_KEYS = ['side', 'companyDistribution', 'rentIn', 'divIn'] as const;
+export interface RealizedIncome {
+  /** Cash that reached the household this year, by kind. */
+  side: number;
+  companyDistribution: number;
+  rentIn: number;
+  divIn: number;
+  /** The owners' share of this year's business profit (kept in the business or not). */
+  ownerProfit: number;
+  /** For the means test: rent + dividends + the larger of the business cash drawn and the owner's profit share. */
+  total: number;
+}
+export function realizedHouseholdIncome(p: Player, year: number): RealizedIncome {
+  const period = p.cashLedger?.find((x) => x.year === year);
+  const cr = (k: (typeof MEANS_CASH_KEYS)[number]) => Math.max(0, period?.credits[k] ?? 0);
+  const r = { side: cr('side'), companyDistribution: cr('companyDistribution'), rentIn: cr('rentIn'), divIn: cr('divIn') };
+  const e = p.ext?.econ as EconExt | undefined;
+  const ownerProfit = e?.biz && e.biz.y === year ? Math.max(0, e.biz.v) : Math.max(0, sideIncome(p)) + companyIncome(p);
+  const drawn = r.side + r.companyDistribution;
+  return { ...r, ownerProfit, total: r.rentIn + r.divIn + Math.max(drawn, ownerProfit) };
+}
+
+/**
+ * Year-end true-up (game.ts, just before the year's cash statement closes): the support of `year` recomputed on the
+ * income the household actually had this year. Returns the difference to pay (positive) or claw back (negative), and
+ * keeps the realized income as next year's estimate. 0 without a means test for this year (older saves, under 18).
+ */
+export function trueUpSupport(p: Player, year: number): number {
+  const e = econOf(p);
+  const mt = e.mt;
+  if (!mt || mt.y !== year) return 0;
+  const income = realizedHouseholdIncome(p, year).total;
+  e.mi = { y: year, v: Math.round(income) };
+  delete e.mt;
+  const now = supportAt(mt, income);
+  return Math.round(now.support + now.net - mt.paid);
+}
+
+export function yearBudget(p: Player, age: number, salary: number, partner: boolean, kidsAtHome: number, opts: { income?: number; year?: number } = {}): Budget {
   const country = getCountry(p.countryId);
   const col = country.costOfLiving;
   const pay = salary * NET_PAY;
   if (age < 18) return { pay, cost: 0, support: 0 };
   if (p.jailYears > 0) return { pay: 0, cost: 0, support: 0 };
+  const year = opts.year ?? p.birthYear + age;
   const adults = col * (partner ? 0.7 : 1);
   const basic = adults * (1 + kidsAtHome * 0.22);
   let cost = basic;
@@ -458,58 +602,77 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   const scale = cost / basic;
   let living = adults * scale;
   let kids = cost - living;
-  // playtest round 3 (Y3): last year's profit from a small business (p.ext.side, paid straight into the account) is
-  // income like a wage: benefits are means-tested against it, and the household spends from it as from pay. Before,
-  // "run a business, stay unemployed" beat every career by four times.
-  const other = Math.max(0, sideIncome(p));
-  // care and medicine from 70 (added to the costs below)
-  const care = age >= 70 ? col * Math.min(0.4, 0.02 * (age - 69)) : 0;
-  let support = 0;
-  let hardship = false;
-  if (!salary) {
-    if (p.retired || age >= PENSION_AGE) support = pensionFor(p, basic, age);
-    else if (age >= 23 && !atParents && !selfEmployed(p)) {
-      // (shop V2: a full-time small-business owner is self-employed: no odd-jobs benefits; the floor below still applies)
-      // Economy V2: benefits by country, household and the length of the spell (odd jobs included)
-      const spell = (p.ext?.econ as EconExt | undefined)?.jobless ?? 0;
-      support = Math.max(0, benefitShare(p.countryId, spell) * basic - other - companyIncome(p));
-    }
-    // no savings left: the household lives on the floor (a pensioner too: pension credit)
-    hardship = onFloor(p, age, salary);
-  } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost + care - pay - other - companyIncome(p));
-  // career debt check (2026-12-09): the top-up of a low wage now covers the care costs from 70 too. Before, a modest
-  // earner who kept working past 70 got poorer every year than one who retired (whom the safety net covers).
-  // the mortgage instalment comes first: the household spends from what is left after it
-  const instalment = mortgagePayment(p);
-  if (hardship) {
-    cost *= HARDSHIP_BASICS;
-    living *= HARDSHIP_BASICS;
-    kids *= HARDSHIP_BASICS;
-  }
-  const share = hardship ? 0 : lifestyleShare(p, col);
-  let lifestyle = share * Math.max(0, pay + support + other - cost - care - instalment);
-  cost += lifestyle;
-  // the rent part of the basics: what an owner no longer pays (OWNER_DISCOUNT); a renter's lifestyle carries no rent
+  // the rent part of the basics: what an owner no longer pays (OWNER_DISCOUNT). Economy V2 (Doruk 12:52 item 5): only
+  // the basics; before, the discount was applied to the lifestyle spending too, so owning a home cut every optional
+  // and lavish expense by 30% as well.
   let rent = 0;
   if (p.home.owned) {
     cost *= OWNER_DISCOUNT;
     living *= OWNER_DISCOUNT;
     kids *= OWNER_DISCOUNT;
-    lifestyle *= OWNER_DISCOUNT;
   } else {
-    rent = (living + kids) * (1 - OWNER_DISCOUNT);
-    living -= rent * (living / Math.max(1e-9, living + kids));
-    kids = cost - lifestyle - rent - living;
+    rent = cost * (1 - OWNER_DISCOUNT);
+    living -= rent * (living / Math.max(1e-9, cost));
+    kids = cost - rent - living;
   }
+  // care and medicine from 70
+  const care = age >= 70 ? col * Math.min(0.4, 0.02 * (age - 69)) : 0;
+  // last year's small-business profit is spent like pay (playtest round 3, Y3); the means test uses the estimate of
+  // this year's income (last year's realized) and is trued up at the end of the year (trueUpSupport)
+  const other = Math.max(0, sideIncome(p));
+  const estimate = opts.income ?? estimatedIncome(p, year);
+  // ---- the means test (see MEANS_TAPER)
+  const pensioner = !salary && (p.retired || age >= PENSION_AGE);
+  const benefitOk = !pensioner && age >= 23 && age < PENSION_AGE && !p.retired && !atParents && !selfEmployed(p);
+  const spell = (p.ext?.econ as EconExt | undefined)?.jobless ?? 0;
+  let g = 0;
+  let t = MEANS_TAPER;
+  if (pensioner) {
+    g = pensionFor(p, basic, age);
+    t = 0;
+  } else {
+    // shop V2: a full-time small-business owner is self-employed: no odd-jobs benefits (the floor below still applies)
+    // (a worker of pension age keeps at least what the pension would pay, tapered: working past 65 is never worse)
+    const out = benefitOk ? benefitShare(p.countryId, spell) * basic : salary && age >= PENSION_AGE ? pensionFor(p, basic, age) : 0;
+    // in-work support: never for a student or at the parents' (career debt check 2026-12-09: care from 70 counts)
+    const inWork = salary && !atParents && p.school !== 'university' ? MEANS_TAPER * IN_WORK_TOP * (cost + care) : 0;
+    g = Math.max(out, inWork) - MEANS_TAPER * pay;
+  }
+  const floorOk = !salary && age >= 23 && (pensioner || (!atParents && p.school !== 'university'));
+  const assets = homeEquity(p.home) + businessCash(p) - ASSET_TEST * col;
+  const mt: MeansTest = { y: year, g: Math.max(0, g), t, est: Math.round(estimate), paid: 0 };
+  if (floorOk) mt.floor = { need: cost + care, cut: (1 - HARDSHIP_BASICS) * cost, m: Math.max(0, p.money), a: Math.max(0, assets) };
+  const at = supportAt(mt, estimate);
+  const support = at.support;
+  const net = at.net;
+  mt.paid = support + net;
+  // no savings left for the year: the basics are cut as far as the shortfall needs (HARDSHIP_BASICS at most)
+  const cut = Math.min(mt.floor?.cut ?? 0, at.short);
+  const hardship = cut > 0;
+  if (hardship) {
+    const k = 1 - cut / cost;
+    living *= k;
+    kids *= k;
+    rent *= k;
+    cost -= cut;
+  }
+  // the mortgage instalment comes first: the household spends from what is left after it; so does interest (household
+  // income V2: interest is collected from the money above the basics, see debtInterest)
+  const instalment = mortgagePayment(p);
+  const surplus = pay + support + net + other - cost - care - instalment;
+  const interest = debtInterest(p, salary > 0, hardship, surplus).interest;
+  const lifestyle = lifestyleSpend(p, surplus - interest, col);
   // the floor the safety net covers: the (cut) basics and care, not housing above them, not interest
-  const floor = hardship ? cost - lifestyle + care : 0;
+  const floor = mt.floor ? cost + care : 0;
+  cost += lifestyle;
   cost += instalment;
   cost += care;
   let plan = 0;
-  // a repayment plan (the bank letter) or a tightened belt (the spending question, debt-cascade.ts)
+  // a repayment plan (the bank letter) or a tightened belt (the spending question, debt-cascade.ts): 10% less, but no
+  // more than the debt (Economy V2: before, the cut fell away all at once at the first coin of savings)
   if (('debt_plan' in p.flags || 'debt_belt' in p.flags) && p.money < 0) {
-    plan = -0.1 * cost;
-    cost *= 0.9; // a repayment plan: fewer takeaways, no holidays
+    plan = -Math.min(0.1 * cost, -p.money);
+    cost += plan;
   }
   // on top: spending that grows with savings, and interest
   let wealth = 0;
@@ -521,25 +684,34 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
     wealth = creep + rich;
   }
   // housing V2 (engine/housing.ts): property tax + maintenance by the building's age; the relief cap defers maintenance
-  const upkeep = p.home.owned ? playerUpkeep(p, pay + support, p.birthYear + age) : 0;
+  const upkeep = p.home.owned ? playerUpkeep(p, pay + support, year) : 0;
   cost += upkeep;
-  const interest = debtInterest(p, salary > 0, hardship).interest;
   cost += interest;
-  return { pay, cost, support, lifestyle, hardship: hardship || undefined, floor: hardship ? floor : undefined, lines: { living, kids, rent, instalment, upkeep, care, lifestyle, wealth, interest, plan } };
+  return {
+    pay, cost, support, net, lifestyle, surplus, hardship: hardship || undefined, floor: mt.floor ? floor : undefined, means: mt,
+    lines: { living, kids, rent, instalment, upkeep, care, lifestyle, wealth, interest, plan },
+  };
+}
+
+/** The household's share of a business's own cash (the floor's asset test): a Boss company's till, a shop's `cash`. */
+export function businessCash(p: Player): number {
+  const ext = p.ext as Record<string, { company?: { cash?: unknown; ownership?: unknown } | null; cash?: unknown } | undefined> | undefined;
+  const comp = ext?.boss?.company;
+  const boss = comp && typeof comp.cash === 'number' && typeof comp.ownership === 'number' ? Math.max(0, comp.cash) * comp.ownership : 0;
+  const side = typeof ext?.side?.cash === 'number' ? Math.max(0, ext.side.cash as number) : 0;
+  return boss + side;
 }
 
 /**
- * Safety net (Economy V2): last-resort assistance tops a jobless household with no savings up to the floor (the cut
- * basics and care), when it has no home equity above ASSET_TEST years of living costs to draw on first. Before, every
- * jobless adult in debt was topped up to break even every year, whatever the home or the debt, so unemployment never
- * deepened a debt and never cost a home.
+ * Safety net (Economy V2): last-resort assistance tops a jobless household (or a pensioner) up to the floor (the cut
+ * basics and care). Household income V2: computed in the budget (supportAt): savings and income count first, home equity
+ * and business cash above ASSET_TEST years of living costs count coin for coin, all continuous (before: 1 coin of savings
+ * or of equity above the test switched the whole floor off, ₺225,000 for ₺40 more in the bank).
  */
 export function safetyNet(p: Player, age: number, b: Budget): number {
-  if (b.pay > 0 || age < 23 || p.jailYears > 0 || !b.hardship || !b.floor) return 0;
-  if (homeEquity(p.home) > ASSET_TEST * getCountry(p.countryId).costOfLiving) return 0;
-  return Math.max(0, Math.round(b.floor - b.support - Math.max(0, sideIncome(p))));
+  if (b.pay > 0 || age < 23 || p.jailYears > 0) return 0;
+  return Math.max(0, Math.round(b.net ?? 0));
 }
-
 /** Rough yearly income for affordability checks (mortgages): take-home pay, or the pension once retired. */
 export function yearlyIncome(p: Player, salary: number): number {
   if (salary) return salary * NET_PAY;

@@ -234,7 +234,10 @@ describe('housing V2: upkeep, cash and the value of owning', () => {
     s.player.home.builtYear = s.year - 70;
     s.player.home.condition = 40;
     const owner = yearBudget(s.player, 40, salary, true, 1);
-    expect(owner.cost).toBeLessThan(renter.cost);
+    // household income V2 (Doruk 12:52 item 5): the owner's discount no longer cuts lifestyle spending, so compare what
+    // living there costs: everything but the lifestyle and the spending that grows with savings
+    const housingCost = (b: typeof owner) => b.cost - (b.lines!.lifestyle + b.lines!.wealth);
+    expect(housingCost(owner)).toBeLessThan(housingCost(renter));
     expect(owner.lines!.upkeep).toBeGreaterThan(0);
   });
 });

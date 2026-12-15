@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person, Relation } from '../../engine/types';
-import { HOME_LTV, debtInterest, homeEquity, onFloor, unsecuredDebt, type DebtInterest } from '../../engine/economy';
+import { HOME_LTV, debtInterest, homeEquity, lastSurplus, onFloor, unsecuredDebt, type DebtInterest } from '../../engine/economy';
 import { CREDIT_BLOCK_YEARS, econOf, isInsolvent, reachStage, stageYear, type FamilyHelp } from '../../engine/econ-status';
 import { currentTier, furniture as furnitureItem, homeTier, type HomeTier } from '../../engine/home';
 import { getCountry } from '../../engine/world';
@@ -33,7 +33,8 @@ const col = (c: Ctx) => getCountry(c.p.countryId).costOfLiving;
 const pct = (c: Ctx, r: number) => (c.lang === 'tr' ? `%${(r * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : `${(r * 100).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`);
 const working = (c: Ctx) => !!c.p.jobId && c.p.jailYears === 0;
 /** The debt's terms as next year's budget will charge them (the same working / floor test as yearBudget). */
-export const debtOf = (c: Ctx): DebtInterest => debtInterest(c.p, working(c), onFloor(c.p, c.age, working(c) ? 1 : 0));
+// (household income V2: with this year's surplus from the budget record, so the text follows the same collection cap)
+export const debtOf = (c: Ctx): DebtInterest => debtInterest(c.p, working(c), onFloor(c.p, c.age, working(c) ? 1 : 0), lastSurplus(c.p, c.s.year));
 const yearIncome = (c: Ctx) => {
   const b = (c.p.ext?.engine as { budget?: { pay: number; support: number } } | undefined)?.budget;
   return b ? b.pay + b.support : 0;
