@@ -17,7 +17,10 @@ import { playHouseholds } from '../scripts/households-demo';
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
-const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '8e6781bcee15dfab', 'adcbf1be6ec9808c', '64a96f8bc516221e', 'c15baa63f3c6710d', '43a7ded4ed18f7f3', '7510da6b63375c19', '5b1fb5c26277d758', '22e13ae5bcbe5ea5', '77eebc36d156124d', 'c27a0946742774d5', '15d20ea94a98055c', '920f7604b2e42516'];
+// econ v2 (2026-12-15, inheritance): regenerated after the estate settlement (engine/estate.ts) changed every hand-over
+// of the base game (equal sibling parts, the heir's own savings, Player.inheritance and LifeRecord.settlement in the save).
+// Households stay off in this test; it still pins that s.rng and the base game do not depend on them.
+const PRE_HOUSEHOLD_HASHES = ["9a7d52554b784454","3694ccad832410b2","9518f703ba1e0ddf","fed504a2a494599d","c8319186f21f6196","5b8f01e8509a1788","57eb068f88dfc9d1","ee980a15952b3f54","23d3ed64e7730fae","9d5c8c4b4b109cf6","d13a3b3dd7abbed0","946270af19e63180","f3a383732ed0b81e","709830c121c6ea4a","0ff0b43d30418489","6e48eab676baf8ee"];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
