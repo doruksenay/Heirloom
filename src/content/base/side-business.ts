@@ -443,6 +443,7 @@ const REASONS: Record<Reason, Pair> = {
   interest: ['interest on the loans and the late bills', 'kredi ve geciken borç faizi'],
   price: ['the prices you set', 'koyduğun fiyatlar'],
   margin: ['materials cost more of each sale', 'malzeme satışın daha büyük kısmını yedi'],
+  steady: ['the same customers and the same bills as last year', 'müşteri de gider de geçen yılki gibi'],
 };
 
 /**
@@ -632,8 +633,10 @@ export function liquidate(c: Ctx, b: SideExt): ReturnType<typeof closeOut> {
   c.h.stat('happiness', -8);
   c.h.log(
     c.t(
-      `The creditors closed ${name}: the bills had been overdue for two years. The kit went at a fire sale for ${c.h.fmt(x.resale)}${x.till ? ` and the till held ${c.h.fmt(x.till)}` : ''}; the bank, the suppliers${x.lease ? ', the landlord' : ''}${x.family ? ' and the family' : ''} were paid what there was. ${x.net < 0 ? `You signed for the rest personally: ${c.h.fmt(-x.net)} is now your own debt.` : x.net > 0 ? `${c.h.fmt(x.net)} was left for you.` : ''}`,
-      `Alacaklılar ${name} işini kapattırdı: borçlar iki yıldır vadesini geçmişti. Demirbaş yok pahasına ${c.h.fmt(x.resale)} etti${x.till ? `, kasada ${c.h.fmt(x.till)} vardı` : ''}; banka, tedarikçiler${x.lease ? ', ev sahibi' : ''}${x.family ? ' ve aile' : ''} eldekiyle ödendi. ${x.net < 0 ? `Kalanına şahsen kefildin: ${c.h.fmt(-x.net)} artık senin kendi borcun.` : x.net > 0 ? `Sana ${c.h.fmt(x.net)} kaldı.` : ''}`,
+      // play test 2026-12-15 (item 9): the debts and the rest of the lease are named, so the sum can be followed
+      // (debts ₺1,585,440 − kit ₺225,000 + lease ₺300,000 = ₺1,660,440 of personal debt)
+      `The creditors closed ${name}: the bills had been overdue for two years. The kit went at a fire sale for ${c.h.fmt(x.resale)}${x.till ? ` and the till held ${c.h.fmt(x.till)}` : ''}; against that stood ${c.h.fmt(x.loan + x.bills + x.family)} of debts${x.lease ? ` and ${c.h.fmt(x.lease)} for the rest of the lease` : ''}. The bank, the suppliers${x.lease ? ', the landlord' : ''}${x.family ? ' and the family' : ''} were paid what there was. ${x.net < 0 ? `You signed for the rest personally: ${c.h.fmt(-x.net)} is now your own debt.` : x.net > 0 ? `${c.h.fmt(x.net)} was left for you.` : ''}`,
+      `Alacaklılar ${name} işini kapattırdı: borçlar iki yıldır vadesini geçmişti. Demirbaş yok pahasına ${c.h.fmt(x.resale)} etti${x.till ? `, kasada ${c.h.fmt(x.till)} vardı` : ''}; karşısında ${c.h.fmt(x.loan + x.bills + x.family)} borç${x.lease ? ` ve kira sözleşmesinin kalanı için ${c.h.fmt(x.lease)}` : ''} vardı. Banka, tedarikçiler${x.lease ? ', ev sahibi' : ''}${x.family ? ' ve aile' : ''} eldekiyle ödendi. ${x.net < 0 ? `Kalanına şahsen kefildin: ${c.h.fmt(-x.net)} artık senin kendi borcun.` : x.net > 0 ? `Sana ${c.h.fmt(x.net)} kaldı.` : ''}`,
     ),
     'bad',
   );

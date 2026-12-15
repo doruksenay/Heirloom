@@ -506,19 +506,24 @@ export const cashBalances = (k: CashYear): boolean =>
 export const annuity = (amount: number, rate: number, years: number) => (amount <= 0 ? 0 : Math.round((amount * rate) / (1 - Math.pow(1 + rate, -years))));
 
 /** The two biggest reasons the result moved from `prev` to `cur` (keys only; the content writes them out). */
-export type Reason = 'demandUp' | 'demandDown' | 'capacity' | 'fixed' | 'interest' | 'price' | 'margin';
+export type Reason = 'demandUp' | 'demandDown' | 'capacity' | 'fixed' | 'interest' | 'price' | 'margin' | 'steady';
 export function twoReasons(cur: Pnl, prev: Pnl | undefined, listNormal: number): Reason[] {
   const r: [Reason, number][] = [];
   const base = prev ?? { ...cur, v: 1, demand: 1, revenue: listNormal, materials: 0, rent: cur.rent, staff: cur.staff, interest: cur.interest, price: cur.price };
   const dv = cur.v - base.v;
+  // Play test 2026-12-15 (item 11): at the shop's capacity the sales stayed the same to the lira for years while the
+  // card said "more customers" one year and "fewer" the next. The volume sold says something about the customers only
+  // when the shop could serve them all; a capped year is about the hands, and an unchanged volume names no change.
+  const capped = cur.demand > cur.capacity * 1.02;
   // the volume's effect at the year's margin (about half the sales stay after the variable costs)
-  r.push([dv >= 0 ? 'demandUp' : 'demandDown', Math.abs(dv) * listNormal * 0.5]);
-  if (cur.demand > cur.capacity * 1.02) r.push(['capacity', (cur.demand - cur.capacity) * listNormal * 0.5]);
+  if (!capped && Math.abs(dv) > 0.005) r.push([dv > 0 ? 'demandUp' : 'demandDown', Math.abs(dv) * listNormal * 0.5]);
+  if (capped) r.push(['capacity', Math.max(cur.demand - cur.capacity, Math.abs(dv)) * listNormal * 0.5]);
   const fixedNow = cur.rent + cur.staff;
   r.push(['fixed', cur.revenue < fixedNow * 2 ? fixedNow * 0.6 : Math.abs(fixedNow - (base.rent + base.staff))]);
   r.push(['interest', Math.abs(cur.interest - (prev?.interest ?? 0))]);
   r.sort((a, b) => b[1] - a[1]);
-  return r.slice(0, 2).map((x) => x[0]);
+  const named = r.filter((x) => x[1] > 0.5).slice(0, 2).map((x) => x[0]);
+  return named.length ? named : ['steady'];
 }
 
 /** A business kind id (content/base/side-business.ts BizKindId). */
