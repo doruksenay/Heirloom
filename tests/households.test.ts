@@ -17,7 +17,9 @@ import { playHouseholds } from '../scripts/households-demo';
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
-const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '8e6781bcee15dfab', 'adcbf1be6ec9808c', '64a96f8bc516221e', 'c15baa63f3c6710d', '43a7ded4ed18f7f3', '7510da6b63375c19', '5b1fb5c26277d758', '22e13ae5bcbe5ea5', '77eebc36d156124d', 'c27a0946742774d5', '15d20ea94a98055c', '920f7604b2e42516'];
+// Housing V2 (2026-12-15): 9 of the 16 families (those whose lives touch an owned home) play differently now (the yearly home step changes the home's
+// value and the upkeep paid instead of compounding 1% a year); the 7 that never own one keep their hashes.
+const PRE_HOUSEHOLD_HASHES = ['3424c4152b98e804', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '831bdbb74daa6665', 'adcbf1be6ec9808c', '4e5139fc4d4ad178', 'c15baa63f3c6710d', '4d4f7af661c4227e', '7510da6b63375c19', 'c64c7506cfee49df', 'eb3d5be4615ca05b', '77eebc36d156124d', 'f4d10821423aa338', '15d20ea94a98055c', '6cd31f597f572613'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
