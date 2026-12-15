@@ -14,6 +14,7 @@
  */
 import { readdirSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 import { CLASS_BANDS, ROUTE_TR, ROUTES, type DynastyResult, type GenRow } from './bot';
 
 const JOB_ROUTES = ['doctor', 'nurse', 'police', 'engineer', 'teacher', 'lawyer', 'barista', 'mechanic', 'farmer', 'artist', 'boxer', 'athlete'];
@@ -22,9 +23,9 @@ export function load(dirs: string[]): DynastyResult[] {
   const out: DynastyResult[] = [];
   const seen = new Set<string>();
   for (const dir of dirs) {
-    const files = statSync(dir).isDirectory() ? readdirSync(dir).filter((f: string) => /^shard-.*\.jsonl$/.test(f) || f === 'all.jsonl').map((f: string) => join(dir, f)) : [dir];
+    const files = statSync(dir).isDirectory() ? readdirSync(dir).filter((f: string) => /^.*shard-.*\.jsonl(\.gz)?$/.test(f) || /^all\.jsonl(\.gz)?$/.test(f)).map((f: string) => join(dir, f)) : [dir];
     for (const f of files)
-      for (const line of readFileSync(f, 'utf8').split('\n')) {
+      for (const line of (f.endsWith('.gz') ? gunzipSync(readFileSync(f)).toString('utf8') : readFileSync(f, 'utf8')).split('\n')) {
         if (!line.trim()) continue;
         let d: DynastyResult;
         try {
@@ -82,7 +83,9 @@ function group<T>(xs: T[], by: (x: T) => string): Map<string, T[]> {
   }
   return g;
 }
-const routeOrder = (a: string, b: string) => ROUTES.indexOf(a.split(' ')[0] as never) - ROUTES.indexOf(b.split(' ')[0] as never) || a.localeCompare(b);
+const ORDER: Record<string, number> = { frugal: 1, normal: 2, lavish: 3, poor: 1, middle: 2, rich: 3 };
+const sub = (k: string) => k.split(' · ')[1] ?? '';
+const routeOrder = (a: string, b: string) => ROUTES.indexOf(a.split(' ')[0] as never) - ROUTES.indexOf(b.split(' ')[0] as never) || (ORDER[sub(a)] ?? 0) - (ORDER[sub(b)] ?? 0) || a.localeCompare(b);
 
 /** Net worth distribution table for groups of generation rows (local currency). */
 function nwTable(title: string, rows: GenRow[], by: (r: GenRow) => string, label: (k: string) => string, note?: string) {
