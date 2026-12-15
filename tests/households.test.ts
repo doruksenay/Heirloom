@@ -25,7 +25,10 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // first made, against the game without households: the same 16 families played with householdsYear() switched off
 // altogether (a scratch run with the householdsYear(c) call in game.ts removed: no household is ever created) give
 // exactly these hashes
-const PRE_HOUSEHOLD_HASHES = ['a1aad461d9644803', 'fc84d03826d21005', '104638abc6d888b1', 'b26c062292b1d7c8', '614673d048509343', 'f5054188ea55d5fa', '5a86afbc3e951f3d', 'd2adcdc83cdc265d', '12f2e9ab9ef2fd0d', '709896d6c8811a16', '7070e90032486b6b', '0061b0b91a7829ec', '09bcc35dabafc399', '37fd2c38e9c23558', '74c032c16b56f386', '83ca70f1d50a0889'];
+// Play test UI fixes (2026-12-15, econ-v2/fixui): every family changed again only in its saved text and records (the
+// minus sign U+2212 in money, the budget record's business line, the heir's job settled when the life closes, the
+// shop's new-boss mark); regenerated and checked the same way, against a scratch run with householdsYear(c) removed
+const PRE_HOUSEHOLD_HASHES = ['8327e464eed8f33c','fc84d03826d21005','b3fc5e0c63264ba3','0d6198ec9cbcc9f7','b29d87b6bb78544e','3ced73df8fd8a2fb','bfa51f300d033b2b','45fc6fbb0ba94959','cf54bc8e77624ca6','c7981616d5c7c81a','3f85d49e7dd769ec','e651ad48578f7ca1','a812b603bad77903','d26c0c6ced597004','bc3bd3e6bd0e2bd5','2b9b7cdb9f77570c'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
