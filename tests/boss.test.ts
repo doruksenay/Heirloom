@@ -441,7 +441,8 @@ describe('boss round-3 playtest fixes (playtest 3 §2.9)', () => {
     const tr = start('tr');
     company(tr, tr.year - 40, 2);
     ageUp(tr);
-    settle(tr);
+    // the year's question is left open: at 30 no call-up comes any more (play test 2026-12-15 item 14), and the job
+    // board's first choice would hire him
     expect(tr.player.jobTitle).toBe("Tavşan Kanı Çay Sahibi ve CEO'su");
     const en = start('en');
     company(en, en.year - 40, 2);
