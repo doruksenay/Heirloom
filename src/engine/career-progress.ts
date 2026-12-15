@@ -54,6 +54,8 @@ export function careerProgressView(s: GameState): CareerProgressView | undefined
   const busy = s.pending ? t(['Finish the current decision first.', 'Önce açık kararı sonuçlandır.'])
     : p.jailYears ? t(['Available after release.', 'Tahliye olduktan sonra.'])
     : activityUsesLeft(s) <= 0 ? t(['No activities left this year.', 'Bu yıl etkinlik hakkın kalmadı.']) : undefined;
+  const reviewBusy = s.pending ? t(['Finish the current decision first.', 'Önce açık kararı sonuçlandır.'])
+    : p.jailYears ? t(['Available after release.', 'Tahliye olduktan sonra.']) : undefined;
   const routes = options.map((r) => {
     const requirements = [
       { label: t(['Years at this rank', 'Bu kademedeki yıl']), value: yearsAtLevel(s), needed: minYearsAtLevel(p.jobLevel, job.titles.length) },
@@ -68,7 +70,9 @@ export function careerProgressView(s: GameState): CareerProgressView | undefined
       const open = !ticket || ticket.job !== id || summitOpen(job, ticket.u, performanceOf(p));
       requirements.push({ label: t(['An opening at the top', 'Üst kademede açık pozisyon']), value: open ? 1 : 0, needed: 1 });
     }
-    const reason = busy ?? (p.actionsThisYear[useKey('review')] ? t(['Already promoted this year.', 'Bu yıl zaten terfi ettin.'])
+    // econ v2 (interface, careers report §9.6): the request itself costs no activity, so a player who spent the year's
+    // activities on the reviewed work can still ask (game.ts FREE_REVIEW_KEY); a pending decision or prison still block
+    const reason = reviewBusy ?? (p.actionsThisYear[useKey('review')] ? t(['Already promoted this year.', 'Bu yıl zaten terfi ettin.'])
       : requirements.some((item) => item.value < item.needed) ? t(['Complete the remaining requirements.', 'Kalan koşulları tamamla.']) : undefined);
     return { id: r.id, title: careerTitle(job, p.jobLevel + 1, c.lang, getDistinction(job, r)), requirements, reason };
   });

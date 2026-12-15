@@ -19,6 +19,7 @@ import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
+import { instalmentSplit } from './money-story';
 import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, repayFamily } from '../content/base/debt-cascade';
@@ -645,7 +646,9 @@ function yearlyTick(c: Ctx): string | null {
     h.money(b.pay + b.support + net - b.cost, budgetCashParts(b, net));
     const level = lifestyleOf(p);
     const lines = b.lines ? (Object.fromEntries(Object.entries(b.lines).map(([key, v]) => [key, Math.round(v)])) as unknown as BudgetLines) : undefined;
-    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned };
+    // econ v2 (interface): the instalment's interest and principal, read before payMortgage books it (money-story.ts)
+    const loanSplit = lines?.instalment ? instalmentSplit(p.home.loan, lines.instalment) : undefined;
+    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned, ...(loanSplit && { loanSplit: { interest: loanSplit.interest, principal: loanSplit.principal } }) };
     // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
     if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
       if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
@@ -898,6 +901,8 @@ export interface YearMoney {
    * a home's tier upkeep, a small business's profit, rent from let property. Positive = money in.
    */
   extra?: Partial<Record<YearLineKey, number>>;
+  /** Econ v2: the home-loan instalment split into interest and principal (they add up to lines.instalment). */
+  loanSplit?: { interest: number; principal: number };
 }
 /** Yearly happiness cost of a frugal life and gain of a lavish one. */
 export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };
@@ -1658,9 +1663,12 @@ export const deadEndKey = (id: string) => `rel:dead:${id}`;
  * lz_shop, hlf_antique, lg.sue, ab_choose). */
 const BACK_OUT = new Set(['none', 'later', 'home', 'leave', 'drop', 'stay']);
 
+/** The Career progress promotion request (career-progress.ts useKey('review')): marked once a year, costs no activity. */
+export const FREE_REVIEW_KEY = 'career_practice_review';
 export function activityUsesLeft(s: GameState): number {
   const used = Object.entries(s.player.actionsThisYear)
-    .filter(([k]) => !k.startsWith('rel:'))
+    // econ v2 (interface): asking for the promotion one's reviewed work has earned is not an activity (career-progress.ts)
+    .filter(([k]) => !k.startsWith('rel:') && k !== FREE_REVIEW_KEY)
     .reduce((a, [, b]) => a + b, 0);
   return Math.max(0, activityLimit(s) - used);
 }
@@ -2730,6 +2738,18 @@ export function quietYear(c: Ctx): void {
 
 export function playerAge(s: GameState): number {
   return s.year - s.player.birthYear;
+}
+
+/**
+ * Econ v2 (interface): the gross salary the next year will pay, exactly as the yearly tick computes it (seniority raises
+ * and a re-entry pay cut included). The Salary tile showed the rung's base pay, which a long-serving worker never saw
+ * on the Bank sheet. No RNG.
+ */
+export function nextSalaryOf(s: GameState): number {
+  const p = s.player;
+  if (!p.jobId || p.jailYears > 0) return salaryOf(s);
+  const job = allJobs(s.enabledPacks).find((j) => j.id === p.jobId);
+  return job ? Math.round(salaryFor(job, p.jobLevel, getCountry(p.countryId).wageFactor, p.jobYears) * payScar(p, s.year + 1)) : 0;
 }
 
 export function salaryOf(s: GameState): number {

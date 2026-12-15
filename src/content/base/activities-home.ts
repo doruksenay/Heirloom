@@ -103,9 +103,11 @@ export function homeQuoteTerms(c: Ctx, q: HomePurchaseQuote): string {
   const payment = c.h.fmt(q.loan.payment);
   const years = q.loan.term;
   const rate = ((q.loan.rate ?? 0) * 100).toLocaleString(c.lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: 2 });
+  // econ v2 (interface): what the loan costs over its term (the instalments include the interest)
+  const interest = c.h.fmt(Math.max(0, q.loan.payment * years - q.loan.principal));
   return c.t(
-    `Price ${price}. Pay ${down} now, borrow ${principal} at ${rate}%. ${payment} a year for ${years} years.`,
-    `Fiyatı ${price}. Bugün ${down} peşinat, ${principal} kredi (yıllık %${rate} faiz). ${years} yıl boyunca yılda ${payment} taksit.`,
+    `Price ${price}. Pay ${down} now, borrow ${principal} at ${rate}%. ${payment} a year for ${years} years, ${interest} of it interest over the term.`,
+    `Fiyatı ${price}. Bugün ${down} peşinat, ${principal} kredi (yıllık %${rate} faiz). ${years} yıl boyunca yılda ${payment} taksit; vade boyunca bunun ${interest} tutarı faiz.`,
   );
 }
 

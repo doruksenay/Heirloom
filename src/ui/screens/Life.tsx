@@ -1,7 +1,7 @@
 import { FamilyStoryPrompt } from '../FamilyStory';
 import type { AppApi } from '../app-state';
 import { uniYearLabel } from '../../engine/degree';
-import { TORCH_AGE, ageUp, canPassTorch, canRewind, choose, lifeStage, playerAge, rewind, rewindsLeft, salaryOf } from '../../engine/game';
+import { TORCH_AGE, ageUp, canPassTorch, canRewind, choose, lifeStage, nextSalaryOf, playerAge, rewind, rewindsLeft } from '../../engine/game';
 import { useEffect, useState } from 'preact/hooks';
 import { JOB_BOARD_EVENT } from '../../content/base/job-board';
 import { JobBoard } from './JobBoard';
@@ -35,6 +35,7 @@ import { FamilyReferral } from '../FamilyReferral';
 import { cashDisplayAmounts, cashStatements } from '../../engine/cash-ledger';
 import { PartnershipStatements } from '../Partnership';
 import { fmtMoney } from '../../engine/context';
+import { HeirFirstYear, NetWorthCard, interestOutlook, yearSummaryText } from '../MoneyStory';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
 /** Categories whose label means nothing to a player ("random" is how the engine files odd moments). */
@@ -90,7 +91,8 @@ export function Life({ app }: { app: AppApi }) {
     setDetails(v);
     writeFlag(DETAILS_KEY, v);
   };
-  const salary = salaryOf(s);
+  // econ v2 (interface): the pay the next year really brings (seniority, a re-entry cut), as the Bank sheet shows it
+  const salary = nextSalaryOf(s);
   const status =
     p.jailYears > 0
       ? T('In prison · {n} yr left', { n: p.jailYears })
@@ -332,7 +334,7 @@ function useArmed(key: string): boolean {
 const STYLE_NAME: Record<Lifestyle, string> = { frugal: 'Frugal', normal: 'Normal', lavish: 'Lavish' };
 const STYLE_HINT: Record<Lifestyle, string> = {
   frugal: 'Frugal: you spend under half of what is left and save the rest. Counting every coin costs a little happiness each year.',
-  normal: 'Normal: you save a year of living costs first, then spend most of what is left.',
+  normal: 'Normal: until a year of living costs is saved you spend a little over half of what is left, after that most of it.',
   lavish: 'Lavish: you spend nearly everything that is left. Each year: more happiness, friends and partner closer, better luck on dates, now and then better looks, and more fans if you are famous.',
 };
 function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
@@ -383,7 +385,9 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
       total += net;
     }
     inn(b.gross > 0 ? T('Low-pay top-up') : b.age >= 65 || p.retired ? T('Pension') : T('Benefits and odd jobs'), b.support);
+    // econ v2 (interface): a business year can end in a loss, paid from the household's money
     inn(T('Small business profit'), x.side ?? 0);
+    out(T('Small business loss'), -(x.side ?? 0));
     inn(T('Family loan repayments received'), x.familyLoanIn ?? 0);
     inn(T('Rent coming in'), x.rentIn ?? 0);
     inn(T('Fund returns'), x.divIn ?? 0);
@@ -396,18 +400,25 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     const rentPaid = sh(l.rent + (owned ? 0 : tierHome));
     const instalment = sh(l.instalment);
     const upkeep = sh(l.upkeep + (owned ? tierHome : 0));
+    // econ v2 (interface): the instalment's interest and principal (they add up to it; game.ts loanSplit)
+    const split = b.loanSplit && instalment > 0 ? { interest: sh(b.loanSplit.interest), principal: instalment - sh(b.loanSplit.interest) } : undefined;
     const parts = [
       rentPaid > 0 ? `${T('rent')} ${f(rentPaid)}` : '',
-      instalment > 0 ? `${T('loan instalment')} ${f(instalment)}` : '',
+      instalment > 0
+        ? split
+          ? T('loan instalment {n} ({i} interest, {p} repaying the loan)', { n: f(instalment), i: f(split.interest), p: f(split.principal) })
+          : `${T('loan instalment')} ${f(instalment)}`
+        : '',
       upkeep > 0 ? `${T('upkeep and tax')} ${f(upkeep)}` : '',
     ].filter(Boolean);
     const home = Math.max(0, rentPaid) + instalment + Math.max(0, upkeep);
     if (home > 0) {
-      rows.push({ k: T('Housing'), v: `−${f(home)}`, tone: 'bad', sub: parts.length > 1 ? parts.join(' · ') : undefined });
+      rows.push({ k: T('Housing'), v: `−${f(home)}`, tone: 'bad', sub: parts.length > 1 || split ? parts.join(' · ') : undefined });
       total -= home;
     }
     out(T('Care and medicine'), l.care);
-    out(T('Debt interest'), l.interest);
+    // econ v2 (interface): the interest charged this year, apart from next year's estimate (shown under the total)
+    out(T('Interest charged this year'), l.interest, l.interest > 0 ? T('On what you owed when the yearly bills came due. The home loan instalment is under Housing.') : undefined);
     inn(T('Repayment plan savings'), -l.plan);
     out(T('Lifestyle spending'), l.lifestyle);
     out(
@@ -451,6 +462,21 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
   const outgoing = cashRows.filter((r) => r.amount < 0);
   const totalIn = incoming.reduce((sum, row) => sum + row.amount, 0);
   const totalOut = outgoing.reduce((sum, row) => sum - row.amount, 0);
+  const summary = statement ? yearSummaryText(cashRows, (n) => exactAmount(n)) : undefined;
+  // the instalment line of this statement's year, split (the budget record is last year's: same year only)
+  const statementSplit = b?.loanSplit && statement && b.year === statement.year ? b.loanSplit : undefined;
+  const rowSub = (key: string, amount: number): string | undefined => {
+    if (key === 'instalment' && statementSplit) {
+      // in the units shown: the interest at the display rate, the rest of the shown instalment repays the loan
+      const interest = Math.min(Math.abs(amount), Math.round(statementSplit.interest * statementCountry.currency.rate));
+      return T('{i} interest, {p} repaying the loan', { i: exactAmount(interest), p: exactAmount(Math.abs(amount) - interest) });
+    }
+    if (key === 'interest') return T('Charged on what you owed this year');
+    if (key === 'familyHelpLoan') return T('A loan: it is paid back from your account once you have savings again');
+    if (key === 'handover' || key === 'inheritance') return T('Cash only; the home and anything else in kind are not on this statement');
+    return undefined;
+  };
+  const outlook = interestOutlook(s, app.lang);
   return (
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="money-title">
@@ -472,6 +498,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
             </select>
           </label>
         )}
+        <NetWorthCard app={app} />
         {shownStatement && statement ? (
           <section class="card tight" aria-label={T('Year {year} cash statement', { year: statement.year })} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div class="row between" style={{ gap: '8px' }}>
@@ -481,6 +508,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
               </div>
               {statement.partial && <span class="chip">{T('Partial')}</span>}
             </div>
+            {summary && <p class="small" style={{ margin: 0, lineHeight: 1.5 }}>{summary}</p>}
             <dl class="money-rows">
               <div>
                 <dt>{statement.openingKind === 'heirSavings' ? T('Heir’s previous savings') : statement.partial ? T('Balance when tracking began') : T('Opening balance')}</dt>
@@ -489,7 +517,10 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
               {incoming.length > 0 && <div class="money-head"><dt class="eyebrow">{T('Money in')}</dt></div>}
               {incoming.map((row, i) => (
                 <div key={`in-${row.key}-${i}`}>
-                  <dt>{row.label}</dt>
+                  <dt>
+                    {row.label}
+                    {rowSub(row.key, row.amount) && <span class="money-sub">{rowSub(row.key, row.amount)}</span>}
+                  </dt>
                   <dd class="num good">{signedExact(row.amount)}</dd>
                 </div>
               ))}
@@ -499,7 +530,10 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
               {outgoing.length > 0 && <div class="money-head"><dt class="eyebrow">{T('Money out')}</dt></div>}
               {outgoing.map((row, i) => (
                 <div key={`out-${row.key}-${i}`}>
-                  <dt>{row.label}</dt>
+                  <dt>
+                    {row.label}
+                    {rowSub(row.key, row.amount) && <span class="money-sub">{rowSub(row.key, row.amount)}</span>}
+                  </dt>
                   <dd class="num bad">{signedExact(row.amount)}</dd>
                 </div>
               ))}
@@ -519,6 +553,16 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
             <div class="num" style={{ fontSize: 'calc(22px * var(--fs, 1))', fontWeight: 800 }}>{fmtShort(p.money, p.countryId, app.lang)}</div>
             <div class="item-sub">{T('Detailed balance history is not available for this older save.')}</div>
           </section>
+        )}
+        {statement?.openingKind === 'heirSavings' && <HeirFirstYear app={app} />}
+        {outlook && (
+          <div class="card tight" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div class="row between" style={{ gap: '10px' }}>
+              <span class="item-title">{T('Interest next year at today’s balance')}</span>
+              <span class={`num${outlook.amount > 0 ? ' bad' : ''}`}>{outlook.amount > 0 ? `≈ −${fmtMoney(outlook.amount, p.countryId, app.lang)}` : fmtMoney(0, p.countryId, app.lang)}</span>
+            </div>
+            <span class="item-sub">{outlook.terms}</span>
+          </div>
         )}
         <PartnershipStatements app={app} year={statement?.year} />
         {statement && !statement.current && !s.dead && (
@@ -567,6 +611,9 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
           ))}
         </div>
         <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>{T(STYLE_HINT[level])}</p>
+        {p.money < 0 && (
+          <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>{T('While you are in debt, every lifestyle spends less than half of what is left, and the rest pays the debt down.')}</p>
+        )}
         <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>
           {T('About a quarter of a salary goes in taxes, then rent, food and bills. Your lifestyle decides how much of the rest you spend. Events, activities and purchases come on top.')}
         </p>
