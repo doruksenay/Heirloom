@@ -430,18 +430,59 @@ export interface Asset {
   /** Its own name (a market find), instead of the kind's, and its Turkish object form. */
   name?: Pair;
   acc?: string;
+  /**
+   * Standard-collection cap (Tur 3 economy, Doruk 2026-12-15), both optional so older saves load as they are.
+   * capSeen: the cap has met this thing. held: an old thing that was already above the cap when the cap first met it
+   * keeps that value (no cut on an old save); it only stops growing.
+   */
+  capSeen?: 1;
+  held?: number;
 }
 /** The name of one owned thing. */
 export const assetPair = (a: Asset): Pair => a.name ?? ASSETS[a.kind].name;
 export const assets = (p: Player) => (p.ext?.assets ?? []) as Asset[];
 
+/**
+ * Standard collections (records, stamps, coins, market finds: the 'collect' group) stop growing at THING_CAP × the
+ * price paid (Tur 3 economy v2, 1,000-seed sim: a record box reached ₺134,454 billion by generation 10 on the old
+ * formula). The cap is a fixed number from the list price, never from the revalued thing; the yearly swing still moves
+ * the price under it, and event multipliers (an appraisal, a lucky market find) come on top. Gold, art, watches, bags
+ * and boats keep their own formula.
+ */
+export const THING_CAP = 3;
+export const isStandardCollection = (kind: AssetKind) => ASSETS[kind].group === 'collect';
+
 /** What it would sell for this year: drift since the purchase, a fixed swing per item and year, and any event. */
 export function assetValue(a: Asset, year: number): number {
+  return Math.max(1, Math.round(assetBase(a, year) * (a.mult ?? 1)));
+}
+/** The value before event multipliers: drift and swing, under the cap for a standard collection. */
+function assetBase(a: Asset, year: number): number {
+  const raw = driftValue(a, year);
+  if (!isStandardCollection(a.kind) || !a.capSeen) return raw;
+  const cap = THING_CAP * a.price;
+  return Math.min(raw, a.held !== undefined ? Math.max(cap, a.held) : cap);
+}
+function driftValue(a: Asset, year: number): number {
   const d = ASSETS[a.kind];
   const years = Math.max(0, year - a.year);
   const h = Math.abs(Math.sin(a.seed * 12.9898 + years * 78.233) * 43758.5453) % 1;
   const swing = years === 0 ? 0.85 : 1 + (h - 0.5) * d.spread;
-  return Math.max(1, Math.round(a.price * Math.pow(d.drift, years) * swing * (a.mult ?? 1)));
+  return a.price * Math.pow(d.drift, years) * swing;
+}
+
+/**
+ * The cap meets each standard collection once: when it is bought, and at the start of each year for anything older
+ * (an old save, an inherited thing). A thing already above the cap then keeps that year's value (held) and only stops
+ * growing. No sale, no cut, no RNG.
+ */
+export function capThings(p: Player, year: number): void {
+  for (const a of assets(p)) {
+    if (a.capSeen || !isStandardCollection(a.kind)) continue;
+    const raw = driftValue(a, year);
+    if (raw > THING_CAP * a.price) a.held = raw;
+    a.capSeen = 1;
+  }
 }
 const assetName = (c: Ctx, a: Asset | undefined, fallback: Pair = ['it', 'onu']) => (a ? c.t(...assetPair(a)) : c.t(...fallback));
 const stripArticle = (s: string) => s.replace(/^(a|an) /, '');
@@ -477,6 +518,7 @@ const SHOP: EventDef = {
           c.h.money(-price);
           c.h.stat('happiness', ASSETS[k].happy);
           (((c.p.ext ??= {}).assets ??= []) as Asset[]).push({ kind: k, price, year: c.s.year, seed: c.rng.int(1, 9999) });
+          capThings(c.p, c.s.year);
           return cap(c, say(c, `lz_shop.${ASSETS[k].group}`, BUY_LINES[ASSETS[k].group]).replace('{x}', c.t(...ASSETS[k].name)));
         },
       }),

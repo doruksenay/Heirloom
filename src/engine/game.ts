@@ -32,6 +32,7 @@ import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
 import { fullTimeFounder } from '../content/base/software-state';
 import { familyLoanAsk, setupFamilyLoan } from '../content/base/family-loan';
 import { householdsYear } from '../content/base/households';
+import { capThings } from '../content/base/leisure';
 import { partnershipsYear } from '../content/base/partnership';
 import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packInKind, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
@@ -1394,6 +1395,7 @@ export function ageUp(s: GameState): void {
   closeCashYear(s);
   s.year++;
   startCashYear(s);
+  capThings(s.player, s.year); // standard collections: the cap meets each thing once (content/base/leisure.ts)
   s.player.lastChange = undefined;
   s.player.actionsThisYear = {};
   s.player.bonusActions = 0;
