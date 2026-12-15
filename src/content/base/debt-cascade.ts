@@ -46,18 +46,28 @@ export function debtTerms(c: Ctx, d: DebtInterest = debtOf(c)): string {
   if (d.secured > 0) parts.push([`${c.h.fmt(d.secured)} is a loan against your home at ${pct(c, d.securedRate)} a year`, `${c.h.fmt(d.secured)} tutarı evine karşı kullandırılan kredi, yıllık faizi ${pct(c, d.securedRate)}`]);
   if (d.unsecured > 0) parts.push([`${c.h.fmt(d.unsecured)} is unsecured at ${pct(c, d.unsecuredRate)} a year`, `${c.h.fmt(d.unsecured)} tutarı teminatsız borç, yıllık faizi ${pct(c, d.unsecuredRate)}`]);
   const free = d.free > 0 ? c.t(`the first ${c.h.fmt(d.free)} is an interest-free overdraft`, `ilk ${c.h.fmt(d.free)} faizsiz ek hesap`) : '';
+  // play test 2026-12-15 (item 15): the plan's interest follows what is left after the basics (debtInterest with this
+  // year's surplus), not the job: "while you have no work" was said to a working shop owner
+  const bySurplus = lastSurplus(c.p, c.s.year) !== undefined;
   if (d.frozen)
-    return c.t(
-      `Your repayment plan freezes the interest while you have no work: nothing is added this year.`,
-      `Ödeme planın, işsiz kaldığın sürece faizi donduruyor: bu yıl borca faiz eklenmiyor.`,
-    );
+    return bySurplus
+      ? c.t(
+          `Your repayment plan freezes the interest while nothing is left after the basics: nothing is added this year.`,
+          `Ödeme planın, temel giderlerden sonra elinde bir şey kalmadıkça faizi donduruyor: bu yıl borca faiz eklenmiyor.`,
+        )
+      : c.t(
+          `Your repayment plan freezes the interest while you have no work: nothing is added this year.`,
+          `Ödeme planın, işsiz kaldığın sürece faizi donduruyor: bu yıl borca faiz eklenmiyor.`,
+        );
   if (!parts.length) return c.t(`It is a small overdraft: no interest so far.`, `Küçük bir ek hesap borcu: şimdilik faiz işlemiyor.`);
   const en = [free && free.charAt(0).toUpperCase() + free.slice(1), ...parts.map((x) => x[0])].filter(Boolean).join('; ');
   const tr = [free && free.charAt(0).toLocaleUpperCase('tr') + free.slice(1), ...parts.map((x) => x[1])].filter(Boolean).join('; ');
   const plan = d.plan
     ? c.t(' (capped by your repayment plan)', ' (ödeme planınla sınırlandı)')
     : d.floor && d.unsecured > 0
-      ? c.t(' (capped while you live on benefits)', ' (sosyal destekle geçindiğin sürece sınırlı)')
+      ? bySurplus
+        ? c.t(' (capped by what you can pay after the basics)', ' (temel giderlerden sonra ödeyebildiğinle sınırlı)')
+        : c.t(' (capped while you live on benefits)', ' (sosyal destekle geçindiğin sürece sınırlı)')
       : '';
   return c.t(`${en}${plan}. That is about ${c.h.fmt(Math.round(d.interest))} of interest next year.`, `${tr}${plan}. Bu, gelecek yıl yaklaşık ${c.h.fmt(Math.round(d.interest))} faiz demek.`);
 }
@@ -418,13 +428,15 @@ const LETTER: EventDef = {
           const cut = Math.round(unsecuredDebt(c.p) * RESTRUCTURE_WRITE_OFF);
           if (cut > 0) c.h.money(cut, 'debtRelief');
           return c.t(
-            `The bank restructured the debt: ${cut > 0 ? `${c.h.fmt(cut)} written off, ` : ''}the rest now costs ${rate} a year, and no interest at all in any year you are out of work. Living costs drop by a tenth while you owe. You signed eleven pages and felt lighter.`,
-            `Banka borcunu yapılandırdı: ${cut > 0 ? `${c.h.fmt(cut)} silindi, ` : ''}kalanına artık yıllık ${rate} faiz işliyor; işsiz olduğun yıllarda hiç faiz işlemeyecek. Borç sürdükçe yaşam giderlerin onda bir azalıyor. On bir sayfa imzaladın ve hafifledin.`,
+            // play test 2026-12-15 (item 15): the plan's interest is collected from what is left after the basics
+            // (economy.ts debtInterest), not switched off by being out of work
+            `The bank restructured the debt: ${cut > 0 ? `${c.h.fmt(cut)} written off, ` : ''}the rest now costs ${rate} a year, never more than half of what is left after the basics, and nothing in a year when nothing is left. Living costs drop by a tenth while you owe. You signed eleven pages and felt lighter.`,
+            `Banka borcunu yapılandırdı: ${cut > 0 ? `${c.h.fmt(cut)} silindi, ` : ''}kalanına artık yıllık ${rate} faiz işliyor; faiz, temel giderlerden sonra elinde kalanın yarısını hiç geçmeyecek, bir şey kalmayan yıl hiç işlemeyecek. Borç sürdükçe yaşam giderlerin onda bir azalıyor. On bir sayfa imzaladın ve hafifledin.`,
           );
         }
         return c.t(
-          `A repayment plan at ${rate} a year, frozen in any year without work. Fewer takeaways, no holidays and a spreadsheet stuck to the fridge.`,
-          `Yıllık ${rate} faizli bir ödeme planı; işsiz geçen yıllarda faiz donuyor. Daha az paket servis, sıfır tatil ve buzdolabına yapışık bir tablo.`,
+          `A repayment plan at ${rate} a year, frozen in any year when nothing is left after the basics. Fewer takeaways, no holidays and a spreadsheet stuck to the fridge.`,
+          `Yıllık ${rate} faizli bir ödeme planı; temel giderlerden sonra bir şey kalmayan yıllarda faiz donuyor. Daha az paket servis, sıfır tatil ve buzdolabına yapışık bir tablo.`,
         );
       },
     },

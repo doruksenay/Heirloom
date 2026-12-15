@@ -10,7 +10,7 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from './app-state';
 import { T } from '../i18n/ui';
 import { fmtMoney } from '../engine/context';
-import { debtInterest, homeEquity, mortgagePayoff, onFloor } from '../engine/economy';
+import { debtInterest, homeEquity, lastSurplus, mortgagePayoff, onFloor } from '../engine/economy';
 import { packNetWorth } from '../content/registry';
 import { playerAge } from '../engine/game';
 import { yearSummary, type SummaryRow } from '../engine/money-story';
@@ -96,16 +96,21 @@ export function interestOutlook(s: GameState, lang: string): { amount: number; t
   const p = s.player;
   if (p.money >= 0) return undefined;
   const working = !!p.jobId && p.jailYears === 0;
-  const d = debtInterest(p, working, onFloor(p, playerAge(s), working ? 1 : 0));
+  // play test 2026-12-15 (item 10): the same call as the debt texts (debt-cascade.ts debtOf) and the budget: interest
+  // above the plan rate is collected only up to a share (COLLECT_SHARE) of what is left after the basics (this year's budget
+  // record). Before, the outlook left that cap out: "≈ −₺208,720 next year", then −₺128,320 was charged.
+  const surplus = lastSurplus(p, s.year);
+  const d = debtInterest(p, working, onFloor(p, playerAge(s), working ? 1 : 0), surplus);
   const fmt = (n: number) => fmtMoney(Math.round(n), p.countryId, lang as 'en');
   const parts: string[] = [];
   if (d.free > 0) parts.push(T('{n} interest-free overdraft', { n: fmt(d.free) }));
   if (d.secured > 0) parts.push(T('{n} against your home at {r}', { n: fmt(d.secured), r: pctOf(d.securedRate, lang) }));
   if (d.unsecured > 0) parts.push(T('{n} unsecured at {r}', { n: fmt(d.unsecured), r: pctOf(d.unsecuredRate, lang) }));
   let terms = parts.join(' · ');
-  if (d.frozen) terms = T('Your repayment plan freezes the interest while you have no work.');
+  if (d.frozen) terms = surplus === undefined ? T('Your repayment plan freezes the interest while you have no work.') : T('Your repayment plan freezes the interest while nothing is left after the basics.');
   else if (d.plan) terms += ` · ${T('capped by your repayment plan')}`;
-  else if (d.floor && d.unsecured > 0) terms += ` · ${T('capped while you live on benefits')}`;
+  else if (d.floor && d.unsecured > 0)
+    terms += ` · ${surplus === undefined ? T('capped while you live on benefits') : T('capped by what you can pay after the basics')}`;
   return { amount: Math.round(d.interest), terms };
 }
 

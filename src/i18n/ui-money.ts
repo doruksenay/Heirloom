@@ -22,8 +22,10 @@ export const TR_MONEY: Record<string, string> = {
   '{n} against your home at {r}': '{n} evine karşı, faizi {r}',
   '{n} unsecured at {r}': '{n} teminatsız, faizi {r}',
   'Your repayment plan freezes the interest while you have no work.': 'Ödeme planın, işsiz kaldığın sürece faizi donduruyor.',
+  'Your repayment plan freezes the interest while nothing is left after the basics.': 'Ödeme planın, temel giderlerden sonra elinde bir şey kalmadıkça faizi donduruyor.',
   'capped by your repayment plan': 'ödeme planınla sınırlı',
   'capped while you live on benefits': 'sosyal destekle geçindiğin sürece sınırlı',
+  'capped by what you can pay after the basics': 'temel giderlerden sonra ödeyebildiğinle sınırlı',
   'Only cash is on this statement. What you took over in kind (the home, a business, things) is in your net worth above, and in the hand-over table.':
     'Bu dökümde yalnızca nakit var. Devraldığın ev, işletme ve eşyalar yukarıdaki net servetinde ve devir tablosunda.',
   'Hide what you inherited': 'Devraldıklarını gizle',
