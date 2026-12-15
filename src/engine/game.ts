@@ -1162,7 +1162,7 @@ export function heirCards(s: GameState): HeirCard[] {
         closeness: rel?.closeness,
         money,
         home: st.homeTo === 'heir' || (st.homeTo === 'none' && st.ownFlat > 0),
-        homeValue: st.homeTo === 'heir' ? st.home - st.buyoutLoan : st.homeTo === 'none' ? st.ownFlat : 0,
+        homeValue: st.homeTo === 'heir' ? st.home - st.buyoutLoan - (st.loanRounding ?? 0) : st.homeTo === 'none' ? st.ownFlat : 0,
         // before (econ v2 finding): debt above the home's equity was taken off here AND off `money`, so it counted twice
         estate: Math.max(0, st.inKind),
         settlement: st,

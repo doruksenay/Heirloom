@@ -1,6 +1,6 @@
 import type { GameState, Person, Player } from './types';
 import { getCountry } from './world';
-import { HANDOVER_GIFT, canBorrow, homeEquity, inheritanceTax, mortgagePayoff } from './economy';
+import { HANDOVER_GIFT, canBorrow, homeEquity, inheritanceTax, mortgagePayoff, newMortgage } from './economy';
 import { allJobs, enabledPacks, packInheritDebts, packInheritTax, packNetWorth } from '../content/registry';
 import { ageOf, heirOwnSavings } from './context';
 import { heirOwnFlat } from './family-invest';
@@ -112,8 +112,10 @@ export interface EstateSettlement {
   debt: number;
   /** Brothers and sisters paid from the heir's own savings. */
   buyoutOwn: number;
-  /** Brothers and sisters paid with a new loan on the inherited home. */
+  /** Brothers and sisters paid with a new loan on the inherited home (the sum borrowed). */
   buyoutLoan: number;
+  /** What clearing that loan costs above the sum borrowed (its instalments round up): a few units. */
+  loanRounding?: number;
   /** Still owed to brothers and sisters as family debt (negative cash). */
   familyDebt: number;
   /** The heir's part of the estate, net: in-kind + cash − debt − buy-out. */
@@ -265,7 +267,10 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
     }
   }
   const cashShare = round(pot);
-  const heirPart = round(homeTaken + inKindAll + cashShare - buyoutOwn - buyoutLoan - familyDebt);
+  // the loan is one new mortgage with what was owed before (continueAsChild): its instalments round up, so what it
+  // takes to clear it can be a few units more than the sum borrowed; that is part of the heir's cost
+  const refi = buyoutLoan > 0 ? round(mortgagePayoff(newMortgage(mortgage + buyoutLoan, age, prev.countryId))) - mortgage - buyoutLoan : 0;
+  const heirPart = round(homeTaken + inKindAll + cashShare - buyoutOwn - buyoutLoan - refi - familyDebt);
   const siblings: SiblingShare[] = shared > 0 ? others.map((k) => ({ id: k.id, name: k.firstName, amount: round(fairShare), owed: 0 })) : others.map((k) => ({ id: k.id, name: k.firstName, amount: 0, owed: 0 }));
   // with a grandchild heir the old player's children are all "others"; the family debt is owed to them in turn
   let owe = familyDebt;
@@ -306,6 +311,7 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
     debt: round(debt - writtenOff - clawback),
     buyoutOwn,
     buyoutLoan,
+    ...(refi ? { loanRounding: refi } : {}),
     familyDebt,
     heirPart,
     own,
