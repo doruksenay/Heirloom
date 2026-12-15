@@ -59,7 +59,8 @@ export interface SiblingShare {
  * - parentNetWorth = cash + homeEquity + holdings
  * - death:    parentNetWorth + writtenOff + clawback = tax + packTax + Σ siblings.amount + heirPart  (all shared out)
  * - handover: parentNetWorth = tax + packTax + kept + Σ siblings.amount + heirPart                    (kept = still the parent's)
- * - netWorth = own + heirPart (the new character's net worth right after the settlement; `actual` is what was measured)
+ * - netWorth = own − clawback + heirPart − loanRounding (+ the heir's own flat when the parents rented); `actual` is
+ *   what was measured after the packs' hooks ran
  */
 export interface EstateSettlement {
   v: 1;
@@ -270,7 +271,7 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
   // the loan is one new mortgage with what was owed before (continueAsChild): its instalments round up, so what it
   // takes to clear it can be a few units more than the sum borrowed; that is part of the heir's cost
   const refi = buyoutLoan > 0 ? round(mortgagePayoff(newMortgage(mortgage + buyoutLoan, age, prev.countryId))) - mortgage - buyoutLoan : 0;
-  const heirPart = round(homeTaken + inKindAll + cashShare - buyoutOwn - buyoutLoan - refi - familyDebt);
+  const heirPart = round(homeTaken + inKindAll + cashShare - buyoutOwn - buyoutLoan - familyDebt);
   const siblings: SiblingShare[] = shared > 0 ? others.map((k) => ({ id: k.id, name: k.firstName, amount: round(fairShare), owed: 0 })) : others.map((k) => ({ id: k.id, name: k.firstName, amount: 0, owed: 0 }));
   // with a grandchild heir the old player's children are all "others"; the family debt is owed to them in turn
   let owe = familyDebt;
@@ -315,7 +316,7 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
     familyDebt,
     heirPart,
     own,
-    netWorth: own - round(clawback) + heirPart + (owned ? 0 : ownFlat),
+    netWorth: own - round(clawback) + heirPart - refi + (owned ? 0 : ownFlat),
     choice: picked,
     canKeep,
     canSell,
