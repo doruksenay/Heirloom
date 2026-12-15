@@ -282,6 +282,17 @@ export const sideIncome = (p: Player): number => {
 };
 
 /**
+ * Economy V2 (shopkeeping, 2026-12-15): a jobless adult who runs a small business of their own (p.ext.side) is
+ * self-employed, not out of work: no "odd jobs and benefits" top-up. Before, the top-up filled every full-time
+ * shopkeeper up to 70% of the living costs, so the first 70% of the shop's profit was worth nothing, and in a loss year
+ * the benefits paid most of the loss. The safety net for a household already in debt still applies.
+ */
+export const selfEmployed = (p: Player): boolean => {
+  const side = (p.ext as Record<string, unknown> | undefined)?.side;
+  return !!side && typeof side === 'object' && !p.jobId && !p.retired;
+};
+
+/**
  * The owner's share of last year's profit of a Boss company (content/boss keeps it on p.ext.boss.company); 0 without
  * one. Playtest round 4: a founder with a profitable company and no job drew unemployment benefits on top. The profit
  * stays in the company (only dividends reach the account), so it counts for the means test, not for spending.
@@ -349,7 +360,7 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   let support = 0;
   if (!salary) {
     if (p.retired || age >= PENSION_AGE) support = pensionFor(p, basic, age);
-    else if (age >= 23 && !atParents) support = Math.max(0, col * 0.7 - other - companyIncome(p)); // odd jobs and benefits
+    else if (age >= 23 && !atParents && !selfEmployed(p)) support = Math.max(0, col * 0.7 - other - companyIncome(p)); // odd jobs and benefits
   } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost + care - pay - other - companyIncome(p));
   // career debt check (2026-12-09): the top-up of a low wage now covers the care costs from 70 too. Before, a modest
   // earner who kept working past 70 got poorer every year than one who retired (whom the safety net covers).
