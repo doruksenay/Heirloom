@@ -1,3 +1,4 @@
+import { meetAlbumWords } from './family-meet';
 import type { Ctx, EventDef } from '../types';
 import type { GameState, Lang, Person } from '../../engine/types';
 import { ageOf, fmtMoney } from '../../engine/context';
@@ -6,7 +7,7 @@ import { allJobs } from '../registry';
 import { getCountry } from '../../engine/world';
 import { heirJobTitle } from '../../engine/game';
 import { localizeEn } from '../../i18n/dialect';
-import { da, dat, gen, wth } from '../../i18n/tr-grammar';
+import { abl, da, dat, gen, wth } from '../../i18n/tr-grammar';
 import {
   HOUSEHOLDS,
   INSTALMENT_SHARE,
@@ -144,6 +145,8 @@ export function decisionLine(s: GameState, hh: Household, d: HhDecision, lang: L
       return t(`${by} lent ${w} ${a}.`, `${by}, ${dat(w)} ${a} borç verdi.`);
     case 'refuse2':
       return t(`${by} would not lend ${w} ${a}.`, `${by}, ${dat(w)} ${a} borç vermedi.`);
+    case 'meet':
+      return meetAlbumWords(lang, s.player.countryId, d.y, by, w, d.opt ?? '').replace(/^In \d+ |^\d+ yılında /, '').replace(/^./, (x) => x.toLocaleUpperCase(lang === 'tr' ? 'tr' : 'en'));
     // a shop with the household's child (engine/partnership.ts)
     case 'ptJoin':
       return t(`${by} opened a shop with ${w}, putting in ${a}.`, `${by}, ${wth(w)} ortak dükkân açtı ve ${a} sermaye koydu.`);
@@ -159,6 +162,13 @@ export function decisionLine(s: GameState, hh: Household, d: HhDecision, lang: L
       return t(`${by} sold the family's share of the shop to ${w} for ${a}.`, `${by}, dükkândaki aile payını ${a} karşılığında ${dat(w)} sattı.`);
     case 'ptBuyout':
       return t(`${by} bought ${w}'s share of the shop for ${a}.`, `${by}, ${gen(w)} dükkân payını ${a} karşılığında satın aldı.`);
+    // a meeting about an old story (content/base/family-memory.ts): no money changed hands
+    case 'terms':
+      return t(`${by} asked ${w} to put the terms in writing.`, `${by}, ${abl(w)} şartları yazılı istedi.`);
+    case 'talk':
+      return t(`${by} talked the old story over with ${w}.`, `${by}, eski hikâyeyi ${wth(w)} konuştu.`);
+    case 'pass':
+      return t(`${by} politely stepped back from ${w}'s idea.`, `${by}, ${gen(w)} teklifinden nazikçe vazgeçti.`);
   }
   void hh;
 }

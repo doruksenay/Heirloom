@@ -1,7 +1,8 @@
 // A shop two families own together (Doruk, 2026-12-14, roadmap item 2): from the second generation the child of an old
 // family friend offers the heir a shop; both sides' capital, share, payouts and debts are kept apart; when one side
 // leaves or the shop goes under, the other decides again. engine/partnership.ts, content/base/partnership.ts.
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { FAMILY_SHOP_BRIDGE } from '../src/engine/family-memory';
 import { cashStatements } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { packInKind, packNetWorth } from '../src/content/registry';
@@ -34,6 +35,16 @@ const shop = (s: GameState): Partnership => {
 };
 const ledgerYear = (s: GameState, y: number) => s.player.cashLedger?.find((p) => p.year === y);
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+
+// these shop stories were written for the neighbour's offer (#116). With the family-shop bridge on (the game's
+// default since Tur 3), a household with an old story offers only through a memory meeting's written terms
+// (tests/family-shop-bridge.test.ts), so here the bridge is off and the offers come as they did. Set when the file
+// loads: some stories are played while the tests are collected.
+FAMILY_SHOP_BRIDGE.on = false;
+afterAll(() => {
+  FAMILY_SHOP_BRIDGE.on = true;
+});
 
 describe('a shop shared with an old family friend', () => {
   const profit = playShop(PROFIT, { offer: 'join', call: 'pay', out: 'buyout' }, 'tr', 20);

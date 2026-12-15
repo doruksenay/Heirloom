@@ -84,7 +84,13 @@ export type DecisionKind =
   | 'collect' | 'extend' | 'forgive' | 'amends' | 'distance' | 'accept' | 'decline' | 'lend2' | 'refuse2'
   // a shop with the household's child (engine/partnership.ts): opened or turned down, a capital call paid by share or
   // covered alone, the shop closed, the family's share sold to them, theirs bought
-  | 'ptJoin' | 'ptNo' | 'ptPay' | 'ptCover' | 'ptClose' | 'ptSell' | 'ptBuyout';
+  | 'ptJoin' | 'ptNo' | 'ptPay' | 'ptCover' | 'ptClose' | 'ptSell' | 'ptBuyout'
+  // a later generation meeting the household's child about the old story (base.hh_memory, engine/family-memory.ts):
+  // ask for written terms, talk the past over, or step back politely. None of them moves money.
+  | 'terms' | 'talk' | 'pass'
+  // a meeting of another kind (Doruk 2026-12-14: not every meeting is a business offer): `opt` says which and the
+  // answer, e.g. 'social:go' (engine/family-memory.ts MEETING_MIX). None of them moves money.
+  | 'meet';
 
 /** A choice a player of the family made about this household. Never dropped: the album and the next heir read it. */
 export interface HhDecision {
@@ -100,6 +106,8 @@ export interface HhDecision {
   /** Who of the household it was with (the head then, the child later). */
   withId?: string;
   withName?: string;
+  /** Which answer, for a meeting of another kind ('meet'): its kind and the answer, e.g. 'social:go'. */
+  opt?: string;
 }
 
 /** Money the household owes the player (one shape for every loan to a household). */
@@ -683,6 +691,7 @@ export function householdClaims(s: GameState): number {
 export function householdsOnInherit(prev: Player, next: Player, s: GameState): void {
   const b = s.households;
   if (!b || !HOUSEHOLDS.visible) return;
+  const due: { hh: Household; i: number; rank: number }[] = [];
   for (const hh of b.list) {
     if (hh.archived) continue;
     if (hh.claim?.state === 'open' && hh.claim.lenderId === prev.id) {
@@ -690,11 +699,36 @@ export function householdsOnInherit(prev: Player, next: Player, s: GameState): v
       hh.claim.lenderId = next.id;
     }
     hh.bond = Math.round(hh.bond * 0.85);
+    delete hh.heirDue;
     const last = hh.decisions.length - 1;
-    // the household of the old player and of the heir's own parents is family, not a matter to take over
+    const d = hh.decisions[last];
+    // the household of the old player, the heir's own parents, grandparents or aunts is family, not a matter to take
+    // over (sample seed 21: the founder's in-laws are the heir's grandparents; the grandmother came as a stranger)
+    if (!d || d.byId !== prev.id || isKinHousehold(s, hh, next)) continue;
+    // a meeting about an older story (terms, talk, pass) is no question for the next heir
+    if (d.kind === 'terms' || d.kind === 'talk' || d.kind === 'pass') continue;
     // a shared shop is not an old matter: the share itself passes to the heir (engine/partnership.ts)
-    if (last >= 0 && hh.decisions[last].byId === prev.id && !hh.decisions[last].kind.startsWith('pt') && hh.kind !== 'parents' && !hh.memberIds.includes(next.id)) hh.heirDue = last;
+    if (d.kind.startsWith('pt')) continue;
+    const open = hh.claim?.state === 'open' && hh.claim.lenderId === next.id;
+    due.push({ hh, i: last, rank: open ? 0 : d.kind === 'refused' || d.kind === 'refuse2' ? 1 : d.kind === 'gift' ? 2 : 3 });
   }
+  // one meaningful decision on the heir's screen (task 04-AILELER): an open loan first, then a refusal, then a gift;
+  // the latest of equals. The other stories stay in the album and can come back later as a memory (family-memory.ts).
+  due.sort((a, z) => a.rank - z.rank || z.hh.decisions[z.i].y - a.hh.decisions[a.i].y || (a.hh.id < z.hh.id ? -1 : 1));
+  if (due[0]) due[0].hh.heirDue = due[0].i;
+}
+
+const KIN_KINDS = ['mother', 'father', 'sibling', 'grandparent', 'aunt', 'child', 'spouse', 'partner'];
+
+/**
+ * A household that is the player's own family (their parents, grandparents, aunts and uncles, their spouse's family):
+ * its old decisions are family matters, not a story between two families.
+ */
+export function isKinHousehold(s: GameState, hh: Household, p: Player = s.player): boolean {
+  if (hh.kind === 'parents' || hh.kind === 'sibling') return true;
+  if (hh.memberIds.includes(p.id) || hh.anchorId === p.id) return true;
+  const kin = new Set(p.relations.filter((r) => KIN_KINDS.includes(r.kind)).map((r) => r.personId));
+  return kin.has(hh.anchorId) || hh.memberIds.some((id) => kin.has(id));
 }
 
 /** The household whose old decision the heir is now asked about, when its child (or head) is there to ask. */

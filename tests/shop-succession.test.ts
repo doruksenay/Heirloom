@@ -2,7 +2,8 @@
 // capital history kept apart from who owns the shop now, the price of a sold share paid once (to the heir after a
 // succession, never twice).
 // Engine: src/engine/partnership.ts. Events: src/content/base/partnership.ts. Demo: scripts/partnership-demo.ts.
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
+import { FAMILY_SHOP_BRIDGE } from '../src/engine/family-memory';
 import { packInKind } from '../src/content/registry';
 import {
   BUYOUT_YEARS,
@@ -43,6 +44,15 @@ function balances(e: PtYear): boolean {
   return sum === e.till;
 }
 const unbalanced = (pt: Partnership) => pt.book.filter((e) => !balances(e)).map((e) => e.y);
+
+// these shop stories were written for the neighbour's offer (#116). With the family-shop bridge on (the game's
+// default since Tur 3), a household with an old story offers only through a memory meeting's written terms
+// (tests/family-shop-bridge.test.ts), so here the bridge is off and the offers come as they did. Set when the file
+// loads: some stories are played while the tests are collected.
+FAMILY_SHOP_BRIDGE.on = false;
+afterAll(() => {
+  FAMILY_SHOP_BRIDGE.on = true;
+});
 
 describe('the kanıt samples, rebuilt and checked', () => {
   const profit = playShop(PROFIT, { offer: 'join', call: 'pay', out: 'buyout' }, 'tr', 20);

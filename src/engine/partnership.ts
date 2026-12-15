@@ -1,3 +1,4 @@
+import { FAMILY_SHOP_BRIDGE, memoryRoot } from './family-memory';
 import { changeCash } from './cash-ledger';
 import { ageOf } from './context';
 import { HOUSEHOLDS, REPAY_CUSHION, aliveIn, bandOf, decide, hhPerson, householdChild, type HhDecision, type Household } from './households';
@@ -122,6 +123,8 @@ export interface Partnership {
   holderName: string;
   /** The first holder, once the share was inherited. */
   inheritedFrom?: string;
+  /** The offer this shop was opened from (ptOfferId): one offer opens at most one shop, whichever event showed it. */
+  offerId?: string;
   /** The friend who runs the shop (their household's child; a successor of the same household after a death). */
   partnerId: string;
   partnerName: string;
@@ -212,6 +215,9 @@ export function partnerOffer(s: GameState): { hh: Household; kid: Person } | und
     // an old family friend: the neighbours (relatives are family, not partners in this version)
     if (hh.archived || hh.kind !== 'neighbour' || hh.memberIds.includes(s.player.id)) continue;
     if (hh.tie.gen >= s.dynasty.generation || hh.bond < OLD_FRIEND_BOND || hh.heirDue !== undefined || hh.band === 'struggling') continue;
+    // with the family-shop bridge on (lab), a household with an old story offers only through its memory meeting's
+    // written terms (base.pt_terms): the same person never brings the offer twice
+    if (FAMILY_SHOP_BRIDGE.on && memoryRoot(s, hh) !== undefined) continue;
     // never in the year the heir settled an old matter with them: the offer comes a little later
     if (hh.decisions.some((d) => d.y >= s.year - 1 && d.byId === s.player.id)) continue;
     const kid = householdChild(s, hh);
@@ -257,7 +263,10 @@ const close = (pt: Partnership, e: PtYear) => {
 };
 
 /** Opens the shop: the player's capital through changeCash (companyCapital), the friend's from their household's till. */
-export function openPartnership(s: GameState, hh: Household, kid: Person, minor: boolean): Partnership {
+export function openPartnership(s: GameState, hh: Household, kid: Person, minor: boolean, offerId?: string, opts: { trade?: Trade; from?: number } = {}): Partnership {
+  // the same offer shown by two events (the neighbour's offer and the written terms of a memory meeting) opens one shop
+  const already = offerId ? (s.partnerships ?? []).find((p) => p.offerId === offerId) : undefined;
+  if (already) return already;
   const mine = joinCapital(s, minor);
   const theirs = partnerCapital(s, hh);
   const list = (s.partnerships ??= []);
@@ -266,7 +275,7 @@ export function openPartnership(s: GameState, hh: Household, kid: Person, minor:
   const pt: Partnership = {
     id,
     hhId: hh.id,
-    trade: nextTrade(s),
+    trade: opts.trade ?? nextTrade(s),
     since: s.year,
     holderId: s.player.id,
     holderName: s.player.firstName,
@@ -280,6 +289,7 @@ export function openPartnership(s: GameState, hh: Household, kid: Person, minor:
     state: 'open',
     lastYear: s.year,
     book: [],
+    ...(offerId && { offerId }),
   };
   changeCash(s, -mine, 'companyCapital');
   hh.cash -= theirs;
@@ -292,7 +302,7 @@ export function openPartnership(s: GameState, hh: Household, kid: Person, minor:
   e.ev = 'open';
   close(pt, e);
   list.push(pt);
-  record(s, pt, 'ptJoin', mine);
+  record(s, pt, 'ptJoin', mine, opts.from);
   return pt;
 }
 
@@ -454,10 +464,10 @@ export function partnerCanBuy(s: GameState, pt: Partnership): boolean {
   return hh.cash >= callParts(pt).need + col(s) * REPAY_CUSHION;
 }
 
-function record(s: GameState, pt: Partnership, kind: HhDecision['kind'], amt?: number): void {
+function record(s: GameState, pt: Partnership, kind: HhDecision['kind'], amt?: number, fromIdx?: number): void {
   const hh = partnershipHousehold(s, pt);
   if (!hh) return;
-  const from = earlierDecision(s, hh);
+  const from = fromIdx ?? earlierDecision(s, hh);
   decide(s, hh, { kind, amt, withId: pt.partnerId, withName: pt.partnerName, ...(from !== undefined && kind === 'ptJoin' ? { from } : {}) });
 }
 
@@ -576,8 +586,49 @@ export function buyOut(s: GameState, pt: Partnership): number {
 }
 
 /** The friend's answer to the offer, recorded in the album (the player said no). */
-export function declineOffer(s: GameState, hh: Household, kid: Person): void {
-  const from = earlierDecision(s, hh);
+/**
+ * The identity of one shop offer: one household's child, to one generation of the player's family. The neighbour's
+ * offer (base.pt_offer) and the written terms of a memory meeting (base.pt_terms) about the same person are the same
+ * offer, and it is answered once.
+ */
+export const ptOfferId = (s: GameState, hh: Household, kid: Person | string): string => `${hh.id}:${typeof kid === 'string' ? kid : kid.id}:g${s.dynasty.generation}`;
+
+/** The offer was answered already (a shop opened from it, or a join or a no in the household's book this generation). */
+export function offerAnswered(s: GameState, hh: Household, kidId: string): boolean {
+  const id = ptOfferId(s, hh, kidId);
+  if ((s.partnerships ?? []).some((p) => p.offerId === id)) return true;
+  return hh.decisions.some((d) => (d.kind === 'ptJoin' || d.kind === 'ptNo') && d.withId === kidId && d.gen === s.dynasty.generation);
+}
+
+/**
+ * What an offer would be, before anything is signed: the same numbers openPartnership uses. Moves nothing.
+ * (Shape agreed with pilot/shop-v2, which owns this function; this branch carries a copy until the two meet.)
+ */
+export interface OfferPreview {
+  offerId: string;
+  trade: Trade;
+  /** The friend's capital. */
+  theirs: number;
+  /** The player's capital and share: in full, or half. */
+  join: { mine: number; share: number };
+  minor: { mine: number; share: number };
+  /** The reserve the till keeps when the player joins in full (a fifth of the starting capital). */
+  reserve: number;
+}
+export function offerPreview(s: GameState, hh: Household, kid: Person, trade?: Trade): OfferPreview {
+  const theirs = partnerCapital(s, hh);
+  const part = (minor: boolean) => {
+    const mine = joinCapital(s, minor);
+    return { mine, share: playerShare({ playerPut: mine, partnerPut: theirs }) };
+  };
+  const join = part(false);
+  const base = join.mine + theirs;
+  return { offerId: ptOfferId(s, hh, kid), trade: trade ?? nextTrade(s), theirs, join, minor: part(true), reserve: base - Math.round(base * FITTINGS) };
+}
+
+export function declineOffer(s: GameState, hh: Household, kid: Person, offerId?: string, fromIdx?: number): void {
+  if (offerId && offerAnswered(s, hh, kid.id)) return;
+  const from = fromIdx ?? earlierDecision(s, hh);
   decide(s, hh, { kind: 'ptNo', withId: kid.id, withName: kid.firstName, ...(from !== undefined ? { from } : {}) });
 }
 

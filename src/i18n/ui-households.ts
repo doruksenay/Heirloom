@@ -8,6 +8,7 @@ export const TR_HOUSEHOLDS: Record<string, string> = {
   'Owes you {amount} · {inst} a year when they can': 'Sana borcu: {amount} · ellerine geçtikçe yılda {inst}',
   'What your family decided': 'Ailenin kararları',
   'Their story': 'Hikâyeleri',
+  'What the families remember': 'Ailelerin hatırladığı',
   'Hide their story': 'Hikâyelerini gizle',
   // a shop shared with another family (ui/Partnership.tsx)
   'Your share · {name}’s share': 'Senin payın · {name} payı',

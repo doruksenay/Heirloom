@@ -7,6 +7,7 @@ import { albumHouseholds, bandWord, decisionLine, entryLine, householdLabel, ori
 import { heirJobTitle } from '../engine/game';
 import { householdShops } from '../content/base/partnership';
 import { PartnershipBooks } from './Partnership';
+import { albumMemoryLine } from '../content/base/family-memory';
 
 /**
  * Family album: the households around the family (living NPC households, engine/households.ts). Each card shows how
@@ -38,6 +39,8 @@ function HouseholdCard({ app, hh }: { app: AppApi; hh: Household }) {
   const people = livingMembers(s, hh).sort((a, z) => a.birthYear - z.birthYear);
   const cl = hh.claim;
   const history = [...hh.log].reverse();
+  // the family's memory of them: source and outcome, read from the decisions (reading never changes the save)
+  const memory = albumMemoryLine(s, hh, lang);
   return (
     <div class="card tight" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
       <div class="row between" style={{ gap: '8px' }}>
@@ -75,6 +78,12 @@ function HouseholdCard({ app, hh }: { app: AppApi; hh: Household }) {
               </div>
             );
           })}
+        </div>
+      )}
+      {memory && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <div class="eyebrow">{T('What the families remember')}</div>
+          <span class="item-sub">{memory}</span>
         </div>
       )}
       {history.length > 0 && (

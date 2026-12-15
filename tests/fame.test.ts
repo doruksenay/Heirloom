@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { ageUp, choose, continueAsChild, doActivity, finishLife, heirs, newGame, openEvent } from '../src/engine/game';
 import { activitiesFor, findEvent } from '../src/content/registry';
 import { makeCtx } from '../src/engine/context';
@@ -13,6 +13,7 @@ import { FREE_FAN_CAP, freeFans } from '../src/content/base/street-fame';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 import { breathe } from './_breathe';
 import { PARTNERSHIPS } from '../src/engine/partnership';
+import { FAMILY_MEMORY } from '../src/engine/family-memory';
 
 const profile = (language: Lang): Profile => ({
   entitlements: ['pack.fame', 'pack.culture_tr'],
@@ -110,11 +111,16 @@ const english = (t: string) => (t.replace(/"[^"]*"/g, '').replace(/New York/g, '
 
 describe('fame expansion v0.7', () => {
   const st: Stats = { fired: new Set(), acts: new Set(), maxFans: 0, maxMoneyUsd: 0, minMoneyUsd: 0, lines: [] };
+  afterAll(() => {
+    FAMILY_MEMORY.meetings = true;
+  });
 
   it('plays 300 fame-heavy lives: every new event fires, numbers stay sane, Turkish stays Turkish', { timeout: 400_000 }, async () => {
-    // shared-shop pilot (2026-12-14): the second generation's shop offer stays out of this fixed sample of fame lives,
-    // which needs one rare chain (brand deal, then brand disaster) that a gen-2 offer pushes out of the 300 seeds
+    // shared-shop pilot (2026-12-14) and family memory (pilot/family-memory): the second generation's shop offer and the
+    // families' memory meetings stay out of this fixed sample of fame lives, which needs one rare chain (brand deal, then
+    // brand disaster) that a gen-2 offer or meeting pushes out of the 300 seeds
     PARTNERSHIPS.offers = false;
+    FAMILY_MEMORY.meetings = false;
     try {
       for (let seed = 1; seed <= 300; seed++) {
         if (seed % 10 === 0) await breathe();
