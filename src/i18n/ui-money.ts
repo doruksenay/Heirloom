@@ -40,6 +40,7 @@ export const TR_MONEY: Record<string, string> = {
   'A loan: it is paid back from your account once you have savings again': 'Borç: yeniden birikimin olunca hesabından geri ödenir',
   'Cash only; the home and anything else in kind are not on this statement': 'Yalnız nakit; ev ve diğer ayni varlıklar bu dökümde yok',
   'Interest next year at today’s balance': 'Bugünkü bakiyeyle gelecek yılın faizi',
+  'at most: less if less is left after the basics next year': 'en fazla: gelecek yıl temel giderlerden sonra daha az kalırsa daha az',
   'While you are in debt, every lifestyle spends less than half of what is left, and the rest pays the debt down.':
     'Borçluyken her yaşam tarzında artanın yarısından azı harcanır, kalanı borcu kapatır.',
 };

@@ -58,7 +58,7 @@ describe('item 1: the owner of their own trade’s shop draws no salary, and the
     expect(nextSalaryOf(s)).toBe(0);
     setUiLang('tr');
     const t = payTile(s, 'tr');
-    expect(t.k).toBe('İşletmeden / yıl');
+    expect(t.k).toBe('İşletme / yıl');
     expect(t.v).toBe(fmtShort(b.paid!, 'tr', 'tr', true));
     // a salaried baker (not the owner rung) still sees the salary
     s.player.jobLevel = 3;
@@ -86,7 +86,7 @@ describe('item 6: an heir who runs the family business is not "Unemployed"', () 
     shop(s, { kind: 'workshop', job: 'tailor', paid: 15_000, paidY: s.year });
     setUiLang('tr');
     expect(businessStatus(s.player, 'tr')).toBe('Kendi işi · terzihane');
-    expect(payTile(s, 'tr')).toEqual({ k: 'İşletmeden / yıl', v: fmtShort(15_000, 'tr', 'tr', true) });
+    expect(payTile(s, 'tr')).toEqual({ k: 'İşletme / yıl', v: fmtShort(15_000, 'tr', 'tr', true) });
     setUiLang('en');
     expect(businessStatus(s.player, 'en')).toBe('Own business · atelier');
   });
@@ -237,6 +237,16 @@ describe('item 10: next year’s interest on the Bank sheet applies the same col
     expect(out.amount).toBe(Math.round(debtOf(makeCtx(s)).interest));
     // the cap bites: a small surplus against a big unsecured debt
     expect(out.amount).toBeLessThan(Math.round(d.unsecured * 0.13));
+  });
+  it('when this year’s surplus does not cap it, the outlook says it is an upper bound (a smaller surplus next year charges less)', () => {
+    const s = life(61, 40);
+    makeCtx(s).h.setJob('barista');
+    ageUp(s);
+    settle(s);
+    s.player.money = -6 * COL;
+    (s.player.ext!.engine as { budget: { surplus: number } }).budget.surplus = 1000 * COL;
+    const out = interestOutlook(s, 'tr')!;
+    expect(out.terms).toMatch(/at most|en fazla/);
   });
 });
 

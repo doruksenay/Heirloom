@@ -10,7 +10,7 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from './app-state';
 import { T } from '../i18n/ui';
 import { fmtMoney } from '../engine/context';
-import { debtInterest, homeEquity, lastSurplus, mortgagePayoff, onFloor } from '../engine/economy';
+import { PLAN_RATE, debtInterest, homeEquity, lastSurplus, mortgagePayoff, onFloor } from '../engine/economy';
 import { packNetWorth } from '../content/registry';
 import { playerAge } from '../engine/game';
 import { yearSummary, type SummaryRow } from '../engine/money-story';
@@ -111,6 +111,9 @@ export function interestOutlook(s: GameState, lang: string): { amount: number; t
   else if (d.plan) terms += ` · ${T('capped by your repayment plan')}`;
   else if (d.floor && d.unsecured > 0)
     terms += ` · ${surplus === undefined ? T('capped while you live on benefits') : T('capped by what you can pay after the basics')}`;
+  // playtest after the fixes (2026-12-15): in a liquidation year this year's surplus still held the business's money, so
+  // the estimate showed the full rate and next year's smaller surplus charged less. The cap can only lower it: say so.
+  else if (surplus !== undefined && d.unsecured > 0 && d.unsecuredRate > PLAN_RATE) terms += ` · ${T('at most: less if less is left after the basics next year')}`;
   return { amount: Math.round(d.interest), terms };
 }
 

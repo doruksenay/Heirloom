@@ -60,7 +60,7 @@ export const TR_DAILY: Record<string, string> = {
   "Spending that grows with savings": "Birikimle artan harcama",
   "Property upkeep and tax": "Mülk bakımı ve vergisi",
   "Property loan instalment": "Mülk kredisi taksiti",
-  "Salary · from next year": "Maaş · seneye",
+  "Salary next year": "Maaş · seneye",
   "Living costs": "Geçim (kira, yemek, faturalar)",
   "Lifestyle spending": "Yaşam tarzı harcaması",
   "Your lifestyle": "Yaşam tarzın",

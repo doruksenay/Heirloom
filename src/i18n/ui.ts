@@ -53,7 +53,7 @@ export const TR: Record<string, string> = {
   Bank: 'Banka',
   'Salary / yr': 'Maaş / yıl',
   // play test 2026-12-15 (items 1 and 6): an owner draws no salary; the business pays the household
-  'Business / yr': 'İşletmeden / yıl',
+  'Business / yr': 'İşletme / yıl',
   'Own business · {biz}': 'Kendi işi · {biz}',
   'Paid home by the business': 'İşletmeden eve giren',
   Heirlooms: 'Yadigârlar',

@@ -20,7 +20,7 @@ export function payTile(s: GameState, lang: Lang): { k: string; v: string } {
     return { k: T('Business / yr'), v: biz.paidY !== undefined ? fmtShort(biz.paid ?? 0, p.countryId, lang, true) : '—' };
   // friend playtest: hired this year, a 612k salary next to 1,520 in the bank; the first salary comes with the next year
   return {
-    k: salary && p.jobYears === 0 && p.jailYears === 0 ? T('Salary · from next year') : T('Salary / yr'),
+    k: salary && p.jobYears === 0 && p.jailYears === 0 ? T('Salary next year') : T('Salary / yr'),
     v: salary ? fmtShort(salary, p.countryId, lang, true) : '—',
   };
 }
