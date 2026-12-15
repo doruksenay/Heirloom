@@ -84,7 +84,8 @@ export function homePurchaseQuote(c: Ctx, tier: HomeTier): HomePurchaseQuote | u
   const price = tierPrice(c, def);
   const funds = p.money + saleProceeds(p);
   if (funds >= price) return { price, down: price };
-  if (p.retired || funds < price * 0.2 || !canBorrow(c.age, salary(c), price - funds, p.countryId)) return;
+  // Economy V2: no mortgage while a bankruptcy is on the record (flag credit_blocked, debt-cascade.ts)
+  if (p.retired || 'credit_blocked' in p.flags || funds < price * 0.2 || !canBorrow(c.age, salary(c), price - funds, p.countryId)) return;
   return { price, down: funds, loan: newMortgage(price - funds, c.age, p.countryId) };
 }
 

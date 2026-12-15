@@ -19,8 +19,10 @@ import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
+import { debtNudge, debtOf, debtTerms, insolventNow, repayFamily } from '../content/base/debt-cascade';
+import { econOf, payScar, trackEconYear } from './econ-status';
 import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
 import { carryFamilyStory } from './dynasty';
@@ -608,6 +610,8 @@ function yearlyTick(c: Ctx): string | null {
   if (job && p.jailYears === 0) {
     // round 5: seniority raises within a job, gradual raises per rung (careers.salaryFor)
     salary = salaryFor(job, p.jobLevel, country.wageFactor, p.jobYears);
+    // Economy V2: a hire after a long gap may start on less pay for a few years (econ-status.ts reentryOffer)
+    salary = Math.round(salary * payScar(p, s.year));
     p.lastSalary = salary;
     const peak = engineExt(p).peakJob;
     if (!job.partTime && (!peak || salary >= peak.salary)) engineExt(p).peakJob = { id: job.id, level: p.jobLevel, salary, ...(p.careerDistinction && { distinction: p.careerDistinction }) };
@@ -651,6 +655,7 @@ function yearlyTick(c: Ctx): string | null {
       }
     }
     warnBudget(c, b.pay + b.support + net - b.cost, !!job?.partTime);
+    econYear(c, b.hardship === true, b.pay + b.support + net);
     // housing V2 (engine/housing.ts): the building wears, the upkeep paid above keeps it, the value follows the city's
     // reference price for its age and condition (no more compounding for ever); a cosy, lived-in home wears more slowly
     if (p.home.owned) playerHousingYear(p, s.year, b.lines?.upkeep ?? 0, comfortOf(p.home.furniture) >= COMFORT_COSY);
@@ -662,6 +667,7 @@ function yearlyTick(c: Ctx): string | null {
   }
   if (age === 65 && job && !p.retired) scheduled = scheduled ?? 'base.retirement';
   if (p.money >= 0 && h.has('debt_plan')) h.unflag('debt_plan');
+  if (p.money >= 0 && h.has('debt_belt')) h.unflag('debt_belt');
 
   // --- a life-stage event pushed back a year by a death in the family (see the relatives loop below)
   const eng = engineExt(p);
@@ -940,7 +946,15 @@ function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   if (last !== undefined && c.s.year - last < BUDGET_WARN_GAP) return;
   p.flags.budget_warned = c.s.year;
   const pensioner = p.retired || (!p.jobId && age >= PENSION_AGE);
-  const [why, whyTr, out, outTr] = partTime
+  // Economy V2: a jobless adult lives on benefits that cover part of the costs and fall after the first year(s)
+  const jobless = !p.jobId && !pensioner && !p.school;
+  const bYears = (BENEFIT[p.countryId] ?? DEFAULT_BENEFIT)[2];
+  const fell = (econOf(p).jobless ?? 0) >= bYears;
+  const [why, whyTr, out, outTr] = jobless
+    ? [
+        fell ? 'benefits cover only part of your costs, and after a long spell they are down to the lower rate' : `benefits cover only part of your costs, and they fall after ${bYears === 1 ? 'a year' : `${bYears} years`} out of work`,
+        fell ? 'sosyal destek giderlerinin ancak bir kısmını karşılıyor ve uzun işsizlikten sonra alt seviyeye indi' : `sosyal destek giderlerinin ancak bir kısmını karşılıyor ve ${bYears === 1 ? 'bir' : bYears} yıl işsiz kaldıktan sonra azalıyor`, 'A job from the listings would change that; a cheaper home would slow it.', 'İş ilanlarından bir iş bunu değiştirir; daha ucuz bir ev erimeyi yavaşlatır.']
+    : partTime
     ? ['your part-time job pays the basics, with no raises and nothing toward a pension', 'yarı zamanlı işin temel giderleri karşılıyor ama zam da emeklilik de getirmiyor', 'A full-time job from the listings would change that.', 'İş ilanlarındaki tam zamanlı bir iş bunu değiştirir.']
     : pensioner
       ? ['your pension does not cover what you spend', 'emekli maaşın harcamalarını karşılamıyor', 'A cheaper home or a smaller budget would help.', 'Daha ucuz bir ev ya da daha küçük bir bütçe işe yarar.']
@@ -972,10 +986,11 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   const { p, h, rng, age } = c;
   const partner = h.partner();
   const kids = h.relatives('child');
-  // money first: a letter from the bank when debt outgrows the home
+  // money first: the debt cascade (Economy V2, content/base/debt-cascade.ts): the spending question, the bank's letter,
+  // family, selling, a cheaper home, and bankruptcy only when nothing else is left
   if (age >= 23 && p.money < 0) {
-    const unsecured = -p.money - homeEquity(p.home);
-    if (unsecured > 1.5 * costOfLiving && opened(p, 'base.debt_letter') < DEBT_LETTERS_PER_LIFE && yearsSince(p, age, 'base.debt_letter') >= 6) return 'base.debt_letter';
+    const step = debtNudge(c, opened(p, 'base.debt_letter') < DEBT_LETTERS_PER_LIFE && yearsSince(p, age, 'base.debt_letter') >= 4);
+    if (step) return step;
   }
   // family steps in with a debt that keeps hanging on (at most twice a life)
   if (age >= 23 && p.money < -0.3 * costOfLiving && opened(p, 'base.family_bailout') < 2 && yearsSince(p, age, 'base.family_bailout') >= 5 && bailoutHelpers(c).length) {
@@ -1044,27 +1059,90 @@ export function watchDebt(c: Ctx): void {
   const eng = engineExt(p);
   if (eng.debtWarned) return;
   eng.debtWarned = true;
+  econStage1(c);
   // the way out depends on the life: a working player is not told to find a job (review 5 §3.7)
   const working = !!p.jobId && p.jailYears === 0;
   // round 5 (P2): a 73-year-old pensioner was told to find a job
   const retired = !working && (p.retired || c.age >= PENSION_AGE);
+  // Economy V2 (web test, Begüm Koç at 19): the warning said "debt grows with interest" for a debt the home covered,
+  // which paid none. It now states the terms the yearly budget really applies (debtInterest), and why it happened.
+  const terms = debtTerms(c, debtOf(c));
+  const cause = debtCause(c);
+  const [outEn, outTr] = retired
+    ? ['A cheaper home, selling something or help from family will get you out.', 'Daha ucuz bir ev, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.']
+    : working
+      ? ['Spending less for a while, selling something or help from family will get you out.', 'Bir süre harcamaları kısmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.']
+      : ['A job, selling something or help from family will get you out.', 'Bir iş bulmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.'];
   c.h.log(
-    retired
-      ? c.t(
-          `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. A cheaper home, selling something or help from family will get you out.`,
-          `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Daha ucuz bir ev, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
-        )
-      : working
-      ? c.t(
-          `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. Spending less for a while, selling something or help from family will get you out.`,
-          `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Bir süre harcamaları kısmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
-        )
-      : c.t(
-          `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. A job, selling something or help from family will get you out.`,
-          `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Bir iş bulmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
-        ),
+    c.t(
+      `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. ${cause ? `${cause[0]} ` : ''}${terms} ${outEn}`,
+      `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. ${cause ? `${cause[1]} ` : ''}${terms} ${outTr}`,
+    ),
     'bad',
   );
+}
+
+/** Stage 1 of the debt cascade: the first warning (econ-status.ts). */
+function econStage1(c: Ctx): void {
+  const e = econOf(c.p);
+  e.stage = Math.max(e.stage ?? 0, 1);
+}
+
+/**
+ * Why the account went below zero, when last year's budget says it plainly: a home's upkeep with no income (the web
+ * test: an 18-year-old heir in the family flat, no job, ₺36K a year of upkeep and property tax), or living costs above
+ * the income. Undefined when an event or a purchase did it. No RNG.
+ */
+function debtCause(c: Ctx): [string, string] | undefined {
+  const b = lastYearMoney(c.p);
+  if (!b || b.year !== c.s.year || b.saved >= 0) return undefined;
+  const income = b.pay + b.support;
+  const upkeep = b.lines?.upkeep ?? 0;
+  if (b.owned && upkeep > 0 && income < upkeep)
+    return [
+      `Your home's upkeep and property tax (${c.h.fmt(upkeep)} a year) have no income to pay them.`,
+      `Evinin bakımı ve emlak vergisi (yılda ${c.h.fmt(upkeep)}) karşılayacak bir gelir olmadan ödeniyor.`,
+    ];
+  return [`This year you spent ${c.h.fmt(-b.saved)} more than came in.`, `Bu yıl gelirinden ${c.h.fmt(-b.saved)} fazla harcadın.`];
+}
+
+/**
+ * Economy V2: the money story of the year (econ-status.ts): the counters, a household living on the floor, the
+ * fresh start after a bankruptcy, credit coming back, and family loans paid back once there are savings. No RNG.
+ */
+function econYear(c: Ctx, hardship: boolean, income: number): void {
+  const { p, h, s, age } = c;
+  const working = !!p.jobId && p.jailYears === 0;
+  const jobless = !p.jobId && age >= 23 && age < PENSION_AGE && !p.school && !p.retired && p.jailYears === 0 && !fullTimeFounder(p);
+  const e = econOf(p);
+  if (hardship && p.jailYears === 0) {
+    h.stat('happiness', -3);
+    if (e.hardshipY === undefined) {
+      e.hardshipY = s.year;
+      h.log(
+        c.t(
+          `The savings are gone and there is no wage. The household lives on the bare minimum now: ${h.fmt(Math.round(income))} a year in benefits, the cheapest of everything, nothing extra.`,
+          `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: yılda ${h.fmt(Math.round(income))} sosyal destek, her şeyin en ucuzu, fazlası yok.`,
+        ),
+        'bad',
+      );
+    }
+  }
+  const worth = p.money + homeEquity(p.home) + packNetWorth(s);
+  const r = trackEconYear(p, { year: s.year, age, working, jobless, money: p.money, worth, insolvent: insolventNow(c), col: getCountry(p.countryId).costOfLiving });
+  if (r.recovered !== undefined)
+    h.log(
+      c.t(
+        `${r.recovered} year${r.recovered === 1 ? '' : 's'} after the bankruptcy, you have savings of your own again: half a year of living costs. A fresh start, earned.`,
+        `İflastan ${r.recovered} yıl sonra yeniden kendine ait bir birikimin var: yarım yıllık yaşam gideri kadar. Hak edilmiş yeni bir başlangıç.`,
+      ),
+      'good',
+    );
+  if (r.creditBack) {
+    h.unflag('credit_blocked');
+    h.log(c.t('The bankruptcy has dropped off your record. Banks will lend to you again.', 'İflas kaydın silindi. Bankalar yeniden kredi verebilir.'), 'good');
+  }
+  repayFamily(c);
 }
 
 /** Everything the heir picker shows for one option (review item 5). See heirCards. */

@@ -24,9 +24,13 @@ import {
 import type { GameState, Player } from '../src/engine/types';
 import { playShop, reload } from '../scripts/partnership-demo';
 
-/** Seeds found with scripts/partnership-demo.ts: 58 trades at a profit (the heir is alive 20 years on), 79 loses its till in the fourth. */
-const PROFIT = 58;
-const LOSS = 79;
+/**
+ * Seeds found with scripts/partnership-demo.ts: PROFIT trades at a profit (the heir is alive 20 years on), LOSS loses its till and
+ * the heir sells. Economy V2 debt (2026-12-15): the base economy change (benefits, interest, the debt cascade) moved the
+ * founders' lives, so 58 and 79 no longer reach a shop; 10 and 4 are the first seeds that do (/tmp seed scan, 1–70).
+ */
+const PROFIT = 10;
+const LOSS = 4;
 
 const shop = (s: GameState): Partnership => {
   const pt = s.partnerships?.[0];

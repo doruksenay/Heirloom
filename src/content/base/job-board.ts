@@ -10,6 +10,8 @@ import { aOrAn, careersExt, jobGaps, jobKind, jobShown, kpssScore, kpssStatus, M
 import { sayWith, type Pair } from './lines';
 import { INTERVIEW, startInterview, takesInterview } from './software';
 import { peekSw } from './software-state';
+import { REENTRY_SCAR_YEARS, econOf, reentryOffer, type ReentryOffer } from '../../engine/econ-status';
+import { serviceYears } from '../../engine/economy';
 
 // Round 4 job board (review item 9: "the listing shows 3 random jobs, no salary, no requirements").
 //
@@ -45,6 +47,8 @@ export interface JobListing {
   level: number;
   /** Yearly salary at that rung, in game money (format with c.h.fmt or fmtMoney). */
   salary: number;
+  /** Economy V2: the share of pay this employer takes off for the first years after a long gap (0: none). */
+  reentryCut?: number;
   /** The same, formatted for the player's country and language. */
   salaryText: string;
   /** Title and salary at the top of the ladder. */
@@ -230,10 +234,11 @@ export function jobListing(c: Ctx): JobListing[] {
   const rows: JobListing[] = [];
   for (const j of allJobs(c.s.enabledPacks)) {
     if (!jobShown(c, j) || j.id === c.p.jobId) continue;
-    const level = hireLevel(j, c.age);
+    const offer = reentryFor(c, j, hireLevel(j, c.age));
+    const level = offer.level;
     const gaps = jobGaps(c, j);
     const top = j.titles.length - 1;
-    const salary = salaryFor(j, level, factor);
+    const salary = Math.round(salaryFor(j, level, factor) * (1 - offer.cut));
     const topSalary = salaryFor(j, top, factor);
     const fl = FIELD_LABEL[j.field];
     rows.push({
@@ -242,6 +247,7 @@ export function jobListing(c: Ctx): JobListing[] {
       title: titleFor(j, level, c.lang),
       level,
       salary,
+      ...(offer.cut > 0 && { reentryCut: offer.cut }),
       salaryText: c.h.fmt(salary),
       topTitle: titleFor(j, top, c.lang),
       topSalary,
@@ -265,6 +271,20 @@ export function jobListing(c: Ctx): JobListing[] {
     if (a.qualifies) return b.salary - a.salary || b.match - a.match || a.id.localeCompare(b.id);
     return a.gaps.length - b.gaps.length || b.salary - a.salary || b.match - a.match || a.id.localeCompare(b.id);
   });
+}
+
+/**
+ * Economy V2 (P0, re-entry): after a long gap an employer may start the player a rung lower and on less pay for the
+ * first years. The risk grows with the gap and falls with experience in the same line of work and a degree
+ * (econ-status.ts reentryRisk). Fixed for the year and the job (stableSeed), so the board shows what the hire gives.
+ * Part-time jobs never ask.
+ */
+export function reentryFor(c: Ctx, j: JobDef, level: number): ReentryOffer {
+  if (j.partTime) return { level, cut: 0, risk: 0 };
+  const last = lastJobOf(c.p);
+  const peak = (c.p.ext?.engine as { peakJob?: { id: string } } | undefined)?.peakJob;
+  const same = !!((last && sameTrack(last.id, j)) || (peak && sameTrack(peak.id, j)));
+  return reentryOffer(c.p, c.s.year, j.id, level, serviceYears(c.p, c.age), same, c.p.education === 'university');
 }
 
 /** jobListing for a game state (for the UI). */
@@ -377,7 +397,8 @@ const jobChoice = (i: number): ChoiceDef => ({
     const id = c.vars[`job${i}`];
     if (!id) return '—';
     const job = allJobs(c.s.enabledPacks).find((j) => j.id === id);
-    const pay = job ? c.h.fmt(salaryFor(job, Number(c.vars[`lvl${i}`] ?? 0), getCountry(c.p.countryId).wageFactor)) : '';
+    const cut = job ? reentryFor(c, job, hireLevel(job, c.age)).cut : 0;
+    const pay = job ? c.h.fmt(Math.round(salaryFor(job, Number(c.vars[`lvl${i}`] ?? 0), getCountry(c.p.countryId).wageFactor) * (1 - cut))) : '';
     const tr = String(c.vars[`titleTr${i}`] ?? c.vars[`title${i}`]);
     return c.t(`${c.vars[`title${i}`]} · ${pay} a year`, `${tr} · yıllık ${pay}`);
   },
@@ -401,9 +422,20 @@ const jobChoice = (i: number): ChoiceDef => ({
         c.p.jobTitle = c.h.jobTitle();
       }
       c.h.stat('happiness', 6);
-      const pay = c.h.fmt(salaryFor(job, lvl, getCountry(c.p.countryId).wageFactor));
+      // Economy V2: a hire after a long gap may start lower (the board already showed this rung and this pay)
+      const gap = econOf(c.p).jobless ?? 0;
+      const cut = reentryFor(c, job, hireLevel(job, c.age)).cut;
+      if (cut > 0) econOf(c.p).scar = { f: 1 - cut, until: c.s.year + REENTRY_SCAR_YEARS + 1 };
+      const pay = c.h.fmt(Math.round(salaryFor(job, lvl, getCountry(c.p.countryId).wageFactor) * (1 - cut)));
       const now = c.h.jobTitle();
-      return hireLine(c, job, now ?? title, now ?? titleTr, pay);
+      const scar =
+        cut > 0
+          ? c.t(
+              ` After ${gap} years out of work they started you lower: ${Math.round(cut * 100)}% less pay for the first ${REENTRY_SCAR_YEARS} years.`,
+              ` ${gap} yıl işsiz kaldığın için seni daha aşağıdan başlattılar: ilk ${REENTRY_SCAR_YEARS} yıl maaşın %${Math.round(cut * 100)} daha düşük.`,
+            )
+          : '';
+      return hireLine(c, job, now ?? title, now ?? titleTr, pay) + scar;
     }
     c.h.stat('happiness', -3);
     return rejectLine(c, job, c.lang === 'tr' ? titleTr : title);

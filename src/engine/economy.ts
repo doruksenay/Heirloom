@@ -2,6 +2,7 @@ import type { Home, Mortgage, Player } from './types';
 import { getCountry } from './world';
 import { currentTier } from './home';
 import { playerUpkeep } from './housing';
+import { econOf, type EconExt } from './econ-status';
 
 /**
  * The yearly household budget. All amounts are game (US-baseline) dollars per year.
@@ -61,8 +62,111 @@ export const WEALTH_CUSHION = 3;
 /** The rich spend a further share of savings above RICH_CUSHION years of living costs (staff, a boat, a second home). */
 export const RICH_SPEND = 0.04;
 export const RICH_CUSHION = 15;
-/** Yearly interest on debt that the home's value does not cover (credit cards, personal loans). */
+/**
+ * Yearly interest on debt (Economy V2, 2026-12-15). Before, debt the home's value covered paid no interest at all, so an
+ * owner could live on a negative balance for free and never hear from the bank (a web test: ₺144K owed at 21, no
+ * interest, while the warning said it would grow). Now:
+ * - an overdraft of up to OVERDRAFT_FREE of a year's living costs is free (everyday life);
+ * - the rest, up to HOME_LTV of the home's equity, is a loan against the home at the country's mortgage rate (secured);
+ * - anything above that is unsecured (cards, personal loans): the mortgage rate plus UNSECURED_SPREAD, never below
+ *   DEBT_RATE;
+ * - a repayment plan (flag debt_plan, the bank letter) caps both at PLAN_RATE, and freezes them while the household has
+ *   no work (a hardship plan), so a jobless household in a plan cannot be buried by interest.
+ */
 export const DEBT_RATE = 0.05;
+export const OVERDRAFT_FREE = 0.05;
+export const HOME_LTV = 0.8;
+export const UNSECURED_SPREAD = 0.03;
+export const PLAN_RATE = 0.02;
+export const securedRate = (countryId?: string) => mortgageRate(countryId);
+export const unsecuredRate = (countryId?: string) => Math.max(DEBT_RATE, mortgageRate(countryId) + UNSECURED_SPREAD);
+
+export interface DebtInterest {
+  /** What is owed (0 with savings). */
+  debt: number;
+  /** The free overdraft part. */
+  free: number;
+  /** Secured by the home, and the rest. */
+  secured: number;
+  unsecured: number;
+  securedRate: number;
+  unsecuredRate: number;
+  /** In a repayment plan; frozen: the plan freezes interest (no work). */
+  plan: boolean;
+  frozen: boolean;
+  /** Living on the floor (onFloor): unsecured interest capped at PLAN_RATE even without a plan. */
+  floor: boolean;
+  /** This year's interest at these rates. */
+  interest: number;
+}
+
+/**
+ * Living on the floor: an adult (23+) with no wage and no savings left, outside the parents' home and not studying,
+ * or a pensioner with no savings left. The basics are cut (HARDSHIP_BASICS) and the safety net covers them.
+ */
+export function onFloor(p: Pick<Player, 'money' | 'retired' | 'school' | 'home' | 'ext'>, age: number, salary: number): boolean {
+  if (salary || age < 23 || p.money > 0) return false;
+  if (p.retired || age >= PENSION_AGE) return true;
+  const atParents = age < PARENTS_HOME_AGE && !p.home.owned && currentTier(p) === 'parents';
+  return !atParents && p.school !== 'university';
+}
+
+/**
+ * How a debt is split and what it costs a year, exactly as yearBudget charges it. `working`: has a wage this year;
+ * `floor`: living on the floor (onFloor), where unsecured interest is capped at PLAN_RATE (collection stops at what a
+ * household on benefits can pay), and frozen with a plan.
+ */
+export function debtInterest(p: Pick<Player, 'money' | 'home' | 'countryId' | 'flags' | 'retired'>, working: boolean, floor = false): DebtInterest {
+  const col = getCountry(p.countryId).costOfLiving;
+  const debt = Math.max(0, -p.money);
+  const free = Math.min(debt, OVERDRAFT_FREE * col);
+  const secured = Math.min(debt - free, HOME_LTV * homeEquity(p.home));
+  const unsecured = debt - free - secured;
+  const plan = 'debt_plan' in p.flags && debt > 0;
+  let sr = securedRate(p.countryId);
+  let ur = unsecuredRate(p.countryId);
+  if (plan) {
+    sr = Math.min(sr, PLAN_RATE);
+    ur = Math.min(ur, PLAN_RATE);
+  }
+  if (floor) ur = Math.min(ur, PLAN_RATE);
+  const frozen = plan && !working && !p.retired;
+  const interest = frozen ? 0 : secured * sr + unsecured * ur;
+  return { debt, free, secured, unsecured, securedRate: sr, unsecuredRate: ur, plan, frozen, floor, interest };
+}
+
+/** Debt that nothing secures (what the bank letter and the cascade look at). */
+export const unsecuredDebt = (p: Pick<Player, 'money' | 'home' | 'countryId' | 'flags' | 'retired'>) => {
+  const d = debtInterest(p, true);
+  return d.unsecured;
+};
+
+/**
+ * Income support for an adult of working age without a job (Economy V2): a share of the household's basic costs
+ * (so a partner's earnings and children count: with a partner the household's basics, and the support, are lower;
+ * each child raises both), by country and by how long the spell has lasted: unemployment insurance for the first
+ * `years` years, then a lower floor (social assistance). [first years, floor, years]. Before: 70% of the cost of
+ * living for everyone, everywhere, forever, and a top-up to break even once in debt.
+ */
+export const BENEFIT: Record<string, [number, number, number]> = {
+  de: [0.8, 0.6, 1], nl: [0.85, 0.6, 2], fr: [0.85, 0.6, 2], uk: [0.6, 0.55, 1], us: [0.55, 0.35, 1], ca: [0.7, 0.5, 1],
+  it: [0.75, 0.45, 2], es: [0.75, 0.5, 2], jp: [0.7, 0.5, 1], tr: [0.6, 0.35, 1], br: [0.55, 0.35, 1], mx: [0.4, 0.3, 1],
+};
+export const DEFAULT_BENEFIT: [number, number, number] = [0.6, 0.4, 1];
+/** The support share for this country after `spell` full years without work. */
+export function benefitShare(countryId: string, spell: number): number {
+  const [first, floor, years] = BENEFIT[countryId] ?? DEFAULT_BENEFIT;
+  return spell < years ? first : floor;
+}
+/**
+ * Hardship: a jobless household with no savings left lives on the floor. The basics are cut to this share (cheaper
+ * food, no outings: the living standard drops), and last-resort assistance tops the support up to that floor, as long
+ * as the household has no home equity above ASSET_TEST years of living costs to draw on first. Housing above the
+ * basics (a mortgage instalment, upkeep, a bigger home's rent) and interest are not covered: that is what the bank's
+ * cascade (sell, move somewhere cheaper, a plan) is for.
+ */
+export const HARDSHIP_BASICS = 0.8;
+export const ASSET_TEST = 1;
 
 // ---- inheritance (see continueAsChild in game.ts)
 /** Inheritance tax on the cash part of an estate above the allowance; the home passes untaxed. */
@@ -206,6 +310,9 @@ export interface Budget {
   support: number;
   /** The part of `cost` that is lifestyle spending of the money left above the basics (shown in the Bank breakdown). */
   lifestyle?: number;
+  /** Economy V2: living on the floor this year (jobless, no savings): the basics this costs, which the safety net covers. */
+  hardship?: boolean;
+  floor?: number;
   /** `cost` split by what it pays for (money P0, 2026-12-11): the lines add up to `cost`. */
   lines?: BudgetLines;
 }
@@ -249,12 +356,8 @@ export function bookYearLine(p: Pick<Player, 'ext'>, year: number, key: YearLine
   extra[key] = (extra[key] ?? 0) + Math.round(amount);
 }
 
-/** Economy bookkeeping on the player (p.ext.econ; optional, so old saves load). */
-interface EconExt {
-  /** Years in a full-time job (prison years and part-time jobs do not count). */
-  service?: number;
-}
-const econ = (p: Pick<Player, 'ext'>): EconExt => ((p.ext ??= {}).econ ??= {}) as EconExt;
+/** Economy bookkeeping on the player (p.ext.econ; optional, so old saves load). See econ-status.ts. */
+const econ = econOf;
 
 /** Years of service so far. Older saves and heirs who take over mid-career get an estimate from their age. */
 export function serviceYears(p: Pick<Player, 'ext' | 'jobId' | 'retired' | 'lastSalary' | 'birthYear'>, age: number): number {
@@ -351,15 +454,27 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // care and medicine from 70 (added to the costs below)
   const care = age >= 70 ? col * Math.min(0.4, 0.02 * (age - 69)) : 0;
   let support = 0;
+  let hardship = false;
   if (!salary) {
     if (p.retired || age >= PENSION_AGE) support = pensionFor(p, basic, age);
-    else if (age >= 23 && !atParents) support = Math.max(0, col * 0.7 - other - companyIncome(p)); // odd jobs and benefits
+    else if (age >= 23 && !atParents) {
+      // Economy V2: benefits by country, household and the length of the spell (odd jobs included)
+      const spell = (p.ext?.econ as EconExt | undefined)?.jobless ?? 0;
+      support = Math.max(0, benefitShare(p.countryId, spell) * basic - other - companyIncome(p));
+    }
+    // no savings left: the household lives on the floor (a pensioner too: pension credit)
+    hardship = onFloor(p, age, salary);
   } else if (!atParents && p.school !== 'university') support = Math.max(0, IN_WORK_FLOOR * cost + care - pay - other - companyIncome(p));
   // career debt check (2026-12-09): the top-up of a low wage now covers the care costs from 70 too. Before, a modest
   // earner who kept working past 70 got poorer every year than one who retired (whom the safety net covers).
   // the mortgage instalment comes first: the household spends from what is left after it
   const instalment = mortgagePayment(p);
-  const share = lifestyleShare(p, col);
+  if (hardship) {
+    cost *= HARDSHIP_BASICS;
+    living *= HARDSHIP_BASICS;
+    kids *= HARDSHIP_BASICS;
+  }
+  const share = hardship ? 0 : lifestyleShare(p, col);
   let lifestyle = share * Math.max(0, pay + support + other - cost - care - instalment);
   cost += lifestyle;
   // the rent part of the basics: what an owner no longer pays (OWNER_DISCOUNT); a renter's lifestyle carries no rent
@@ -374,10 +489,13 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
     living -= rent * (living / Math.max(1e-9, living + kids));
     kids = cost - lifestyle - rent - living;
   }
+  // the floor the safety net covers: the (cut) basics and care, not housing above them, not interest
+  const floor = hardship ? cost - lifestyle + care : 0;
   cost += instalment;
   cost += care;
   let plan = 0;
-  if ('debt_plan' in p.flags && p.money < 0) {
+  // a repayment plan (the bank letter) or a tightened belt (the spending question, debt-cascade.ts)
+  if (('debt_plan' in p.flags || 'debt_belt' in p.flags) && p.money < 0) {
     plan = -0.1 * cost;
     cost *= 0.9; // a repayment plan: fewer takeaways, no holidays
   }
@@ -393,17 +511,21 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // housing V2 (engine/housing.ts): property tax + maintenance by the building's age; the relief cap defers maintenance
   const upkeep = p.home.owned ? playerUpkeep(p, pay + support, p.birthYear + age) : 0;
   cost += upkeep;
-  const unsecured = -p.money - homeEquity(p.home);
-  const interest = p.money < 0 && unsecured > 0 ? DEBT_RATE * unsecured : 0;
+  const interest = debtInterest(p, salary > 0, hardship).interest;
   cost += interest;
-  return { pay, cost, support, lifestyle, lines: { living, kids, rent, instalment, upkeep, care, lifestyle, wealth, interest, plan } };
+  return { pay, cost, support, lifestyle, hardship: hardship || undefined, floor: hardship ? floor : undefined, lines: { living, kids, rent, instalment, upkeep, care, lifestyle, wealth, interest, plan } };
 }
 
-/** Safety net: tops up support so a jobless adult already in debt breaks even this year. */
+/**
+ * Safety net (Economy V2): last-resort assistance tops a jobless household with no savings up to the floor (the cut
+ * basics and care), when it has no home equity above ASSET_TEST years of living costs to draw on first. Before, every
+ * jobless adult in debt was topped up to break even every year, whatever the home or the debt, so unemployment never
+ * deepened a debt and never cost a home.
+ */
 export function safetyNet(p: Player, age: number, b: Budget): number {
-  if (b.pay > 0 || age < 23 || p.jailYears > 0) return 0;
-  const after = p.money + b.support - b.cost;
-  return after < 0 ? Math.max(0, b.cost - b.support) : 0;
+  if (b.pay > 0 || age < 23 || p.jailYears > 0 || !b.hardship || !b.floor) return 0;
+  if (homeEquity(p.home) > ASSET_TEST * getCountry(p.countryId).costOfLiving) return 0;
+  return Math.max(0, Math.round(b.floor - b.support - Math.max(0, sideIncome(p))));
 }
 
 /** Rough yearly income for affordability checks (mortgages): take-home pay, or the pension once retired. */
