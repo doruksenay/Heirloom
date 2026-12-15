@@ -159,9 +159,9 @@ describe('Economy V2 things: the gold price index', () => {
 });
 
 describe('Economy V2 things: old saves and inheritance', () => {
-  /** The before-sim's necklace: 45K TL, bought 252 years ago, ≈ 850M TL on the old formula. */
+  /** The before-sim's necklace: 45K TL (1,125 game money at the TR rate 40), bought 252 years ago, ≈ 850M TL now. */
   function oldNecklace(s: GameState): Asset {
-    const a: Asset = { kind: 'gold', price: 45_000, year: s.year - 252, seed: 4242 };
+    const a: Asset = { kind: 'gold', price: 1_125, year: s.year - 252, seed: 4242 };
     (s.player.ext ??= {}).assets = [a];
     return a;
   }
@@ -170,7 +170,7 @@ describe('Economy V2 things: old saves and inheritance', () => {
     const s = start();
     const a = oldNecklace(s);
     const before = legacyValue(a, s.year);
-    expect(before).toBeGreaterThan(500_000_000);
+    expect(before * getCountry('tr').currency.rate).toBeGreaterThan(500_000_000); // TL
     const g = (checkGame(JSON.parse(JSON.stringify(s))) as { game: GameState }).game;
     const thing = assets(g.player)[0];
     expect(thing.cat).toBeUndefined();
@@ -208,7 +208,9 @@ describe('Economy V2 things: old saves and inheritance', () => {
     const g = (checkGame(JSON.parse(JSON.stringify(s))) as { game: GameState }).game;
     ageUp(g);
     while (g.pending) choose(g, g.pending.choices.find((c) => !c.disabled)!.id);
-    expect(g.player.money).toBeGreaterThan(money - 500_000); // only the year's budget
+    // only the year's budget (a player with 1M spends more), never a forced sale or a cut of a ~21M thing
+    expect(g.player.money).toBeGreaterThan(money - 150_000);
+    expect(g.player.money).toBeLessThan(money + 1_000_000);
     const thing = assets(g.player).find((x) => x.seed === 4242);
     expect(thing).toBeDefined();
     expect(thing!.cat).toBe(1);
