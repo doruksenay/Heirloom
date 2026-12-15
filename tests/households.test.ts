@@ -25,7 +25,10 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // first made, against the game without households: the same 16 families played with householdsYear() switched off
 // altogether (a scratch run with the householdsYear(c) call in game.ts removed: no household is ever created) give
 // exactly these hashes
-const PRE_HOUSEHOLD_HASHES = ['a1aad461d9644803', 'fc84d03826d21005', '104638abc6d888b1', 'b26c062292b1d7c8', '614673d048509343', 'f5054188ea55d5fa', '5a86afbc3e951f3d', 'd2adcdc83cdc265d', '12f2e9ab9ef2fd0d', '709896d6c8811a16', '7070e90032486b6b', '0061b0b91a7829ec', '09bcc35dabafc399', '37fd2c38e9c23558', '74c032c16b56f386', '83ca70f1d50a0889'];
+// Balance fixes denge-2 (2026-12-15): 7 of the 16 families changed again (business luck draws, the push name cap, the
+// market's competition and the practice's costs); regenerated and checked the same way, against a scratch run with the
+// householdsYear(c) call in game.ts removed (no household ever created): identical hashes
+const PRE_HOUSEHOLD_HASHES = ['a1aad461d9644803', 'fc84d03826d21005', 'ea8453ebe31dde26', 'b26c062292b1d7c8', '0f5b8c62a7ab9003', '8bc7cc5929d48c2d', '6c0999e053b40f5c', 'd2adcdc83cdc265d', '12f2e9ab9ef2fd0d', 'e0aed8b6ec6c32eb', '7070e90032486b6b', '0d765b5ec4df25b8', 'b4b5950edb9e5e41', '7d94c7d3143c2b9b', '74c032c16b56f386', '83ca70f1d50a0889'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
