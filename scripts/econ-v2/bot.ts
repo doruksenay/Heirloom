@@ -97,6 +97,8 @@ export interface GenRow {
   bankruptcies: number | null; bankruptcyRecoveryYears: number | null;
   /** Sim-derived: episodes of net worth below minus one year of living costs, how many ended, and years to get back to zero. */
   insolvEpisodes: number; insolvRecovered: number; insolvRecoveryYears: number | null;
+  cashDebtEpisodes: number; cashDebtRecovered: number; permanentDebt: boolean; bizYears: number; bizLossYears: number;
+  bizOpened?: number; bizSold?: number; bizClosed?: number; bizLiquidated?: number; bizFamilyLoan?: number; bizGap?: number; bizInherited?: number;
   classStart: string; classEnd: string;
   target: string | null; targetReached: boolean | null; peakRung: number | null; topRung: number | null; reachedTop: boolean | null;
   finalJob: string | null; education: string;
@@ -162,7 +164,8 @@ export function playDynasty(o: PlayOpts): DynastyResult {
     let startCash = s.player.money;
     let startNW = nw();
     let ageStart = age();
-    const counters = { adult: 0, unemployed: 0, job: 0, negCash: 0, negNW: 0, episodes: 0, recovered: 0, recYears: [] as number[] };
+    const counters = { adult: 0, unemployed: 0, job: 0, negCash: 0, negNW: 0, episodes: 0, recovered: 0, recYears: [] as number[], cashDebtEp: 0, cashDebtBack: 0, bizYears: 0, bizLossYears: 0 };
+    let cashEp = false;
     let inEpisode = -1;
     const periods = new Set<object>();
     const snapLedger = () => {
@@ -428,6 +431,11 @@ export function playDynasty(o: PlayOpts): DynastyResult {
         if (working) counters.job++;
         if (!working && !p.school && !p.retired && now < 65 && !sideBiz(p)) counters.unemployed++;
         if (p.money < 0) counters.negCash++;
+        // Doruk 12:52: temporary vs permanent debt apart (a cash-debt episode that ends in the same life is temporary)
+        if (!cashEp && p.money < 0) { cashEp = true; counters.cashDebtEp++; }
+        else if (cashEp && p.money >= 0) { cashEp = false; counters.cashDebtBack++; }
+        const sb = sideBiz(p) as { last?: number } | undefined;
+        if (sb) { counters.bizYears++; if (typeof sb.last === 'number' && sb.last < 0) counters.bizLossYears++; }
         const w = nw();
         if (w < 0) counters.negNW++;
         if (inEpisode < 0 && w < -col) {
@@ -471,8 +479,11 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       bizValue: biz ? Math.round(saleValue(ctx(), biz)) : 0, packNW: Math.round(packNetWorth(s)), thingsValue: Math.round(thingsWorth(p, s.year)),
       debt: Math.round(Math.max(0, -p.money) + mortgage),
       adultYears: counters.adult, unemployedYears: counters.unemployed, jobYears: counters.job, negCashYears: counters.negCash, negNWYears: counters.negNW,
-      bankruptcies: num('bankruptcies', 'bankruptcyCount', 'bankrupt'), bankruptcyRecoveryYears: num('recoveryYears', 'bankruptcyRecoveryYears', 'recovery'),
+      bankruptcies: num('bankruptcies', 'bankruptcyCount', 'bankrupt'), bankruptcyRecoveryYears: num('recoverYears', 'recoveryYears', 'bankruptcyRecoveryYears', 'recovery'),
       insolvEpisodes: counters.episodes, insolvRecovered: counters.recovered,
+      cashDebtEpisodes: counters.cashDebtEp, cashDebtRecovered: counters.cashDebtBack,
+      permanentDebt: p.money < 0 || s.dead.netWorth < 0, bizYears: counters.bizYears, bizLossYears: counters.bizLossYears,
+      ...bizEvents(s, p.id),
       insolvRecoveryYears: counters.recYears.length ? counters.recYears.reduce((x, z) => x + z, 0) / counters.recYears.length : null,
       classStart: classOf(startNW, col), classEnd: classOf(s.dead.netWorth, col),
       target, targetReached: target ? life.heldTarget : null, peakRung: target ? life.peak : null, topRung: top,
@@ -552,4 +563,11 @@ function sumLedger(per: LedgerYear[]) {
   });
   const r = Math.round;
   return { income: r(income), expense: r(expense), pay: r(pay), support: r(support), interest: r(interest), unlabelled: r(unlabelled), ledgerYears: per.length, ledgerMismatch: mismatch, cats: Object.fromEntries(Object.entries(cats).map(([k, v]) => [k, r(v)])) };
+}
+
+/** Business history of one life (GameState.bizHistory, Economy V2 shop; absent on older trees -> zeros). */
+function bizEvents(s: GameState, id: string): Record<string, number> {
+  const list = ((s as unknown as { bizHistory?: { byId: string; how: string }[] }).bizHistory ?? []).filter((e) => e.byId === id);
+  const n = (how: string) => list.filter((e) => e.how === how).length;
+  return { bizOpened: n('opened'), bizSold: n('sold'), bizClosed: n('closed'), bizLiquidated: n('liquidated'), bizFamilyLoan: n('familyLoan'), bizGap: n('gap'), bizInherited: n('inherited') };
 }
