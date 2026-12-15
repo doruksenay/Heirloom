@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ageUp, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
-import { companyIncome, yearBudget } from '../src/engine/economy';
+import { benefitShare, companyIncome, yearBudget } from '../src/engine/economy';
 import { getCountry } from '../src/engine/world';
 import { swOf, type SwStartup } from '../src/content/base/software-state';
 import type { GameState } from '../src/engine/types';
@@ -40,7 +40,9 @@ describe('software founder means test', () => {
     ageUp(s);
     expect(swOf(s.player).startup!.last!).toBeLessThan(0);
     expect(companyIncome(s.player)).toBe(0);
-    expect(benefits(s)).toBeCloseTo(col * 0.7, 5);
+    // Economy V2 (debt area): the benefit is benefitShare × the basics (TR, first year: 0.6), not a flat col × 0.7;
+    // a full-time founder is not counted as jobless, so the first-year rate applies
+    expect(benefits(s)).toBeCloseTo(col * benefitShare('tr', 0), 5);
   });
 
   it('an older save without the field reads as no income until the next year', () => {

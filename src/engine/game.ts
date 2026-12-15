@@ -950,8 +950,8 @@ function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   const fell = (econOf(p).jobless ?? 0) >= bYears;
   const [why, whyTr, out, outTr] = jobless
     ? [
-        fell ? 'benefits cover only part of your costs, and after a long spell they are down to the lower rate' : `benefits cover only part of your costs, and they fall after ${bYears === 1 ? 'the first year' : `the first ${bYears} years`} out of work`,
-        fell ? 'sosyal destek giderlerinin ancak bir kısmını karşılıyor ve uzun işsizlikten sonra alt seviyeye indi' : `sosyal destek giderlerinin ancak bir kısmını karşılıyor ve işsizliğin ilk ${bYears === 1 ? 'yılından' : `${bYears} yılından`} sonra azalıyor`, 'A job from the listings would change that; a cheaper home would slow it.', 'İş ilanlarından bir iş bunu değiştirir; daha ucuz bir ev erimeyi yavaşlatır.']
+        fell ? 'benefits cover only part of your costs, and after a long spell they are down to the lower rate' : `benefits cover only part of your costs, and they fall after ${bYears === 1 ? 'a year' : `${bYears} years`} out of work`,
+        fell ? 'sosyal destek giderlerinin ancak bir kısmını karşılıyor ve uzun işsizlikten sonra alt seviyeye indi' : `sosyal destek giderlerinin ancak bir kısmını karşılıyor ve ${bYears === 1 ? 'bir' : bYears} yıl işsiz kaldıktan sonra azalıyor`, 'A job from the listings would change that; a cheaper home would slow it.', 'İş ilanlarından bir iş bunu değiştirir; daha ucuz bir ev erimeyi yavaşlatır.']
     : partTime
     ? ['your part-time job pays the basics, with no raises and nothing toward a pension', 'yarı zamanlı işin temel giderleri karşılıyor ama zam da emeklilik de getirmiyor', 'A full-time job from the listings would change that.', 'İş ilanlarındaki tam zamanlı bir iş bunu değiştirir.']
     : pensioner
