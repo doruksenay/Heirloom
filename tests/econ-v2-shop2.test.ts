@@ -321,6 +321,26 @@ describe('§4 distress: distinct states, no money from nowhere', () => {
     expect(sideBiz(one.player)?.year?.state).toBe('ok');
   });
 
+  it('the bank lends for a gap only when an ordinary year can carry the instalment', () => {
+    const ok = life(48);
+    ok.player.money = 0;
+    tableShop(ok, 5_000);
+    sideOnYear(forceLuck(ok, 0.5));
+    doActivity(ok, 'sb_gap');
+    expect(ok.pending?.choices.map((x) => x.id)).toContain('loan');
+    // the same shop on a street that has emptied: it loses money even in an ordinary year, no bank lends
+    const bad = life(49);
+    bad.player.money = 0;
+    const b = tableShop(bad, 5_000);
+    b.market = 0.6;
+    sideOnYear(forceLuck(bad, 0.5));
+    b.market = 0.6;
+    doActivity(bad, 'sb_gap');
+    expect(bad.pending?.eventId).toBe('base.sb_gap');
+    expect(bad.pending?.choices.map((x) => x.id)).not.toContain('loan');
+    expect(bad.pending?.choices.map((x) => x.id)).toContain('close');
+  });
+
   it('a gap paid in full from savings leaves nothing overdue: a second bad year is a new gap, not a step to liquidation', () => {
     const s = life(45);
     s.player.money = 100_000;

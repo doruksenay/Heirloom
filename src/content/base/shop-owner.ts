@@ -276,7 +276,18 @@ const gapOf = (c: Ctx) => {
   const b = sideBiz(c.p);
   return b ? openGap(b) : 0;
 };
-const bankable = (c: Ctx, b: SideExt) => !(b.overdue ?? 0) && c.p.money > -colOf(c) && (b.loan?.left ?? 0) < 3 * tierOf(b).fitOut * unit(c, b);
+/**
+ * The bank lends for a gap only to a business that could carry it: nothing overdue, a household not deep in the red,
+ * total business debt under three fit-outs, and an ordinary year (this name, this street, these prices) that pays the
+ * instalments it already has plus the new one. A shop that loses money even in an ordinary year finds no bank: its
+ * choices are the family, a partner, the home as collateral, or closing. (Before: no ordinary-year test; the paired
+ * test showed a structurally losing bakery refinanced by the bank every year for ten years.)
+ */
+const bankable = (c: Ctx, b: SideExt) => {
+  if ((b.overdue ?? 0) > 0 || c.p.money <= -colOf(c) || (b.loan?.left ?? 0) >= 3 * tierOf(b).fitOut * unit(c, b)) return false;
+  const ordinary = yearPnlOf(c, b, 1).result;
+  return ordinary - (b.loan?.pay ?? 0) >= annuity(gapOf(c), BIZ_LOAN.rate, BIZ_LOAN.years);
+};
 const putIn = (b: SideExt, key: keyof NonNullable<SideExt['inflow']>, amount: number) => {
   const f = (b.inflow ??= {});
   f[key] = Math.round((f[key] ?? 0) + amount);
