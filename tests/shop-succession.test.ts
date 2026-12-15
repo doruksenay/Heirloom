@@ -70,12 +70,15 @@ describe('the kanıt samples, rebuilt and checked', () => {
     expect(pt.till).toBe(Math.round(pt.base * RESERVE));
   });
 
-  it('sample 2 (loss, tr): −₺198.000 till needs ₺318.000, half is ₺159.000, so paying by share is closed with ₺152.880', () => {
+  // Economy V2 (borc RAPOR §2, hane-geliri RAPOR `onFloor` row: a jobless adult spends savings before the safety net tops
+  // up): the jobless heir's ₺650.560 inheritance is used up by 2088, so the bank line reads ₺0 (it read ₺152.880 before
+  // V2). The shop's numbers are unchanged and paying by share is still closed for want of money.
+  it('sample 2 (loss, tr): −₺198.000 till needs ₺318.000, half is ₺159.000, so paying by share is closed with ₺0 in the bank', () => {
     const call = loss.prompts.find((p) => p.id === 'base.pt_call')!;
     expect(call.body).toContain('₺198.000 ekside');
     expect(call.body).toContain('₺318.000');
     expect(call.body).toContain('₺159.000');
-    expect(call.body).toContain('Bankada: ₺152.880');
+    expect(call.body).toContain('Bankada: ₺0.');
     expect(call.choices[0]).toMatch(/^pay\(x\)/);
     expect(call.choices.find((c) => c.startsWith('sell'))).toContain('₺112.800');
   });
@@ -142,7 +145,9 @@ describe('the kanıt samples, rebuilt and checked', () => {
 describe('a share price owed passes to the heir once', () => {
   /** The loss family at the sale: one instalment paid, two still owed. */
   function midSale() {
-    const s = clone(playShop(LOSS, { offer: 'join', call: 'sell', out: 'buyout' }, 'tr', 12).s);
+    // Economy V2 integration: the heir now takes over later (in 2080; the founder dies at 54), so 10 heir years end in 2090, after the
+    // first of the three instalments (2090–2092), as 12 did before
+    const s = clone(playShop(LOSS, { offer: 'join', call: 'sell', out: 'buyout' }, 'tr', 10).s);
     const pt = shop(s);
     expect(pt.buyout!.remaining).toBeGreaterThan(0);
     partnershipHousehold(s, pt)!.cash = 1e7;
