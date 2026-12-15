@@ -1,0 +1,129 @@
+/**
+ * Economy V2 · interface (Doruk, 2026-12-15): the parts of the Bank sheet that tell the player why the money moved.
+ * - NetWorthCard: cash in the bank and net worth apart (a home or a business is wealth, not cash);
+ * - YearSummaryLine: "this year X came in, Y went out; the two biggest reasons…", from the statement's own rows;
+ * - interestOutlook: the interest next year's budget will charge at today's balance (economy.ts debtInterest, the
+ *   same function the budget and the first-debt warning use), apart from the interest charged this year.
+ * Reads only; the amounts come from the engine records and are formatted the way the sheet formats its rows.
+ */
+import { useState } from 'preact/hooks';
+import type { AppApi } from './app-state';
+import { T } from '../i18n/ui';
+import { fmtMoney } from '../engine/context';
+import { debtInterest, homeEquity, mortgagePayoff, onFloor } from '../engine/economy';
+import { packNetWorth } from '../content/registry';
+import { playerAge } from '../engine/game';
+import { yearSummary, type SummaryRow } from '../engine/money-story';
+import type { GameState } from '../engine/types';
+import { EstateBreakdown } from './EstateBreakdown';
+
+const pctOf = (r: number, lang: string) =>
+  lang === 'tr' ? `%${(r * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : `${(r * 100).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
+
+/** Cash and net worth, apart, with what makes the difference (the home after its loan, businesses and holdings). */
+export function NetWorthCard({ app }: { app: AppApi }) {
+  const s = app.game!;
+  const p = s.player;
+  const fmt = (n: number) => fmtMoney(n, p.countryId, app.lang);
+  const home = homeEquity(p.home);
+  const other = Math.round(packNetWorth(s));
+  const worth = p.money + home + other;
+  return (
+    <section class="card tight" aria-label={T('Cash and net worth')}>
+      <dl class="money-rows">
+        <div>
+          <dt>
+            {T('Cash in the bank')}
+            <span class="money-sub">{T('What you can spend. Below zero it is a debt.')}</span>
+          </dt>
+          <dd class={`num${p.money < 0 ? ' bad' : ''}`}>{fmt(p.money)}</dd>
+        </div>
+        {p.home.owned && (
+          <div>
+            <dt>
+              {T('Your home, after its loan')}
+              {p.home.loan && <span class="money-sub">{T('Value {v}; clearing the loan today takes {o}', { v: fmt(p.home.value), o: fmt(mortgagePayoff(p.home.loan)) })}</span>}
+            </dt>
+            <dd class="num">{fmt(home)}</dd>
+          </div>
+        )}
+        {other !== 0 && (
+          <div>
+            <dt>{T('Businesses, car, things and holdings')}</dt>
+            <dd class={`num${other < 0 ? ' bad' : ''}`}>{fmt(other)}</dd>
+          </div>
+        )}
+        <div class="money-total">
+          <dt>
+            {T('Net worth')}
+            {worth !== p.money && <span class="money-sub">{T('Everything you own minus everything you owe. Only the cash pays the bills.')}</span>}
+          </dt>
+          <dd class={`num ${worth < 0 ? 'bad' : 'good'}`}>{fmt(worth)}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+/** One plain sentence on the year, from the rows the statement shows (displayed units). */
+export function yearSummaryText(rows: SummaryRow[], money: (n: number) => string): string | undefined {
+  if (!rows.length) return undefined;
+  const y = yearSummary(rows);
+  const head = !y.totalIn
+    ? T('This year nothing came in and {out} went out.', { out: money(y.totalOut) })
+    : !y.totalOut
+      ? T('This year {in} came in and nothing went out.', { in: money(y.totalIn) })
+      : T('This year {in} came in and {out} went out.', { in: money(y.totalIn), out: money(y.totalOut) });
+  if (y.direction === 'flat') return `${head} ${T('Your cash ended where it started.')}`;
+  const moved = y.direction === 'down' ? T('Your cash went down by {n}.', { n: money(-y.change) }) : T('Your cash went up by {n}.', { n: money(y.change) });
+  const parts = y.reasons.map((r) => `${r.label} (${money(Math.abs(r.amount))})`);
+  const why =
+    parts.length === 2
+      ? y.direction === 'down'
+        ? T('Biggest costs: {a} and {b}.', { a: parts[0], b: parts[1] })
+        : T('Biggest sources: {a} and {b}.', { a: parts[0], b: parts[1] })
+      : y.direction === 'down'
+        ? T('Biggest cost: {a}.', { a: parts[0] })
+        : T('Biggest source: {a}.', { a: parts[0] });
+  return `${head} ${moved} ${why}`;
+}
+
+/**
+ * Next year's interest at today's balance, exactly as the yearly budget will charge it (economy.ts debtInterest with
+ * the same working and floor test as yearBudget and debt-cascade.ts debtOf). Undefined without a debt.
+ */
+export function interestOutlook(s: GameState, lang: string): { amount: number; terms: string } | undefined {
+  const p = s.player;
+  if (p.money >= 0) return undefined;
+  const working = !!p.jobId && p.jailYears === 0;
+  const d = debtInterest(p, working, onFloor(p, playerAge(s), working ? 1 : 0));
+  const fmt = (n: number) => fmtMoney(Math.round(n), p.countryId, lang as 'en');
+  const parts: string[] = [];
+  if (d.free > 0) parts.push(T('{n} interest-free overdraft', { n: fmt(d.free) }));
+  if (d.secured > 0) parts.push(T('{n} against your home at {r}', { n: fmt(d.secured), r: pctOf(d.securedRate, lang) }));
+  if (d.unsecured > 0) parts.push(T('{n} unsecured at {r}', { n: fmt(d.unsecured), r: pctOf(d.unsecuredRate, lang) }));
+  let terms = parts.join(' · ');
+  if (d.frozen) terms = T('Your repayment plan freezes the interest while you have no work.');
+  else if (d.plan) terms += ` · ${T('capped by your repayment plan')}`;
+  else if (d.floor && d.unsecured > 0) terms += ` · ${T('capped while you live on benefits')}`;
+  return { amount: Math.round(d.interest), terms };
+}
+
+/** The heir's first statement: the home and the business came in kind, so they are not cash; the hand-over table is. */
+export function HeirFirstYear({ app }: { app: AppApi }) {
+  const s = app.game!;
+  const st = s.player.inheritance;
+  const [open, setOpen] = useState(false);
+  if (!st) return null;
+  return (
+    <div class="card tight" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div class="item-sub">
+        {T('Only cash is on this statement. What you took over in kind (the home, a business, things) is in your net worth above, and in the hand-over table.')}
+      </div>
+      <button type="button" class="btn small ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? T('Hide what you inherited') : T('Show what you inherited')}
+      </button>
+      {open && <EstateBreakdown st={st} countryId={s.player.countryId} lang={app.lang} />}
+    </div>
+  );
+}

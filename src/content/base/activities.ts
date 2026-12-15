@@ -8,6 +8,8 @@ import { workKey, workPool } from './work-lines';
 import { JOB_BOARD_EVENT } from './job-board';
 import { addPerformance } from '../../engine/context';
 import { RANK_RULES } from '../../engine/careers';
+import { workHardDescription, workHardKind } from './work-hard';
+import { careerProgressView } from '../../engine/career-progress';
 import { inPrison, rotateIndex, say, sayWith, type Pair } from './lines';
 import { ABROAD_CITIES, aNum, isAbroad } from './events-flavour';
 import { gkAge, grandkids } from './events-elder';
@@ -1265,7 +1267,8 @@ export const baseActivities: ActivityDef[] = [
   {
     id: 'work_hard',
     label: (c) => c.t('Work extra hard', 'Canını dişine tak'),
-    description: (c) => c.t('Better promotion odds, −Health', 'Terfi şansı artar, −Sağlık'),
+    // econ v2 (interface): say what it really does for this job (work-hard.ts)
+    description: (c) => workHardDescription(c),
     group: 'Career',
     minAge: 16,
     available: (c) => !!c.p.jobId,
@@ -1285,7 +1288,15 @@ export const baseActivities: ActivityDef[] = [
           `Emeklerin karşılıksız kalmadı. ${c.h.jobTitle()} pozisyonuna terfi ettin!`,
         );
       }
-      return say(c, workKey(c), workPool(c));
+      const line = say(c, workKey(c), workPool(c));
+      // a practice path (mechanic, baker, hairdresser, engineer) is promoted through Career progress, not by hours:
+      // say where the performance now stands against the next rank's requirement
+      if (workHardKind(c) === 'practice') {
+        const need = careerProgressView(c.s)?.routes[0]?.requirements.find((r) => r.label === c.t('Job performance', 'İş performansı'));
+        if (need)
+          return `${line} ${c.t(`Job performance ${Math.round(need.value)}, the next rank asks for ${need.needed}.`, `İş performansın ${Math.round(need.value)}; bir üst kademe ${need.needed} istiyor.`)}`;
+      }
+      return line;
     },
   },
   {

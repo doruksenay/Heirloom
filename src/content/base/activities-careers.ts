@@ -6,6 +6,7 @@ import { say, sayWith } from './lines';
 import { addPerformance, promoteAnyway, yearsAtLevel } from '../../engine/context';
 import { isCoastal, seaName } from '../../engine/places';
 import { careerProfileYear } from './career-profiles';
+import { courseDescription } from './work-hard';
 
 // v0.7 careers: activities for getting and growing a career, plus the yearly logic for the
 // jobs that need more than the engine's salary-and-promotion tick (athletes, the military,
@@ -192,7 +193,7 @@ export const careerActivities: ActivityDef[] = [
   {
     id: 'career_course',
     label: (c) => c.t('Take a night course', 'Akşam kursuna yazıl'),
-    description: (c) => c.t('A certificate for your job: +Smarts, maybe a promotion', 'İşine yönelik bir sertifika: +Zekâ, belki terfi'),
+    description: (c) => courseDescription(c),
     group: 'Career',
     minAge: 18,
     maxAge: 62,

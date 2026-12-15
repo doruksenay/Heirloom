@@ -221,9 +221,10 @@ export function askFamily(c: Ctx, h: Helper, unasked = false): string {
   }
   const hh = householdOf(c, h.person.id);
   if (hh) hh.cash -= amount;
-  c.h.money(amount, 'family');
   const parentOrChild = h.rel.kind !== 'sibling';
   const gift = parentOrChild && past.n === 1 && (h.band === 'comfortable' || unasked);
+  // econ v2 (interface): the Bank sheet shows a loan from family apart from a gift
+  c.h.money(amount, gift ? 'family' : 'familyHelpLoan');
   if (gift) {
     past.gifts = (past.gifts ?? 0) + 1;
     c.h.closeness(h.person.id, 3);
@@ -251,7 +252,7 @@ export function repayFamily(c: Ctx): void {
     if (spare <= 0) return;
     const pay = Math.round(Math.min(h.owed, spare, Math.max(0.15 * cl, 0.25 * h.owed)));
     if (pay <= 0) continue;
-    c.h.money(-pay, 'family');
+    c.h.money(-pay, 'familyHelpRepay');
     h.owed -= pay;
     const hh = householdOf(c, id);
     if (hh) hh.cash += pay;
@@ -410,14 +411,15 @@ const LETTER: EventDef = {
       resolve: (c) => {
         c.h.flag('debt_plan');
         c.h.stat('happiness', -4);
+        // econ v2 (interface): the plan's rate as debtInterest charges it (no fixed term: the 'ten years' was never applied)
         const rate = pct(c, Math.min(debtOf(c).securedRate, debtOf(c).unsecuredRate));
         if (!c.h.has('restructured')) {
           c.h.flag('restructured');
           const cut = Math.round(unsecuredDebt(c.p) * RESTRUCTURE_WRITE_OFF);
-          if (cut > 0) c.h.money(cut, 'loan');
+          if (cut > 0) c.h.money(cut, 'debtRelief');
           return c.t(
-            `The bank restructured the debt: ${cut > 0 ? `${c.h.fmt(cut)} written off, ` : ''}the rest spread over ten years at ${rate} a year, and no interest at all in any year you have no work. Living costs drop by a tenth while you owe. You signed eleven pages and felt lighter.`,
-            `Banka borcunu yapılandırdı: ${cut > 0 ? `${c.h.fmt(cut)} silindi, ` : ''}kalanı yıllık ${rate} faizle on yıla yayıldı; işsiz olduğun yıllarda hiç faiz işlemeyecek. Borç sürdükçe yaşam giderlerin onda bir azalıyor. On bir sayfa imzaladın ve hafifledin.`,
+            `The bank restructured the debt: ${cut > 0 ? `${c.h.fmt(cut)} written off, ` : ''}the rest now costs ${rate} a year, and no interest at all in any year you are out of work. Living costs drop by a tenth while you owe. You signed eleven pages and felt lighter.`,
+            `Banka borcunu yapılandırdı: ${cut > 0 ? `${c.h.fmt(cut)} silindi, ` : ''}kalanına artık yıllık ${rate} faiz işliyor; işsiz olduğun yıllarda hiç faiz işlemeyecek. Borç sürdükçe yaşam giderlerin onda bir azalıyor. On bir sayfa imzaladın ve hafifledin.`,
           );
         }
         return c.t(
@@ -618,7 +620,7 @@ export function fileBankruptcy(c: Ctx): { sold: number; written: number } {
     sold += v;
   }
   const written = Math.max(0, -c.p.money);
-  if (written > 0) c.h.money(written, 'loan');
+  if (written > 0) c.h.money(written, 'debtRelief');
   const e = econOf(c.p);
   e.bankrupt = (e.bankrupt ?? 0) + 1;
   e.bankruptY = c.s.year;

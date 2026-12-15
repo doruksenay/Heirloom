@@ -502,7 +502,7 @@ export function playDynasty(o: PlayOpts): DynastyResult {
     }
     const first = s.player.cashLedger?.[0];
     ownSavings = first && first.openingKind === 'heirSavings' ? first.opening : 0;
-    inheritanceCash = first ? Object.entries(first.credits).reduce((x, [k, v]) => x + (k === 'inheritance' || k === 'family' ? (v ?? 0) : 0), 0) + (first.debits.inheritedDebt ?? 0) : 0;
+    inheritanceCash = first ? Object.entries(first.credits).reduce((x, [k, v]) => x + (k === 'inheritance' || k === 'handover' || k === 'family' ? (v ?? 0) : 0), 0) + (first.debits.inheritedDebt ?? 0) : 0;
     inheritance = s.player.money + homeEquity(s.player.home) + packNetWorth(s) - ownSavings;
   }
   return { mode: o.mode, route: o.route, style: o.style, klass: o.klass, country: o.country, seed, idx: o.idx, gens: rows.length, lineageEnd, ms: Date.now() - t0, rows };
@@ -514,7 +514,7 @@ const closeness = (s: GameState, id: string) => s.player.relations.find((r) => r
 // ------------------------------------------------------------------ ledger
 
 interface LedgerYear { year: number; opening: number; closing: number; openingKind?: string; credits: Record<string, number | undefined>; debits: Record<string, number | undefined> }
-const TRANSFER = new Set(['inheritance', 'family', 'inheritedDebt']);
+const TRANSFER = new Set(['inheritance', 'handover', 'family', 'inheritedDebt']);
 /**
  * Totals over every cash-ledger year of the life (the ledger keeps 12 years, so the sim holds on to each year's
  * object as it goes). In the heir's first year the hand-over transfers are left out (they are counted as inheritance).
