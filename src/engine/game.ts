@@ -2788,6 +2788,9 @@ export function playerAge(s: GameState): number {
  */
 export function nextSalaryOf(s: GameState): number {
   const p = s.player;
+  // UI fixes (play test 2026-12-15, item 1): the owner of their own trade's shop draws no salary (yearlyTick); the
+  // Salary tile showed the rung's pay all the same
+  if (ownsJobBusiness(p)) return 0;
   if (!p.jobId || p.jailYears > 0) return salaryOf(s);
   const job = allJobs(s.enabledPacks).find((j) => j.id === p.jobId);
   return job ? Math.round(salaryFor(job, p.jobLevel, getCountry(p.countryId).wageFactor, p.jobYears) * payScar(p, s.year + 1)) : 0;

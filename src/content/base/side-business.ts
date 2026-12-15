@@ -149,6 +149,20 @@ export function bizNameOf(lang: 'en' | 'tr' | string, b: Pick<SideExt, 'kind' | 
   }
   return tr ? 'işin' : 'your business';
 }
+/**
+ * The kind of place, for the owner's status line on the Life screen ("Own business · atelier", "Kendi işi · terzihane"):
+ * the trade's place, or the small business at its size, without an article. No RNG.
+ */
+export function bizPlace(b: Pick<SideExt, 'kind' | 'level' | 'job'>, lang: 'en' | 'tr' | string): string {
+  const own = b.job ? OWNER_JOBS[b.job] : undefined;
+  const tr = lang === 'tr';
+  if (own) return tr ? own.place[1] : own.place[0];
+  if (isSmall(b.kind)) {
+    const [en, t] = SIDE[b.kind].levels[Math.max(0, Math.min(3, b.level))];
+    return tr ? t : en.replace(/^(a|an|the) /, '');
+  }
+  return tr ? 'işletme' : 'business';
+}
 const bizName = (c: Ctx) => {
   const b = peek(c.p);
   return b ? bizNameOf(c.lang, b) : c.t('your business', 'işin');

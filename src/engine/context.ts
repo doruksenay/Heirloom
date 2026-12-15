@@ -97,8 +97,15 @@ const symbolOf = (countryId: string) =>
 
 /** Formats game money (US-baseline dollars) in the player's local currency. */
 export function fmtMoney(n: number, countryId = 'us', lang: Lang = 'en'): string {
-  return formatter(countryId, false, lang).format(Math.round(n * getCountry(countryId).currency.rate));
+  return minus(formatter(countryId, false, lang).format(Math.round(n * getCountry(countryId).currency.rate)));
 }
+
+/**
+ * Play test 2026-12-15 (item 13): a negative amount reads "−₺1,6 milyon" (U+2212) everywhere; Intl writes an ASCII
+ * hyphen ("-₺39.000"), and the event cards and statement lines already used the minus sign.
+ */
+export const MINUS = '\u2212';
+const minus = (x: string) => (x.startsWith('-') ? MINUS + x.slice(1) : x);
 
 const trNum = (v: number, digits: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: digits }).format(v);
 
@@ -106,9 +113,9 @@ const trNum = (v: number, digits: number) => new Intl.NumberFormat('tr-TR', { ma
 export function fmtMoneyShort(n: number, countryId = 'us', lang: Lang = 'en'): string {
   const v = n * getCountry(countryId).currency.rate;
   const a = Math.abs(v);
-  if (a < 10000) return formatter(countryId, false, lang).format(Math.round(v));
-  if (lang !== 'tr') return formatter(countryId, true).format(v);
-  const sign = v < 0 ? '-' : '';
+  if (a < 10000) return minus(formatter(countryId, false, lang).format(Math.round(v)));
+  if (lang !== 'tr') return minus(formatter(countryId, true).format(v));
+  const sign = v < 0 ? MINUS : '';
   const sym = symbolOf(countryId);
   if (Math.round(a / 1e3) < 1000) return `${sign}${sym}${trNum(Math.round(a / 1e3), 0)} bin`;
   if (a < 1e9) return `${sign}${sym}${trNum(a / 1e6, a < 1e7 ? 1 : 0)} milyon`;

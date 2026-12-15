@@ -1,5 +1,5 @@
 import type { Lang } from '../engine/types';
-import { fmtMoneyShort } from '../engine/context';
+import { MINUS, fmtMoneyShort } from '../engine/context';
 import { getCountry } from '../engine/world';
 
 const symbols = new Map<string, string>();
@@ -19,16 +19,18 @@ const trNum = (v: number, digits: number) => new Intl.NumberFormat('tr-TR', { ma
  * Short money for tiles and pills. English keeps the engine's compact form (£957K, $1.5M);
  * Turkish reads the way people say it: "₺908 bin", "₺1,5 milyon", "₺2,3 milyar".
  */
-export function fmtShort(n: number, countryId = 'us', lang: Lang = 'en'): string {
+export function fmtShort(n: number, countryId = 'us', lang: Lang = 'en', tile = false): string {
   if (lang !== 'tr') return fmtMoneyShort(n, countryId, lang);
   const v = n * getCountry(countryId).currency.rate;
   const a = Math.abs(v);
   if (a < 10_000) return fmtMoneyShort(n, countryId, lang);
-  const sign = v < 0 ? '-' : '';
+  const sign = v < 0 ? MINUS : '';
   const sym = symbolOf(countryId);
+  // play test 2026-12-15 (item 12): a Life-screen tile has room for "₺2,3 mn", not for "₺2,3 milyon"
+  const [mn, mr] = tile ? ['mn', 'mlr'] : ['milyon', 'milyar'];
   if (Math.round(a / 1e3) < 1000) return `${sign}${sym}${trNum(Math.round(a / 1e3), 0)} bin`;
-  if (a < 1e9) return `${sign}${sym}${trNum(a / 1e6, a < 1e7 ? 1 : 0)} milyon`;
-  return `${sign}${sym}${trNum(a / 1e9, a < 1e10 ? 1 : 0)} milyar`;
+  if (a < 1e9) return `${sign}${sym}${trNum(a / 1e6, a < 1e7 ? 1 : 0)} ${mn}`;
+  return `${sign}${sym}${trNum(a / 1e9, a < 1e10 ? 1 : 0)} ${mr}`;
 }
 
 /**

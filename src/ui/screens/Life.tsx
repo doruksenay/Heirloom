@@ -22,6 +22,7 @@ import { resultFor, todayKey } from '../../engine/daily';
 import { CHALLENGE_GENERATIONS, challengeGen, challengeTotal } from '../../engine/challenge';
 import { challengeLiveScore, lastYearMoney, setLifestyle } from '../../engine/game';
 import { LIFESTYLES, RICH_CUSHION, RICH_SPEND, WEALTH_CUSHION, WEALTH_SPEND, lifestyleOf, type Lifestyle } from '../../engine/economy';
+import { businessStatus, payTile, supportLabel } from '../life-money';
 import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { SceneArt } from '../scenes/SceneArt';
@@ -92,7 +93,7 @@ export function Life({ app }: { app: AppApi }) {
     writeFlag(DETAILS_KEY, v);
   };
   // econ v2 (interface): the pay the next year really brings (seniority, a re-entry cut), as the Bank sheet shows it
-  const salary = nextSalaryOf(s);
+  const ownBiz = businessStatus(p, app.lang);
   const status =
     p.jailYears > 0
       ? T('In prison · {n} yr left', { n: p.jailYears })
@@ -106,6 +107,9 @@ export function Life({ app }: { app: AppApi }) {
               ? `${T('University student')} · ${uniYearLabel(p, app.lang)}`
               : p.school
                 ? T('Student')
+                : age >= 18 && ownBiz
+                  ? // play test 2026-12-15 (item 6): an heir who runs the family's business is not out of work
+                    ownBiz
                 : age >= 18
                   ? // friend playtest (2026-12-11): a graduate without a job still has the degree
                     p.education === 'university'
@@ -115,9 +119,10 @@ export function Life({ app }: { app: AppApi }) {
   const country = getCountry(p.countryId);
 
   const tiles: { k: string; v: string; tone?: 'bad' | 'accent' }[] = [
-    { k: T('Bank'), v: fmtShort(p.money, p.countryId, app.lang), tone: p.money < 0 ? 'bad' : undefined },
-    // friend playtest: hired this year, a 612k salary next to 1,520 in the bank; the first salary comes with the next year
-    { k: salary && p.jobYears === 0 && p.jailYears === 0 ? T('Salary · from next year') : T('Salary / yr'), v: salary ? fmtShort(salary, p.countryId, app.lang) : '—' },
+    // play test 2026-12-15 (item 12): the tiles use the short Turkish units (₺2,3 mn), "₺2,3 milyon" was cut off
+    { k: T('Bank'), v: fmtShort(p.money, p.countryId, app.lang, true), tone: p.money < 0 ? 'bad' : undefined },
+    // play test 2026-12-15 (item 1): an owner draws no salary; the tile shows what the business paid home last year
+    payTile(s, app.lang),
     { k: T('Heirlooms'), v: String(s.dynasty.heirlooms.length), tone: 'accent' },
     ...packTiles(s).map((t) => ({ k: T(t.label), v: t.value })),
   ];
@@ -384,10 +389,13 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
       rows.push({ k: T('Salary (net)'), v: f(net), note: true });
       total += net;
     }
-    inn(b.gross > 0 ? T('Low-pay top-up') : b.age >= 65 || p.retired ? T('Pension') : T('Benefits and odd jobs'), b.support);
+    // play test 2026-12-15 (item 16): a pensioner who still works gets the pension (tapered), not a low-pay top-up
+    inn(supportLabel(b.age, !!p.retired, b.gross), b.support);
     // econ v2 (interface): a business year can end in a loss, paid from the household's money
     inn(T('Small business profit'), x.side ?? 0);
     out(T('Small business loss'), -(x.side ?? 0));
+    // play test 2026-12-15 (item 5): the wage and payout from a business's till, a company's dividends
+    inn(T('Paid home by the business'), x.companyDistribution ?? 0);
     inn(T('Family loan repayments received'), x.familyLoanIn ?? 0);
     inn(T('Rent coming in'), x.rentIn ?? 0);
     inn(T('Fund returns'), x.divIn ?? 0);
