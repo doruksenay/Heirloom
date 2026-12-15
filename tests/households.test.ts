@@ -17,7 +17,9 @@ import { playHouseholds } from '../scripts/households-demo';
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
-const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '8e6781bcee15dfab', 'adcbf1be6ec9808c', '64a96f8bc516221e', 'c15baa63f3c6710d', '43a7ded4ed18f7f3', '7510da6b63375c19', '5b1fb5c26277d758', '22e13ae5bcbe5ea5', '77eebc36d156124d', 'c27a0946742774d5', '15d20ea94a98055c', '920f7604b2e42516'];
+// Economy V2 debt (2026-12-15): regenerated with households off after the base economy changed (interest on home-secured
+// debt, benefits and the floor, the debt cascade); the households still change nothing while their parts are off.
+const PRE_HOUSEHOLD_HASHES = ['4a67dae3a3d6b2c1', 'c59e7977ca5fb02c', 'c40a27fa70cddc30', '516b46fbaa7c6e1d', '807ec9a1783431a1', 'd77b3419f375ffa3', '30606d4c2e7f0bce', '48007b5ab2acafd8', '5e396ac080194f11', '1b11fafa100cf3d2', 'ed0dc57a92b2db1a', '36b5ca814ee162b0', '69ef8219582556f5', '46e978cc2a6320b6', '4f669b1eceb21a2e', '5ae3902660b7d20d'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
@@ -96,7 +98,6 @@ describe('living NPC households', () => {
       });
       return createHash('sha256').update(json).update(events.join(',')).digest('hex').slice(0, 16);
     });
-    console.log('HASHES', JSON.stringify(lives));
     expect(lives).toEqual(PRE_HOUSEHOLD_HASHES);
   });
 
