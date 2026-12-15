@@ -200,6 +200,8 @@ function play(job: string, mode: Mode, style: Lifestyle, country: string, seed: 
         const view = careerProgressView(s);
         if (view) for (const a of view.actions) if (!a.reason && activityUses(s) > 1) applyCareerAction(s, a.id);
         ask();
+        // economy v2: a master of a trade opens a shop of their own as soon as the savings allow (career-profiles.ts)
+        run('career_own_shop');
         run('work_hard');
       }
     }
