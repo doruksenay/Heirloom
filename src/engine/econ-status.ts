@@ -18,7 +18,7 @@ import { stableSeed } from './rng';
  *   2 spending cut, 3 bank letter / restructuring, 4 family asked, 5 assets sold, 6 cheaper home, 7 bankruptcy,
  *   8 fresh start), with debtSince the year the episode began. Back above zero: the episode closes.
  * - bankrupt (count), bankruptY (last), creditUntil (no new loans before this year), recoverY / recoverYears (the year
- *   net worth was positive again after the last bankruptcy, and how long it took).
+ *   net worth was back above RECOVERY_COL of a year's living costs after the last bankruptcy, and how long it took).
  * - help: family help per helper (person id): times asked, last year asked, gifts, and what is still owed back.
  * - scar: a lower starting pay after a long gap, until a year (reentryOffer).
  */
@@ -144,7 +144,15 @@ export interface YearFacts {
   money: number;
   worth: number;
   insolvent: boolean;
+  /** The country's cost of living (for the recovery threshold). */
+  col: number;
 }
+
+/**
+ * The fresh start counts once net worth is back above this share of a year's living costs (a bankruptcy leaves the
+ * account at zero, so "above zero" would come with the first saved coin).
+ */
+export const RECOVERY_COL = 0.5;
 
 /** One yearly update of the counters (game.ts yearlyTick, after the budget). Returns what changed, for log lines. */
 export function trackEconYear(p: Player, f: YearFacts): { recovered?: number; creditBack?: boolean } {
@@ -174,8 +182,8 @@ export function trackEconYear(p: Player, f: YearFacts): { recovered?: number; cr
     e.insolvent = (e.insolvent ?? 0) + 1;
     e.insolventTotal = (e.insolventTotal ?? 0) + 1;
   } else delete e.insolvent;
-  // fresh start: the first year after a bankruptcy that ends with a positive net worth
-  if (e.bankruptY !== undefined && (e.recoverY === undefined || e.recoverY < e.bankruptY) && f.year > e.bankruptY && f.worth > 0) {
+  // fresh start: the first year after a bankruptcy that ends with half a year of living costs of one's own
+  if (e.bankruptY !== undefined && (e.recoverY === undefined || e.recoverY < e.bankruptY) && f.year > e.bankruptY && f.worth >= RECOVERY_COL * f.col) {
     e.recoverY = f.year;
     e.recoverYears = f.year - e.bankruptY;
     out.recovered = e.recoverYears;

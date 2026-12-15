@@ -1127,12 +1127,12 @@ function econYear(c: Ctx, hardship: boolean, income: number): void {
     }
   }
   const worth = p.money + homeEquity(p.home) + packNetWorth(s);
-  const r = trackEconYear(p, { year: s.year, age, working, jobless, money: p.money, worth, insolvent: insolventNow(c) });
+  const r = trackEconYear(p, { year: s.year, age, working, jobless, money: p.money, worth, insolvent: insolventNow(c), col: getCountry(p.countryId).costOfLiving });
   if (r.recovered !== undefined)
     h.log(
       c.t(
-        `${r.recovered} year${r.recovered === 1 ? '' : 's'} after the bankruptcy, you own more than you owe again. A fresh start, earned.`,
-        `İflastan ${r.recovered} yıl sonra varlığın yeniden borcundan fazla. Hak edilmiş yeni bir başlangıç.`,
+        `${r.recovered} year${r.recovered === 1 ? '' : 's'} after the bankruptcy, you have savings of your own again: half a year of living costs. A fresh start, earned.`,
+        `İflastan ${r.recovered} yıl sonra yeniden kendine ait bir birikimin var: yarım yıllık yaşam gideri kadar. Hak edilmiş yeni bir başlangıç.`,
       ),
       'good',
     );
