@@ -308,7 +308,7 @@ export function sideOnYear(c: Ctx): void {
   };
   if (books.profit < 0) put(LINE_LOSS, 'bad');
   else if (luck > 1.2) put(LINE_GOOD, 'good');
-  else if (luck < 0.78) put(LINE_BAD);
+  else if (luck < 0.78) put(books.profit < 0.3 * colOf(c) ? [LINE_BAD[1]] : [LINE_BAD[0]]);
   else if (books.served < 0.8 && hours < 0.9 && c.s.year % 3 === 0) put(LINE_FULL);
 }
 
@@ -746,6 +746,9 @@ const LOSING: EventDef = {
   id: 'base.sb_losing',
   category: 'business',
   scheduled: true,
+  // asked before the year's books (lateSchedule) and opened after them: only when this year lost money too, so one bad
+  // year alone does not ask, and a year that turned round does not ask about a loss that is no longer there
+  when: (c) => (peek(c.p)?.last ?? 0) < 0,
   setup: (c) => {
     const b = peek(c.p);
     c.vars.price = b ? saleValue(c, b) : 0;

@@ -201,7 +201,7 @@ describe('Economy V2 · shopkeeping', () => {
     expect(sideBiz(s.player)!.kit).toBeLessThan(2 * col);
   });
 
-  it('a losing year brings the "losing money" question, at most every few years, with the books in it', () => {
+  it('two losing years in a row bring the "losing money" question, at most every few years, with the books in it', () => {
     const s = fresh();
     const b = own(s, { level: 2, last: -5000, books: { y: s.year - 1, sales: 40000, stock: 26000, fixed: 15000, cover: 0, interest: 0, profit: -5000, served: 1 } });
     const c = makeCtx(s);
@@ -214,7 +214,10 @@ describe('Economy V2 · shopkeeping', () => {
     expect(sideLosingDue(makeCtx(s))).toBeNull();
     const ev = sideEvents.find((e) => e.id === 'base.sb_losing')!;
     expect(ev.scheduled).toBe(true);
+    // opened after this year's books: a year that turned round does not ask
+    expect(ev.when!(makeCtx(s))).toBe(false);
     b.last = -5000;
+    expect(ev.when!(makeCtx(s))).toBe(true);
     const text = (ev.text as (c: unknown) => string)(makeCtx(s));
     expect(text).toMatch(/satış/);
     expect(text).toMatch(/aile parasından/);
