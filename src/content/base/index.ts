@@ -1,5 +1,6 @@
 import { fitnessActivities, fitnessEvents, fitnessOnYear, fitnessPanel } from './fitness';
 import { estateNetWorth, estateOnInherit, estateTiles } from './estate';
+import { sideLosingDue } from './side-business';
 import type { ContentPack, EventDef } from '../types';
 import { youngEvents } from './events-young';
 import { adultEvents } from './events-adult';
@@ -169,7 +170,7 @@ export const basePack: ContentPack = {
   // the fitness activities sit right after the gym (Mind & Body list order)
   activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
   schedule: (c, current) => partnershipSchedule(c, bridgeSchedule(c, softwareSchedule(c, memorySchedule(c, householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current))))))))),
-  lateSchedule: (c) => softwareReviewDue(c) ?? softwareLate(c) ?? siblingBusinessSchedule(c, null),
+  lateSchedule: (c) => softwareReviewDue(c) ?? softwareLate(c) ?? siblingBusinessSchedule(c, null) ?? sideLosingDue(c),
   panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s), softwarePanel(s), startupPanel(s)],
   ribbons: fightRibbons,
   onYear: (c) => {
