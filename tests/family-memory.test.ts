@@ -18,13 +18,17 @@ import { playMemory } from '../scripts/family-memory-demo';
 import { playHouseholds } from '../scripts/households-demo';
 
 const MEET = 'base.hh_memory';
+// Economy V2 integration: on seed 10 the founder has no money to lend in 2072 any more (lend and gift are closed), so
+// the stories below use seed 6, the first that reaches the meeting with the same household after refuse, lend and gift
+// alike (scan 1–40; 1 is odd, so the founder would be a mother). The refusal tests passed on 10 and pass on 6 unchanged.
+const STORY = 6;
 const MIX = { ...MEETING_MIX };
 const BUSINESS_ONLY = { none: 0, business: 100, reminder: 0, social: 0, career: 0, romance: 0, feud: 0 };
 const hash = (s: GameState) => createHash('sha256').update(JSON.stringify(s)).digest('hex');
 const ledgerSum = (s: GameState, key: string) => cashStatements(s).flatMap((st) => st.rows).filter((r) => r.key === key).reduce((a, r) => a + r.amount, 0);
 
-/** Seed 10 (TR): the founder Nur is asked by the Şimşek family in 2072; the heir Serkan meets İrem's child in 2097. */
-function atMeeting(first: 'refuse' | 'lend' | 'gift', lang: 'tr' | 'en' = 'tr', seed = 10) {
+/** Seed STORY (6, TR): the founder Nur is asked by a neighbour family in 2079; the heir meets their child in 2097. */
+function atMeeting(first: 'refuse' | 'lend' | 'gift', lang: 'tr' | 'en' = 'tr', seed = STORY) {
   const r = playMemory(seed, first, 'refuse', 'talk', lang, { stopAt: MEET });
   expect(r.s.pending?.eventId).toBe(MEET);
   const hh = r.s.households!.list.find((h) => h.id === r.s.pending!.vars.hh)!;
@@ -88,7 +92,7 @@ describe('families remember each other', () => {
   });
 
   it('the amount a family lends is the amount the ledger books, on the card and in the album', { timeout: 60_000 }, () => {
-    const r = playMemory(10, 'lend', 'refuse', 'talk', 'tr', { stopAt: 'base.hh_ask' });
+    const r = playMemory(STORY, 'lend', 'refuse', 'talk', 'tr', { stopAt: 'base.hh_ask' });
     const s = r.s;
     const card = s.pending!.body;
     const before = ledgerSum(s, 'familyLoanOut');
@@ -282,9 +286,12 @@ describe('families remember each other', () => {
     expect(albumMemoryLine(r.s, hh, 'tr')).toContain('Ailede kalan: eski bir kırgınlık');
   });
 
-  it('one meaningful decision on the heir\'s screen, and never about the heir\'s own grandparents (seed 21)', { timeout: 120_000 }, () => {
-    // before this branch the heir was asked twice (2088, 2089), once by the grandmother at the door as a stranger
-    const { s, steps } = playHouseholds(21, 'refuse', 'amends', 'en');
+  it('one meaningful decision on the heir\'s screen, and never about the heir\'s own grandparents (seed 6)', { timeout: 120_000 }, () => {
+    // before this branch the heir was asked twice (2088, 2089), once by the grandmother at the door as a stranger.
+    // Economy V2 integration: on seed 21 the founder now dies before any request (every answer is the heir's), so the
+    // story moved to seed 6: the founder refuses the Hughes in-laws (the heir's grandparents, 2065 and 2075) and the
+    // Anderson neighbours; the heir is asked once, about the Andersons (scan 1–50)
+    const { s, steps } = playHouseholds(6, 'refuse', 'amends', 'en');
     const heirQs = steps.filter((x) => x.includes('base.hh_heir'));
     expect(heirQs.length).toBe(1);
     const hughes = s.households!.list.find((h) => h.name === 'Hughes')!;
