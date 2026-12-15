@@ -418,7 +418,11 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     }
     out(T('Care and medicine'), l.care);
     // econ v2 (interface): the interest charged this year, apart from next year's estimate (shown under the total)
-    out(T('Interest charged this year'), l.interest, l.interest > 0 ? T('On what you owed when the yearly bills came due. The home loan instalment is under Housing.') : undefined);
+    out(
+      T('Interest charged this year'),
+      l.interest,
+      l.interest > 0 ? (l.instalment > 0 ? T('On what you owed when the yearly bills came due. The home loan instalment is under Housing.') : T('On what you owed when the yearly bills came due.')) : undefined,
+    );
     inn(T('Repayment plan savings'), -l.plan);
     out(T('Lifestyle spending'), l.lifestyle);
     out(
@@ -559,7 +563,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
           <div class="card tight" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <div class="row between" style={{ gap: '10px' }}>
               <span class="item-title">{T('Interest next year at today’s balance')}</span>
-              <span class={`num${outlook.amount > 0 ? ' bad' : ''}`}>{outlook.amount > 0 ? `≈ −${fmtMoney(outlook.amount, p.countryId, app.lang)}` : fmtMoney(0, p.countryId, app.lang)}</span>
+              <span class={`num${outlook.amount > 0 ? ' bad' : ''}`} style={{ whiteSpace: 'nowrap' }}>{outlook.amount > 0 ? `≈ −${fmtMoney(outlook.amount, p.countryId, app.lang)}` : fmtMoney(0, p.countryId, app.lang)}</span>
             </div>
             <span class="item-sub">{outlook.terms}</span>
           </div>

@@ -35,6 +35,10 @@ const LABELS = {
   activity: ['Activities', 'Etkinlikler'], business: ['Business transactions', 'İşletme işlemleri'], other: ['Other cash movements', 'Diğer nakit hareketleri'],
 } as const;
 export type CashCategory = keyof typeof LABELS;
+/** Lines that can be money in or money out, labelled by direction: [credit, debit] as [en, tr]. */
+const SIGNED: Partial<Record<CashCategory, [[string, string], [string, string]]>> = {
+  side: [['Business profit', 'İşletme kârı'], ['Business loss', 'İşletme zararı']],
+};
 export interface CashPortion { key: CashCategory; amount: number }
 export interface CashStatement {
   countryId: string;
@@ -179,7 +183,9 @@ export function cashStatements(s: GameState): CashStatement[] {
       const label = LABELS[key][lang === 'tr' ? 1 : 0];
       const unlabelled = key === 'other' ? diff : 0;
       for (const amount of [(period.credits[key] ?? 0) + Math.max(0, unlabelled), (period.debits[key] ?? 0) + Math.min(0, unlabelled)]) {
-        if (amount) rows.push({ key, label, amount });
+        // econ v2 (interface): a line that can go either way says which way it went ("Business profit" / "Business loss")
+        const signed = SIGNED[key]?.[amount > 0 ? 0 : 1];
+        if (amount) rows.push({ key, label: signed ? signed[lang === 'tr' ? 1 : 0] : label, amount });
       }
     }
     return { ...(period.openingKind && { openingKind: period.openingKind }), countryId: liveYear ? s.player.countryId : period.countryId, year: period.year, opening: period.opening, closing, partial: !!period.partial, current: liveYear && !s.dead, rows };

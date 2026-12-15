@@ -69,7 +69,11 @@ export function NetWorthCard({ app }: { app: AppApi }) {
 export function yearSummaryText(rows: SummaryRow[], money: (n: number) => string): string | undefined {
   if (!rows.length) return undefined;
   const y = yearSummary(rows);
-  const head = T('This year {in} came in and {out} went out.', { in: money(y.totalIn), out: money(y.totalOut) });
+  const head = !y.totalIn
+    ? T('This year nothing came in and {out} went out.', { out: money(y.totalOut) })
+    : !y.totalOut
+      ? T('This year {in} came in and nothing went out.', { in: money(y.totalIn) })
+      : T('This year {in} came in and {out} went out.', { in: money(y.totalIn), out: money(y.totalOut) });
   if (y.direction === 'flat') return `${head} ${T('Your cash ended where it started.')}`;
   const moved = y.direction === 'down' ? T('Your cash went down by {n}.', { n: money(-y.change) }) : T('Your cash went up by {n}.', { n: money(y.change) });
   const parts = y.reasons.map((r) => `${r.label} (${money(Math.abs(r.amount))})`);
