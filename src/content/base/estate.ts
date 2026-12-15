@@ -67,18 +67,24 @@ export function estateOnInherit(prev: Player, next: Player, s: GameState): strin
       // Economy V2: the business comes with its till, its loan and its other debts (they stay the business's, apart from
       // the heir's own savings), and a new boss loses a few regulars while they get to know you. The ownership title
       // of the parent's trade does not pass: the heir is the owner of the business, not of the parent's job.
-      next.ext.side = { ...b, pushed: undefined, loan: b.loan ? { ...b.loan } : undefined, famLoan: b.famLoan ? { ...b.famLoan } : undefined, partner: b.partner ? { ...b.partner } : undefined, inflow: b.inflow ? { ...b.inflow } : undefined, since: b.since, rep: Math.max(0, b.rep - HEIR_REP_DROP) };
+      // Play test 2026-12-15 (item 4): the regulars drift off with the first year's books (sideOnYear, `newBoss`), not
+      // on the day of the hand-over: the estate was valued at the old name, so the hand-over line, the estate table and
+      // the Bank sheet showed three different net worths when the name dropped in between.
+      next.ext.side = { ...b, pushed: undefined, loan: b.loan ? { ...b.loan } : undefined, famLoan: b.famLoan ? { ...b.famLoan } : undefined, partner: b.partner ? { ...b.partner } : undefined, inflow: b.inflow ? { ...b.inflow } : undefined, since: b.since, newBoss: HEIR_REP_DROP };
       const f = (n: number) => fmtMoneyShort(n, next.countryId, s.lang);
       const till = tillOf(b);
       const debts = bizDebts(b);
       const share = Math.round((b.share ?? 1) * 100);
       const yearsLeft = b.loan?.pay ? Math.ceil(b.loan.left / b.loan.pay) : 0;
+      // play test 2026-12-15 (item 2): the heir's own savings (the settlement's `own`, continueAsChild adds them after
+      // this hook); before, the line showed the inherited cash in hand here as "your own savings"
+      const own = next.inheritance?.own ?? 0;
       lines.push(tr ? `${Nm} artık senin; müdavimler yeni patronu merak ediyor.` : `${Nm} is yours now, and the regulars are curious about the new boss.`);
       // the hand-over, line by line (brief §4): the till, the share, the debts, the instalments, the heir's own money
       lines.push(
         tr
-          ? `Devir: kasa ${f(till)}, payın %${share}${b.partner ? ` (kalanı ortak ${b.partner.name})` : ''}, işletme borcu ${f(debts)}${b.loan?.left ? ` (ekipman kredisi ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} taksit kaldı, yılda ${f(b.loan.pay)}` : ''})` : ''}${b.famLoan ? `, ${b.famLoan.name} ailesine ${f(b.famLoan.left)}` : ''}; kendi birikimin ayrı: ${f(next.money)}.`
-          : `Hand-over: till ${f(till)}, your share ${share}%${b.partner ? ` (partner ${b.partner.name} holds the rest)` : ''}, business debts ${f(debts)}${b.loan?.left ? ` (equipment loan ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} instalments of ${f(b.loan.pay)} left` : ''})` : ''}${b.famLoan ? `, ${f(b.famLoan.left)} owed to the ${b.famLoan.name} family` : ''}; your own savings stay apart: ${f(next.money)}.`,
+          ? `Devir: kasa ${f(till)}, payın %${share}${b.partner ? ` (kalanı ortak ${b.partner.name})` : ''}, işletme borcu ${f(debts)}${b.loan?.left ? ` (ekipman kredisi ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} taksit kaldı, yılda ${f(b.loan.pay)}` : ''})` : ''}${b.famLoan ? `, ${b.famLoan.name} ailesine ${f(b.famLoan.left)}` : ''}; ${own < 0 ? `kendi borcun ayrı: ${f(-own)}` : `kendi birikimin ayrı: ${f(own)}`}.`
+          : `Hand-over: till ${f(till)}, your share ${share}%${b.partner ? ` (partner ${b.partner.name} holds the rest)` : ''}, business debts ${f(debts)}${b.loan?.left ? ` (equipment loan ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} instalments of ${f(b.loan.pay)} left` : ''})` : ''}${b.famLoan ? `, ${f(b.famLoan.left)} owed to the ${b.famLoan.name} family` : ''}; ${own < 0 ? `your own debt stays apart: ${f(-own)}` : `your own savings stay apart: ${f(own)}`}.`,
       );
       const keep = s.player;
       s.player = next;

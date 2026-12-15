@@ -2,7 +2,7 @@ import { RESTORE_LEGACY, bestJob } from './family-invest';
 import type { Ctx, EventDef, ChoiceDef, ActivityDef } from '../content/types';
 import type { GameState, LifeRecord, Person, Player, Profile, Gender, Education } from './types';
 import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
-import { createRng, randomSeed, type Rng } from './rng';
+import { createRng, randomSeed, stableSeed, type Rng } from './rng';
 import { getCountry } from './world';
 import { ownsJobBusiness } from './income-groups';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
@@ -2091,6 +2091,7 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
   } else {
     c.h.log(deathLine(cause, age, c.lang), 'big');
   }
+  settleHeirJobs(s);
   s.dead = record;
   s.pending = null;
   for (const f of Object.keys(p.flags)) if (f.startsWith('mr_')) (s.dynasty.echoes ??= {})[f] = { generation: s.dynasty.generation, name: p.firstName };
@@ -2181,6 +2182,28 @@ function growUpHeirs(c: Ctx): void {
       } else q.jobId = null;
     }
     if (q.jobId) q.jobTitle = heirJobTitle(s, q);
+  }
+}
+
+/**
+ * Play test 2026-12-15 (item 3): an adult heir whose working life was never settled (growUpHeirs runs from 22; a heir
+ * of 20–21, or a relative an older save or a script made) showed "No job yet" and their own savings as 0 on the heir
+ * card, and continueAsChild then drew a job for them (Begüm, 40: "No job yet" on the card, Head Coach a moment later).
+ * The same draw now happens when the life closes, before the card is shown, from a stable seed per person (s.rng is
+ * not touched), so the card, the savings and the life that follows agree. Same odds as the takeover's draw.
+ */
+function settleHeirJobs(s: GameState): void {
+  for (const o of heirOptions(s)) {
+    const q = o.person;
+    const age = ageOf(s, q);
+    if (q.jobId !== undefined || age < 20 || q.deathYear !== undefined) continue;
+    const r = createRng(stableSeed(`heir-job:${q.id}:${q.birthYear}`));
+    q.education = q.education ?? educationForAge(age, q.stats.smarts, r.chance);
+    const pool = heirJobPool(s, q.education, q.stats.smarts, q.gender);
+    if (pool.length && r.chance(0.75)) {
+      q.jobId = r.pick(pool).id;
+      q.jobTitle = heirJobTitle(s, q);
+    } else q.jobId = null;
   }
 }
 
@@ -2382,6 +2405,9 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
   // the family's story goes with the family: events an ancestor lived through do not start over, and what the family
   // owns and has settled (the seat, the feud, the flat, the plot) stays flagged. The pack hooks below add their own.
   carryFamilyStory(prev, np, eventsFor(s.enabledPacks), age, s.year);
+  // the settlement is on the heir before the packs' hooks run (play test 2026-12-15 item 2: the business hand-over line
+  // names the heir's own savings, which are added below); `actual` is filled in at the end
+  np.inheritance = st;
   for (const pack of enabledPacks(s.enabledPacks)) {
     const line = pack.onInherit?.(prev, np, s);
     if (line) c2.h.log(line, 'big');

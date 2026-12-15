@@ -253,7 +253,9 @@ describe('Economy V2 · shopkeeping', () => {
     continueAsChild(a.s, a.heir.id);
     const got = sideBiz(a.s.player)!;
     expect(got.loan?.left).toBe(4 * a.col);
-    expect(got.rep).toBe(52);
+    // the regulars drift off with the first year's books (play test 2026-12-15 item 4: the estate is valued at the old name)
+    expect(got.rep).toBe(60);
+    expect(got.rep - (got.newBoss ?? 0)).toBe(52);
     expect(a.s.player.log.some((l) => /equipment loan/.test(l.text))).toBe(true);
 
     const k = make(9);

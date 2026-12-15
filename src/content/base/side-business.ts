@@ -83,6 +83,11 @@ export interface SideExt {
   year?: BizYear;
   /** The home was pledged for a business loan (only by the player's explicit choice). */
   pledged?: boolean;
+  /**
+   * A new owner took over (estate.ts): the points of name the regulars take away with the first year's books. Older saves
+   * have none (their drop was taken at the hand-over).
+   */
+  newBoss?: number;
 }
 
 /** One year of round 2's books: profit and loss, cash, the two reasons, and where the till stands. */
@@ -486,6 +491,11 @@ export function sideOnYear(c: Ctx): void {
   if (!b) return;
   if (b.year?.y === c.s.year) return;
   migrate(b);
+  // a new boss loses a few regulars in the first year (estate.ts HEIR_REP_DROP), before this year's customers are counted
+  if (b.newBoss) {
+    b.rep = Math.max(0, b.rep - b.newBoss);
+    delete b.newBoss;
+  }
   const jailed = c.p.jailYears > 0;
   let luck = 0;
   let hours = 0;
