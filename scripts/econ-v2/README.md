@@ -92,7 +92,9 @@ and an owned flat.
 Row per generation (`GenRow` in bot.ts): ids; ages; end cause; start/end cash; start/end net worth (end = closeLife's
 netWorth = cash + home equity + packNetWorth); ledger totals over the life; inheritance (net worth right after the
 take-over minus the heir's own savings) and its cash part; home value/equity/mortgage; side business sale value
-(`bizValue`, NOT part of netWorth on the before tree); packNetWorth; debt (negative cash + mortgage payoff);
+(`bizValue`; on the before tree it is already inside packNetWorth through the base pack's estate worth); packNetWorth;
+owned things (`thingsValue`: gold, art, collections, boats; also inside packNetWorth); ledger totals per category
+(`cats`, JSON only); debt (negative cash + mortgage payoff);
 adult/unemployed/job years; years with negative cash / negative net worth (year-end, 18+); bankruptcy counters from
 `p.ext.econ` (null when the field does not exist, as on main); sim-derived insolvency episodes (net worth below minus
 one year of living costs) and years to recover to zero; social class at start and end; target job reached, peak rung,
