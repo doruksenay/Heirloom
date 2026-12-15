@@ -192,6 +192,10 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       if (ev === 'base.job_scout') return o.route === 'athlete' ? pick('sign', 'trial') : pick('study') ?? ids[ids.length - 1];
       if (ev === 'base.fx_go_am') return o.route === 'boxer' ? pick('go') : pick('hobby');
       if (o.route === 'property' && ev.startsWith('prop.')) return BUY.find((id) => ids.includes(id));
+      // denge-2 measurement knob (FORK=stay|open): the shop/practice fork answered one way instead of a random pick
+      // GAP=fund: a hole in the till is financed (savings, bank, family, deferral, partner) instead of a random pick
+      if (ev === 'base.sb_gap' && GAP === 'fund') return pick('savings', 'loan', 'family_loan', 'defer', 'home', 'partner', 'family_gift');
+      if (ev === 'base.shop_choice' && FORK) return FORK === 'stay' ? pick('stay') : pick('open', 'buy', 'partner');
       return undefined;
     };
     /** The job board: apply for the target when it qualifies; a jobless real-mode player takes the best opening instead. */
@@ -519,6 +523,10 @@ export function playDynasty(o: PlayOpts): DynastyResult {
   return { mode: o.mode, route: o.route, style: o.style, klass: o.klass, country: o.country, seed, idx: o.idx, gens: rows.length, lineageEnd, ms: Date.now() - t0, rows };
 }
 
+/** Optional: FORK=stay or FORK=open answers base.shop_choice that way (default: a seeded random pick, as before). */
+/** Optional: GAP=fund answers base.sb_gap by financing it (default: a seeded random pick, as before). */
+const GAP = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.GAP;
+const FORK = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FORK;
 const DEBUG = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM_DEBUG;
 const closeness = (s: GameState, id: string) => s.player.relations.find((r) => r.personId === id)?.closeness ?? 0;
 
