@@ -21,6 +21,7 @@ import { childEvents } from './events-child';
 import { teenEvents } from './events-teen';
 import { careerEvents } from './events-careers';
 import { careerActivities, careerOnYear } from './activities-careers';
+import { careerProfileActivities, careerShopWorth } from './career-profiles';
 import { petEvents } from './events-pets';
 import { heirloomEvents } from './events-heirloom';
 import { heirloomMomentEvents } from './events-heirloom-moments';
@@ -167,7 +168,7 @@ export const basePack: ContentPack = {
     ...homeLivingEvents,
   ],
   // the fitness activities sit right after the gym (Mind & Body list order)
-  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
+  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...careerProfileActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
   schedule: (c, current) => partnershipSchedule(c, bridgeSchedule(c, softwareSchedule(c, memorySchedule(c, householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current))))))))),
   lateSchedule: (c) => softwareReviewDue(c) ?? softwareLate(c) ?? siblingBusinessSchedule(c, null),
   panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s), softwarePanel(s), startupPanel(s)],
@@ -191,10 +192,10 @@ export const basePack: ContentPack = {
     return lines.length ? lines.join(' ') : undefined;
   },
   lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
-  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s) + householdClaims(s) + swNetWorthOf(s) + partnershipWorth(s),
+  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s) + householdClaims(s) + swNetWorthOf(s) + partnershipWorth(s) + careerShopWorth(s),
   // a family loan still owed to the player goes to the heir in kind, like the home (family-loan.ts, households.ts)
   // so does the family's share of a shop shared with another family, and a buyout still owed either way (partnership.ts)
-  inKind: (s) => familyLoanClaims(s) + householdClaims(s) + swInKind(s) + Math.max(0, partnershipWorth(s)),
+  inKind: (s) => familyLoanClaims(s) + householdClaims(s) + swInKind(s) + Math.max(0, partnershipWorth(s)) + careerShopWorth(s),
   // econ v2 (engine/estate.ts): the software business's loans and a buy-out owed to a partner family go with the business
   inheritDebts: (s) => swDebts(s) + partnershipDebts(s),
   afterInherit: (s) => familyLoanAfterInherit(s) ?? householdAfterInherit(s) ?? softwareAfterInherit(s),

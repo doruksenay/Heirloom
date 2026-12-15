@@ -1910,7 +1910,7 @@ export const jobEventsB: EventDef[] = [
         label: L('Connect her with social services', 'Onu sosyal hizmetlerle buluştur'),
         resolve: (c) => {
           c.h.stat('happiness', 3);
-          return c.t('A volunteer visits her twice a week now. The calls stopped. One day a tray of börek arrived at the station with your name on it.', 'Artık haftada iki gün bir gönüllü uğruyor. Telefonlar kesildi. Bir gün karakola üstünde senin adın yazan bir tepsi börek geldi.') + promo(c);
+          return c.t(`A volunteer visits her twice a week now. The calls stopped. One day a tray of ${c.p.countryId === 'tr' ? 'börek' : 'pastries'} arrived at the station with your name on it.`, `Artık haftada iki gün bir gönüllü uğruyor. Telefonlar kesildi. Bir gün karakola üstünde senin adın yazan bir tepsi ${c.p.countryId === 'tr' ? 'börek' : 'kurabiye'} geldi.`) + promo(c);
         },
       },
       {

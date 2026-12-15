@@ -7,7 +7,7 @@ import { careerTitle, hasCareerPath, translatedCareerTitle } from './career-path
 import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
 import { allJobs } from '../content/registry';
-import { CAREER_TOP_MIN_LEVELS, PART_TIME_JOBS, RANK_RULES, salaryFor, titleFor } from './careers';
+import { CAREER_TOP_MIN_LEVELS, PART_TIME_JOBS, RANK_RULES, salaryFor, summitOpen, titleFor } from './careers';
 import { kinNamesTr } from '../content/base/kin-names';
 import { localizeEn } from '../i18n/dialect';
 import { HEIRLOOMS } from './heirlooms';
@@ -250,6 +250,11 @@ interface PeopleExt {
   lastJob?: { id: string; level: number };
   /** Round 5: the age at which the player last left a job without retiring (quit, fired). */
   leftAge?: number;
+  /**
+   * Economy V2: the summit ticket of the current job (careers.ts CAREER_PROFILES summit), drawn the first time the top
+   * rung is in reach. Older saves: drawn then.
+   */
+  summit?: { job: string; u: number };
 }
 
 /**
@@ -497,6 +502,12 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
       if (!hireStep && yearsAtLevel(s) < (j.ranked ? (structural ? 0 : 2) : minYearsAtLevel(p.jobLevel, j.titles.length))) return false;
       // the top of a real ladder is not an ordinary promotion before 42 (review 5 §3.2: Police Chief at 31)
       if (!j.ranked && p.jobLevel + 1 === j.titles.length - 1 && j.titles.length >= CAREER_TOP_MIN_LEVELS && age < TOP_RUNG_MIN_AGE && !structural) return false;
+      // economy v2: only some of a job's people ever reach its top rung (careers.ts CAREER_PROFILES summit). The evidence
+      // ladders (career-paths.ts) keep their own visible requirements, and structural jumps are not ordinary promotions.
+      if (!structural && !hasCareerPath(j.id) && p.jobLevel + 1 === j.titles.length - 1 && j.titles.length >= CAREER_TOP_MIN_LEVELS) {
+        if (ext.summit?.job !== j.id) ext.summit = { job: j.id, u: rng.next() };
+        if (!summitOpen(j, ext.summit.u, ext.perf ?? 50)) return false;
+      }
       ext.promotedYear = s.year;
       ext.levelYear = s.year;
       p.jobLevel++;

@@ -17,10 +17,9 @@ import { playHouseholds } from '../scripts/households-demo';
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
-// econ v2 (2026-12-15, inheritance): regenerated after the estate settlement (engine/estate.ts) changed every hand-over
-// of the base game (equal sibling parts, the heir's own savings, Player.inheritance and LifeRecord.settlement in the save).
-// Households stay off in this test; it still pins that s.rng and the base game do not depend on them.
-const PRE_HOUSEHOLD_HASHES = ["9a7d52554b784454","3694ccad832410b2","9518f703ba1e0ddf","fed504a2a494599d","c8319186f21f6196","5b8f01e8509a1788","57eb068f88dfc9d1","ee980a15952b3f54","23d3ed64e7730fae","9d5c8c4b4b109cf6","d13a3b3dd7abbed0","946270af19e63180","f3a383732ed0b81e","709830c121c6ea4a","0ff0b43d30418489","6e48eab676baf8ee"];
+// economy v2 careers (2026-12-15): regenerated; the career profiles (summit ticket, sector/harvest/uniform/owner years)
+// draw from s.rng in the base game, so every free family plays differently from here on
+const PRE_HOUSEHOLD_HASHES = ['15f6f04d81590fd3', '4016cdc280c70215', 'a125fbe40700fb17', '975f7a82334c23fa', '6a276c7f3dfa237c', '7583660e02a943f8', '5a80e60b4abe985b', 'e85ab27299fb8dd5', '39205439edc3f8f4', 'a017dc2391d8e828', 'cb78a75d20511c8a', 'c3fac088ce1abf13', '96d2814c3540512d', '78d79330fae52d6e', '3420832f196b76dd', 'b6e8f2fbae5a0e9c'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
@@ -166,7 +165,8 @@ describe('living NPC households', () => {
   });
 
   it('a refusal and a gift each lead to their own heir decision', () => {
-    const r = founderAt63(11);
+    // economy v2 careers shifted the stream: the founder from seed 11 no longer reaches 65; 14 does
+    const r = founderAt63(14);
     const hr = askNow(r, 'refuse');
     const a = handOver(r);
     expect(a.pending?.id).toBe('base.hh_heir');

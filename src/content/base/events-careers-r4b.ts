@@ -643,7 +643,7 @@ export const careerEventsR4b: EventDef[] = [
         label: L('The lightest sentence the law allows', 'Kanunun izin verdiği en hafif ceza'),
         resolve: (c) => {
           c.h.stat('happiness', 4);
-          return c.t('A suspended sentence and a referral to social services. His mother brought a tray of pastries to the court. You could not accept them. You wanted to.', 'Ertelenmiş bir ceza ve sosyal hizmetlere sevk. Annesi mahkemeye bir tepsi börek getirdi. Kabul edemedin. Etmek istedin.') + promo(c);
+          return c.t('A suspended sentence and a referral to social services. His mother brought a tray of pastries to the court. You could not accept them. You wanted to.', `Ertelenmiş bir ceza ve sosyal hizmetlere sevk. Annesi mahkemeye bir tepsi ${c.p.countryId === 'tr' ? 'börek' : 'kurabiye'} getirdi. Kabul edemedin. Etmek istedin.`) + promo(c);
         },
         tone: 'good',
       },

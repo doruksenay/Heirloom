@@ -1,4 +1,4 @@
-import { BASE_JOBS, type JobDef } from './careers';
+import { BASE_JOBS, summitOpen, type JobDef } from './careers';
 import { careerTitle, hasCareerPath, recordCareerEvidence, routesFor, type CareerRouteId, type PracticeJob, type Route } from './career-paths';
 import { addVariedPerformance, makeCtx, minYearsAtLevel, performanceOf, rankPromote, TOP_RUNG_MIN_AGE, yearsAtLevel } from './context';
 import { activityUsesLeft } from './game';
@@ -60,7 +60,14 @@ export function careerProgressView(s: GameState): CareerProgressView | undefined
       { label: t(['Job performance', 'İş performansı']), value: performanceOf(p), needed: r.performance },
       ...proofEntries(r).map(([a, needed]) => ({ label: t(WORK[id][a]!.label), value: proof[a] ?? 0, needed })),
     ];
-    if (p.jobLevel + 1 === job.titles.length - 1) requirements.push({ label: t(['Age', 'Yaş']), value: c.age, needed: TOP_RUNG_MIN_AGE });
+    if (p.jobLevel + 1 === job.titles.length - 1) {
+      requirements.push({ label: t(['Age', 'Yaş']), value: c.age, needed: TOP_RUNG_MIN_AGE });
+      // economy v2: the top post opens for some careers only (careers.ts CAREER_PROFILES summit; the ticket is drawn by
+      // content/base/career-profiles.ts the year the player reaches the rung below it). Older saves: open until drawn.
+      const ticket = (p.ext as { summit?: { job: string; u: number } } | undefined)?.summit;
+      const open = !ticket || ticket.job !== id || summitOpen(job, ticket.u, performanceOf(p));
+      requirements.push({ label: t(['An opening at the top', 'Üst kademede açık pozisyon']), value: open ? 1 : 0, needed: 1 });
+    }
     const reason = busy ?? (p.actionsThisYear[useKey('review')] ? t(['Already promoted this year.', 'Bu yıl zaten terfi ettin.'])
       : requirements.some((item) => item.value < item.needed) ? t(['Complete the remaining requirements.', 'Kalan koşulları tamamla.']) : undefined);
     return { id: r.id, title: careerTitle(job, p.jobLevel + 1, c.lang, getDistinction(job, r)), requirements, reason };
