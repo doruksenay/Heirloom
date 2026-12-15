@@ -36,9 +36,9 @@ function at(seed: number, first: 'refuse' | 'lend' | 'gift', lang: 'tr' | 'en', 
   const hh = s.households!.list.find((h) => h.id === s.pending!.vars.hh)!;
   return { s, hh };
 }
-/** TR seed 54 / EN seed 48: only the founder's answers differ (refuse, lend or gift); the heir meets the child in 2097. */
-const atTerms = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 54 : 48) => at(seed, first, lang, TERMS);
-const atMeet = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 54 : 48) => at(seed, first, lang, MEET);
+/** TR seed 42 (54 before economy v2 careers shifted the stream) / EN seed 48: only the founder's answers differ (refuse, lend or gift); the heir meets the child in 2097. */
+const atTerms = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 42 : 48) => at(seed, first, lang, TERMS);
+const atMeet = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 42 : 48) => at(seed, first, lang, MEET);
 
 const MIX = { ...MEETING_MIX };
 beforeAll(() => {

@@ -17,7 +17,9 @@ import { playHouseholds } from '../scripts/households-demo';
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
-const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '8e6781bcee15dfab', 'adcbf1be6ec9808c', '64a96f8bc516221e', 'c15baa63f3c6710d', '43a7ded4ed18f7f3', '7510da6b63375c19', '5b1fb5c26277d758', '22e13ae5bcbe5ea5', '77eebc36d156124d', 'c27a0946742774d5', '15d20ea94a98055c', '920f7604b2e42516'];
+// economy v2 careers (2026-12-15): regenerated; the career profiles (summit ticket, sector/harvest/uniform/owner years)
+// draw from s.rng in the base game, so every free family plays differently from here on
+const PRE_HOUSEHOLD_HASHES = ['15f6f04d81590fd3', '4016cdc280c70215', 'a125fbe40700fb17', '975f7a82334c23fa', '6a276c7f3dfa237c', '7583660e02a943f8', '5a80e60b4abe985b', 'e85ab27299fb8dd5', '39205439edc3f8f4', 'a017dc2391d8e828', 'cb78a75d20511c8a', 'c3fac088ce1abf13', '96d2814c3540512d', '78d79330fae52d6e', '3420832f196b76dd', 'b6e8f2fbae5a0e9c'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
@@ -163,7 +165,8 @@ describe('living NPC households', () => {
   });
 
   it('a refusal and a gift each lead to their own heir decision', () => {
-    const r = founderAt63(11);
+    // economy v2 careers shifted the stream: the founder from seed 11 no longer reaches 65; 14 does
+    const r = founderAt63(14);
     const hr = askNow(r, 'refuse');
     const a = handOver(r);
     expect(a.pending?.id).toBe('base.hh_heir');
