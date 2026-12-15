@@ -89,7 +89,12 @@ describe('living NPC households', () => {
       expect(s.households?.list.length ?? 0).toBeGreaterThan(0);
       expect(Object.keys(s.people).some((id) => id.startsWith('n'))).toBe(false);
       delete s.households;
-      return createHash('sha256').update(JSON.stringify(s)).update(events.join(',')).digest('hex').slice(0, 16);
+      // the standard-collection cap (content/base/leisure.ts capThings) marks owned things with capSeen/held; these
+      // hashes predate it, so its marks are left out (no event, money or rng of these lives depends on them)
+      const json = JSON.stringify(s, function (this: Record<string, unknown>, k, v) {
+        return (k === 'capSeen' || k === 'held') && 'seed' in this && 'price' in this ? undefined : v;
+      });
+      return createHash('sha256').update(json).update(events.join(',')).digest('hex').slice(0, 16);
     });
     expect(lives).toEqual(PRE_HOUSEHOLD_HASHES);
   });
