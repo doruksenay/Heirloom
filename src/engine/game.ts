@@ -4,6 +4,7 @@ import type { GameState, LifeRecord, Person, Player, Profile, Gender, Education 
 import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
 import { createRng, randomSeed, type Rng } from './rng';
 import { getCountry } from './world';
+import { ownsJobBusiness } from './income-groups';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
 import { playerHousingYear } from './housing';
@@ -609,7 +610,13 @@ function yearlyTick(c: Ctx): string | null {
   // --- work & money (see economy.ts)
   const job = h.job();
   let salary = 0;
-  if (job && p.jailYears === 0) {
+  // Economy V2 · shopkeeping round 2: the owner of their own trade's shop draws no salary from that job; the shop's books
+  // pay the household what the till can (content/base/side-business.ts). The years still count for the pension (Bağ-Kur).
+  const owner = !!job && ownsJobBusiness(p);
+  if (job && owner && p.jailYears === 0) {
+    if (!job.partTime) addServiceYear(p, age);
+    p.jobYears++;
+  } else if (job && p.jailYears === 0) {
     // round 5: seniority raises within a job, gradual raises per rung (careers.salaryFor)
     salary = salaryFor(job, p.jobLevel, country.wageFactor, p.jobYears);
     // Economy V2: a hire after a long gap may start on less pay for a few years (econ-status.ts reentryOffer)

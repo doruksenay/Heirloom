@@ -358,14 +358,25 @@ export function promotionOdds(job: JobDef, level: number, perf: number, age: num
  *   harvest = farming: the year's yield moves income up or down in proportion to pay;
  *   uniform = police and military: duty injuries with compensation, extra service years for the pension
  *             (yıpranma payı) and an early service pension after UNIFORM_PENSION_YEARS;
- *   owner   = trades whose top rung is a shop of their own: from the rung below, the player may open it with capital;
- *             profit then moves with good and bad years, the shop gains or loses value, and is sold on retirement.
+ *   owner   = trades whose ownership rung is a real business (shopkeeping round 2: engine/income-groups.ts OWNER_JOBS,
+ *             content/base/shop-owner.ts): open, buy or join one; the owner draws no salary, the shop's books pay.
+ *   tips    = waiter, barista, hairdresser, tea house: the pay includes the usual tips; a busy year brings more, a quiet
+ *             one less (± `rate` of pay, by the customers);
+ *   fares   = taxi and dolmuş: passengers move the takings, fuel and repairs come off them (± a quarter of pay);
+ *   commission = realtor, sales: the pay includes the usual commission; a dry year without sales costs a part of it,
+ *             a year of big deals pays more;
+ *   gigs    = musician: concerts, popularity and royalties: a quiet year costs, a hit pays well.
+ * Shopkeeping round 2 (brief §5): one rng call a year (two in a notable year), all in proportion to the job's own pay.
  */
-export type CareerRisk = 'sector' | 'harvest' | 'uniform' | 'owner';
+export type CareerRisk = 'sector' | 'harvest' | 'uniform' | 'owner' | 'tips' | 'fares' | 'commission' | 'gigs';
 export interface CareerProfile {
   summit?: number;
   risk?: CareerRisk;
+  /** Tips as a share of pay on the employee rungs (risk 'tips', or an owner trade whose staff get tips). */
+  tips?: number;
 }
+/** The usual tips as a share of pay, by job (risk 'tips'). */
+export const TIP_RATES: Record<string, number> = { waiter: 0.18, barista: 0.06, cayci: 0.1, hairdresser: 0.12 };
 export const DEFAULT_SUMMIT = 0.3;
 export const CAREER_PROFILES: Record<string, CareerProfile> = {
   doctor: { summit: 0.12 },
@@ -378,9 +389,15 @@ export const CAREER_PROFILES: Record<string, CareerProfile> = {
   // the general's star comes only from the promotion board (activities-careers militaryYear), never from an event
   officer: { summit: 0, risk: 'uniform' },
   firefighter: { summit: 0.15, risk: 'uniform' },
-  barista: { summit: 0.12 },
+  barista: { summit: 0.12, risk: 'tips' },
   retail: { summit: 0.12 },
-  waiter: { summit: 0.15 },
+  waiter: { summit: 0.15, risk: 'tips' },
+  cayci: { risk: 'tips' },
+  taxi: { risk: 'fares' },
+  dolmus: { risk: 'fares' },
+  realtor: { risk: 'commission' },
+  sales: { risk: 'commission' },
+  musician: { risk: 'gigs' },
   chef: { summit: 0.2 },
   farmer: { summit: 0.15, risk: 'harvest' },
   // the evidence ladder's last step (Principal Architect / CTO) shows the opening as a requirement (career-progress.ts)
@@ -390,7 +407,7 @@ export const CAREER_PROFILES: Record<string, CareerProfile> = {
   mechanic: { risk: 'owner' },
   baker: { risk: 'owner' },
   butcher: { risk: 'owner' },
-  hairdresser: { risk: 'owner' },
+  hairdresser: { risk: 'owner', tips: 0.12 },
   florist: { risk: 'owner' },
   tailor: { risk: 'owner' },
   carpenter: { risk: 'owner' },

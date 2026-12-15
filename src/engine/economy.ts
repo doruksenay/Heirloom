@@ -1,3 +1,4 @@
+import { ownsJobBusiness } from './income-groups';
 import type { Home, Mortgage, Player } from './types';
 import { getCountry } from './world';
 import { currentTier } from './home';
@@ -384,7 +385,10 @@ export function pensionFor(p: Pick<Player, 'ext' | 'jobId' | 'retired' | 'lastSa
  */
 /** Last year's small-business profit (content/base/side-business.ts keeps it on p.ext.side.last); 0 without one. */
 export const sideIncome = (p: Player): number => {
-  const side = (p.ext as Record<string, { last?: unknown } | undefined> | undefined)?.side;
+  const side = (p.ext as Record<string, { last?: unknown; paid?: unknown } | undefined> | undefined)?.side;
+  // shopkeeping round 2: a business with its own till pays the household only what it pays out (wage + payout), booked
+  // the same year before the budget; that, not the profit kept in the till, is the household's income
+  if (typeof side?.paid === 'number') return side.paid;
   return typeof side?.last === 'number' ? side.last : 0;
 };
 
@@ -396,7 +400,8 @@ export const sideIncome = (p: Player): number => {
  */
 export const selfEmployed = (p: Player): boolean => {
   const side = (p.ext as Record<string, unknown> | undefined)?.side;
-  return !!side && typeof side === 'object' && !p.jobId && !p.retired;
+  // shopkeeping round 2: the owner of their own trade's shop (no salary from the job) is self-employed too
+  return !!side && typeof side === 'object' && !p.retired && (!p.jobId || ownsJobBusiness(p));
 };
 
 /**

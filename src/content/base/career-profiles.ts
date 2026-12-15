@@ -17,9 +17,9 @@
 //           gains or loses value, a crisis while in debt closes it, and it is sold when the owner retires or leaves.
 import type { ActivityDef, Ctx } from '../types';
 import type { GameState, Player } from '../../engine/types';
-import { careerProfile, salaryFor, titleFor, type JobDef } from '../../engine/careers';
+import { TIP_RATES, careerProfile, salaryFor, type JobDef } from '../../engine/careers';
+import { ownsJobBusiness } from '../../engine/income-groups';
 import { serviceYears } from '../../engine/economy';
-import { yearsAtLevel } from '../../engine/context';
 import { hasCareerPath } from '../../engine/career-paths';
 import { getCountry } from '../../engine/world';
 import { say } from './lines';
@@ -92,17 +92,6 @@ const INJURY: Pair[] = [
   ['You were hurt on duty. Weeks of treatment; the duty compensation paid {m}.', 'Görev sırasında yaralandın. Haftalarca tedavi gördün; görev tazminatı olarak {m} ödendi.'],
   ['An operation went wrong and you came out of it injured. Compensation: {m}.', 'Bir operasyon ters gitti ve yaralı çıktın. Tazminat: {m}.'],
 ];
-const SHOP_GOOD: Pair[] = [
-  ['A good year at {shop}: regulars came back and brought friends. Extra profit: {m}.', '{shop} için iyi bir yıl: müdavimler geri geldi, yanlarında yeni müşteriler getirdi. Fazladan kâr: {m}.'],
-  ['{shop} was busy all year; you took on an apprentice. Extra profit: {m}.', '{shop} bütün yıl doluydu; bir çırak aldın. Fazladan kâr: {m}.'],
-];
-const SHOP_BAD: Pair[] = [
-  ['A slow year at {shop}: a chain opened down the street. You earned {m} less.', '{shop} için durgun bir yıl: sokağın başına bir zincir açıldı. {m} daha az kazandın.'],
-  ['Rent and supplies went up at {shop} and prices could not follow. {m} less this year.', '{shop} için kira ve malzeme zamlandı, fiyatlar yetişemedi. Bu yıl {m} daha az.'],
-];
-const SHOP_CRISIS: Pair[] = [
-  ['A terrible year at {shop}: a lawsuit, a broken machine and a quiet season. It cost you {m}.', '{shop} için berbat bir yıl: bir dava, bozulan bir makine ve ölü bir sezon. Sana {m} kaybettirdi.'],
-];
 
 /** One line of the pool (lines.ts say: one rng call, no recent repeats) with its {placeholders} filled. */
 const pick = (c: Ctx, key: string, pool: Pair[], vars: Record<string, string | number>) => {
@@ -110,7 +99,6 @@ const pick = (c: Ctx, key: string, pool: Pair[], vars: Record<string, string | n
   for (const [k, v] of Object.entries(vars)) line = line.split(`{${k}}`).join(String(v));
   return line;
 };
-const shopName = (c: Ctx, j: JobDef) => titleFor(j, j.titles.length - 1, c.lang === 'tr' ? 'tr' : 'en').replace(/ Owner$| Sahibi$/, '').trim();
 
 // ------------------------------------------------------------------ the yearly profile
 
@@ -129,9 +117,77 @@ export function careerProfileYear(c: Ctx): void {
       return harvestYear(c, j);
     case 'uniform':
       return uniformYear(c, j);
+    case 'tips':
+      return tipsYear(c, j);
+    case 'fares':
+      return faresYear(c, j);
+    case 'commission':
+      return commissionYear(c, j);
+    case 'gigs':
+      return gigsYear(c, j);
+    case 'owner':
+      // an employee of a trade with tips (a hairdresser's chair): the tips move with the customers
+      if (careerProfile(j).tips && !ownsJobBusiness(c.p)) return tipsYear(c, j);
+      return;
     default:
       return;
   }
+}
+
+// ------------------------------------------------------------------ variable pay (shopkeeping round 2, brief §5)
+
+const TIPS_LINES: Pair[] = [
+  ['A busy year on the floor: tips came to {m} more than usual.', 'Kalabalık bir yıl: bahşişler her zamankinden {m} fazla geldi.'],
+];
+const TIPS_SLOW: Pair[] = [
+  ['A quiet year: the tip jar brought {m} less than usual.', 'Sakin bir yıl: bahşiş kavanozu her zamankinden {m} az getirdi.'],
+];
+/** Tips: the pay includes the usual tips; the year's customers move them ± the job's rate (one rng call). */
+function tipsYear(c: Ctx, j: JobDef): void {
+  const rate = TIP_RATES[j.id] ?? careerProfile(j).tips ?? 0;
+  if (!rate || c.p.jobYears < 1) return;
+  const busy = 0.5 + c.rng.next(); // 0.5–1.5 of the usual customers
+  const m = Math.round(payOf(c, j) * rate * (busy - 1));
+  if (!m) return;
+  c.h.money(m, 'work');
+  if (Math.abs(busy - 1) > 0.4) c.h.log(pick(c, m > 0 ? 'cv2.tips_up' : 'cv2.tips_down', m > 0 ? TIPS_LINES : TIPS_SLOW, { m: c.h.fmt(Math.abs(m)) }), m > 0 ? 'good' : undefined);
+}
+const FARES_GOOD: Pair[] = [['A good year behind the wheel: the fares came to {m} more than usual.', 'Direksiyonda iyi bir yıl: kazanç her zamankinden {m} fazla.']];
+const FARES_BAD: Pair[] = [['Fewer passengers and dearer fuel: the takings were {m} below usual.', 'Daha az yolcu, daha pahalı yakıt: kazanç her zamankinden {m} az.']];
+/** Fares: passengers 0.6–1.4 of usual move a quarter of the pay; fuel and repairs take a tenth in one year in six. */
+function faresYear(c: Ctx, j: JobDef): void {
+  if (c.p.jobYears < 1) return;
+  const u = c.rng.next();
+  const passengers = 0.6 + 0.8 * u;
+  const fuel = (u * 7919) % 1 < 1 / 6 ? 0.1 : 0;
+  const m = Math.round(payOf(c, j) * (0.25 * (passengers - 1) - fuel + fuel / 6));
+  if (!m) return;
+  c.h.money(m, 'work');
+  if (Math.abs(m) > payOf(c, j) * 0.08) c.h.log(pick(c, m > 0 ? 'cv2.fares_up' : 'cv2.fares_down', m > 0 ? FARES_GOOD : FARES_BAD, { m: c.h.fmt(Math.abs(m)) }), m > 0 ? 'good' : 'bad');
+}
+const DEALS: Pair[] = [['Three big deals closed in one season: the commission came to {m} above usual.', 'Bir sezonda üç büyük satış kapandı: komisyon her zamankinden {m} fazla.']];
+const DRY: Pair[] = [['A year without a single big sale. The commission you count on did not come: {m} less.', 'Tek bir büyük satış olmadan geçen bir yıl. Güvendiğin komisyon gelmedi: {m} eksik.']];
+/** Commission: the pay includes the usual commission; a dry year (15%) costs 45% of pay, a deal year (20%) pays 40–80% more. */
+function commissionYear(c: Ctx, j: JobDef): void {
+  if (c.p.jobYears < 1) return;
+  const u = c.rng.next();
+  const pay = payOf(c, j);
+  const m = u < 0.15 ? -Math.round(pay * 0.45) : u >= 0.8 ? Math.round(pay * (0.4 + 2 * (u - 0.8))) : 0;
+  if (!m) return;
+  c.h.money(m, 'work');
+  c.h.log(pick(c, m > 0 ? 'cv2.deals' : 'cv2.dry', m > 0 ? DEALS : DRY, { m: c.h.fmt(Math.abs(m)) }), m > 0 ? 'good' : 'bad');
+}
+const HIT: Pair[] = [['A song of yours caught on: concerts sold out and the royalties came to {m}.', 'Bir şarkın tuttu: konserler doldu, telif {m} getirdi.']];
+const QUIET: Pair[] = [['A quiet year for concerts; the hall rent and the travel still had to be paid. {m} less than usual.', 'Konserler için sakin bir yıl; salon kirası ve yol masrafı yine de ödendi. Her zamankinden {m} az.']];
+/** Gigs: a quiet year (20%) costs 30% of pay, a hit (15%) pays 50–150% more. */
+function gigsYear(c: Ctx, j: JobDef): void {
+  if (c.p.jobYears < 1) return;
+  const u = c.rng.next();
+  const pay = payOf(c, j);
+  const m = u < 0.2 ? -Math.round(pay * 0.3) : u >= 0.85 ? Math.round(pay * (0.5 + (u - 0.85) / 0.15)) : 0;
+  if (!m) return;
+  c.h.money(m, 'creative');
+  c.h.log(pick(c, m > 0 ? 'cv2.hit' : 'cv2.quiet', m > 0 ? HIT : QUIET, { m: c.h.fmt(Math.abs(m)) }), m > 0 ? 'good' : 'bad');
 }
 
 function sectorYear(c: Ctx, j: JobDef): void {
@@ -204,49 +260,18 @@ function uniformYear(c: Ctx, j: JobDef): void {
   }
 }
 
-/** The owner's year: profit up or down, the shop's value with it; sold when the owner retires or leaves the trade. */
+/**
+ * The careers round's own shop (p.ext.careerShop) paid the owner rung's salary AND a yearly profit on top: two incomes
+ * from one shop (shopkeeping round 2, brief §2). Shops now live on the business books (shop-owner.ts migrates an older
+ * record on the first year). A record that could not move (the player already runs another business) stays frozen: no
+ * yearly profit, its value counted as before, and sold when the owner leaves the trade or retires.
+ */
 function shopYear(c: Ctx): void {
   const shop = shopOf(c.p);
   if (!shop) return;
   const j = c.h.job();
-  const owner = !!j && j.id === shop.job && c.p.jobLevel === j.titles.length - 1 && !c.p.retired;
-  if (!owner) return sellShop(c, shop);
-  if (c.p.jailYears > 0) return;
-  const pay = payOf(c, j);
-  const name = shopName(c, j);
-  const roll = c.rng.next();
-  if (roll < 0.2) {
-    const m = Math.round(pay * pct(c, 15, 50));
-    c.h.money(m, 'business');
-    shop.value = Math.round(shop.value * 1.12);
-    c.h.log(pick(c, 'cv2.shop_good', SHOP_GOOD, { shop: name, m: c.h.fmt(m) }), 'good');
-  } else if (roll < 0.75) {
-    shop.value = Math.round(shop.value * 1.03);
-  } else if (roll < 0.95) {
-    const m = Math.round(pay * pct(c, 15, 45));
-    c.h.money(-m, 'business');
-    shop.value = Math.round(shop.value * 0.9);
-    c.h.log(pick(c, 'cv2.shop_bad', SHOP_BAD, { shop: name, m: c.h.fmt(m) }), 'bad');
-  } else {
-    const m = Math.round(pay * pct(c, 50, 90));
-    c.h.money(-m, 'business');
-    shop.value = Math.round(shop.value * 0.7);
-    c.h.log(pick(c, 'cv2.shop_crisis', SHOP_CRISIS, { shop: name, m: c.h.fmt(m) }), 'bad');
-    if (c.p.money < 0) {
-      // closed in debt: the capital is gone, back to working for someone else one rung down
-      setShop(c.p, undefined);
-      c.p.jobLevel = j.titles.length - 2;
-      c.p.jobTitle = c.h.jobTitle();
-      c.h.stat('happiness', -10);
-      c.h.log(
-        c.t(
-          `You could not carry the debts and closed your own shop. The capital you put in is gone; you went back to work as ${c.p.jobTitle} for another owner.`,
-          `Borçları taşıyamadın ve dükkânını kapattın. Koyduğun sermaye gitti; başka bir patronun yanında yeniden ${c.p.jobTitle} olarak çalışmaya başladın.`,
-        ),
-        'bad',
-      );
-    }
-  }
+  const owner = !!j && j.id === shop.job && !c.p.retired;
+  if (!owner) sellShop(c, shop);
 }
 
 function sellShop(c: Ctx, shop: CareerShop): void {
@@ -270,47 +295,8 @@ export const careerShopWorth = (s: GameState): number => shopOf(s.player)?.value
 /** The capital a shop of this trade needs: a year of the owner rung's pay. No RNG. */
 export const shopCapital = (j: JobDef, countryId: string) => Math.round(salaryFor(j, j.titles.length - 1, getCountry(countryId).wageFactor) * SHOP_CAPITAL_YEARS);
 
-const shopReady = (c: Ctx) => {
-  const j = job(c);
-  return !!j && careerProfile(j).risk === 'owner' && !shopOf(c.p) && c.p.jobLevel === j.titles.length - 2 && yearsAtLevel(c.s) >= 2 && c.age >= 25 && c.age <= 60;
-};
 
 export const careerProfileActivities: ActivityDef[] = [
-  {
-    id: 'career_own_shop',
-    label: (c) => {
-      const j = c.h.job();
-      return j ? c.t(`Open your own: ${titleFor(j, j.titles.length - 1, 'en')}`, `Kendi işini kur: ${titleFor(j, j.titles.length - 1, 'tr')}`) : '';
-    },
-    description: (c) => {
-      const j = c.h.job();
-      const cap = j ? c.h.fmt(shopCapital(j, c.p.countryId)) : '';
-      return c.t(`Capital ${cap}. Your profit rises and falls with the year; the business can grow, shrink or close`, `Sermaye ${cap}. Kâr yıla göre iner çıkar; işletme büyüyebilir, küçülebilir ya da kapanabilir`);
-    },
-    group: 'Career',
-    minAge: 25,
-    maxAge: 60,
-    hideWhenUnavailable: true,
-    available: (c) => shopReady(c) && c.p.money >= shopCapital(c.h.job()!, c.p.countryId),
-    run: (c) => {
-      const j = c.h.job()!;
-      const capital = shopCapital(j, c.p.countryId);
-      c.h.money(-capital, 'business');
-      c.p.jobLevel = j.titles.length - 1;
-      c.p.jobYears = 0;
-      c.p.jobTitle = c.h.jobTitle();
-      const ext = (c.p.ext ??= {}) as { lastJob?: { id: string; level: number }; levelYear?: number };
-      ext.lastJob = { id: j.id, level: c.p.jobLevel };
-      ext.levelYear = c.s.year;
-      c.h.achieve('top_job');
-      setShop(c.p, { job: j.id, since: c.s.year, value: Math.round(capital * 0.8), capital });
-      c.h.stat('happiness', 8);
-      return c.t(
-        `You put ${c.h.fmt(capital)} on the counter and opened your own place. New title: ${c.p.jobTitle}. From now on the good years and the bad ones are yours.`,
-        `${c.h.fmt(capital)} sermayeyi koydun ve kendi yerini açtın. Yeni unvanın: ${c.p.jobTitle}. Bundan sonra iyi yıllar da kötü yıllar da senin.`,
-      );
-    },
-  },
   {
     id: 'career_service_pension',
     label: (c) => c.t('Retire on your service pension', 'Hizmet emekliliğini iste'),

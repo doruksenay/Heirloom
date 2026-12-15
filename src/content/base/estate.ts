@@ -1,6 +1,6 @@
 import type { GameState, Player } from '../../engine/types';
 import { fmtMoneyShort, makeCtx } from '../../engine/context';
-import { SIDE, ownerEquity, sideBiz, type SideExt } from './side-business';
+import { bizDebts, bizNameOf, ownerEquity, remember, sideBiz, tillOf, type SideExt } from './side-business';
 import { MAX_ASSETS, assetValue, assets } from './leisure';
 
 // What a life owns besides money and the home (playtest round 2, P2 #10 and #11): the small business and the things
@@ -37,8 +37,8 @@ export function estateTiles(s: GameState): { label: string; value: string }[] {
   const p = s.player;
   const b = sideBiz(p);
   if (b) {
-    const [en, trName] = SIDE[b.kind].levels[Math.min(3, b.level)];
-    const name = tr ? trName.charAt(0).toLocaleUpperCase('tr') + trName.slice(1) : en.charAt(0).toUpperCase() + en.slice(1);
+    const nm = bizNameOf(s.lang ?? "en", b);
+    const name = tr ? nm.charAt(0).toLocaleUpperCase('tr') + nm.slice(1) : nm.charAt(0).toUpperCase() + nm.slice(1);
     const profit = b.last > 0 ? ` · ${fmtMoneyShort(b.last, p.countryId, s.lang)}${tr ? '/yıl' : '/yr'}` : b.last < 0 ? ` · −${fmtMoneyShort(-b.last, p.countryId, s.lang)}${tr ? '/yıl zarar' : '/yr loss'}` : '';
     out.push({ label: 'Own business', value: `${name}${profit}` });
   }
@@ -60,14 +60,33 @@ export function estateOnInherit(prev: Player, next: Player, s: GameState): strin
   const b = sideBiz(prev);
   if (b) {
     const age = s.year - next.birthYear;
-    const [en, trName] = SIDE[b.kind].levels[Math.min(3, b.level)];
+    const nm = bizNameOf(s.lang ?? "en", b);
+    const Nm = tr ? nm.charAt(0).toLocaleUpperCase('tr') + nm.slice(1) : nm.charAt(0).toUpperCase() + nm.slice(1);
     if (age >= 16) {
       next.ext = next.ext ?? {};
-      // Economy V2: the business comes with its loan, and a new boss loses a few regulars while they get to know you
-      next.ext.side = { ...b, pushed: undefined, loan: b.loan ? { ...b.loan } : undefined, since: b.since, rep: Math.max(0, b.rep - HEIR_REP_DROP) };
-      const owed = b.loan?.left ? fmtMoneyShort(b.loan.left, next.countryId, s.lang) : '';
-      lines.push(tr ? `${trName.charAt(0).toLocaleUpperCase('tr') + trName.slice(1)} artık senin; müdavimler yeni patronu merak ediyor.` : `${en.charAt(0).toUpperCase() + en.slice(1)} is yours now, and the regulars are curious about the new boss.`);
-      if (owed) lines.push(tr ? `Ekipman kredisi de seninle: ${owed} borç.` : `So is its equipment loan: ${owed} still owed.`);
+      // Economy V2: the business comes with its till, its loan and its other debts (they stay the business's, apart from
+      // the heir's own savings), and a new boss loses a few regulars while they get to know you. The ownership title
+      // of the parent's trade does not pass: the heir is the owner of the business, not of the parent's job.
+      next.ext.side = { ...b, pushed: undefined, loan: b.loan ? { ...b.loan } : undefined, famLoan: b.famLoan ? { ...b.famLoan } : undefined, partner: b.partner ? { ...b.partner } : undefined, inflow: b.inflow ? { ...b.inflow } : undefined, since: b.since, rep: Math.max(0, b.rep - HEIR_REP_DROP) };
+      const f = (n: number) => fmtMoneyShort(n, next.countryId, s.lang);
+      const till = tillOf(b);
+      const debts = bizDebts(b);
+      const share = Math.round((b.share ?? 1) * 100);
+      const yearsLeft = b.loan?.pay ? Math.ceil(b.loan.left / b.loan.pay) : 0;
+      lines.push(tr ? `${Nm} artık senin; müdavimler yeni patronu merak ediyor.` : `${Nm} is yours now, and the regulars are curious about the new boss.`);
+      // the hand-over, line by line (brief §4): the till, the share, the debts, the instalments, the heir's own money
+      lines.push(
+        tr
+          ? `Devir: kasa ${f(till)}, payın %${share}${b.partner ? ` (kalanı ortak ${b.partner.name})` : ''}, işletme borcu ${f(debts)}${b.loan?.left ? ` (ekipman kredisi ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} taksit kaldı, yılda ${f(b.loan.pay)}` : ''})` : ''}${b.famLoan ? `, ${b.famLoan.name} ailesine ${f(b.famLoan.left)}` : ''}; kendi birikimin ayrı: ${f(next.money)}.`
+          : `Hand-over: till ${f(till)}, your share ${share}%${b.partner ? ` (partner ${b.partner.name} holds the rest)` : ''}, business debts ${f(debts)}${b.loan?.left ? ` (equipment loan ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} instalments of ${f(b.loan.pay)} left` : ''})` : ''}${b.famLoan ? `, ${f(b.famLoan.left)} owed to the ${b.famLoan.name} family` : ''}; your own savings stay apart: ${f(next.money)}.`,
+      );
+      const keep = s.player;
+      s.player = next;
+      try {
+        remember(makeCtx(s), b, 'inherited', ownerEquity(makeCtx(s), next.ext.side as SideExt));
+      } finally {
+        s.player = keep;
+      }
     } else {
       // a child cannot run it: it is sold for them (priced as the old owner's business, from the old owner's view); the
       // price pays the equipment loan first (Economy V2), and a loan bigger than the price is the estate's debt
