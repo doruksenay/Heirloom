@@ -136,7 +136,10 @@ describe('boss expansion v0.7', () => {
     // The crunch needs a games studio with two or more staff; it dropped out of these 300 dynasties when the
     // generation-exclusive decisions (base, gen 2+) took a share of the yearly draws. Its weight stays as designed;
     // a directed test below proves it can still open.
-    const LUCK = new Set(['boss.cofounder_clash', 'boss.x_ipo_bankers', 'boss.crunch']);
+    // The staff buyout (weight 6, once a life) needs ten staff and a company years past the selling age; it dropped out
+    // when shopkeeping round 2 (2026-12-15) gave tipped, fare, commission and gig jobs a yearly draw. A directed test
+    // below proves it still opens.
+    const LUCK = new Set(['boss.cofounder_clash', 'boss.x_ipo_bankers', 'boss.crunch', 'boss.x_staff_buyout']);
     const missing = NEW_EVENTS.filter((id) => !fired.has(id) && !LUCK.has(id));
     console.log(`boss v0.7: ${NEW_EVENTS.length} new events, max valuation $${Math.round(maxValuation).toLocaleString()}, max money $${Math.round(maxMoney).toLocaleString()}, inherited ${inherited}, three generations ${threeGen}`);
     expect(missing).toEqual([]);
@@ -144,6 +147,23 @@ describe('boss expansion v0.7', () => {
     expect(maxMoney).toBeLessThan(MAX_VALUATION);
     expect(inherited).toBeGreaterThan(30);
     expect(threeGen).toBeGreaterThan(0);
+  });
+
+  it('the staff buyout opens for an old private company with ten staff, and not before', () => {
+    const ev = bossPack.events.find((e) => e.id === 'boss.x_staff_buyout')!;
+    const s = newGame({ firstName: 'Ece', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed: 4, scenario: 'sano' }, profile('tr'));
+    s.year += 30;
+    s.player.money = 100000;
+    doActivity(s, 'boss_found');
+    choose(s, 'cafe');
+    const comp = companyOf(s.player)!;
+    comp.employees = 12;
+    comp.valuation = 10_000_000;
+    expect(ev.when!(makeCtx(s))).toBe(false); // founded this year
+    comp.founded = s.year - 20;
+    expect(ev.when!(makeCtx(s))).toBe(true);
+    comp.employees = 9;
+    expect(ev.when!(makeCtx(s))).toBe(false);
   });
 
   it('the crunch opens for a games studio with staff, and only there', () => {

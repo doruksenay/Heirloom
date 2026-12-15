@@ -558,4 +558,6 @@ export interface GameState {
    * kept apart from both families' money. Older saves: unset, read as none.
    */
   partnerships?: import('./partnership').Partnership[];
+  /** Economy V2 shopkeeping round 2: what happened to the family's businesses (engine/business.ts). Optional. */
+  bizHistory?: import('./business').BizHistoryEntry[];
 }

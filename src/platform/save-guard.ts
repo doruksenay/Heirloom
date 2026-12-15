@@ -133,6 +133,10 @@ export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
     repaired.push('households');
   }
   // shops shared with another family (engine/partnership.ts): optional; a damaged entry is dropped, the others kept
+  if (g.bizHistory !== undefined && !arr(g.bizHistory)) {
+    delete g.bizHistory;
+    repaired.push('bizHistory');
+  }
   if (g.partnerships !== undefined) {
     const ok = (pt: any) => isObj(pt) && typeof pt.id === 'string' && typeof pt.hhId === 'string' && typeof pt.holderId === 'string' && isNum(pt.playerPut) && isNum(pt.partnerPut) && isNum(pt.till) && isNum(pt.fittings) && isNum(pt.base) && arr(pt.book) && (pt.state === 'open' || pt.state === 'closed');
     if (!arr(g.partnerships)) {

@@ -7,6 +7,7 @@ import { careerTitle, hasCareerPath, translatedCareerTitle } from './career-path
 import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
 import { allJobs } from '../content/registry';
+import { isOwnerRung } from './income-groups';
 import { CAREER_TOP_MIN_LEVELS, PART_TIME_JOBS, RANK_RULES, salaryFor, summitOpen, titleFor } from './careers';
 import { kinNamesTr } from '../content/base/kin-names';
 import { localizeEn } from '../i18n/dialect';
@@ -492,6 +493,9 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
       // These employees earn an internal promotion through a reviewed portfolio. An outside offer can hire
       // an experienced worker one rung up. All ordinary event and annual promotions use this same guard.
       if (!s.daily && hasCareerPath(j.id) && !rankPass && !structural) return false;
+      // Economy V2 · shopkeeping round 2: an ownership rung that is a real business (income-groups.ts OWNER_JOBS) is never
+      // a promotion, ordinary or structural: the shop is opened, bought or joined (content/base/shop-owner.ts)
+      if (isOwnerRung(j.id, p.jobLevel + 1)) return false;
       // at most one promotion per calendar year, however many events, activities and yearly rolls ask
       const ext = extOf(p);
       if (ext.promotedYear === s.year) return false;

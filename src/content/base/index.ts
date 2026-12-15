@@ -23,6 +23,7 @@ import { teenEvents } from './events-teen';
 import { careerEvents } from './events-careers';
 import { careerActivities, careerOnYear } from './activities-careers';
 import { careerProfileActivities, careerShopWorth } from './career-profiles';
+import { shopForkActivity, shopOwnerActivities, shopOwnerEvents, shopSchedule } from './shop-owner';
 import { petEvents } from './events-pets';
 import { heirloomEvents } from './events-heirloom';
 import { heirloomMomentEvents } from './events-heirloom-moments';
@@ -167,10 +168,13 @@ export const basePack: ContentPack = {
     ...generationEvents,
     // living homes pilot: the renovation decision (opened by the activity only)
     ...homeLivingEvents,
+    // shopkeeping round 2: the career fork, the gap in the till, running the shop, the old shop (shop-owner.ts)
+    ...shopOwnerEvents,
   ],
   // the fitness activities sit right after the gym (Mind & Body list order)
-  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...careerProfileActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
-  schedule: (c, current) => partnershipSchedule(c, bridgeSchedule(c, softwareSchedule(c, memorySchedule(c, householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current))))))))),
+  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...careerProfileActivities, shopForkActivity, ...shopOwnerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
+  // shopkeeping round 2: the business's books run here, before the household budget (shop-owner.ts shopSchedule)
+  schedule: (c, current) => shopSchedule(c, partnershipSchedule(c, bridgeSchedule(c, softwareSchedule(c, memorySchedule(c, householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current)))))))))),
   lateSchedule: (c) => softwareReviewDue(c) ?? softwareLate(c) ?? siblingBusinessSchedule(c, null) ?? sideLosingDue(c),
   panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s), softwarePanel(s), startupPanel(s)],
   ribbons: fightRibbons,
