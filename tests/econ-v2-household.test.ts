@@ -10,6 +10,7 @@ import {
   payMortgage, realizedHouseholdIncome, safetyNet, supportAt, yearBudget, type Budget,
 } from '../src/engine/economy';
 import { debtNudge, mortgageBreakDue } from '../src/content/base/debt-cascade';
+import { instalmentSplit } from '../src/engine/money-story';
 import { CASES, run } from '../scripts/econ-v2/household-scan';
 import type { GameState } from '../src/engine/types';
 
@@ -151,6 +152,15 @@ describe('Economy V2 · household income: Doruk 12:52', () => {
     expect(loan.balance).toBe(before.balance);
     expect(loan.breakLeft).toBe(1);
     expect(mortgageBreakDue(makeCtx(s))).toBe(false); // once a loan
+    // Economy V2 integration (interface × household): the Bank sheet's instalment split during the break is all
+    // interest and adds up to the instalment actually charged, in a real year (the budget record the UI reads)
+    expect(instalmentSplit(loan, mortgagePayment(p))).toEqual({ total: mortgagePayment(p), interest: mortgagePayment(p), principal: 0 });
+    const charged = mortgagePayment(p);
+    ageUp(s);
+    const budget = (p.ext?.engine as { budget?: { year: number; lines?: { instalment: number }; loanSplit?: { interest: number; principal: number } } } | undefined)?.budget;
+    expect(budget?.year).toBe(s.year);
+    expect(budget?.lines?.instalment).toBe(charged);
+    expect(budget?.loanSplit).toEqual({ interest: charged, principal: 0 });
   });
 
   it('Çalışmaya devam etmek istifa etmekten ekonomik olarak dezavantajlı olmasın (every job, rung, household, home, savings, country)', () => {
