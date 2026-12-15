@@ -28,6 +28,9 @@ function worker(id: string, seed = 7, level = 0, age = 30): GameState {
   s.player.jobYears = 6;
   return s;
 }
+const settle = (s: GameState) => {
+  for (let i = 0; i < 10 && s.pending; i++) choose(s, s.pending.choices.find((c) => !c.disabled)!.id);
+};
 /** The yearly profile alone, `years` times (the year moves on so seniority and the ledger behave). */
 function profileYears(s: GameState, years: number, each?: (s: GameState) => void): void {
   for (let i = 0; i < years; i++) {
@@ -90,9 +93,9 @@ describe('summit: only some reach the top rung by ordinary promotion', () => {
       const s = worker('nurse', seed * 31, 0, 25);
       for (let y = 0; y < 38 && !s.dead; y++) {
         doActivity(s, 'work_hard');
-        while (s.pending) choose(s, s.pending.choices.find((c) => !c.disabled)!.id);
+        settle(s);
         ageUp(s);
-        while (s.pending) choose(s, s.pending.choices.find((c) => !c.disabled)!.id);
+        settle(s);
         if (s.player.jobId === 'nurse' && s.player.jobLevel === 3) {
           top++;
           break;
