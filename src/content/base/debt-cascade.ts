@@ -9,6 +9,7 @@ import { assets } from './leisure';
 import { thingsWorth } from './estate';
 import { moveTo } from './activities-home';
 import { wage } from './util';
+import { HOUSEHOLDS } from '../../engine/households';
 
 /**
  * Economy V2, P0: the debt cascade (Doruk, 2026-12-15). When a debt grows, the bank and the family answer step by step,
@@ -123,6 +124,8 @@ export const HELPER_KEEP = 1;
 
 /** The household a relative lives in (households.ts), if the living-NPC work follows it. */
 function householdOf(c: Ctx, id: string) {
+  // with the households' visible parts off, they change nothing in the game (tests/households.test.ts)
+  if (!HOUSEHOLDS.visible) return undefined;
   return (c.s.households?.list ?? []).find((h) => !h.archived && (h.anchorId === id || h.memberIds.includes(id)));
 }
 

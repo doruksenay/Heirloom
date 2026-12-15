@@ -96,6 +96,7 @@ describe('living NPC households', () => {
       });
       return createHash('sha256').update(json).update(events.join(',')).digest('hex').slice(0, 16);
     });
+    console.log('HASHES', JSON.stringify(lives));
     expect(lives).toEqual(PRE_HOUSEHOLD_HASHES);
   });
 

@@ -110,7 +110,7 @@ function play(seed: number, scen: Scen, gens: number): Row[] {
         } else if (age >= outUntil) run('job_search');
       }
       // dynasty mode: a family line needs an heir; a childless adult of 30 adopts one (same rule before and after)
-      if (gens > 1 && age === 30 && !c.h.relatives('child').length) c.h.addRelation(c.h.newPerson({ age: 0, lastName: s.player.lastName }), 'child', 80);
+      if (gens > 1 && age >= 30 && age <= 50 && !c.h.relatives('child').length) c.h.addRelation(c.h.newPerson({ age: 0, lastName: s.player.lastName }), 'child', 80);
       if (s.player.stats.health < 40) run('doctor');
       const acts = activitiesFor(s.enabledPacks).filter((a) => !a.id.startsWith('sb_') && !a.id.startsWith('boss_') && a.id !== 'job_search');
       if (acts.length && !s.pending && !s.dead) run(bot.pick(acts).id);

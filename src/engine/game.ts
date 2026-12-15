@@ -18,7 +18,7 @@ import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, repayFamily } from '../content/base/debt-cascade';
 import { econOf, payScar, trackEconYear } from './econ-status';
@@ -944,7 +944,15 @@ function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   if (last !== undefined && c.s.year - last < BUDGET_WARN_GAP) return;
   p.flags.budget_warned = c.s.year;
   const pensioner = p.retired || (!p.jobId && age >= PENSION_AGE);
-  const [why, whyTr, out, outTr] = partTime
+  // Economy V2: a jobless adult lives on benefits that cover part of the costs and fall after the first year(s)
+  const jobless = !p.jobId && !pensioner && !p.school;
+  const bYears = (BENEFIT[p.countryId] ?? DEFAULT_BENEFIT)[2];
+  const fell = (econOf(p).jobless ?? 0) >= bYears;
+  const [why, whyTr, out, outTr] = jobless
+    ? [
+        fell ? 'benefits cover only part of your costs, and after a long spell they are down to the lower rate' : `benefits cover only part of your costs, and they fall after ${bYears === 1 ? 'the first year' : `the first ${bYears} years`} out of work`,
+        fell ? 'sosyal destek giderlerinin ancak bir kısmını karşılıyor ve uzun işsizlikten sonra alt seviyeye indi' : `sosyal destek giderlerinin ancak bir kısmını karşılıyor ve işsizliğin ilk ${bYears === 1 ? 'yılından' : `${bYears} yılından`} sonra azalıyor`, 'A job from the listings would change that; a cheaper home would slow it.', 'İş ilanlarından bir iş bunu değiştirir; daha ucuz bir ev erimeyi yavaşlatır.']
+    : partTime
     ? ['your part-time job pays the basics, with no raises and nothing toward a pension', 'yarı zamanlı işin temel giderleri karşılıyor ama zam da emeklilik de getirmiyor', 'A full-time job from the listings would change that.', 'İş ilanlarındaki tam zamanlı bir iş bunu değiştirir.']
     : pensioner
       ? ['your pension does not cover what you spend', 'emekli maaşın harcamalarını karşılamıyor', 'A cheaper home or a smaller budget would help.', 'Daha ucuz bir ev ya da daha küçük bir bütçe işe yarar.']
