@@ -287,9 +287,15 @@ export const sideIncome = (p: Player): number => {
  * stays in the company (only dividends reach the account), so it counts for the means test, not for spending.
  */
 export const companyIncome = (p: Player): number => {
-  const comp = (p.ext as Record<string, { company?: { lastProfit?: unknown; ownership?: unknown } | null } | undefined> | undefined)?.boss?.company;
-  if (!comp || typeof comp.lastProfit !== 'number' || typeof comp.ownership !== 'number') return 0;
-  return Math.max(0, comp.lastProfit) * comp.ownership;
+  const ext = p.ext as Record<string, { company?: { lastProfit?: unknown; ownership?: unknown } | null; startup?: { last?: unknown } } | undefined> | undefined;
+  const comp = ext?.boss?.company;
+  const boss = comp && typeof comp.lastProfit === 'number' && typeof comp.ownership === 'number' ? Math.max(0, comp.lastProfit) * comp.ownership : 0;
+  // 2026-12-14 (dynasty-economy analysis): the software pilot's small business (content/base/software.ts) pays its
+  // profit to its one owner every year, but the means test did not see it, so a full-time founder drew "odd jobs and
+  // benefits" on top of the payouts (≈2 salaries over 15 years in scripts/software-arms.ts). Its last profit counts now.
+  const sw = ext?.software?.startup;
+  const software = sw && typeof sw.last === 'number' ? Math.max(0, sw.last) : 0;
+  return boss + software;
 };
 
 /**
