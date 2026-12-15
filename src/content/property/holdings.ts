@@ -120,7 +120,8 @@ export function canBuy(c: Ctx, id: HoldingId, withLoan = false): boolean {
   if (!withLoan) return c.p.money >= price;
   if (!RENT_YIELD[id] || propOf(c.p).loan) return false;
   const job = c.p.jobId ? c.p.lastSalary ?? 0 : 0;
-  return c.p.money >= price * DEPOSIT && canBorrow(c.age, job, price * (1 - DEPOSIT), c.p.countryId);
+  // Economy V2: no loan while a bankruptcy is on the record (flag credit_blocked, base debt-cascade.ts)
+  return c.p.money >= price * DEPOSIT && !('credit_blocked' in c.p.flags) && canBorrow(c.age, job, price * (1 - DEPOSIT), c.p.countryId);
 }
 /** Buys the holding at today's price (cash or a loan), sets its flag. */
 export function buy(c: Ctx, id: HoldingId, withLoan = false, price = priceOf(c.p, id)): void {

@@ -110,7 +110,8 @@ export function carLoanQuote(p: Player, price: number, salary: number): CarLoanQ
   const down = Math.round(price * CAR_LOAN_DOWN);
   const principal = price - down;
   const loan = newCarLoan(principal, p.countryId);
-  const ok = salary > 0 && p.money >= down && loan.payment <= CAR_LOAN_MAX_SHARE * salary * NET_PAY;
+  // Economy V2: no car loan while a bankruptcy is on the record (flag credit_blocked)
+  const ok = salary > 0 && !('credit_blocked' in p.flags) && p.money >= down && loan.payment <= CAR_LOAN_MAX_SHARE * salary * NET_PAY;
   return { price, down, principal, payment: loan.payment, total: down + loan.balance, term: CAR_LOAN_TERM, ok };
 }
 
