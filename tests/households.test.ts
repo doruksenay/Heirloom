@@ -20,7 +20,12 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
 // Economy V2 shopkeeping (2026-12-15): 12 of the 16 families changed when the small business got books, losses and
 // loans and a full-time owner stopped drawing odd-jobs benefits (the base game itself changed; households stay off here)
-const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', '50724c6e448027d7', 'e2d2eea8c4f90308', '5c2d8aeb4be74842', '2218c94cb2021004', '126db777f8c65ae5', 'c15baa63f3c6710d', 'f104ed98983803df', 'fea0431ea26b0c72', '982013b3a0106bf9', '22e13ae5bcbe5ea5', '135108f6a9e2fb2a', 'a9b673ac8a80334f', '5b8239aea487cc16', 'fd69d4834d34dae5'];
+// Economy V2 integration (2026-12-15, all areas merged): every family changed again (housing, debt, inheritance,
+// careers, household income, shop round 2, things). Regenerated on the merged tree and checked the way the list was
+// first made, against the game without households: the same 16 families played with householdsYear() switched off
+// altogether (a scratch run with the householdsYear(c) call in game.ts removed: no household is ever created) give
+// exactly these hashes
+const PRE_HOUSEHOLD_HASHES = ['a1aad461d9644803', 'fc84d03826d21005', '104638abc6d888b1', 'b26c062292b1d7c8', '614673d048509343', 'f5054188ea55d5fa', '5a86afbc3e951f3d', 'd2adcdc83cdc265d', '12f2e9ab9ef2fd0d', '709896d6c8811a16', '7070e90032486b6b', '0061b0b91a7829ec', '09bcc35dabafc399', '37fd2c38e9c23558', '74c032c16b56f386', '83ca70f1d50a0889'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
