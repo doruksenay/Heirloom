@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person, Relation } from '../../engine/types';
-import { HOME_LTV, debtInterest, homeEquity, lastSurplus, onFloor, unsecuredDebt, type DebtInterest } from '../../engine/economy';
+import { HOME_LTV, MORTGAGE_BREAK_YEARS, debtInterest, homeEquity, lastSurplus, mortgageBreakPayment, onFloor, unsecuredDebt, type DebtInterest } from '../../engine/economy';
 import { CREDIT_BLOCK_YEARS, econOf, isInsolvent, reachStage, stageYear, type FamilyHelp } from '../../engine/econ-status';
 import { currentTier, furniture as furnitureItem, homeTier, type HomeTier } from '../../engine/home';
 import { getCountry } from '../../engine/world';
@@ -308,6 +308,9 @@ export function debtNudge(c: Ctx, letterOk: boolean): string | null {
   const insolvent = (e.insolvent ?? 0) > 0 || insolventNow(c);
   const episode = e.debtSince === undefined ? 0 : c.s.year - e.debtSince;
   const stage = e.stage ?? 0;
+  // household income V2 (Doruk 12:52 item 1): support never pays a home loan's principal, so a borrower out of work
+  // is offered a payment break first (interest only, the loan runs longer), once a loan
+  if (mortgageBreakDue(c)) return 'base.mortgage_break';
   // 7: bankruptcy, only with nothing left to sell, no home, and a debt the income cannot carry
   if (
     stage >= 3 && (e.insolvent ?? 0) >= BANKRUPT_INSOLVENT_YEARS && d.unsecured > BANKRUPT_AT * cl && !p.home.owned &&
@@ -665,4 +668,60 @@ const BANKRUPT: EventDef = {
   ],
 };
 
-export const debtEvents: EventDef[] = [CUT, LETTER, FAMILY, SELL, HOME, BANKRUPT];
+/** A borrower out of work (23–64, no wage), in debt, with a home loan at a real rate and no break on it yet. */
+export function mortgageBreakDue(c: Ctx): boolean {
+  const { p } = c;
+  const loan = p.home.owned ? p.home.loan : undefined;
+  return !!loan && !!loan.rate && !loan.breakUsed && !p.jobId && !p.retired && c.age >= 23 && c.age < 65 && p.money < 0 && loan.yearsLeft > 0;
+}
+
+/**
+ * Household income V2: the bank's offer to a borrower out of work. Support covers the basics, never the home loan; so
+ * the bank offers interest-only instalments for up to MORTGAGE_BREAK_YEARS years (ending with the first wage), the
+ * remaining instalments moving on by as many years. No RNG.
+ */
+const BREAK: EventDef = {
+  id: 'base.mortgage_break',
+  category: 'money',
+  scheduled: true,
+  title: (c) => c.t('The bank offers a break on the home loan', 'Banka konut kredisine ara vermeyi öneriyor'),
+  text: (c) => {
+    const loan = c.p.home.loan!;
+    return c.t(
+      `No wage is coming in, and support covers the basics, not the home loan: this year's instalment of ${c.h.fmt(loan.payment)} is coming out of an overdraft. The bank offers a break: for up to ${MORTGAGE_BREAK_YEARS} years, while you are out of work, you pay only the interest, ${c.h.fmt(mortgageBreakPayment(loan))} a year. The loan runs as many years longer.`,
+      `Maaş girmiyor; sosyal destek temel giderleri karşılıyor, konut kredisini değil: bu yılın ${c.h.fmt(loan.payment)} taksiti ek hesaptan ödeniyor. Banka ara vermeyi öneriyor: işsiz kaldığın sürece en çok ${MORTGAGE_BREAK_YEARS} yıl yalnızca faizi ödersin, yılda ${c.h.fmt(mortgageBreakPayment(loan))}. Kredi o kadar yıl uzar.`,
+    );
+  },
+  setup: (c) => reachStage(c.p, 3, c.s.year),
+  choices: [
+    {
+      id: 'break',
+      label: (c) => c.t('Take the break', 'Ara ver'),
+      resolve: (c) => {
+        const loan = c.p.home.loan;
+        if (loan) {
+          loan.breakLeft = MORTGAGE_BREAK_YEARS;
+          loan.breakUsed = true;
+        }
+        return c.t(
+          `Interest only until you work again, for ${MORTGAGE_BREAK_YEARS} years at most. The last instalment moves further away, but the overdraft stops growing as fast.`,
+          `Yeniden işe girene kadar, en çok ${MORTGAGE_BREAK_YEARS} yıl yalnızca faiz. Son taksit uzaklaşıyor ama ek hesap eskisi kadar hızlı büyümüyor.`,
+        );
+      },
+    },
+    {
+      id: 'keep',
+      label: (c) => c.t('Keep paying in full', 'Tam ödemeye devam et'),
+      resolve: (c) => {
+        const loan = c.p.home.loan;
+        if (loan) loan.breakUsed = true;
+        return c.t(
+          'You keep paying in full, from the overdraft for now. The overdraft is charged interest like any other debt.',
+          'Taksiti tam ödemeye devam ediyorsun, şimdilik ek hesaptan. Ek hesap da her borç gibi faize tabi.',
+        );
+      },
+    },
+  ],
+};
+
+export const debtEvents: EventDef[] = [CUT, LETTER, FAMILY, SELL, HOME, BANKRUPT, BREAK];

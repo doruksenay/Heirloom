@@ -281,8 +281,13 @@ const annuityValue = (payment: number, rate: number, years: number) => (payment 
 /** What the home is worth to its owner: its value minus what it would take to clear the loan (0 when not owned). */
 export const homeEquity = (home: Home) => (home.owned ? Math.max(0, home.value - mortgagePayoff(home.loan)) : 0);
 
-/** This year's mortgage instalment (0 without a loan). */
-export const mortgagePayment = (p: Player) => (p.home.owned && p.home.loan ? Math.min(p.home.loan.payment, p.home.loan.balance) : 0);
+/** This year's mortgage instalment (0 without a loan); during a payment break only the interest (mortgageBreakPayment). */
+export const mortgagePayment = (p: Player) =>
+  p.home.owned && p.home.loan ? ((p.home.loan.breakLeft ?? 0) > 0 ? mortgageBreakPayment(p.home.loan) : Math.min(p.home.loan.payment, p.home.loan.balance)) : 0;
+/** The interest-only instalment of a payment break: a year's interest on what it would take to clear the loan. */
+export const mortgageBreakPayment = (loan: Mortgage) => Math.min(loan.payment, Math.round(mortgagePayoff(loan) * (loan.rate ?? 0)));
+/** Years of interest-only instalments a bank grants a borrower out of work (once a loan). */
+export const MORTGAGE_BREAK_YEARS = 2;
 
 /**
  * Books one yearly instalment (the money itself leaves with the yearly budget, see yearBudget). Returns true when
@@ -291,6 +296,12 @@ export const mortgagePayment = (p: Player) => (p.home.owned && p.home.loan ? Mat
 export function payMortgage(p: Player): boolean {
   const loan = p.home.loan;
   if (!loan || !p.home.owned) return false;
+  // a payment break: the interest was paid, the principal waits (the remaining instalments move a year on)
+  if ((loan.breakLeft ?? 0) > 0) {
+    loan.breakLeft = (loan.breakLeft ?? 1) - 1;
+    if (!loan.breakLeft) delete loan.breakLeft;
+    return false;
+  }
   loan.balance = Math.max(0, loan.balance - Math.min(loan.payment, loan.balance));
   loan.yearsLeft = Math.max(0, loan.yearsLeft - 1);
   if (loan.balance > 0 && loan.yearsLeft > 0) return false;

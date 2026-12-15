@@ -248,6 +248,12 @@ export interface Mortgage {
   principal: number;
   /** Real yearly interest rate (round 7, economy.ts MORTGAGE_RATE). Older loans lack it (flat 1.25% a year). */
   rate?: number;
+  /**
+   * Household income V2: a payment break agreed with the bank while out of work (debt-cascade.ts base.mortgage_break):
+   * years of interest-only instalments left; the loan runs that much longer. breakUsed: the break was offered once.
+   */
+  breakLeft?: number;
+  breakUsed?: boolean;
 }
 
 export type TradeJobId = 'mechanic' | 'baker' | 'hairdresser';

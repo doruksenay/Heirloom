@@ -640,6 +640,8 @@ function yearlyTick(c: Ctx): string | null {
   }
   if (age >= 18) {
     const kids = h.relatives('child').filter((k) => h.ageOf(k.person) < 18).length + raisedGrandkids(s).filter((g) => ageOf(s, g) < 18).length;
+    // a payment break on the home loan ends with the first wage (household income V2, debt-cascade.ts)
+    if (salary && p.home.loan?.breakLeft) delete p.home.loan.breakLeft;
     const b = yearBudget(p, age, salary, !!h.partner(), kids, { year: s.year });
     const net = safetyNet(p, age, b);
     // household income V2: the means test waits for the year-end true-up (settleSupport) on this year's real income
