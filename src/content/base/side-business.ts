@@ -113,9 +113,9 @@ export const SHOP = {
   /** Fixed bills a year by size (rent, wages, bills), in years of cost of living. */
   fixed: [0.08, 0.5, 1.65, 3.8],
   /** A manager for the hours an owner with a job is not there, by size (years of cost of living, at no hours). */
-  cover: [0, 0.15, 0.6, 0.9],
+  cover: [0, 0.35, 0.6, 0.9],
   /** The owner's hours: full time, beside a full-time job, beside a part-time job, retired, at university; extra hours. */
-  hours: { full: 1, job: 0.4, partTime: 0.7, retired: 0.6, student: 0.5, push: 0.2 },
+  hours: { full: 1, job: 0.35, partTime: 0.7, retired: 0.6, student: 0.5, push: 0.15 },
   /** The fit-out of the next size, in years of cost of living (from 0 to 1, 1 to 2, 2 to 3). */
   grow: [0.6, 1.5, 3],
   /** The name a growth step needs (from 0 to 1, 1 to 2, 2 to 3): the shop the whole town uses is a well-known one. */
@@ -296,7 +296,7 @@ export function sideOnYear(c: Ctx): void {
   b.rep = clampRep(b.rep + (SHOP.repHome - b.rep) * SHOP.repPull + presence + (luck > 1.1 ? 3 : luck < 0.8 ? -4 : 0));
   // two jobs at once: the day job's performance and the body pay for a bigger business (careers.ts drifts it back)
   if (c.p.jobId && !c.p.retired && !c.h.job()?.partTime) {
-    addPerformance(c.p, -(1 + b.level));
+    addPerformance(c.p, -(2 + b.level));
     if (b.level >= 2) c.h.stat('health', -1);
   }
   const x = bizName(c);

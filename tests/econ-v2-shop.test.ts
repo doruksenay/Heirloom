@@ -116,7 +116,7 @@ describe('Economy V2 · shopkeeping', () => {
     own(s, { level: 2, rep: 50 });
     const p0 = performanceOf(s.player);
     sideOnYear(makeCtx(s));
-    expect(performanceOf(s.player)).toBe(p0 - 3);
+    expect(performanceOf(s.player)).toBe(p0 - 4);
     const t = fresh();
     t.player.jobId = 'newspaper';
     own(t, { level: 2, rep: 50 });

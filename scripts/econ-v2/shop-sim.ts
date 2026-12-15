@@ -62,6 +62,8 @@ export interface Row {
   /** Lifetime money by source (TL / USD), from the cash ledger. */
   pay: number;
   support: number;
+  /** Of it, before 65 (odd-jobs benefits, in-work top-ups and the safety net; the pension comes after). */
+  supportPre65: number;
   side: number;
   bizIn: number;
   bizOut: number;
@@ -200,6 +202,8 @@ function play(seed: number, strat: Strat, style: Lifestyle, country: string, gen
     const sum = (side: 'credits' | 'debits', keys: string[]) => [...ledger.values()].reduce((a, per) => a + keys.reduce((b, k) => b + (per[side][k] ?? 0), 0), 0);
     const pay = sum('credits', ['pay']);
     const support = sum('credits', ['support']);
+    const born = s.player.birthYear;
+    const supportPre65 = [...ledger.entries()].filter(([y]) => y - born < 65).reduce((a, [, per]) => a + (per.credits.support ?? 0), 0);
     const side = sum('credits', ['side']) + sum('debits', ['side']);
     const bizIn = sum('credits', ['business']);
     const bizOut = sum('debits', ['business']);
@@ -217,7 +221,7 @@ function play(seed: number, strat: Strat, style: Lifestyle, country: string, gen
       biz65: toShow(biz65),
       worthDeath: toShow(s.dead.netWorth),
       cashDeath: toShow(s.player.money),
-      pay: toShow(pay), support: toShow(support), side: toShow(side), bizIn: toShow(bizIn), bizOut: toShow(bizOut), invest: toShow(invest), sale: toShow(sale),
+      pay: toShow(pay), support: toShow(support), supportPre65: toShow(supportPre65), side: toShow(side), bizIn: toShow(bizIn), bizOut: toShow(bizOut), invest: toShow(invest), sale: toShow(sale),
       bizYears, jobYears, maxLevel, closed, sold, lossYears, lossPaid: toShow(lossPaid),
       netCapital: lostAt.length ? toShow(-Math.min(...lostAt)) : 0,
       episodes: endings.length,
