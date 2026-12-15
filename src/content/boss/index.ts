@@ -1100,6 +1100,15 @@ export const bossPack: ContentPack = {
     const short = -worthOf(comp);
     return short > 0 ? (comp.guarantee ? -Math.min(short, comp.guarantee) : 0) : equity(comp);
   },
+  // econ v2 (engine/estate.ts): what onInherit below will take in tax, and the company debt that goes with the company
+  inheritTax: (s) => {
+    const comp = companyOf(s.player);
+    return comp ? Math.round(inheritanceTax(Math.max(0, worthOf(comp) * comp.ownership), getCountry(s.player.countryId).wageFactor) * 0.5) : 0;
+  },
+  inheritDebts: (s) => {
+    const comp = companyOf(s.player);
+    return comp ? debtOf(comp) : 0;
+  },
   onInherit: (prev, next, s) => {
     const comp = companyOf(prev);
     if (!comp) return;
@@ -1111,7 +1120,10 @@ export const bossPack: ContentPack = {
     // round 5 (P2): a guarantee is a personal signature and ends with the person; the heir signs the bank's standard
     // credit line, never the emergency loan a parent guaranteed
     const line = Math.round(CREDIT_LINE_YEARS * getCountry(next.countryId).costOfLiving);
-    nb.company = { ...comp, gen: g, cofounderId: undefined, heirId: undefined, heirAsked: undefined, marks: [...(comp.marks ?? [])], guarantee: line };
+    // econ v2: a hand-over is not a death. The old boss is alive and the bank keeps the signature the family gave: the
+    // heir takes on the guarantee as it stood (at least the standard line), so passing the torch cannot shrink it.
+    const kept = s.dead?.handedOver ? Math.max(line, comp.guarantee ?? 0) : line;
+    nb.company = { ...comp, gen: g, cofounderId: undefined, heirId: undefined, heirAsked: undefined, marks: [...(comp.marks ?? [])], guarantee: kept };
     nb.peakValuation = comp.valuation;
     // an heir owns and runs it; only the founder is "Kurucusu" (same title the yearly tick keeps)
     if (!next.jobId) next.jobTitle = tr ? `${comp.name} Sahibi ve CEO'su` : `Owner & CEO of ${comp.name}`;
@@ -1133,8 +1145,8 @@ export const bossPack: ContentPack = {
         : sold ? ` ${tax} of inheritance tax was paid from company cash and a small share sale.` : ` ${tax} of inheritance tax was paid from company cash.`;
     }
     taxLine += tr
-      ? ` Banka şirketin kredi hesabı için senin kefaletini istedi: ${fmtMoneyShort(line, next.countryId, s.lang)}.`
-      : ` The bank asked you to sign for the company's credit line: ${fmtMoneyShort(line, next.countryId, s.lang)}.`;
+      ? ` Banka şirketin kredi hesabı için senin kefaletini istedi: ${fmtMoneyShort(kept, next.countryId, s.lang)}.`
+      : ` The bank asked you to sign for the company's credit line: ${fmtMoneyShort(kept, next.countryId, s.lang)}.`;
     bossState(prev).company = null;
     const extra = (g >= 3 ? (tr ? ` Şirketi yöneten ${g}. kuşak sensin.` : ` You are generation ${g} to run it.`) : '') + taxLine;
     return tidy(tr

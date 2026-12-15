@@ -172,6 +172,7 @@ export const propertyPack: ContentPack = {
   onInherit,
   netWorth: (s) => propertyWorth(s.player),
   inKind: inKindOf,
+  inheritTax: (s) => propertyTaxOf(s.player),
   ribbons,
   goals,
   lifeTiles: (s) => {

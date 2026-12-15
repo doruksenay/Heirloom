@@ -18,6 +18,7 @@ const LABELS = {
   investment: ['Investments', 'Yatırımlar'], loan: ['Borrowing and repayment', 'Borçlanma ve geri ödeme'],
   education: ['Education', 'Eğitim'], inheritance: ['Inheritance', 'Miras'], family: ['Family transfers and gifts', 'Aile içi ödemeler ve hediyeler'],
   inheritedDebt: ['Debt assumed on family transfer', 'Devirde üstlenilen borç'],
+  siblingShare: ['Paid to brothers and sisters for their share', 'Kardeşlere ödenen miras payı'],
   companySale: ['Net company or share sale', 'Net şirket veya hisse satış geliri'],
   companyCapital: ['Capital invested in company', 'Şirkete yatırılan sermaye'],
   companyDistribution: ['Company dividends and withdrawals', 'Şirketten alınan temettü ve nakit'],
@@ -78,13 +79,15 @@ export function startCashYear(s: GameState): void {
 
 // The settlement already changed the personal balance. Record only cash that actually passed,
 // leaving property, outstanding mortgages and heirlooms out of both sides of this statement.
-export function startHeirCashYear(s: GameState, savings: number, cashShare: number, assumedDebt: number, handover: boolean): void {
+export function startHeirCashYear(s: GameState, savings: number, cashShare: number, assumedDebt: number, handover: boolean, siblingShare = 0): void {
   s.player.cashLedger = [];
   const period = start(s.player, s.year, savings, false);
   period.openingKind = 'heirSavings';
   append(period, handover ? 'family' : 'inheritance', cashShare);
   append(period, 'inheritedDebt', -assumedDebt);
-  period.closing = savings + cashShare - assumedDebt;
+  // econ v2: what the heir paid brothers and sisters from their own savings to keep the home or the business
+  append(period, 'siblingShare', -siblingShare);
+  period.closing = savings + cashShare - assumedDebt - siblingShare;
   closeCashYear(s);
 }
 

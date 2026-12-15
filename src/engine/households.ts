@@ -321,6 +321,8 @@ function openHousehold(s: GameState, b: HouseholdBook, kind: HouseholdKind, anch
     log: [],
   };
   hh.cash = Math.round(col * (0.5 + (seed(b, hh, 'cash0') % 250) / 100));
+  // econ v2 (engine/estate.ts): a brother or sister starts with the part of the family estate they received
+  if (kind === 'sibling' && (anchor.inherited ?? 0) > 0) hh.cash += Math.round(anchor.inherited!);
   hh.band = bandOf(hh.cash, col);
   b.list.push(hh);
   return hh;

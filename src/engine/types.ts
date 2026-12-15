@@ -67,6 +67,17 @@ export interface Person {
   presentation?: Presentation;
   /** Money this person leaves to the player when they die (a retired former player keeps part of their savings). */
   estate?: number;
+  /**
+   * Econ v2 (engine/estate.ts): how many children share the savings a retired former player kept (`estate` is one
+   * child's part). At their death the tax is worked out on the whole kept sum, once, not once per child. Older saves:
+   * unset, read as 1 (the old per-share tax).
+   */
+  estateWays?: number;
+  /**
+   * Econ v2: what this brother or sister of an heir received from the family estate (game dollars, cash and the
+   * buy-out of their part of the home). Their household starts with it (engine/households.ts). Older saves: unset.
+   */
+  inherited?: number;
   /** For a child of the player: the other parent at birth, when known (older saves do not have it). */
   coParentId?: string;
   /** For a possible heir (child, grandchild, niece, nephew): education and job settled when they grow up (game.ts growUpHeirs). null = no job. */
@@ -163,6 +174,11 @@ export interface ChildInvest {
   capital?: number;
   /** A flat bought for them: what it cost (game dollars). */
   home?: number;
+  /**
+   * Econ v2: each gift of money or a flat, with its year (engine/estate.ts claws back gifts of the last few years when
+   * the giver dies owing more than the estate can pay). Older saves: unset, so nothing is clawed back.
+   */
+  gifts?: { y: number; amt: number }[];
 }
 
 export interface Relation {
@@ -230,6 +246,11 @@ export interface FamilyReferral {
 export interface Player extends Person {
   /** Cash statements for the twelve most recent tracked years of this life. */
   cashLedger?: import('./cash-ledger').CashLedger;
+  /**
+   * Econ v2: the itemised settlement this life started from (engine/estate.ts EstateSettlement; the same object is on
+   * the previous life's LifeRecord.settlement). Unset for a founder and in older saves.
+   */
+  inheritance?: import('./estate').EstateSettlement;
   /** Evidence for the current position only. A new employer or promotion starts a fresh record. */
   careerPractice?: { jobId: string; level: number; evidence: Partial<Record<CareerActionId, number>> };
   familyReferral?: FamilyReferral;
@@ -321,6 +342,11 @@ export interface LifeRecord {
   heirId?: string;
   /** For a hand-over: the year this person finally died as a relative. */
   diedYear?: number;
+  /**
+   * Econ v2: how this life's estate was settled for the heir who carried on (engine/estate.ts EstateSettlement), set
+   * by continueAsChild. Older saves and lives that ended the family: unset.
+   */
+  settlement?: import('./estate').EstateSettlement;
 }
 
 export interface Dynasty {

@@ -191,6 +191,17 @@ export function partnershipWorth(s: GameState): number {
   return Math.round(sum);
 }
 
+/** Econ v2 (engine/estate.ts): buy-outs the family still owes the other family; they pass to the heir. No RNG. */
+export function partnershipDebts(s: GameState): number {
+  let sum = 0;
+  for (const pt of partnershipsOf(s)) {
+    if (pt.holderId !== s.player.id) continue;
+    const bo = pt.buyout;
+    if (bo && bo.remaining > 0 && bo.payer !== 'partner') sum += bo.remaining;
+  }
+  return Math.round(sum);
+}
+
 // ---------------------------------------------------------------- seeds
 
 const salt = (s: GameState) => s.households?.salt ?? 0;
