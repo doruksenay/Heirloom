@@ -58,9 +58,10 @@ export function heirOwnSavings(s: GameState, q: Person): number {
     let cost = adults * (1 + (y >= 28 && y < 52 ? kids : 0) * 0.22);
     // household income V2: the same rules as yearBudget (owner's discount on the basics only, tapered in-work support,
     // lifestyle continuous in the savings)
+    const rentSaved = ownFlat ? cost * (1 - OWNER_DISCOUNT) : 0;
     if (ownFlat) cost *= OWNER_DISCOUNT;
     const support = Math.max(0, MEANS_TAPER * (IN_WORK_TOP * cost - pay));
-    cost += lifestyleSpend({ money: saved, ext: { engine: { lifestyle: style } } }, pay + support - cost, col);
+    cost += lifestyleSpend({ money: saved, ext: { engine: { lifestyle: style } } }, pay + support - cost - rentSaved, col);
     const creep = WEALTH_SPEND * Math.max(0, saved - WEALTH_CUSHION * col) + RICH_SPEND * Math.max(0, saved - RICH_CUSHION * col);
     saved += pay + support - cost - creep;
   }

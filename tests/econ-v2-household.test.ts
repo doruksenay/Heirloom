@@ -31,6 +31,7 @@ function fresh(country = 'tr', age = 35, seed = 3): GameState {
   return s;
 }
 const col = (s: GameState) => getCountry(s.player.countryId).costOfLiving;
+const lifestyleSpendOf = (b: Budget) => b.lines!.lifestyle;
 const transfers = (b: Budget) => b.support + (b.net ?? 0);
 const supportRows = (s: GameState, year: number) =>
   cashStatements(s).find((x) => x.year === year)!.rows.filter((r) => r.key === 'support').reduce((a, r) => a + r.amount, 0);
@@ -308,9 +309,14 @@ describe('Economy V2 · household income: Doruk 12:52', () => {
     const owner = yearBudget(s.player, 40, gross, false, 0);
     const basics = (b: Budget) => b.lines!.living + b.lines!.kids + b.lines!.rent;
     expect(basics(owner)).toBeCloseTo(OWNER_DISCOUNT * basics(renter), 6);
-    // the owner spends the same share of a bigger surplus (no rent): more, not 30% less
-    expect(owner.lines!.lifestyle).toBeGreaterThan(renter.lines!.lifestyle);
-    expect(owner.lines!.lifestyle).toBeCloseTo(renter.lines!.lifestyle + 0.85 * (1 - OWNER_DISCOUNT) * cl, 6);
+    // the owner spends on lifestyle exactly what a renter with the same income and savings spends (before: 30% less);
+    // the rent it no longer pays is saved
+    expect(owner.lines!.lifestyle).toBeCloseTo(renter.lines!.lifestyle, 6);
+    expect(owner.lines!.lifestyle).toBeGreaterThan(0);
+    // with a home loan the instalment is its housing when it is more than the rent saved
+    s.player.home.loan = newMortgage(8 * cl, 40, 'tr');
+    const mortgaged = yearBudget(s.player, 40, gross, false, 0);
+    expect(mortgaged.lines!.lifestyle).toBeCloseTo(lifestyleSpendOf(renter) - 0.85 * (mortgaged.lines!.instalment - (1 - OWNER_DISCOUNT) * cl), 6);
   });
 
   it('a self-employed owner with no savings: no odd-jobs benefit, but the last-resort floor', () => {

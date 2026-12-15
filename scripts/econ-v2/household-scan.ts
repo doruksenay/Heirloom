@@ -64,7 +64,7 @@ export function start(cs: Case, cash: number): GameState {
     ? { name: 'Daire', value: cs.home.value, owned: true, furniture: [], ...(cs.home.loan && { loan: E.newMortgage(cs.home.loan, age, 'tr') }) }
     : { name: 'Kiralık daire', value: 0, owned: false, furniture: [] };
   (p.ext ??= {}).engine = { ...(p.ext.engine as object), lifestyle: cs.lifestyle ?? 'normal' };
-  if (cs.plan) p.flags.debt_plan = true;
+  if (cs.plan) p.flags.debt_plan = 1;
   if (cs.side !== undefined) (p.ext as Record<string, unknown>).side = { kind: 'stall', since: s.year - 3, level: 0, rep: 50, last: cs.side };
   return s;
 }
@@ -90,7 +90,7 @@ export function run(cs0: Case, x: number, years = 10): Run {
     if (p.home.owned) playerHousingYear(p, s.year, b.lines?.upkeep ?? 0, false);
     if (p.home.loan) E.payMortgage(p);
     if (p.money >= 0) delete p.flags.debt_plan;
-    if (cs.plan && p.money < 0) p.flags.debt_plan = true;
+    if (cs.plan && p.money < 0) p.flags.debt_plan = 1;
     const e = econOf(p);
     e.jobless = cs.salary ? 0 : (e.jobless ?? 0) + 1;
     r.minMoney = Math.min(r.minMoney, p.money);

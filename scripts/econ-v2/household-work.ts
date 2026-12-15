@@ -63,7 +63,7 @@ for (const c of COUNTRIES) {
           p.home = housing === 'renter' ? { name: 'Flat', value: 0, owned: false, furniture: [] } : { name: 'Flat', value, owned: true, furniture: [], ...(housing === 'mortgage' && { loan: E.newMortgage(0.75 * value, Math.min(age, 45), c.id) }) };
           (p.ext ??= {}).engine = { lifestyle: style };
           econOf(p).jobless = working ? 0 : spell;
-          if (plan) p.flags.debt_plan = true;
+          if (plan) p.flags.debt_plan = 1;
           p.lastSalary = gross;
           const b = E.yearBudget(p, age, working ? gross : 0, shape.partner, shape.kids);
           const net = E.safetyNet(p, age, b);

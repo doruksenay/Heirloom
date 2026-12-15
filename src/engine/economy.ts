@@ -615,8 +615,9 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   let kids = cost - living;
   // the rent part of the basics: what an owner no longer pays (OWNER_DISCOUNT). Economy V2 (Doruk 12:52 item 5): only
   // the basics; before, the discount was applied to the lifestyle spending too, so owning a home cut every optional
-  // and lavish expense by 30% as well.
+  // and lavish expense by 30% as well (see rentSaved below).
   let rent = 0;
+  const rentEquivalent = cost * (1 - OWNER_DISCOUNT);
   if (p.home.owned) {
     cost *= OWNER_DISCOUNT;
     living *= OWNER_DISCOUNT;
@@ -672,7 +673,11 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   const instalment = mortgagePayment(p);
   const surplus = pay + support + net + other - cost - care - instalment;
   const interest = debtInterest(p, salary > 0, hardship, surplus).interest;
-  const lifestyle = lifestyleSpend(p, surplus - interest, col);
+  // Doruk 12:52 item 5: owning the home no longer changes the optional spending. An owner spends on lifestyle what a
+  // renter with the same income would: the rent it no longer pays (or the instalment, when that is more) counts as its
+  // housing here, so the rent saved is saved, not spent, and not cut from the lifestyle either.
+  const rentSaved = p.home.owned ? Math.max(0, rentEquivalent - instalment) : 0;
+  const lifestyle = lifestyleSpend(p, surplus - interest - rentSaved, col);
   // the floor the safety net covers: the (cut) basics and care, not housing above them, not interest
   const floor = mt.floor ? cost + care : 0;
   cost += lifestyle;
