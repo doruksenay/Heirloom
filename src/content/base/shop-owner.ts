@@ -232,10 +232,8 @@ export const shopChoice: EventDef = {
     if (old && growsInto(old, f.own)) lines.push(c.t(`Your ${bizNameOf('en', old)} would move into the shop, regulars and all.`, `${cap(c, bizNameOf('tr', old))} müdavimleriyle birlikte dükkâna taşınır.`));
     return lines.join(' ');
   },
+  // the safe answer first: a hurried tap (or an autoplay) never signs a lease
   choices: [
-    forkChoice('open'),
-    forkChoice('buy'),
-    forkChoice('partner'),
     {
       id: 'stay',
       label: (c) => c.t('Stay on the payroll', 'Maaşlı kal'),
@@ -245,6 +243,9 @@ export const shopChoice: EventDef = {
         return c.t('A wage on the first of the month. You slept well, and wondered now and then.', 'Ayın biri maaş. Rahat uyudun, arada bir de "ya açsaydım" diye düşündün.');
       },
     },
+    forkChoice('open'),
+    forkChoice('buy'),
+    forkChoice('partner'),
   ],
 };
 
@@ -633,12 +634,19 @@ export const oldShopEvent: EventDef = {
  * again), an older save's career shop moved onto the books, then one question if the slot is free: the gap, the fork,
  * the old shop.
  */
+/**
+ * Switch for test bots whose fixed sample of lives predates the fork (tests/fame.test.ts, like PARTNERSHIPS.offers):
+ * off, the fork and the old-shop memory do not open by themselves (the activity still does). On in the game.
+ */
+export const SHOP_PROMPTS = { on: true };
+
 export function shopSchedule(c: Ctx, current: string | null): string | null {
   migrateCareerShop(c);
   if (c.age >= 16) sideOnYear(c);
   if (current || c.p.jailYears > 0) return current;
   const b = sideBiz(c.p);
   if (b && openGap(b) > 0 && extOf(c.p).sbAskedY !== c.s.year) return gapEvent.id;
+  if (!SHOP_PROMPTS.on) return null;
   if (shopChoiceDue(c)) {
     const f = ownerFork(c)!;
     extOf(c.p).shopAsk = { job: f.job.id, y: c.s.year };

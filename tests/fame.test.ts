@@ -14,11 +14,14 @@ import type { GameState, Lang, Profile } from '../src/engine/types';
 import { breathe } from './_breathe';
 import { PARTNERSHIPS } from '../src/engine/partnership';
 import { FAMILY_MEMORY } from '../src/engine/family-memory';
+import { SHOP_PROMPTS } from '../src/content/base/shop-owner';
 
 const profile = (language: Lang): Profile => ({
   entitlements: ['pack.fame', 'pack.culture_tr'],
   settings: { themeId: 'evening', adultContent: false, sound: true, language },
 });
+
+const SHOP2_ACTS = new Set(['career_own_shop', 'sb_manage', 'sb_gap']);
 
 function canDo(s: GameState, id: string) {
   const def = activitiesFor(s.enabledPacks).find((a) => a.id === id);
@@ -69,7 +72,8 @@ function playFameLife(seed: number, lang: Lang, st: Stats): GameState {
       for (let i = 0; i < 5 && !s.dead && !s.pending; i++) {
         const fame = acts.filter((a) => a.group === 'Fame' && a.id !== 'fame_quit' && canDo(s, a.id));
         // fitness pilot (2026-12-14): the fame bot leaves the conditioning activities alone, so its sample of fame lives stays as before
-        const pool = fame.length && bot.chance(0.8) ? fame : acts.filter((a) => !a.id.startsWith('fit_') && (a.id !== 'fame_quit' || bot.chance(0.05)));
+        // shopkeeping round 2 (2026-12-15): likewise the shop fork and the business desk (sb_manage, sb_gap) stay out
+        const pool = fame.length && bot.chance(0.8) ? fame : acts.filter((a) => !a.id.startsWith('fit_') && !SHOP2_ACTS.has(a.id) && (a.id !== 'fame_quit' || bot.chance(0.05)));
         const a = bot.pick(pool);
         const before = s.player.actionsThisYear[a.id] ?? 0;
         doActivity(s, a.id);
@@ -113,6 +117,7 @@ describe('fame expansion v0.7', () => {
   const st: Stats = { fired: new Set(), acts: new Set(), maxFans: 0, maxMoneyUsd: 0, minMoneyUsd: 0, lines: [] };
   afterAll(() => {
     FAMILY_MEMORY.meetings = true;
+    SHOP_PROMPTS.on = true;
   });
 
   it('plays 300 fame-heavy lives: every new event fires, numbers stay sane, Turkish stays Turkish', { timeout: 400_000 }, async () => {
@@ -121,6 +126,7 @@ describe('fame expansion v0.7', () => {
     // brand disaster) that a gen-2 offer or meeting pushes out of the 300 seeds
     PARTNERSHIPS.offers = false;
     FAMILY_MEMORY.meetings = false;
+    SHOP_PROMPTS.on = false;
     try {
       for (let seed = 1; seed <= 300; seed++) {
         if (seed % 10 === 0) await breathe();

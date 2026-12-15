@@ -206,56 +206,33 @@ describe('uniform: seniority, duty risk and an early service pension', () => {
   });
 });
 
-describe('owner: a master opens a shop with capital; profit and value move; sold on retirement', () => {
-  it('needs the capital, then makes the player the owner', () => {
+describe('owner (round 2): the master chooses at a fork; an old career shop is frozen and sold on retirement', () => {
+  it('the activity opens the fork (open / buy / partner / stay); no free shop by promotion', () => {
     const s = worker('mechanic', 23, 2, 38);
     (s.player.ext as Record<string, unknown>).levelYear = s.year - 3;
-    const cap = shopCapital(job('mechanic'), 'tr');
-    s.player.money = cap - 1;
+    s.player.money = 0;
     doActivity(s, 'career_own_shop');
+    expect(s.pending?.eventId).toBe('base.shop_choice');
+    expect(s.pending?.choices.map((c) => c.id)).toEqual(expect.arrayContaining(['open', 'buy', 'partner', 'stay']));
+    expect(s.player.jobLevel).toBe(2);
     expect(shopOf(s.player)).toBeUndefined();
-    s.player.money = cap + 10;
-    s.player.actionsThisYear = {};
-    doActivity(s, 'career_own_shop');
-    expect(s.player.jobLevel).toBe(3);
-    expect(shopOf(s.player)?.capital).toBe(cap);
-    expect(s.player.money).toBe(10);
-    expect(careerShopWorth(s)).toBeGreaterThan(0);
-    expect(packNetWorth(s)).toBeGreaterThanOrEqual(careerShopWorth(s));
   });
-  it('spreads outcomes: some shops grow, and the sale on retirement pays the value', () => {
-    const values: number[] = [];
-    for (let seed = 1; seed <= 10; seed++) {
-      const s = worker('mechanic', seed * 7, 3, 40);
-      s.player.money = 1_000_000;
-      (s.player.ext as Record<string, unknown>).careerShop = { job: 'mechanic', since: s.year, value: 10000, capital: 12000 };
-      profileYears(s, 20);
-      const shop = shopOf(s.player);
-      values.push(shop?.value ?? 0);
-      if (shop) {
-        const before = s.player.money;
-        s.player.retired = true;
-        s.player.jobId = null;
-        careerProfileYear(makeCtx(s));
-        expect(s.player.money).toBe(before + shop.value);
-        expect(shopOf(s.player)).toBeUndefined();
-      }
-    }
-    expect(Math.max(...values)).toBeGreaterThan(Math.min(...values) * 1.5);
-  });
-  it('closes the shop in a crisis year when the owner is in debt', () => {
-    let closed = 0;
-    for (let seed = 1; seed <= 30 && !closed; seed++) {
-      const s = worker('baker', seed, 4, 45);
-      (s.player.ext as Record<string, unknown>).careerShop = { job: 'baker', since: s.year, value: 10000, capital: 12000 };
-      profileYears(s, 40, (st) => {
-        st.player.money = -1;
-      });
-      if (!shopOf(s.player)) {
-        closed++;
-        expect(s.player.jobLevel).toBe(3);
-      }
-    }
-    expect(closed).toBe(1);
+  it('an old career shop earns nothing more each year and pays its value on retirement', () => {
+    const s = worker('mechanic', 7, 3, 40);
+    s.player.money = 1_000_000;
+    (s.player.ext as Record<string, unknown>).careerShop = { job: 'mechanic', since: s.year, value: 10000, capital: 12000 };
+    const before = s.player.money;
+    profileYears(s, 5);
+    expect(shopOf(s.player)?.value).toBe(10000);
+    expect(s.player.money).toBeGreaterThanOrEqual(before);
+    s.player.retired = true;
+    s.player.jobId = null;
+    const atRetire = s.player.money;
+    careerProfileYear(makeCtx(s));
+    expect(s.player.money).toBe(atRetire + 10000);
+    expect(shopOf(s.player)).toBeUndefined();
+    expect(careerShopWorth(s)).toBe(0);
+    void shopCapital;
+    void packNetWorth;
   });
 });

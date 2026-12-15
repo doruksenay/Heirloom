@@ -327,7 +327,7 @@ describe('§4 distress: distinct states, no money from nowhere', () => {
     const m = s.player.money;
     choose(s, 'close');
     expect(s.player.money).toBe(m + x.net);
-    expect(s.bizHistory!.at(-1)!.how).toBe('closed');
+    expect(s.bizHistory![s.bizHistory!.length - 1].how).toBe('closed');
     // no new business the same year
     expect(findEvent('base.sb_start')).toBeTruthy();
     s.player.actionsThisYear = {};
