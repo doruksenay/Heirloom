@@ -6,7 +6,7 @@ import { yearsAtLevel } from '../../engine/context';
 import { titleFor, type JobDef } from '../../engine/careers';
 import { BIZ_LOAN, DEFER_FEE, PRICES, annuity, demandIndex, yearPnl, type Payout, type PriceLevel } from '../../engine/business';
 import { OWNER_JOBS, type OwnerJob } from '../../engine/income-groups';
-import { COMFORT_COL, REPAY_CUSHION, activeHouseholds, isKinHousehold, type Household } from '../../engine/households';
+import { COMFORT_COL, HOUSEHOLDS, REPAY_CUSHION, activeHouseholds, isKinHousehold, type Household } from '../../engine/households';
 import {
   SHOP,
   addLoan,
@@ -261,6 +261,9 @@ export function shopChoiceDue(c: Ctx): boolean {
 
 /** A kin household that could help with `amount`: the richest that keeps its cushion. No RNG. */
 export function helperHousehold(s: GameState, amount: number): Household | undefined {
+  // with the households' visible parts off they change nothing in the game (engine/households.ts contract,
+  // tests/households.test.ts), as debt-cascade.ts householdOf does
+  if (!HOUSEHOLDS.visible) return undefined;
   const col = getCountry(s.player.countryId).costOfLiving;
   const kin = activeHouseholds(s).filter((h) => isKinHousehold(s, h) && h.cash - amount >= REPAY_CUSHION * col);
   return kin.sort((a, b) => b.cash - a.cash)[0];

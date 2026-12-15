@@ -7,12 +7,13 @@ import { ageUp, canPassTorch, choose, continueAsChild, newGame, openEvent, passT
 import { cashStatements, changeCash } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { findEvent, packInKind } from '../src/content/registry';
-import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, activeHouseholds, hhPerson, householdClaims, type HhEntry, type Household } from '../src/engine/households';
+import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, activeHouseholds, hhPerson, householdClaims, isKinHousehold, type HhEntry, type Household } from '../src/engine/households';
 import { decisionLine, entryLine, householdLabel, originLine } from '../src/content/base/households';
 import type { GameState, Lang } from '../src/engine/types';
 import { FREE, playFamily } from './packs/_bot';
 import { SEEDS } from './packs/_baseline';
 import { playHouseholds } from '../scripts/households-demo';
+import { helperHousehold } from '../src/content/base/shop-owner';
 
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
@@ -100,6 +101,19 @@ describe('living NPC households', () => {
       return createHash('sha256').update(json).update(events.join(',')).digest('hex').slice(0, 16);
     });
     expect(lives).toEqual(PRE_HOUSEHOLD_HASHES);
+  });
+
+  it('with the player-facing parts off, a shop short of money is not offered a kin household\'s loan (Economy V2 integration)', () => {
+    // shop-owner.ts helperHousehold read the households even when they were hidden, so the hidden game could differ
+    // from the game without households; it now answers nothing then, as debt-cascade.ts householdOf does
+    const s = start(7);
+    toAge(s, 30, { 'base.hh_ask': 'refuse' });
+    const kin = activeHouseholds(s).find((h) => isKinHousehold(s, h))!;
+    expect(kin).toBeDefined();
+    kin.cash = 1e9;
+    expect(helperHousehold(s, 1000)?.id).toBe(kin.id);
+    HOUSEHOLDS.visible = false;
+    expect(helperHousehold(s, 1000)).toBeUndefined();
   });
 
   it('families live on their own: school, work, weddings, babies and deaths, at most five active', () => {
