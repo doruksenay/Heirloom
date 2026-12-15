@@ -17,7 +17,9 @@ import { playHouseholds } from '../scripts/households-demo';
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
-const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '8e6781bcee15dfab', 'adcbf1be6ec9808c', '64a96f8bc516221e', 'c15baa63f3c6710d', '43a7ded4ed18f7f3', '7510da6b63375c19', '5b1fb5c26277d758', '22e13ae5bcbe5ea5', '77eebc36d156124d', 'c27a0946742774d5', '15d20ea94a98055c', '920f7604b2e42516'];
+// Economy V2 shopkeeping (2026-12-15): 12 of the 16 families changed when the small business got books, losses and
+// loans and a full-time owner stopped drawing odd-jobs benefits (the base game itself changed; households stay off here)
+const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', '50724c6e448027d7', 'e2d2eea8c4f90308', '5c2d8aeb4be74842', '2218c94cb2021004', '126db777f8c65ae5', 'c15baa63f3c6710d', 'f104ed98983803df', 'fea0431ea26b0c72', '982013b3a0106bf9', '22e13ae5bcbe5ea5', '135108f6a9e2fb2a', 'a9b673ac8a80334f', '5b8239aea487cc16', 'fd69d4834d34dae5'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
