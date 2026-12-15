@@ -61,7 +61,7 @@ property (teacher + Property pack: `prop_listings` every year from 22, takes eve
 
 Modes.
 - controlled: the target job is given at 24 with `setJob` (education and major forced), and given back the next year
-  if lost before 60. Boxer/footballer get the sports career at 24 once; after it ends they look for work like the real
+  if lost before 60. Boxer/footballer get the sports career at 24 once (an heir only if under 34); after it ends they look for work like the real
   bot. Job-hopper: a rotation of non-degree jobs (retail, chef, sales, mechanic, call centre, warehouse, electrician,
   barista), switched every 2-4 years without a gap.
 - real: the bot follows the game's rules. School: studies every year when the target needs a degree; after high
@@ -75,7 +75,8 @@ Modes.
   or health < 35 (the engine's own fight nights, ranks, injuries and retirement event). Retirement: the real
   `base.retirement` event (the bot answers "retire").
 - Both: one random activity a year (route decisions, moving country, crime, selling the home and the lottery
-  excluded), `work_hard` when employed, a doctor visit under health 40, family building (dates when single 20-45,
+  excluded), `work_hard` when employed, the practice-path work and review for mechanic / baker / hairdresser /
+  software engineer (engine/career-progress.ts: applyCareerAction + requestCareerPromotion, as the career panel does), a doctor visit under health 40, family building (dates when single 20-45,
   proposes, tries for up to two children), lifestyle fixed per dynasty. Other events: seeded random answers (a few
   life-stage events have fixed answers, see `PREFER` in bot.ts).
 
