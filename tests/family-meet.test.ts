@@ -49,7 +49,10 @@ function answer(s: GameState, choice: string) {
 
 describe('meetings of many kinds', () => {
   it('the trial weights on real play: about half of the stories meet, and the meetings are of every kind but romance', { timeout: 400_000 }, () => {
-    const r = measure(20, ['tr', 'en']);
+    // Economy V2 integration (2026-12-15): on 20 seeds per language the 26 stories rolled no reminder and no feud at
+    // all (raw rolls none 15, business 5, social 4, career 1, romance 1: hash luck, about 1.5% for 26 rolls at the
+    // trial weights), so only 2 kinds met. 30 seeds per language: 41 stories, 4 kinds met, bounds unchanged
+    const r = measure(30, ['tr', 'en']);
     const rolled = Object.entries(r.rolls).filter(([k]) => k.startsWith('fit:'));
     const total = rolled.reduce((a, [, v]) => a + v, 0);
     expect(total).toBeGreaterThan(20);
