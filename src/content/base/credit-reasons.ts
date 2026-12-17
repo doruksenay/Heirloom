@@ -11,6 +11,7 @@ import { MORTGAGE_MAX_SHARE, NET_PAY, creditIncome, mortgagePayoff, newMortgage 
 import { econOf } from '../../engine/econ-status';
 import { currentTier, homeTier, type HomeTier } from '../../engine/home';
 import { CAR_LOAN_MAX_SHARE, type CarLoanQuote } from './street-cars';
+import { BUY_COST, MIN_DOWN } from './activities-home';
 
 type Pair = [string, string];
 const pct = (x: number) => Math.round(x * 100);
@@ -45,9 +46,12 @@ export function mortgageRefusal(c: Ctx, priceOf: (t: HomeTier) => number): Pair 
   const sale = p.home.owned ? Math.round(p.home.value * 0.95) - mortgagePayoff(p.home.loan) : 0;
   const funds = p.money + sale;
   const now = p.home.owned ? currentTier(p) : undefined;
-  const tier = TIERS.filter((t) => t !== now && homeTier(t)?.price && priceOf(t) > funds).sort((a, b) => priceOf(a) - priceOf(b))[0];
+  // V2.1 housing: the buying costs (BUY_COST) are paid with the down payment, as in activities-home homePurchaseQuote
+  const fee = (t: HomeTier) => Math.round(priceOf(t) * BUY_COST);
+  const tier = TIERS.filter((t) => t !== now && homeTier(t)?.price && priceOf(t) + fee(t) > funds).sort((a, b) => priceOf(a) - priceOf(b))[0];
   if (!tier) return undefined;
   const price = priceOf(tier);
+  const spare = funds - fee(tier);
   const f = c.h.fmt;
   const [en, tr] = [TIER_EN[tier], TIER_TR[tier]];
   if (p.retired) return [`No bank gives a new home loan after retirement, so the ${en} (${f(price)}) is out of reach without the full price.`, `Emekliye yeni konut kredisi verilmiyor; ${tr} (${f(price)}) ancak peşin alınabilir.`];
@@ -57,16 +61,16 @@ export function mortgageRefusal(c: Ctx, priceOf: (t: HomeTier) => number): Pair 
       ? [`No bank lends while the bankruptcy is on your record (until ${until}).`, `İflas kaydın silinene kadar (${until}) hiçbir banka kredi vermiyor.`]
       : ['No bank lends while the bankruptcy is on your record.', 'İflas kaydın silinene kadar hiçbir banka kredi vermiyor.'];
   }
-  if (funds < price * 0.2)
+  if (spare < price * MIN_DOWN)
     return [
-      `A mortgage needs a fifth of the price down: ${f(Math.ceil(price * 0.2))} for the cheapest ${en} (${f(price)}); you have ${f(Math.max(0, funds))}.`,
-      `Konut kredisi için fiyatın beşte biri peşin gerekiyor: en ucuz ${tr} (${f(price)}) için ${f(Math.ceil(price * 0.2))}; sende ${f(Math.max(0, funds))} var.`,
+      `A mortgage needs a fifth of the price down, plus ${f(fee(tier))} buying costs: ${f(Math.ceil(price * MIN_DOWN) + fee(tier))} for the cheapest ${en} (${f(price)}); you have ${f(Math.max(0, funds))}.`,
+      `Konut kredisi için fiyatın beşte biri peşin ve ${f(fee(tier))} alım masrafı gerekiyor: en ucuz ${tr} (${f(price)}) için ${f(Math.ceil(price * MIN_DOWN) + fee(tier))}; sende ${f(Math.max(0, funds))} var.`,
     ];
   const salary = salaryOf(c);
   const other = creditIncome(p, c.s.year);
   const take = Math.round(salary * NET_PAY);
   const income = take + other;
-  const pay = newMortgage(price - funds, c.age, p.countryId).payment;
+  const pay = newMortgage(price - spare, c.age, p.countryId).payment;
   if (pay <= MORTGAGE_MAX_SHARE * income) return undefined;
   const [inEn, inTr] = incomeWords(c, take, other);
   return income > 0

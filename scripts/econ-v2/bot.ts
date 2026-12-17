@@ -23,6 +23,25 @@ import { jobGaps } from '../../src/content/base/util';
 import { saleValue, sideBiz } from '../../src/content/base/side-business';
 import { thingsWorth } from '../../src/content/base/estate';
 import { applyCareerAction, careerProgressView, requestCareerPromotion } from '../../src/engine/career-progress';
+// newer helpers read through the namespace (absent on older trees: undefined, never an import error)
+import * as SB from '../../src/content/base/side-business';
+import { existsSync } from 'node:fs';
+import { CAREER_ACTS, manageAnswer, policyAnswer, policyFromEnv, type Policy } from './policy';
+
+/** Harness version written into every result (V2.1 harness: policies, poor class = money only, job tracking). */
+export const HARNESS = 'v21.1';
+/** Feature detection by source file (the harness is copied onto older trees, where these systems do not exist). */
+export const srcHas = (rel: string) => {
+  try {
+    return existsSync(new URL(`../../src/${rel}`, import.meta.url));
+  } catch {
+    return false;
+  }
+};
+/** Engine insolvency / personal bankruptcy record (p.ext.econ): V2 (9111d14) and later. */
+export const HAS_ECON = srcHas('engine/econ-status.ts');
+/** Business history (s.bizHistory: opened, sold, closed, liquidated, ...): V2 shop (9111d14) and later. */
+export const HAS_BIZ_HISTORY = srcHas('content/base/shop-owner.ts');
 
 // ------------------------------------------------------------------ matrix vocabulary
 
@@ -105,9 +124,18 @@ export interface GenRow {
   target: string | null; targetReached: boolean | null; peakRung: number | null; topRung: number | null; reachedTop: boolean | null;
   finalJob: string | null; education: string;
   col: number; rate: number; wageFactor: number;
+  /** V2.1 harness: the policy; the job worked longest as an adult (full-time), distinct full-time jobs held, years in
+   * the target job; whether the last personal bankruptcy was followed by a fresh start (null: none, or no such field). */
+  policy?: Policy; mainJob?: string | null; jobsHeld?: number; targetYears?: number | null; bankruptRecovered?: boolean | null;
 }
+/** Poor start: 'money' (V2.1 default: a year of living costs in debt, no parents covering it) or 'money+smarts' (the V2
+ * harness: also smarts capped at 35 at 18, which shut medicine and law; POOR=smarts brings it back). */
+export type PoorRule = 'money' | 'money+smarts';
+export const poorRuleFromEnv = (env: Record<string, string | undefined> | undefined): PoorRule => (env?.POOR === 'smarts' || env?.POOR === 'old' ? 'money+smarts' : 'money');
 export interface DynastyResult {
   mode: Mode; route: Route; style: Lifestyle; klass: Klass; country: string; seed: number; idx: number;
+  /** V2.1 harness: decision policy (absent in older result files = random), poor-class rule, harness version. */
+  policy?: Policy; poorRule?: PoorRule; harness?: string;
   gens: number; lineageEnd: string; ms: number; rows: GenRow[];
 }
 
@@ -133,6 +161,12 @@ interface Life {
 }
 
 export interface PlayOpts { mode: Mode; route: Route; style: Lifestyle; klass: Klass; country: string; idx: number; gens: number;
+  /** Decision policy (default: env POLICY, else random = the V2 bot). Never part of the game seed. */
+  policy?: Policy;
+  /** Poor-class rule (default: env POOR, else 'money'). */
+  poorRule?: PoorRule;
+  /** Optional: called right after an heir took over (state of the heir's first year, the previous life's row). */
+  onHeir?: (s: GameState, prev: GenRow) => void;
   /** Diagnostics only: called with the state at the end of each life (before the heir takes over). */
   onLifeEnd?: (s: GameState, row: GenRow) => void;
   /** Optional: called after every adult year's accounting (scripts/econ-v2/income-trace.ts). */
@@ -142,6 +176,8 @@ export interface PlayOpts { mode: Mode; route: Route; style: Lifestyle; klass: K
 export function playDynasty(o: PlayOpts): DynastyResult {
   const t0 = Date.now();
   const seed = seedFor(o.route, o.style, o.klass, o.idx);
+  const policy: Policy = o.policy ?? policyFromEnv(ENV);
+  const poorRule: PoorRule = o.poorRule ?? poorRuleFromEnv(ENV);
   const profile: Profile = { entitlements: o.route === 'property' ? ['pack.property'] : [], settings: { themeId: 'evening', adultContent: false, sound: true } };
   const s: GameState = newGame({ firstName: 'Ada', lastName: 'Deniz', gender: seed % 2 ? 'female' : 'male', countryId: o.country, city: CITY[o.country] ?? getCountry(o.country).cities[0], seed }, profile);
   const bot: Rng = createRng(hash(`bot|${seed}|${o.mode}`));
@@ -168,6 +204,13 @@ export function playDynasty(o: PlayOpts): DynastyResult {
     let startCash = s.player.money;
     let startNW = nw();
     let ageStart = age();
+    const jobYears = new Map<string, number>();
+    /** The business's reserve (side-business reserveOf; 0 on trees without it). */
+    const reserve = (): number => {
+      const b = sideBiz(s.player);
+      const f = (SB as Record<string, unknown>).reserveOf as ((c: unknown, b: unknown) => number) | undefined;
+      return b && f ? f(ctx(), b) : 0;
+    };
     const counters = { adult: 0, unemployed: 0, job: 0, negCash: 0, negNW: 0, episodes: 0, recovered: 0, recYears: [] as number[], cashDebtEp: 0, cashDebtBack: 0, bizYears: 0, bizLossYears: 0, engInsolv: 0, engInsolvEp: 0 };
     let cashEp = false;
     let inEpisode = -1;
@@ -206,7 +249,14 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       // (keep: never cuts back, the stubborn spendthrift; cut: back to normal at the first question); default random
       if (LAVISH_BOT && lifestyleOf(s.player) === 'lavish' && (ev === 'base.lavish_cut' || ev === 'base.debt_cut'))
         return LAVISH_BOT === 'keep' ? pick('keep', 'carry') : pick('normal', 'frugal');
-      return undefined;
+      // V2.1 decision policies (policy.ts); random = no opinion
+      if (policy === 'manager' && ev === 'base.sb_manage') {
+        const b = sideBiz(s.player) as Parameters<typeof manageAnswer>[0];
+        const r = reserve();
+        // nothing to fix: reinvest while the till is thin, take the surplus home when it is three reserves deep
+        return manageAnswer(b, r, ids) ?? ((b?.cash ?? 0) > 3 * r ? pick('pay_max', 'pay_normal') : pick('pay_keep', 'pay_normal'));
+      }
+      return policyAnswer(policy, ev, ids);
     };
     /** The job board: apply for the target when it qualifies; a jobless real-mode player takes the best opening instead. */
     const jobBoardPick = (ids: string[]): string | undefined => {
@@ -291,6 +341,24 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       else realYear(a);
       careerPath();
       if (s.player.jobId && !s.player.retired) run('work_hard');
+      policyYear(a);
+    };
+    /** Yearly actions of the career-focused and the business-manager policies (nothing for the others). */
+    const policyYear = (a: number) => {
+      const p = s.player;
+      if (policy === 'career') {
+        // a pupil studies whatever the route (the degree routes already do this in real mode)
+        if (p.school && !(o.mode === 'real' && needsUni)) run('school_study');
+        if (p.jobId && !p.retired && a >= 18) for (const id of CAREER_ACTS) run(id);
+      }
+      if (policy === 'manager' && sideBiz(p) && !p.retired && a >= 18) {
+        // the management card only when the numbers call for a change (every answer of it changes something)
+        if (manageAnswer(sideBiz(p) as Parameters<typeof manageAnswer>[0], reserve(), ['lean', 'pay_keep', 'pay_normal', 'price_list'])) run('sb_manage');
+        if (o.route !== 'smallbiz' && o.route !== 'jobbiz') {
+          run('sb_grow');
+          run('sb_push');
+        }
+      }
     };
     /**
      * Jobs with a practice path (mechanic, baker, hairdresser, software engineer) climb by recorded work and a review,
@@ -415,7 +483,8 @@ export function playDynasty(o: PlayOpts): DynastyResult {
         if (o.klass === 'poor') {
           p.money = Math.min(p.money, 0) - col;
           p.flags.own_loan = s.year;
-          p.stats.smarts = Math.min(p.stats.smarts, 35);
+          // V2.1: money only by default (the cap at 35 shut medicine and law for every poor family); POOR=smarts = V2
+          if (poorRule === 'money+smarts') p.stats.smarts = Math.min(p.stats.smarts, 35);
         }
         if (o.klass === 'rich') {
           p.money += 20 * col;
@@ -453,7 +522,10 @@ export function playDynasty(o: PlayOpts): DynastyResult {
         counters.adult++;
         const job = p.jobId ? allJobs(s.enabledPacks).find((j) => j.id === p.jobId) : undefined;
         const working = !!job && !job.partTime;
-        if (working) counters.job++;
+        if (working) {
+          counters.job++;
+          jobYears.set(p.jobId!, (jobYears.get(p.jobId!) ?? 0) + 1);
+        }
         if (!working && !p.school && !p.retired && now < 65 && !sideBiz(p)) counters.unemployed++;
         if (p.money < 0) counters.negCash++;
         const insolvNow = ((p.ext?.econ as { insolvent?: number } | undefined)?.insolvent ?? 0) > 0;
@@ -497,6 +569,10 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       for (const k of keys) if (typeof econ?.[k] === 'number') return econ[k] as number;
       return null;
     };
+    const bankruptN = num('bankruptcies', 'bankruptcyCount', 'bankrupt') ?? (HAS_ECON ? 0 : null);
+    const bankruptY = num('bankruptY');
+    const recoverY = num('recoverY');
+    const mainJob = [...jobYears.entries()].sort((x, z) => z[1] - x[1] || x[0].localeCompare(z[0]))[0]?.[0] ?? null;
     const biz = sideBiz(p);
     const mortgage = p.home.owned ? mortgagePayoff(p.home.loan) : 0;
     const top = targetJob ? targetJob.titles.length - 1 : null;
@@ -510,8 +586,8 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       bizValue: biz ? Math.round(saleValue(ctx(), biz)) : 0, packNW: Math.round(packNetWorth(s)), thingsValue: Math.round(thingsWorth(p, s.year)),
       debt: Math.round(Math.max(0, -p.money) + mortgage),
       adultYears: counters.adult, unemployedYears: counters.unemployed, jobYears: counters.job, negCashYears: counters.negCash, negNWYears: counters.negNW,
-      bankruptcies: num('bankruptcies', 'bankruptcyCount', 'bankrupt'), bankruptcyRecoveryYears: num('recoverYears', 'recoveryYears', 'bankruptcyRecoveryYears', 'recovery'),
-      insolvEpisodes: counters.episodes, insolvRecovered: counters.recovered, engInsolvYears: counters.engInsolv, engInsolvEpisodes: counters.engInsolvEp,
+      bankruptcies: bankruptN, bankruptcyRecoveryYears: num('recoverYears', 'recoveryYears', 'bankruptcyRecoveryYears', 'recovery'),
+      insolvEpisodes: counters.episodes, insolvRecovered: counters.recovered, engInsolvYears: HAS_ECON ? counters.engInsolv : undefined, engInsolvEpisodes: HAS_ECON ? counters.engInsolvEp : undefined,
       cashDebtEpisodes: counters.cashDebtEp, cashDebtRecovered: counters.cashDebtBack,
       permanentDebt: p.money < 0 || s.dead.netWorth < 0, bizYears: counters.bizYears, bizLossYears: counters.bizLossYears,
       ...bizEvents(s, p.id),
@@ -521,6 +597,8 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       reachedTop: target && top !== null ? life.peak >= top : null,
       finalJob: p.jobId ?? (p.retired ? `retired:${p.jobTitle ?? ''}` : null), education: p.education,
       col, rate: getCountry(p.countryId).currency.rate, wageFactor: wf,
+      policy, mainJob, jobsHeld: jobYears.size, targetYears: target ? (jobYears.get(target) ?? 0) : null,
+      bankruptRecovered: bankruptN ? bankruptY !== null && recoverY !== null && recoverY >= bankruptY : null,
     });
     o.onLifeEnd?.(s, rows[rows.length - 1]);
     if (g === o.gens) break;
@@ -546,15 +624,21 @@ export function playDynasty(o: PlayOpts): DynastyResult {
     ownSavings = first && first.openingKind === 'heirSavings' ? first.opening : 0;
     inheritanceCash = first ? Object.entries(first.credits).reduce((x, [k, v]) => x + (k === 'inheritance' || k === 'handover' || k === 'family' ? (v ?? 0) : 0), 0) + (first.debits.inheritedDebt ?? 0) : 0;
     inheritance = s.player.money + homeEquity(s.player.home) + packNetWorth(s) - ownSavings;
+    o.onHeir?.(s, rows[rows.length - 1]);
   }
-  return { mode: o.mode, route: o.route, style: o.style, klass: o.klass, country: o.country, seed, idx: o.idx, gens: rows.length, lineageEnd, ms: Date.now() - t0, rows };
+  return {
+    mode: o.mode, route: o.route, style: o.style, klass: o.klass, country: o.country, seed, idx: o.idx,
+    ...(policy !== 'random' && { policy }), ...(o.klass === 'poor' && { poorRule }), harness: HARNESS,
+    gens: rows.length, lineageEnd, ms: Date.now() - t0, rows,
+  };
 }
 
 /** Optional: FORK=stay or FORK=open answers base.shop_choice that way (default: a seeded random pick, as before). */
 /** Optional: GAP=fund answers base.sb_gap by financing it (default: a seeded random pick, as before). */
-const GAP = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.GAP;
+const ENV = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
+const GAP = ENV?.GAP;
 /** Optional: LAVISH_BOT=keep|cut answers a lavish household's spending question that way (V2.1 task 8). */
-const LAVISH_BOT = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LAVISH_BOT;
+const LAVISH_BOT = ENV?.LAVISH_BOT;
 const FORK = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FORK;
 /** Optional: EDU_BOT=old plays school years as before V2.1 task 7 (no library, random LGS answer, no retake study), to
  * measure the bot's share of the change apart from the rules' share (scripts/econ-v2/edu-matrix.ts). */
@@ -606,7 +690,8 @@ function sumLedger(per: LedgerYear[]) {
 }
 
 /** Business history of one life (GameState.bizHistory, Economy V2 shop; absent on older trees -> zeros). */
-function bizEvents(s: GameState, id: string): Record<string, number> {
+function bizEvents(s: GameState, id: string): Record<string, number | undefined> {
+  if (!HAS_BIZ_HISTORY) return {};
   const list = ((s as unknown as { bizHistory?: { byId: string; how: string }[] }).bizHistory ?? []).filter((e) => e.byId === id);
   const n = (how: string) => list.filter((e) => e.how === how).length;
   return { bizOpened: n('opened'), bizSold: n('sold'), bizClosed: n('closed'), bizLiquidated: n('liquidated'), bizFamilyLoan: n('familyLoan'), bizGap: n('gap'), bizInherited: n('inherited') };

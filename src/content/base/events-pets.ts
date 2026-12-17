@@ -859,7 +859,7 @@ const homeEvents: EventDef[] = [
       if (quote && tier) return c.t(`Mortgage offer for the ${tierWord(c, tier)}. `, `${cap(tierWord(c, tier))} için kredi teklifi. `) + homeQuoteTerms(c, quote);
       const flavour = c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.');
       // V2.1 (P2): no mortgage offer says why (credit-reasons.ts, the same tests as homePurchaseQuote)
-      const why = mortgageRefusal(c, (t) => tierPrice(c, homeTier(t)!));
+      const why = mortgageRefusal(c, (t) => marketPrice(c, homeTier(t)!));
       return why ? `${flavour} ${c.t(why[0], why[1])}` : flavour;
     },
     choices: [
