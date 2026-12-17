@@ -2,6 +2,7 @@ import type { Ctx } from '../content/types';
 import type { GameState, Person, Relation, RelationKind } from './types';
 import { ageOf, INTERACTIONS_PER_PERSON, makeCtx, usesWith } from './context';
 import { getCountry } from './world';
+import { keepPortraits } from './portraits';
 import { INVEST } from './family-invest';
 import { isCoastal, seaName } from './places';
 import { acc, dat, gen, loc, wth } from '../i18n/tr-grammar';
@@ -993,6 +994,12 @@ export function interactionsFor(s: GameState, personId: string): InteractionOpti
 
 /** Runs an interaction, logs it and returns the line (or null if not allowed). */
 export function interact(s: GameState, personId: string, id: string): string | null {
+  const line = interactOnce(s, personId, id);
+  if (line !== null) keepPortraits(s); // a child adopted or a date met here keeps the face the next screen shows (no RNG)
+  return line;
+}
+
+function interactOnce(s: GameState, personId: string, id: string): string | null {
   const opt = interactionsFor(s, personId).find((o) => o.id === id);
   const def = INTERACTIONS.find((d) => d.id === id);
   if (!opt || opt.disabled || !def) return null;

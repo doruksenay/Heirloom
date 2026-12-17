@@ -353,6 +353,10 @@ export function newGame(opts: NewLifeOptions, profile: Profile): GameState {
   assignGoals(s, rng);
   startCashYear(s);
   if (opts.scenario === 'family_loan') openEvent(s, familyLoanAsk);
+  // Character System V2 (17 Dec 2026): fix every face before the first screen draws one. Without this the first
+  // screen showed faces worked out on the fly, and the first ageUp then kept different ones (2,081 of 3,000 TR starts
+  // changed the player's face between 0 and 1). No RNG is drawn, so the story is the same.
+  keepPortraits(s);
   return s;
 }
 
@@ -1392,6 +1396,12 @@ function openEventInner(s: GameState, def: EventDef): boolean {
 
 export function ageUp(s: GameState): void {
   if (s.pending || s.dead) return;
+  ageUpYear(s);
+  // a sibling born or a partner met during the year gets their face before the screen shows them (no RNG)
+  keepPortraits(s);
+}
+
+function ageUpYear(s: GameState): void {
   closeCashYear(s);
   s.year++;
   startCashYear(s);
@@ -1586,6 +1596,11 @@ export function allowedInJail(def: ActivityDef): boolean {
 }
 
 export function doActivity(s: GameState, id: string): void {
+  doActivityOnce(s, id);
+  keepPortraits(s); // someone met in an activity keeps the face the next screen shows (no RNG)
+}
+
+function doActivityOnce(s: GameState, id: string): void {
   if (s.pending || s.dead) return;
   const def = findActivity(s.enabledPacks, id);
   if (!def) return;
