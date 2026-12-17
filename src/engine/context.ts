@@ -15,7 +15,7 @@ import { HEIRLOOMS } from './heirlooms';
 import { giftsToHeir } from './family-invest';
 import { heirRung } from './npc-plans';
 import {
-  IN_WORK_TOP, MEANS_TAPER, NET_PAY, OWNER_DISCOUNT, PARENTS_HOME_AGE,
+  IN_WORK_TOP, MEANS_TAPER, NET_PAY, OWNER_DISCOUNT, PARENTS_HOME_AGE, PARTNER_SHARE,
   RICH_CUSHION, RICH_SPEND, WEALTH_CUSHION, WEALTH_SPEND, lifestyleOf, lifestyleSpend,
 } from './economy';
 
@@ -55,12 +55,13 @@ export function heirOwnSavings(s: GameState, q: Person): number {
   let saved = hired === undefined ? 0 : col * 0.25;
   for (let y = from; y < age; y++) {
     const pay = salaryFor(job, heirRung(q, job, y), country.wageFactor) * NET_PAY;
-    const adults = col * (partnered && y >= 28 ? 0.7 : 1);
+    const adults = col * (partnered && y >= 28 ? PARTNER_SHARE : 1);
     let cost = adults * (1 + (y >= 28 && y < 52 ? kids : 0) * 0.22);
     // household income V2: the same rules as yearBudget (owner's discount on the basics only, tapered in-work support,
     // lifestyle continuous in the savings)
-    const rentSaved = ownFlat ? cost * (1 - OWNER_DISCOUNT) : 0;
-    if (ownFlat) cost *= OWNER_DISCOUNT;
+    // V2.1 task 6: an owner saves the whole home's rent, the partner's share included (economy.ts yearBudget)
+    const rentSaved = ownFlat ? Math.min(cost, cost * (1 - OWNER_DISCOUNT) * (partnered && y >= 28 ? 1 / PARTNER_SHARE : 1)) : 0;
+    if (ownFlat) cost -= rentSaved;
     const support = Math.max(0, MEANS_TAPER * (IN_WORK_TOP * cost - pay));
     cost += lifestyleSpend({ money: saved, ext: { engine: { lifestyle: style } } }, pay + support - cost - rentSaved, col);
     const creep = WEALTH_SPEND * Math.max(0, saved - WEALTH_CUSHION * col) + RICH_SPEND * Math.max(0, saved - RICH_CUSHION * col);

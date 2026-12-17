@@ -106,7 +106,7 @@ describe('Property leads somewhere', () => {
     s.player.money = 100;
     expect(ev.when!(makeCtx(s))).toBe(false);
   });
-  it('rents grow with the value of what is let (money P0: they used to follow the calendar)', () => {
+  it('rents follow the city’s market rent, not the calendar or a grown value (V2.1 task 6)', () => {
     expect(rentFactor(2026)).toBe(1); // kept for old callers
     const s = owner(2030);
     s.player.flags.prop_flat = 2028;
@@ -115,9 +115,18 @@ describe('Property leads somewhere', () => {
       propertyPack.onYear!(makeCtx(s));
       return s.player.money - before;
     };
+    // the same year again and again: nothing compounds (only the tax on the value settles as it reaches the market)
     const first = income();
     for (let i = 0; i < 48; i++) income();
-    expect(income()).toBeGreaterThan(first * 1.4);
+    expect(Math.abs(income() - first)).toBeLessThan(0.05 * Math.abs(first));
+    // year by year the rent moves with the city's market (booms and slumps), within its band
+    const rents: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      s.year++;
+      rents.push(income());
+    }
+    expect(Math.max(...rents)).toBeLessThan(Math.abs(first) * 3 + 1);
+    expect(new Set(rents).size).toBeGreaterThan(10);
   });
   it('has money sinks for the rich and old, each with a free way out', () => {
     const s = owner(2040);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ageUp, choose, doActivity, lastYearMoney, newGame, openEvent } from '../src/engine/game';
-import { homeBudgetPreview, homePurchaseQuote, listingOptions, moveTo, tierPrice } from '../src/content/base/activities-home';
+import { BUY_COST, BUY_RESERVE, homeBudgetPreview, homePurchaseQuote, listingOptions, marketPrice, moveTo } from '../src/content/base/activities-home';
+import { getCountry } from '../src/engine/world';
 import { findEvent } from '../src/content/registry';
 import { makeCtx } from '../src/engine/context';
 import { mortgagePayoff, newMortgage } from '../src/engine/economy';
@@ -82,8 +83,10 @@ function settleEvents(s: GameState): void {
 describe('home mortgage settlement', () => {
   it('keeps the bank letter targeted while a buyer can qualify directly through a listing', () => {
     const s = renter('us');
-    s.player.money = 24_000;
-    expect(quoteForFlat(s).down).toBe(24_000);
+    // V2.1 task 6: the savings pay the buying costs and the down payment, and a reserve stays in the bank if the bank lends it
+    s.player.money = 29_000;
+    const q = quoteForFlat(s);
+    expect(q.down + (q.fee ?? 0) + (q.reserve ?? 0)).toBe(29_000);
     expect(offer.when?.(makeCtx(s))).toBe(false);
     s.player.money = 30_000;
     expect(offer.when?.(makeCtx(s))).toBe(true);
@@ -96,15 +99,21 @@ describe('home mortgage settlement', () => {
     const quote = quoteForFlat(s);
     expect(s).toEqual(before);
 
+    // V2.1 task 6: the city's market price (list ₺2.12M × the Zonguldak index this year), 3% buying costs, half a year of
+    // living costs kept in the bank, the rest of the ₺800,000 as the down payment
+    const col = getCountry('tr').costOfLiving;
+    const price = marketPrice(makeCtx(s), flat);
+    const fee = Math.round(price * BUY_COST);
+    const reserve = Math.round(BUY_RESERVE * col);
     expect(quote).toMatchObject({
-      price: 52_941, down: 20_000,
-      loan: { principal: 32_941, rate: 0.1, term: 20, yearsLeft: 20, payment: 3_870, balance: 77_400 },
+      price, fee, reserve, down: 20_000 - fee - reserve,
+      loan: { principal: price - (20_000 - fee - reserve), rate: 0.1, term: 20, yearsLeft: 20 },
     });
     openBankOffer(s);
     expect(s.player.money).toBe(20_000);
     expect(s.player.home).toEqual(oldHome);
     const { h } = makeCtx(s);
-    for (const amount of [quote.price, quote.down, quote.loan.payment]) expect(disclosedTerms(s)).toContain(h.fmt(amount));
+    for (const amount of [quote.price, quote.down, quote.loan.payment, fee, reserve]) expect(disclosedTerms(s)).toContain(h.fmt(amount));
     expect(disclosedTerms(s)).toMatch(/20\s*yıl/);
 
     const declined = reload(s);
@@ -114,13 +123,13 @@ describe('home mortgage settlement', () => {
 
     const reopened = reload(s);
     choose(reopened, 'sign');
-    expect(reopened.player.money).toBe(0);
+    expect(reopened.player.money).toBe(reserve);
     expect(reopened.player.home).toMatchObject({
       owned: true, value: quote.price, loan: quote.loan, furniture: oldHome.furniture, stored: oldHome.stored,
     });
     expect(currentTier(reopened.player)).toBe('flat');
     expect(reopened.player.achievements).toContain('homeowner');
-    expect(mortgagePayoff(reopened.player.home.loan)).toBe(32_947);
+    expect(Math.abs(mortgagePayoff(reopened.player.home.loan) - quote.loan.principal)).toBeLessThan(10);
 
     const completed = reload(reopened);
     const once = structuredClone(completed);
@@ -158,7 +167,8 @@ describe('home mortgage settlement', () => {
   it('uses country rates and the shorter repayment term for an older borrower', () => {
     function samePrincipal(country: keyof typeof cities, age = 30) {
       const s = renter(country, age);
-      s.player.money = tierPrice(makeCtx(s), flat) - 12_000;
+      const price = marketPrice(makeCtx(s), flat);
+      s.player.money = price - 12_000 + Math.round(price * BUY_COST) + Math.round(BUY_RESERVE * getCountry(country).costOfLiving);
       return quoteForFlat(s).loan;
     }
 
@@ -237,7 +247,7 @@ describe('home mortgage settlement', () => {
     choose(finalOffer, 'sign');
     expect(finalOffer.pending).toBeNull();
     expect(finalOffer.player.home.loan).toEqual(quote.loan);
-    expect(finalOffer.player.money).toBe(0);
+    expect(finalOffer.player.money).toBe(quote.reserve ?? 0);
   });
 
   it('refreshes a saved listing that never showed the loan terms before transferring money', () => {
@@ -284,7 +294,7 @@ describe('home mortgage settlement', () => {
     choose(reopened, 'anyway');
     expect(reopened.pending).toBeNull();
     expect(reopened.player.home.loan).toEqual(quote.loan);
-    expect(reopened.player.money).toBe(0);
+    expect(reopened.player.money).toBe(quote.reserve ?? 0);
   });
 
   it('keeps the old home and its loan when financing a replacement is denied', () => {
@@ -309,18 +319,19 @@ describe('home mortgage settlement', () => {
     houseState(s.player).tier = 'studio';
     const net = Math.round(s.player.home.value * 0.95) - mortgagePayoff(s.player.home.loan);
     const quote = quoteForFlat(s);
-    expect(quote.down).toBe(s.player.money + net);
+    expect(quote.down + (quote.fee ?? 0) + (quote.reserve ?? 0)).toBe(s.player.money + net);
 
     moveTo(makeCtx(s), 'flat', 'buy');
-    expect(s.player.money).toBe(0);
+    expect(s.player.money).toBe(quote.reserve ?? 0);
     expect(s.player.home).toMatchObject({ owned: true, value: quote.price, loan: quote.loan });
 
     const saleProceeds = Math.round(s.player.home.value * 0.95) - mortgagePayoff(s.player.home.loan);
+    const kept = s.player.money;
     doActivity(s, 'home_sell');
     expect(s.pending?.eventId).toBe('base.home_sell');
     expect(s.pending?.body).toContain(makeCtx(s).h.fmt(saleProceeds));
     choose(s, 'flat');
-    expect(s.player.money).toBe(saleProceeds);
+    expect(s.player.money).toBe(kept + saleProceeds);
     expect(s.player.home.owned).toBe(false);
     expect(s.player.home.loan).toBeUndefined();
   });

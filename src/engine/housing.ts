@@ -187,8 +187,11 @@ export function deriveBuilding(home: Pick<Home, 'value'>, at: HomePlace, since: 
   const builtYear = Math.min(at.year, since) - (5 + (h % 31));
   const age = at.year - builtYear;
   const condition = Math.round(clamp(88 - (h >>> 8) % 12 - Math.max(0, age - 30) * 1.1, 30, 92));
-  // the premium leaves the market out: a home bought at list price in a boom is not a smaller home than one bought in a slump
-  const model = listPrice(at.countryId, at.tier) * quality(age, condition);
+  // V2.1 task 6: homes are bought at the market price (list × the city's index the year the family got it,
+  // activities-home marketPrice), so the premium divides that index out: a flat bought in a slump for less is the same
+  // flat as one bought in a boom, and its value rises with the market again (before, buying cost the list price in
+  // every year and the premium left the market out)
+  const model = listPrice(at.countryId, at.tier) * marketIndex(at.countryId, at.city, Math.min(at.year, since)) * quality(age, condition);
   const premium = home.value > 0 ? clamp(home.value / model, PREMIUM_MIN, PREMIUM_MAX) : 1;
   return { builtYear, condition, premium: Math.round(premium * 1000) / 1000 };
 }

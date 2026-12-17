@@ -18,9 +18,10 @@ const NOT_A_CLAIM = new Set([
   // an amount ("the first R$1,925 is an interest-free overdraft", debt-cascade.ts), not a first time; it surfaced when
   // the denge-2 balance fixes moved the bot families onto a path with two years in the red
   'first r @ base.debt_cut',
-  // the same amount line in the bank letter (debt-cascade.ts); the econ v2.1 small-business changes moved a bot family
-  // onto two red years with that letter
+  // the same amount in the bank's letter (debt-cascade.ts); it surfaced when the housing V2.1 rules (buying costs,
+  // market price) moved a bot family onto a path where the letter arrives twice in one life
   'first r @ base.debt_letter',
+  'ilk r @ base.debt_letter',
 ]);
 
 describe('"first time" texts', () => {

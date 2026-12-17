@@ -29,7 +29,7 @@ import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
 import { carryFamilyStory } from './dynasty';
 import { CLAWBACK_YEARS, settleEstate, type EstateMode, type EstateSettlement, type HomeChoice } from './estate';
-import { newMortgage, mortgagePayoff } from './economy';
+import { newMortgage, mortgagePayment, mortgagePayoff } from './economy';
 import { ensureGrandkids, type Grandkid } from '../content/base/events-elder';
 import { say, sayWith, type Pair } from '../content/base/lines';
 import { goalsReached, noteChallengeLife, ragsFounder, scoreLife } from './challenge';
@@ -1001,6 +1001,8 @@ export function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   const jobless = !p.jobId && !pensioner && !p.school;
   const bYears = (BENEFIT[p.countryId] ?? DEFAULT_BENEFIT)[2];
   const fell = (econOf(p).jobless ?? 0) >= bYears;
+  const instalment = mortgagePayment(p);
+  const loanYears = p.home.loan && instalment > 0 ? p.home.loan.yearsLeft : 0;
   const [why, whyTr, out, outTr] = jobless
     ? [
         fell ? 'benefits cover only part of your costs, and after a long spell they are down to the lower rate' : `benefits cover only part of your costs, and they fall after ${bYears === 1 ? 'a year' : `${bYears} years`} out of work`,
@@ -1011,7 +1013,15 @@ export function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
       ? ['your pension does not cover what you spend', 'emekli maaşın harcamalarını karşılamıyor', 'A cheaper home or a smaller budget would help.', 'Daha ucuz bir ev ya da daha küçük bir bütçe işe yarar.']
       : homeExtra > 0 && -yearNet <= homeExtra * 1.5
         ? ['your home costs more than your income covers', 'evin gelirinin karşılayabileceğinden pahalı', 'A cheaper home would help.', 'Daha ucuz bir ev işe yarar.']
-        : ['you spend more than you earn', 'kazandığından fazlasını harcıyorsun', 'A better job, a cheaper home or fewer outings would help.', 'Daha iyi bir iş, daha ucuz bir ev ya da daha az gezme işe yarar.'];
+        : loanYears > 0 && instalment >= -yearNet
+          // V2.1 task 6: a home loan's instalment is the reason, and it has an end: say what it is and when it ends
+          ? [
+              `the home loan instalment (${h.fmt(instalment)} a year) takes more than your income leaves`,
+              `konut kredisi taksiti (yılda ${h.fmt(instalment)}) gelirinden artandan fazlasını alıyor`,
+              `The instalments end in ${loanYears === 1 ? 'a year' : `${loanYears} years`}; until then a smaller budget would help, or a cheaper home.`,
+              `Taksitler ${loanYears} yıl sonra bitiyor; o zamana kadar daha küçük bir bütçe ya da daha ucuz bir ev işe yarar.`,
+            ]
+          : ['you spend more than you earn', 'kazandığından fazlasını harcıyorsun', 'A better job, a cheaper home or fewer outings would help.', 'Daha iyi bir iş, daha ucuz bir ev ya da daha az gezme işe yarar.'];
   const n = Math.max(1, Math.round(years));
   const loss = roundSig(-yearNet, 2); // "about ₺200,000", not "about ₺203,484"
   h.log(
