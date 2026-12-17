@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageUp, choose, lastYearMoney, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { propertyPack } from '../src/content/property';
-import { DEPOSIT, PRICE_USD, RENT_YIELD, SALE_COST, STOCKS_FULL, STOCKS_RETURN, VALUE_CAP, buy, canBuy, inKindOf, priceOf, propOf, propertyTaxOf, propertyWorth, sell } from '../src/content/property/holdings';
+import { DEPOSIT, PRICE_USD, RENT_YIELD, SALE_COST, STOCKS_FULL, STOCKS_RETURN, buy, holdingRent, holdingUpkeep, canBuy, inKindOf, priceOf, propOf, propertyTaxOf, propertyWorth, sell } from '../src/content/property/holdings';
 import { tierPrice, tierRent } from '../src/content/base/activities-home';
 import { homeTier } from '../src/engine/home';
 import { getCountry } from '../src/engine/world';
@@ -126,24 +126,37 @@ describe('Property pack at the home scale', () => {
     expect(ev.when!(makeCtx(s))).toBe(false);
   });
 
-  it('does not compound for centuries: buildings stop at twice today\'s price, a fund pays its return out', () => {
+  it('does not compound for centuries: buildings follow the market and their age (V2.1), a fund pays its return out', () => {
     const s = start('us', 30);
     s.player.money = 10 * priceOf(s.player, 'flat2');
     s.player.jobId = 'teacher';
     const c = makeCtx(s);
     buy(c, 'flat2');
     buy(c, 'stocks');
-    for (let i = 0; i < 400; i++) propertyPack.onYear!(makeCtx(s));
-    expect(propOf(s.player).v.flat2).toBe(VALUE_CAP * priceOf(s.player, 'flat2'));
+    const price = priceOf(s.player, 'flat2');
+    let hi = 0;
+    for (let i = 0; i < 400; i++) {
+      s.year++;
+      propertyPack.onYear!(makeCtx(s));
+      hi = Math.max(hi, propOf(s.player).v.flat2!);
+    }
+    // no compounding and no money cap: the market (±25%) and the building's quality bound it
+    expect(hi).toBeLessThan(1.3 * price);
+    expect(propOf(s.player).v.flat2).toBeGreaterThan(0.5 * price);
+    expect(propOf(s.player).v.flat2).toBeLessThan(1.1 * price);
     const fund = propOf(s.player).v.stocks!;
     expect(fund).toBeLessThanOrEqual((STOCKS_FULL + 0.06) * getCountry('us').costOfLiving);
     const before = s.player.money;
     s.player.jobId = null;
+    s.year++;
+    const rent = Math.round(holdingRent(s.player, 'flat2', s.year));
+    const upkeep = Math.round(holdingUpkeep(s.player, 'flat2', propOf(s.player).v.flat2!, s.year));
     propertyPack.onYear!(makeCtx(s));
-    const rent = Math.round(propOf(s.player).v.flat2! * RENT_YIELD.flat2!);
     // rent, fund dividend, less upkeep: the dividend is paid out, the fund stays put
     expect(propOf(s.player).v.stocks).toBe(fund);
-    expect(s.player.money - before).toBeGreaterThan(rent - 0.02 * propOf(s.player).v.flat2! + fund * STOCKS_RETURN - 2);
+    expect(s.player.money - before).toBe(rent - upkeep + Math.round(fund * STOCKS_RETURN));
+    // rent follows the market rent of a typical flat, not the value: at most the yield on the price × the market top
+    expect(rent).toBeLessThanOrEqual(RENT_YIELD.flat2! * price * 1.25 + 1);
   });
 });
 

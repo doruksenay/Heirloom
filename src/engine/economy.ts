@@ -315,8 +315,10 @@ export function payMortgage(p: Player): boolean {
 
 /** Real yearly growth of an owned home's value. */
 export const HOME_GROWTH = 0.01;
-/** Owning your home cuts living costs (no rent). */
+/** Owning your home cuts living costs (no rent): the rent part of the basics is 1 − OWNER_DISCOUNT. */
 export const OWNER_DISCOUNT = 0.7;
+/** With a partner the player carries this share of the household's basic costs (the partner the rest). */
+export const PARTNER_SHARE = 0.7;
 /**
  * Pensions (round 7): each year of service earns PENSION_ACCRUAL of the last gross salary, up to PENSION_MAX_RATE
  * (40 years: 60% of the gross, about 80% of the take-home pay), never less than the minimum pension of PENSION_MIN of
@@ -717,7 +719,7 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   if (age < 18) return { pay, cost: 0, support: 0 };
   if (p.jailYears > 0) return { pay: 0, cost: 0, support: 0 };
   const year = opts.year ?? p.birthYear + age;
-  const adults = col * (partner ? 0.7 : 1);
+  const adults = col * (partner ? PARTNER_SHARE : 1);
   const basic = adults * (1 + kidsAtHome * 0.22);
   let cost = basic;
   // a young adult still in the parents' home: no rent; with a wage (a part-time job too) they chip in
@@ -733,11 +735,18 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // the basics; before, the discount was applied to the lifestyle spending too, so owning a home cut every optional
   // and lavish expense by 30% as well (see rentSaved below).
   let rent = 0;
-  const rentEquivalent = cost * (1 - OWNER_DISCOUNT);
+  // V2.1 task 6: the rent an owner no longer pays is the whole home's rent, not only the player's share of it. With a
+  // partner the player carries PARTNER_SHARE of the household's basics; a renting partner pays the other part of the rent,
+  // and in a home the player owns (and pays the price, the loan and the upkeep of) the partner's part of the housing
+  // costs goes to the household budget instead of to a landlord. Before, a couple's owner saved only 0.3 × 0.7 = 21% of
+  // the cost of living a year on a flat a single owner saved 30% on (₺63K vs ₺90K in Türkiye), a 3% yield on the price.
+  const homeShare = partner ? 1 / PARTNER_SHARE : 1;
+  const rentEquivalent = Math.min(cost, cost * (1 - OWNER_DISCOUNT) * homeShare);
   if (p.home.owned) {
-    cost *= OWNER_DISCOUNT;
-    living *= OWNER_DISCOUNT;
-    kids *= OWNER_DISCOUNT;
+    const k = cost > 0 ? (cost - rentEquivalent) / cost : 0;
+    cost *= k;
+    living *= k;
+    kids *= k;
   } else {
     rent = cost * (1 - OWNER_DISCOUNT);
     living -= rent * (living / Math.max(1e-9, cost));

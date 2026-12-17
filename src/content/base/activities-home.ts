@@ -1,4 +1,4 @@
-import { buildingOf, homeSince, placeOf } from '../../engine/housing';
+import { buildingOf, homeSince, marketIndex, placeOf } from '../../engine/housing';
 import type { ActivityDef, Ctx } from '../types';
 import type { GameState, Mortgage, Player, StatKey } from '../../engine/types';
 import { getCountry } from '../../engine/world';
@@ -66,9 +66,30 @@ const salary = (c: Ctx) => {
   return job ? salaryFor(job, c.p.jobLevel, getCountry(c.p.countryId).wageFactor, c.p.jobYears) : 0;
 };
 
+/**
+ * V2.1 task 6: what a home of this tier sells for in this city this year: the list price × the city's market index
+ * (engine/housing.ts marketIndex, the same index the home's value follows). Before, every purchase paid the list
+ * price while the value followed the market, so a home bought in a slump lost up to a quarter of its price within a few
+ * years and one bought in a boom gained it: buying was a lottery on the calendar, not on the market.
+ */
+export const marketPrice = (c: Ctx, t: HomeTierDef) => Math.round(tierPrice(c, t) * marketIndex(c.p.countryId, c.p.city, c.s.year));
+/** Buying costs (title-deed fee, agent, notary): this share of the price, paid in cash on top of it (Türkiye: tapu harcı + emlakçı). */
+export const BUY_COST = 0.03;
+/** The smallest down payment a bank takes, as a share of the price. */
+export const MIN_DOWN = 0.2;
+/**
+ * With a loan, the buyer keeps up to this many years of living costs in the bank and borrows that much more (if the bank
+ * lends it): before, every coin went into the down payment, and the first bill after the move put the owner in debt.
+ */
+export const BUY_RESERVE = 0.5;
+
 export interface HomePurchaseQuote {
   price: number;
   down: number;
+  /** Buying costs (BUY_COST), paid with the down payment. Optional: older saved offers have none. */
+  fee?: number;
+  /** Savings kept in the bank beside a loan (BUY_RESERVE). */
+  reserve?: number;
   loan?: Mortgage;
 }
 
@@ -81,23 +102,35 @@ export function homePurchaseQuote(c: Ctx, tier: HomeTier): HomePurchaseQuote | u
   const p = c.p;
   const def = homeTier(tier);
   if (!def?.price || c.age < 18 || p.jailYears > 0 || (p.home.owned && currentTier(p) === tier)) return;
-  const price = tierPrice(c, def);
+  const price = marketPrice(c, def);
+  const fee = Math.round(price * BUY_COST);
   const funds = p.money + saleProceeds(p);
-  if (funds >= price) return { price, down: price };
+  if (funds >= price + fee) return { price, down: price, fee };
   // Economy V2: no mortgage while a bankruptcy is on the record (flag credit_blocked, debt-cascade.ts)
-  if (p.retired || 'credit_blocked' in p.flags || funds < price * 0.2 || !canBorrow(c.age, salary(c), price - funds, p.countryId, creditIncome(p, c.s.year))) return;
-  return { price, down: funds, loan: newMortgage(price - funds, c.age, p.countryId) };
+  const spare = funds - fee;
+  if (p.retired || 'credit_blocked' in p.flags || spare < price * MIN_DOWN) return;
+  // keep a reserve in the bank when the bank lends that much more; otherwise everything goes into the down payment
+  const reserve = Math.round(Math.min(spare - price * MIN_DOWN, BUY_RESERVE * col(c)));
+  for (const keep of reserve > 0 ? [reserve, 0] : [0]) {
+    const down = spare - keep;
+    if (canBorrow(c.age, salary(c), price - down, p.countryId, creditIncome(p, c.s.year)))
+      return { price, down, fee, ...(keep > 0 && { reserve: keep }), loan: newMortgage(price - down, c.age, p.countryId) };
+  }
+  return;
 }
 
 /** A saved offer may authorize only the terms and the house sale that were shown. */
 export function homeQuoteKey(c: Ctx, tier: HomeTier, q: HomePurchaseQuote): string {
-  return [c.p.countryId, tier, c.p.home.owned ? currentTier(c.p) : '', saleProceeds(c.p), q.price, q.down,
+  return [c.p.countryId, tier, c.p.home.owned ? currentTier(c.p) : '', saleProceeds(c.p), q.price, q.down, q.fee ?? 0,
     q.loan?.rate, q.loan?.term, q.loan?.payment].join('|');
 }
 
 export function homeQuoteTerms(c: Ctx, q: HomePurchaseQuote): string {
   const price = c.h.fmt(q.price);
-  if (!q.loan) return c.t(`${price} in cash`, `peşin ${price}`);
+  // V2.1 task 6: the buying costs and the reserve kept in the bank are part of the offer
+  const fee = q.fee ? c.t(` Buying costs (deed fee, agent) ${c.h.fmt(q.fee)}.`, ` Alım masrafı (tapu harcı, emlakçı) ${c.h.fmt(q.fee)}.`) : '';
+  const kept = q.reserve ? c.t(` ${c.h.fmt(q.reserve)} of your savings stays in the bank for emergencies.`, ` Birikiminin ${c.h.fmt(q.reserve)} kadarı acil durumlar için bankada kalıyor.`) : '';
+  if (!q.loan) return c.t(`${price} in cash.${fee}`, `peşin ${price}.${fee}`);
   const down = c.h.fmt(q.down);
   const principal = c.h.fmt(q.price - q.down);
   const payment = c.h.fmt(q.loan.payment);
@@ -106,8 +139,8 @@ export function homeQuoteTerms(c: Ctx, q: HomePurchaseQuote): string {
   // econ v2 (interface): what the loan costs over its term (the instalments include the interest)
   const interest = c.h.fmt(Math.max(0, q.loan.payment * years - q.loan.principal));
   return c.t(
-    `Price ${price}. Pay ${down} now, borrow ${principal} at ${rate}%. ${payment} a year for ${years} years, ${interest} of it interest over the term.`,
-    `Fiyatı ${price}. Bugün ${down} peşinat, ${principal} kredi (yıllık %${rate} faiz). ${years} yıl boyunca yılda ${payment} taksit; vade boyunca bunun ${interest} tutarı faiz.`,
+    `Price ${price}. Pay ${down} now, borrow ${principal} at ${rate}%. ${payment} a year for ${years} years, ${interest} of it interest over the term.${fee}${kept}`,
+    `Fiyatı ${price}. Bugün ${down} peşinat, ${principal} kredi (yıllık %${rate} faiz). ${years} yıl boyunca yılda ${payment} taksit; vade boyunca bunun ${interest} tutarı faiz.${fee}${kept}`,
   );
 }
 
@@ -151,7 +184,7 @@ export function homeBudgetPreview(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'):
   const quote = mode === 'buy' ? homePurchaseQuote(c, tier) : undefined;
   if (mode === 'buy' && !quote) return { now, after: now };
   p.money += saleProceeds(p);
-  p.money -= quote?.down ?? 0;
+  p.money -= (quote?.down ?? 0) + (quote?.fee ?? 0);
   p.home = { name: p.home.name, value: quote?.price ?? 0, owned: mode === 'buy', furniture: [], loan: quote?.loan };
   p.ext = { ...(p.ext ?? {}), house: { tier } };
   const after = budgetOf({ ...c, p } as Ctx, p);
@@ -168,7 +201,8 @@ export const SAFE_SAVINGS_YEARS = 10;
 export function homeMoveRisky(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): boolean {
   const { now, after } = homeBudgetPreview(c, tier, mode);
   if (!(after.net < 0 && after.net < now.net)) return false;
-  const left = c.p.money + saleProceeds(c.p) - (mode === 'buy' ? homePurchaseQuote(c, tier)?.down ?? 0 : 0);
+  const q = mode === 'buy' ? homePurchaseQuote(c, tier) : undefined;
+  const left = c.p.money + saleProceeds(c.p) - (q ? q.down + (q.fee ?? 0) : 0);
   return left < -after.net * SAFE_SAVINGS_YEARS;
 }
 
@@ -225,7 +259,7 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const price = quote?.price ?? 0;
   const mortgage = quote?.loan;
   if (quote) {
-    c.h.money(-quote.down, 'assetPurchase');
+    c.h.money(-quote.down - (quote.fee ?? 0), 'assetPurchase');
     c.h.achieve('homeowner');
   }
   const furniture = def.garden ? p.home.furniture : p.home.furniture.filter((f) => !FURNITURE.some((x) => x.id === f && x.slot === 'garden'));

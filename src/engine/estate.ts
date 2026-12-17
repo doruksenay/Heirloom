@@ -1,6 +1,6 @@
 import type { GameState, Person, Player } from './types';
 import { getCountry } from './world';
-import { HANDOVER_GIFT, canBorrow, homeEquity, inheritanceTax, mortgagePayoff, newMortgage } from './economy';
+import { HANDOVER_GIFT, canBorrow, homeEquity, inheritanceTax, mortgagePayoff, newMortgage, usableOutside } from './economy';
 import { allJobs, enabledPacks, packInheritDebts, packInheritTax, packNetWorth } from '../content/registry';
 import { ageOf, heirOwnSavings } from './context';
 import { heirOwnFlat } from './family-invest';
@@ -233,9 +233,15 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
   const cushion = BUYOUT_CUSHION_COL * col;
   const ownSpare = Math.max(0, own - cushion);
   const salary = heirSalary(s, q);
+  // V2.1 task 6 (P0 note): the bank also counts the income that comes with the estate to the heir: the family business's
+  // payout, the rent of let property, fund dividends (economy.ts usableOutside of the parent's books; the parent's own
+  // freelance work stays with the parent). Before, only the heir's salary counted, so the heir of a practice or of
+  // a rented flat could not keep the family home on a loan the same income would get anyone else.
+  const outside = usableOutside(prev, s.year);
+  const estateIncome = Math.max(0, outside.business + outside.rent + outside.dividends);
   // what keeping the home takes: the heir's own savings first, then a loan on the home the bank would give
   const needLoan = Math.max(0, left - ownSpare);
-  const loanOk = needLoan <= 0 || (!minor && canBorrow(age, salary, needLoan + mortgage, prev.countryId) && needLoan <= homeEq);
+  const loanOk = needLoan <= 0 || (!minor && canBorrow(age, salary, needLoan + mortgage, prev.countryId, estateIncome) && needLoan <= homeEq);
   const homeMatters = owned && homeEq > 0 && left > 0;
   const canKeep = !homeMatters || minor || loanOk;
   const canSell = homeMatters && !minor;

@@ -22,7 +22,7 @@ import {
   petCloser,
   petsAlive,
   pickPet,
-  tierPrice,
+  marketPrice,
   tierRent,
   tierWord,
 } from './activities-home';
@@ -770,7 +770,7 @@ function listingLabel(c: Ctx, tier: HomeTier, mode: string, loan: boolean): stri
     const r = c.h.fmt(tierRent(c, def));
     return c.t(`Rent a ${word} (${r} a year)`, `${cap(word)} kirala (yıllık ${r})`);
   }
-  const price = c.h.fmt(tierPrice(c, def));
+  const price = c.h.fmt(marketPrice(c, def));
   // an owner sells the old home to buy: the label says so (review 5 §3.7)
   if (c.p.home.owned)
     return loan ? c.t(`Sell yours, buy a ${word} with a mortgage (${price})`, `Evini sat, krediyle ${word} al (${price})`) : c.t(`Sell yours, buy a ${word} (${price})`, `Evini sat, ${word} al (${price})`);
