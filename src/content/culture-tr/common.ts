@@ -39,6 +39,11 @@ export interface TrState {
   tries?: number;
   /** Year the player chose to sit YKS again (mezuna kalmak); the next tercih comes the year after. */
   retake?: number;
+  /**
+   * Economy V2.1 (task 7): YKS points earned by studying in the year of the retake (mezun yılı: the "Study for the YKS"
+   * activity, milestones.ts yksStudy), added to the retake's score and cleared when it is sat. Older saves: none.
+   */
+  prep?: number;
   /** Enrolled at a private (vakıf) university: yearly fees, paid by the parents while one of them is alive. */
   vakif?: boolean;
   /** Askerlik: done (served, as an officer, or paid), and postponements used (sevk tehiri). */

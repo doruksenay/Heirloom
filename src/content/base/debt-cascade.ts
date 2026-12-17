@@ -708,6 +708,9 @@ const BREAK: EventDef = {
   id: 'base.mortgage_break',
   category: 'money',
   scheduled: true,
+  // Economy V2.1 (education branch, smallest hook): the loan can be gone between the yearly tick that schedules this and
+  // the moment it opens; the text read `loan.payment` of undefined and threw (tests/fix-abroad.test.ts, seed shift)
+  when: (c) => !!(c.p.home.owned && c.p.home.loan),
   title: (c) => c.t('The bank offers a break on the home loan', 'Banka konut kredisine ara vermeyi öneriyor'),
   text: (c) => {
     const loan = c.p.home.loan!;

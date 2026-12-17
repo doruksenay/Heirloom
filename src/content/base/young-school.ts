@@ -1105,7 +1105,11 @@ export const youngSchoolActivities: ActivityDef[] = [
   {
     id: 'school_study',
     label: (c) => c.t('Study for school', 'Derslerine çalış'),
-    description: (c) => c.t('+Smarts, better grades', '+Zekâ, notlar yükselir'),
+    // Economy V2.1 (task 7): in Türkiye the grades are the diploma score the YKS counts (culture-tr/milestones.ts obpPoints)
+    description: (c) =>
+      c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr')
+        ? c.t('+Smarts, better grades (the YKS counts your diploma)', "+Zekâ, notlar yükselir (YKS'de diploma puanı sayılır)")
+        : c.t('+Smarts, better grades', '+Zekâ, notlar yükselir'),
     group: SCHOOL_GROUP,
     minAge: 7,
     maxAge: 17,
