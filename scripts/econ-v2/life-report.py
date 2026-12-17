@@ -1,6 +1,7 @@
 """V2.1 task 8: tables from scripts/econ-v2/life-sim.ts shards.
 
 python3 -I scripts/econ-v2/life-report.py <outDir> [<beforeDir>]   -> markdown on stdout
+python3 -I scripts/econ-v2/life-report.py compact <afterDir> <beforeDir>   -> before -> after, side by side
 With a before dir, every table shows before -> after (same seeds; only dynasties present in both are kept).
 """
 import glob, json, os, statistics, sys
@@ -142,7 +143,56 @@ def rich_heirs(data, title):
         print(f"| {' · '.join(k)} | {n} | {pct(h, n)} | {pct(z, n)} |")
 
 
+def compact(before, after):
+    """One table per question, before -> after side by side (same dynasties)."""
+    def groups(data, keyf, gen1=False):
+        g = defaultdict(list)
+        for d in data.values():
+            for l in d['lives']:
+                if gen1 and l['gen'] != 1:
+                    continue
+                g[keyf(d)].append(l)
+        return g
+    ar = lambda a, b: f"{a} → {b}"
+    for title, keyf, gen1 in [
+        ('Borç ve iflas · tarz (tüm meslek, mod, kuşak)', lambda d: (d['style'],), False),
+        ('Borç ve iflas · tarz · sınıf (yalnız 1. kuşak: sınıf yalnız onun başlangıcı)', lambda d: (d['style'], d['klass']), True),
+        ('Borç ve iflas · mod · meslek · tarz (tüm kuşaklar)', lambda d: (d['mode'], d['route'], d['style']), False),
+    ]:
+        gb, ga = groups(before, keyf, gen1), groups(after, keyf, gen1)
+        print(f"\n### {title}\n")
+        print('| grup | hayat n (önce → sonra) | eksi nakit gören | ≥5 yıl eksi nakit | eksi net servetle ölen | ödeme güçlüğü | kişisel iflas | ödeme güçlüğünden toparlanan | standardı düşüren (sonra) | son net servet medyanı (Mn) | P10 | P90 |')
+        print('|---|---|---|---|---|---|---|---|---|---|---|---|')
+        for k in sorted(set(gb) | set(ga)):
+            b, a = life_stats(gb.get(k, [])), life_stats(ga.get(k, []))
+            p = lambda s, key: f"{100 * s[key] / s['n']:.0f}%" if s['n'] else '–'
+            r = lambda s: f"{100 * s['rec'] / s['ep']:.0f}%" if s['ep'] else '–'
+            print(f"| {' · '.join(k)} | {ar(b['n'], a['n'])} | {ar(p(b, 'negCash'), p(a, 'negCash'))} | {ar(p(b, 'negCash5'), p(a, 'negCash5'))} | {ar(p(b, 'endNegNW'), p(a, 'endNegNW'))} | {ar(p(b, 'insolv'), p(a, 'insolv'))} | {ar(p(b, 'bankrupt'), p(a, 'bankrupt'))} | {ar(r(b), r(a))} | {p(a, 'cut')} | {ar(mn(q(b['nw'], .5)), mn(q(a['nw'], .5)))} | {ar(mn(q(b['nw'], .1)), mn(q(a['nw'], .1)))} | {ar(mn(q(b['nw'], .9)), mn(q(a['nw'], .9)))} |")
+    for title, keyf in [('Aile · mod · meslek', lambda d: (d['mode'], d['route'])), ('Aile · meslek · sınıf', lambda d: (d['route'], d['klass'])), ('Aile · meslek · tarz', lambda d: (d['route'], d['style']))]:
+        print(f"\n### {title}\n")
+        print('| grup | soy n | varissiz biten soy | 45’e kadar evlenen (46+ yaşayan) | 45’te çocuğu olan | hayatta çocuğu olan | evlat edinen | 3+ çocuklu | 20–45 mutluluk | 20–45 eksi nakit yılı |')
+        print('|---|---|---|---|---|---|---|---|---|---|')
+        keys = sorted({keyf(d) for d in after.values()})
+        for k in keys:
+            row = []
+            for data in (before, after):
+                ds = [d for d in data.values() if keyf(d) == k]
+                lives = [l for d in ds for l in d['lives']]
+                s = fam_stats(lives)
+                big = sum(1 for l in lives if l['x']['kidsBorn'] + l['x']['kidsAdopted'] >= 3)
+                row.append((len(ds), sum(1 for d in ds if d['lineageEnd'] == 'no_heir'), s, big, len(lives)))
+            (nb, hb, sb, bb, lb), (na, ha, sa, ba, la) = row
+            pp = lambda x, n: f"{100 * x / n:.0f}%" if n else '–'
+            print(f"| {' · '.join(k)} | {nb} | {ar(pp(hb, nb) + f' ({hb})', pp(ha, na) + f' ({ha})')} | {ar(pp(sb['married'], sb['na']), pp(sa['married'], sa['na']))} | {ar(pp(sb['kid45'], sb['na']), pp(sa['kid45'], sa['na']))} | {ar(pp(sb['kids'], sb['n']), pp(sa['kids'], sa['n']))} | {ar(pp(sb['adopted'], sb['n']), pp(sa['adopted'], sa['n']))} | {ar(pp(bb, lb), pp(ba, la))} | {sb['hap']:.0f} → {sa['hap']:.0f} | {100 * sb['neg2045']:.0f}% → {100 * sa['neg2045']:.0f}% |")
+
+
 def main():
+    if sys.argv[1] == 'compact':
+        a, b = load(sys.argv[2]), load(sys.argv[3])
+        both = set(a) & set(b)
+        print(f"Eşleştirilmiş soy: {len(both)} (yalnız iki sürümde de oynanan aynı tohumlar)")
+        compact({k: b[k] for k in both}, {k: a[k] for k in both})
+        return
     after = load(sys.argv[1])
     before = load(sys.argv[2]) if len(sys.argv) > 2 else None
     runs = [('sonra', after)]
