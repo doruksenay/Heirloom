@@ -37,7 +37,9 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // Economy V2.1 interface (2026-12-17): 7 of 16 regenerated. Story texts changed (the business year-end card, the "bare
 // minimum" line now at most every 5 years, whole-unit amounts in texts, the bank's reasons on the listings), so the saved
 // logs differ; checked against a scratch run with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['11aa217b1adef96b', '5813cbc296c8fca9', 'a9cce367e1d34baf', 'e4e354334325d4d6', '7a742f2bea8501be', 'd058e6324c5e26de', '0635627bdf5f2bbb', '2fb7468a4f4db6a0', 'b95b3e714d9f4255', 'a7d9de2a1d4165a4', 'a2d6239104e8e95d', '7e116570d7a9928e', '742887851d8adee9', 'bc1720c1daad3464', 'b7c9daee9d4225ae', 'bae0424fe031c4aa'];
+// Economy V2.1 complete (shop, housing, lifestyle, UI merged; 2026-12-17): regenerated on the merged tree, checked
+// against a scratch run with householdsYear(c) removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['dbead3ea89e4f5d0', 'ae98febc6a26ed5f', 'e6a0f3afe8778550', '1193b6ec63d89c15', '403b60e79436e39a', 'f6da9eb7373dacfd', '48f3a5460e9fd8fe', '1502f586830168b8', '93c438d3e4823409', 'f66507af83d1f5ac', '7210ffffc7e67f53', '3881a4d776576319', '09d018d4acbcb9aa', 'bc1720c1daad3464', 'b7c9daee9d4225ae', '76017ec0e54563f2'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
