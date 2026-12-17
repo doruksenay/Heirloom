@@ -10,6 +10,7 @@ import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
 import { lemonadeBeat } from './progress-beats';
 import { BIZ_KINDS, LOYALTY_MAX, LOYALTY_STEP, OVERDUE, SPOTS, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
 import { OWNER_JOBS, ownsJobBusiness as ownsJobBiz } from '../../engine/income-groups';
+import { bandOf } from '../../engine/households';
 
 // A small business of your own (content plan batch 8, free): a market stall, an online craft shop, tutoring, home
 // baking, a repair bench or a plant nursery. One at a time, run beside a job or instead of one. It earns a profit
@@ -68,8 +69,13 @@ export interface SideExt {
   /** The owner family's share (1 = all of it) and the partner who holds the rest. */
   share?: number;
   partner?: { name: string; put: number; works?: boolean };
-  /** A relative's loan to the business: repaid by the till before any payout. */
-  famLoan?: { hhId: string; name: string; left: number; pay: number };
+  /**
+   * A relative's loan to the business (saves before V2.1: one loan only; a second family's loan overwrote it). Kept
+   * readable: famLoansOf reads it as the first entry of famLoans, and migrateFamLoans moves it there before any change.
+   */
+  famLoan?: FamLoan;
+  /** V2.1 (2026-12-17, P0-2): every relative's loan to the business, one entry per lending household, oldest first. */
+  famLoans?: FamLoan[];
   /** The career job this shop belongs to (shop-owner.ts); the owner draws no salary from that job. */
   job?: string;
   /** Size against the kind's data (a dentist's practice, a simit bakery). */
@@ -90,6 +96,14 @@ export interface SideExt {
   newBoss?: number;
 }
 
+/** A relative's loan to the business: the lending household, what is still owed and the yearly instalment (local money). */
+export interface FamLoan {
+  hhId: string;
+  name: string;
+  left: number;
+  pay: number;
+}
+
 /** One year of round 2's books: profit and loss, cash, the two reasons, and where the till stands. */
 export interface BizYear {
   y: number;
@@ -99,6 +113,8 @@ export interface BizYear {
   state: 'ok' | 'gap' | 'overdue';
   /** The family a loan instalment was paid back to this year (its name: the loan is gone once it is paid off). */
   fam?: string;
+  /** V2.1: every family paid back this year: its name, the amount and what is still owed to it after the payment. */
+  fams?: { name: string; amt: number; left: number }[];
 }
 
 /** One year of a small business's books (local money): sales, what the sales cost, the fixed bills, the profit. */
@@ -294,10 +310,51 @@ export function yearProfit(c: Ctx, b: SideExt, luck: number): number {
   return yearPnlOf(c, b, luck).result;
 }
 
+/**
+ * Every relative's loan to the business, oldest first (no change to the save: an old save's single famLoan is read as
+ * the first entry). V2.1 P0-2: before, a loan from a second family overwrote the first family's loan.
+ */
+export const famLoansOf = (b: Pick<SideExt, 'famLoan' | 'famLoans'>): FamLoan[] => [...(b.famLoan ? [b.famLoan] : []), ...(b.famLoans ?? [])].filter((f) => f.left > 0);
+/** Moves an old save's single famLoan into the list (before any change to the family loans) and drops paid-off entries. */
+export function migrateFamLoans(b: SideExt): FamLoan[] {
+  const list = famLoansOf(b);
+  delete b.famLoan;
+  if (list.length) b.famLoans = list;
+  else delete b.famLoans;
+  return list;
+}
+/** What all family loans still owe (local money). */
+export const famOwed = (b: Pick<SideExt, 'famLoan' | 'famLoans'>) => famLoansOf(b).reduce((a, f) => a + Math.round(f.left), 0);
+/** This year's instalment of one family loan: the agreed instalment, never more than what is still owed (V2.1 P0-3). */
+export const famDue = (f: FamLoan) => Math.max(0, Math.min(Math.round(f.pay), Math.round(f.left)));
+/** This year's instalments of all family loans together. */
+export const famDueAll = (b: Pick<SideExt, 'famLoan' | 'famLoans'>) => famLoansOf(b).reduce((a, f) => a + famDue(f), 0);
+/** The yearly instalment of a family loan of `left`: back over FAM_LOAN_YEARS years. */
+export const FAM_LOAN_YEARS = 4;
+export const famPayFor = (left: number) => Math.ceil(Math.max(0, left) / FAM_LOAN_YEARS);
+/**
+ * A loan of `amount` from household `hh`: the same family again adds to its loan (the instalment spread over
+ * FAM_LOAN_YEARS again, nothing owed is dropped); another family gets an entry of its own, the earlier loans stay.
+ */
+export function addFamLoan(b: SideExt, hh: { id: string; name: string }, amount: number): FamLoan {
+  const list = migrateFamLoans(b);
+  const g = Math.round(amount);
+  let f = list.find((x) => x.hhId === hh.id);
+  if (f) {
+    f.left = Math.round(f.left + g);
+    f.pay = famPayFor(f.left);
+  } else {
+    f = { hhId: hh.id, name: hh.name, left: g, pay: famPayFor(g) };
+    list.push(f);
+  }
+  b.famLoans = list;
+  return f;
+}
+
 /** The till's reserve: the working capital of the size, and the instalments due next year. */
-export const reserveOf = (c: Ctx, b: SideExt) => Math.round(tierOf(b).workingCapital * unitOf(c, b) + (b.loan?.pay ?? 0) + (b.famLoan?.pay ?? 0));
+export const reserveOf = (c: Ctx, b: SideExt) => Math.round(tierOf(b).workingCapital * unitOf(c, b) + (b.loan?.pay ?? 0) + famDueAll(b));
 /** Everything the business owes (local money). */
-export const bizDebts = (b: SideExt) => Math.round((b.loan?.left ?? 0) + (b.payables ?? 0) + (b.overdue ?? 0) + (b.famLoan?.left ?? 0));
+export const bizDebts = (b: SideExt) => Math.round((b.loan?.left ?? 0) + (b.payables ?? 0) + (b.overdue ?? 0) + famOwed(b));
 /** The till including money put in since the books. */
 export const tillOf = (b: SideExt) => Math.round((b.cash ?? 0) + (b.inflow?.loan ?? 0) + (b.inflow?.capital ?? 0) + (b.inflow?.family ?? 0) + (b.inflow?.partner ?? 0));
 /** The gap still open: bills due (or overdue) that the till cannot pay (0 when there is none). */
@@ -379,25 +436,60 @@ export function closeOut(c: Ctx, b: SideExt, forced = false): { resale: number; 
   const loan = Math.round(b.loan?.left ?? 0);
   const till = tillOf(b);
   const bills = Math.round((b.payables ?? 0) + (b.overdue ?? 0));
-  const family = Math.round(b.famLoan?.left ?? 0);
+  const family = famOwed(b);
   const whole = resale + till - lease - loan - bills - family;
   const partner = whole > 0 ? Math.round(whole * (1 - (b.share ?? 1))) : 0;
   return { resale, lease, loan, till, bills, family, partner, net: whole - partner };
 }
-/** Pays a relative back (their household's till) the part of a family loan that is settled. */
-function repayFamily(c: Ctx, b: SideExt, amount: number): void {
-  const f = b.famLoan;
-  if (!f || amount <= 0) return;
-  const hh = (c.s.households?.list ?? []).find((h) => h.id === f.hhId);
-  if (hh) hh.cash = Math.round(hh.cash + amount);
-  f.left = Math.max(0, Math.round(f.left - amount));
-  if (f.left <= 0) delete b.famLoan;
+/**
+ * Pays the relatives back `amount` (V2.1 P0-2/P0-3): oldest loan first, each family only up to this year's instalment
+ * (`whole`: up to all it is owed, at a sale or a close-out) and never more than it is still owed. Every coin paid goes
+ * to the lending household's till and comes off that family's loan, so paid = received = principal repaid. Returns
+ * what each family got; a part of `amount` no loan was owed stays unpaid (the caller pays no more than famDueAll or
+ * famOwed, so there is none).
+ */
+function repayFamily(c: Ctx, b: SideExt, amount: number, whole = false): { name: string; amt: number; left: number }[] {
+  const list = migrateFamLoans(b);
+  const paid: { name: string; amt: number; left: number }[] = [];
+  let rest = Math.max(0, Math.round(amount));
+  for (const f of list) {
+    if (rest <= 0) break;
+    const amt = Math.min(rest, whole ? Math.round(f.left) : famDue(f));
+    if (amt <= 0) continue;
+    payHousehold(c.s, f.hhId, amt);
+    f.left = Math.round(f.left - amt);
+    rest -= amt;
+    paid.push({ name: f.name, amt, left: f.left });
+  }
+  migrateFamLoans(b);
+  return paid;
+}
+/** Money into a lending household's till (its band follows). A household is never removed from the list. */
+function payHousehold(s: Ctx['s'], hhId: string, amt: number): void {
+  const hh = (s.households?.list ?? []).find((h) => h.id === hhId);
+  if (!hh) return;
+  hh.cash = Math.round(hh.cash + amt);
+  hh.band = bandOf(hh.cash, getCountry(s.player.countryId).costOfLiving);
+}
+/**
+ * A business sold for a child heir (estate.ts): the price was already net of every family loan (ownerEquity), so
+ * each lending family is paid what it is owed here. Returns the total paid. The old owner's record is not changed.
+ */
+export function settleFamLoansFor(s: Ctx['s'], b: SideExt): number {
+  let sum = 0;
+  for (const f of famLoansOf(b)) {
+    const amt = Math.round(f.left);
+    if (amt <= 0) continue;
+    payHousehold(s, f.hhId, amt);
+    sum += amt;
+  }
+  return sum;
 }
 /** Books a close-out into the household's money and removes the business (voluntary, or a forced liquidation). */
 export function payCloseOut(c: Ctx, b: SideExt, forced = false): ReturnType<typeof closeOut> {
   const wasOwner = ownsJobBusiness(c.p);
   const x = closeOut(c, b, forced);
-  repayFamily(c, b, x.family);
+  repayFamily(c, b, x.family, true);
   if (x.net > 0) c.h.money(x.net, 'companySale');
   else if (x.net < 0) c.h.money(x.net, 'business'); // a sole trader answers for the rest with everything
   remember(c, b, forced ? 'liquidated' : 'closed', x.net);
@@ -418,7 +510,7 @@ export function backToWage(c: Ctx, wasOwner: boolean): void {
 function paySale(c: Ctx, b: SideExt, price: number): number {
   const wasOwner = ownsJobBusiness(c.p);
   const whole = price + tillOf(b) - bizDebts(b);
-  repayFamily(c, b, b.famLoan?.left ?? 0);
+  repayFamily(c, b, famOwed(b), true);
   const mine = whole > 0 ? Math.round(whole * (b.share ?? 1)) : whole;
   if (mine > 0) c.h.money(mine, 'companySale');
   else if (mine < 0) c.h.money(mine, 'business');
@@ -517,12 +609,16 @@ export function bizCard(c: Pick<Ctx, 't' | 'h' | 'lang'>, b: SideExt): string {
       : k.state === 'gap'
         ? c.t(` The till is short by ${f(b.payables ?? 0)}, due next year.`, ` Kasada ${f(b.payables ?? 0)} açık var; vadesi gelecek yıl.`)
         : '';
-  // play test 2026-12-15 (item 8): a relative's loan paid back by the till this year, on its own line
-  const fam = k.fam && k.cash.familyRepay > 0
-    ? b.famLoan
-      ? c.t(` Paid back to the ${k.fam} family: ${f(k.cash.familyRepay)} (still owed ${f(b.famLoan.left)}).`, ` ${k.fam} ailesine ${f(k.cash.familyRepay)} ödendi (kalan borç ${f(b.famLoan.left)}).`)
-      : c.t(` Paid back to the ${k.fam} family: ${f(k.cash.familyRepay)}; the family loan is paid off.`, ` ${k.fam} ailesine ${f(k.cash.familyRepay)} ödendi; aile borcu kapandı.`)
-    : '';
+  // play test 2026-12-15 (item 8): a relative's loan paid back by the till this year, on its own line; V2.1: one
+  // line per family (older cards have only `fam`, the one family, and read what is still owed from the loans)
+  const famRows = k.fams ?? (k.fam && k.cash.familyRepay > 0 ? [{ name: k.fam, amt: k.cash.familyRepay, left: famLoansOf(b).find((x) => x.name === k.fam)?.left ?? 0 }] : []);
+  const fam = famRows
+    .map((r) =>
+      r.left > 0
+        ? c.t(` Paid back to the ${r.name} family: ${f(r.amt)} (still owed ${f(r.left)}).`, ` ${r.name} ailesine ${f(r.amt)} ödendi (kalan borç ${f(r.left)}).`)
+        : c.t(` Paid back to the ${r.name} family: ${f(r.amt)}; that family loan is paid off.`, ` ${r.name} ailesine ${f(r.amt)} ödendi; bu aile borcu kapandı.`),
+    )
+    .join('');
   return c.t(
     `${nm} ${k.y}: sales ${f(k.pnl.revenue)}, costs ${f(costs)}, result ${sign(k.pnl.result)}${f(k.pnl.result)}. Till ${f(k.cash.closing)}, debts ${f(debt)}, home ${f(home)}.${fam} Why: ${why}.${state}`,
     `${nm} ${k.y}: ciro ${f(k.pnl.revenue)}, gider ${f(costs)}, sonuç ${sign(k.pnl.result)}${f(k.pnl.result)}. Kasa ${f(k.cash.closing)}, borç ${f(debt)}, eve giren ${f(home)}.${fam} Neden: ${why}.${state}`,
@@ -592,15 +688,14 @@ export function sideOnYear(c: Ctx): void {
     payout: b.payout,
     reserve: reserveOf(c, b),
     share: b.share,
-    familyDue: b.famLoan?.pay,
+    familyDue: famDueAll(b),
   });
   delete b.inflow;
   if (b.loan) {
     b.loan.left = Math.round(b.loan.left - principal);
     if (b.loan.left <= 0) delete b.loan;
   }
-  const famName = cash.familyRepay > 0 ? b.famLoan?.name : undefined;
-  repayFamily(c, b, cash.familyRepay);
+  const famPaid = repayFamily(c, b, cash.familyRepay);
   const home = cash.wage + cash.toOwner;
   if (home > 0) c.h.money(home, 'companyDistribution');
   b.cash = cash.closing;
@@ -639,7 +734,7 @@ export function sideOnYear(c: Ctx): void {
   }
   if (!b.payables) delete b.payables;
   if (!b.overdue) delete b.overdue;
-  b.year = { y: c.s.year, pnl, cash, reasons: twoReasons(pnl, prev, tierOf(b).sales * unitOf(c, b)), state, ...(famName && { fam: famName }) };
+  b.year = { y: c.s.year, pnl, cash, reasons: twoReasons(pnl, prev, tierOf(b).sales * unitOf(c, b)), state, ...(famPaid.length && { fam: famPaid[0].name, fams: famPaid }) };
   SHOP_SIM.onYear?.(c, b, luck);
   delete b.books;
   if (b.kit === undefined) b.kit = kitOf(c, b);
