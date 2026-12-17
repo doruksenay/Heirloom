@@ -607,7 +607,8 @@ export function realizedHouseholdIncome(p: Player, year: number): RealizedIncome
  *   rent       rent received less the let property's own upkeep (rentIn − propCost); its loan instalment is a debt
  *              payment, like a home loan's, not a cut in income
  *   dividends  fund and share dividends (divIn)
- *   work       freelance, tips, commission, harvests, royalties, creative sales (work + creative, net)
+ *   work       freelance, tips, commission, harvests, royalties, creative sales (work + creative, net; may be negative:
+ *              a dry year, a poor harvest, a fight camp's fee lower what the wage brought in)
  * Not counted: turnover (it never reaches the household), profit kept in the business (except for the means test, see
  * realizedHouseholdIncome), loans in (loan, familyHelpLoan), money put into a company (companyCapital, a negative
  * companyDistribution), asset and company sales (assetSale, companySale), inheritance, hand-overs, gifts (family),
@@ -622,9 +623,13 @@ export function realizedHouseholdIncome(p: Player, year: number): RealizedIncome
  * for this year's, exactly like the means test's estimate. 'year' (the year-end true-up): this year's books only.
  */
 export interface UsableOutside {
+  /** ≥ 0. */
   business: number;
+  /** ≥ 0. */
   rent: number;
+  /** ≥ 0. */
   dividends: number;
+  /** Signed (see above). */
   work: number;
   /** business + rent + dividends + work. */
   outside: number;
@@ -668,7 +673,8 @@ export function usableOutside(p: Player, year: number, timing: 'current' | 'year
   if (!now && !last && timing === 'current') business = Math.max(business, Math.max(0, sideIncome(p)));
   const rent = Math.max(0, pick('rent'));
   const dividends = Math.max(0, pick('dividends'));
-  const work = Math.max(0, pick('work'));
+  // work is signed: a dry commission year, a poor harvest or a fight camp's fee lower what the wage brought in
+  const work = pick('work');
   return { business, rent, dividends, work, outside: business + rent + dividends + work };
 }
 
@@ -682,11 +688,11 @@ export function usableIncome(p: Player, year: number, opts: { pay?: number; supp
   const pay = Math.max(0, opts.pay ?? rec?.pay ?? 0);
   const support = Math.max(0, opts.support ?? rec?.support ?? 0);
   const o = usableOutside(p, year, 'current');
-  return { pay, support, ...o, total: pay + support + o.outside };
+  return { pay, support, ...o, total: Math.max(0, pay + support + o.outside) };
 }
 
 /** What a bank counts beside the salary (home, property and car loans): the usable income from outside the budget. */
-export const creditIncome = (p: Player, year: number): number => usableOutside(p, year, 'current').outside;
+export const creditIncome = (p: Player, year: number): number => Math.max(0, usableOutside(p, year, 'current').outside);
 
 /**
  * Year-end true-up (game.ts, just before the year's cash statement closes): the support of `year` recomputed on the

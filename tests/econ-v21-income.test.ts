@@ -237,3 +237,17 @@ describe('V2.1 P0 · interest collection follows all usable income', () => {
     expect(ba.lines!.interest).toBeLessThanOrEqual(full + 1);
   });
 });
+
+describe('V2.1 P0 · work income is signed', () => {
+  it('a dry commission year lowers the usable income below the wage, never below zero in total', () => {
+    const s = fresh();
+    s.player.money = 0;
+    const b = yearBudget(s.player, 40, 20_000, false, 0, { year: s.year });
+    record(s, b, 20_000);
+    changeCash(s, -3000, 'work');
+    const u = usableIncome(s.player, s.year);
+    expect(u.work).toBe(-3000);
+    expect(u.total).toBe(Math.max(0, u.pay + u.support - 3000));
+    expect(creditIncome(s.player, s.year)).toBe(0);
+  });
+});
