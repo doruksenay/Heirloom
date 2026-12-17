@@ -295,12 +295,14 @@ export const TAX_FREE = 0.5;
  */
 export const LEAN = { cost: 0.6, capacity: 0.6, rep: 5 } as const;
 /**
- * V2.1 (task 4.2): a partner who works in the shop takes the place of hired help: the staff bill is this much smaller
- * (their pay is their share of the profit). Before, a working partner added no capacity next to a full-time owner (the
- * hours were capped at a full day), the full staff bill was still paid, and the partner took half the profit: the
- * shared bakery paid the player half of a one-master shop for a full-time job (GPT: 0/50 above the salaried foreman).
+ * V2.1 (task 4.2): a partner who works in the shop takes the place of hired help worth what a stand-in for the owner
+ * costs (the tier's `cover`: one master's working year), never more than the staff bill; their pay is their share of
+ * the profit. Before, a working partner added no capacity next to a full-time owner (the hours were capped at a full
+ * day), the full staff bill was still paid, and the partner took half the profit: the shared bakery paid the player half
+ * of a one-master shop for a full-time job (GPT: 0/50 above the salaried foreman). A share of the staff bill would be
+ * wrong for a practice, whose staff are nurses and a secretary, not a second doctor.
  */
-export const PARTNER_STAFF = 0.5;
+export const partnerSaving = (t: Pick<Tier, 'cover' | 'staff'>) => Math.min(t.staff, t.cover);
 /** Overdue bills: suppliers deliver less (capacity ×) and charge a penalty rate on what is overdue. */
 export const OVERDUE = { capacity: 0.8, rate: 0.25 } as const;
 /** Business loans: equipment and working capital, a fixed yearly instalment. */
@@ -400,7 +402,7 @@ export interface PnlIn {
   taxRate?: number;
   /** Scale of the whole shop (a practice for a better-paid profession). */
   scale?: number;
-  /** A partner works in the shop: they take the place of hired help (PARTNER_STAFF). */
+  /** A partner works in the shop: they take the place of hired help (partnerSaving). */
   partnerWorks?: boolean;
 }
 export function yearPnl(i: PnlIn): Pnl {
@@ -413,7 +415,7 @@ export function yearPnl(i: PnlIn): Pnl {
   const revenue = Math.round(list * realised);
   const materials = Math.round(lineCost(t.materials, list, v, unit));
   const rent = Math.round(t.rent * SPOTS[i.spot ?? 'street'].rent * unit);
-  const staff = Math.round(t.staff * (i.lean ? LEAN.cost : 1) * (i.partnerWorks ? 1 - PARTNER_STAFF : 1) * unit);
+  const staff = Math.round(Math.max(0, t.staff * (i.lean ? LEAN.cost : 1) - (i.partnerWorks ? partnerSaving(t) : 0)) * unit);
   const energy = Math.round(lineCost(t.energy, list, v, unit));
   const other = Math.round(lineCost(t.other, list, v, unit));
   const cover = Math.round(t.cover * Math.max(0, 1 - i.hours) * i.col);

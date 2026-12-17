@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageUp, choose, doActivity, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { getCountry } from '../src/engine/world';
-import { BIZ_KINDS, LEAN, PARTNER_STAFF, yearPnl } from '../src/engine/business';
+import { BIZ_KINDS, LEAN, partnerSaving, yearPnl } from '../src/engine/business';
 import { businessWorth } from '../src/content/base/estate';
 import { SHOP_SIM, TWO_JOBS, sideEvents, hasGoodwill, kitOf, ownerEquity, saleValue, sideBiz, sideOnYear, tillOf, yearPnlOf, type SideExt } from '../src/content/base/side-business';
 import { forkCost, manageEvent, ownerFork } from '../src/content/base/shop-owner';
@@ -157,14 +157,22 @@ describe('4.2 the shared shop: no double cut', () => {
     expect(tl(80_000 - part.player.money)).toBe(tl(k.total));
   });
 
-  it('a partner who works in the shop takes the place of hired help: the staff bill is PARTNER_STAFF smaller', () => {
+  it('a partner who works in the shop takes the place of hired help worth one master’s year (the stand-in cost), never more than the staff bill', () => {
     const s = baker();
     const c = makeCtx(s);
     const solo = settled(s, 3, 6_000, 6_000, { job: 'baker' });
     const pnlSolo = yearPnlOf(c, solo, 1, 1);
     const shared = { ...solo, share: 0.5, partner: { name: 'Can', put: 30_000, works: true } };
     const pnlShared = yearPnlOf(c, shared, 1, 1);
-    expect(pnlShared.staff).toBe(Math.round(BIZ_KINDS.bakery.tiers[2].staff * (1 - PARTNER_STAFF) * COL));
+    const t = BIZ_KINDS.bakery.tiers[2];
+    expect(pnlShared.staff).toBe(Math.round((t.staff - t.cover) * COL));
+    expect(tl(pnlSolo.staff - pnlShared.staff)).toBe(180_000);
+    // a practice's staff are nurses and a secretary: a partner doctor replaces one stand-in, not half of them
+    const pr = BIZ_KINDS.practice.tiers[2];
+    expect(partnerSaving(pr)).toBe(pr.cover);
+    expect(partnerSaving(pr)).toBeLessThan(pr.staff * 0.1);
+    // a home business has no hired help to replace
+    expect(partnerSaving(BIZ_KINDS.bakery.tiers[0])).toBe(0);
     // the same customers and capacity; the saving is the staff line (and the tax on it)
     expect(pnlShared.revenue).toBe(pnlSolo.revenue);
     expect(pnlShared.operating - pnlSolo.operating).toBe(pnlSolo.staff - pnlShared.staff);
