@@ -15,7 +15,7 @@ import { activitiesFor, allJobs, packNetWorth } from '../../src/content/registry
 import { createRng, type Rng } from '../../src/engine/rng';
 import type { GameState, Profile } from '../../src/engine/types';
 import { getCountry } from '../../src/engine/world';
-import { homeEquity, mortgagePayoff, type Lifestyle } from '../../src/engine/economy';
+import { homeEquity, lifestyleOf, mortgagePayoff, type Lifestyle } from '../../src/engine/economy';
 import { makeCtx } from '../../src/engine/context';
 import { EDUCATION_RANK, JOB_MAJORS, majorOf, setMajor, type MajorId } from '../../src/engine/careers';
 import { applyToJob, jobListing, JOB_BOARD_EVENT } from '../../src/content/base/job-board';
@@ -202,6 +202,10 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       // GAP=fund: a hole in the till is financed (savings, bank, family, deferral, partner) instead of a random pick
       if (ev === 'base.sb_gap' && GAP === 'fund') return pick('savings', 'loan', 'family_loan', 'defer', 'home', 'partner', 'family_gift');
       if (ev === 'base.shop_choice' && FORK) return FORK === 'stay' ? pick('stay') : pick('open', 'buy', 'partner');
+      // V2.1 task 8 measurement knob (LAVISH_BOT=keep|cut): a lavish household's spending question answered one way
+      // (keep: never cuts back, the stubborn spendthrift; cut: back to normal at the first question); default random
+      if (LAVISH_BOT && lifestyleOf(s.player) === 'lavish' && (ev === 'base.lavish_cut' || ev === 'base.debt_cut'))
+        return LAVISH_BOT === 'keep' ? pick('keep', 'carry') : pick('normal', 'frugal');
       return undefined;
     };
     /** The job board: apply for the target when it qualifies; a jobless real-mode player takes the best opening instead. */
@@ -549,6 +553,8 @@ export function playDynasty(o: PlayOpts): DynastyResult {
 /** Optional: FORK=stay or FORK=open answers base.shop_choice that way (default: a seeded random pick, as before). */
 /** Optional: GAP=fund answers base.sb_gap by financing it (default: a seeded random pick, as before). */
 const GAP = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.GAP;
+/** Optional: LAVISH_BOT=keep|cut answers a lavish household's spending question that way (V2.1 task 8). */
+const LAVISH_BOT = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.LAVISH_BOT;
 const FORK = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FORK;
 /** Optional: EDU_BOT=old plays school years as before V2.1 task 7 (no library, random LGS answer, no retake study), to
  * measure the bot's share of the change apart from the rules' share (scripts/econ-v2/edu-matrix.ts). */

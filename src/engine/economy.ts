@@ -477,6 +477,25 @@ export type Lifestyle = 'frugal' | 'normal' | 'lavish';
 export const LIFESTYLES: Lifestyle[] = ['frugal', 'normal', 'lavish'];
 export const LIFESTYLE_FRUGAL = 0.4;
 export const LIFESTYLE_LAVISH = 0.95;
+/**
+ * V2.1 task 8 (Doruk 2026-12-17 §8: "lavish + low income ended in net debt ~3% of lives"). Before, every lifestyle was
+ * only a share of the money left above the basics, so a lavish household could never spend more than it earned, and in
+ * debt it silently cut back to 45% of it. A lavish life now costs what it costs whatever comes in:
+ * - LAVISH_STANDARD of the year's basic living costs on top (the car, the clothes, eating out, the phone: a standard that
+ *   does not shrink with the pay); a settled adult only (23+, outside the parents' home, not a student);
+ * - LAVISH_WEALTH of the savings above SAVINGS_CUSHION years of living costs (a spendthrift heir spends the fortune too;
+ *   on top of the creep every lifestyle has, WEALTH_SPEND / RICH_SPEND);
+ * - nearly all of the money left above the basics out of every usable income (rent, dividends, fund income too);
+ * - no silent cut in debt or below the cushion: cutting back is the player's decision (base.lavish_cut, the bank's plan).
+ * Normal and frugal keep their automatic saving and debt cuts (the household's own prudence).
+ */
+export const LAVISH_STANDARD = 0.2;
+export const LAVISH_WEALTH = 0.04;
+/** The lavish extras (LAVISH_STANDARD, LAVISH_WEALTH) of a settled household; 0 for any other lifestyle. */
+export function lavishExtra(p: Pick<Player, 'money' | 'ext'>, basic: number, col: number): number {
+  if (lifestyleOf(p as Player) !== 'lavish') return 0;
+  return LAVISH_STANDARD * basic + LAVISH_WEALTH * Math.max(0, p.money - SAVINGS_CUSHION * col);
+}
 export const lifestyleOf = (p: Player): Lifestyle => {
   const v = (p.ext?.engine as { lifestyle?: unknown } | undefined)?.lifestyle;
   return v === 'frugal' || v === 'lavish' ? v : 'normal';
@@ -495,16 +514,17 @@ export function lifestyleSpend(p: Pick<Player, 'money' | 'ext'>, surplus: number
   const level = lifestyleOf(p as Player);
   const full = level === 'frugal' ? LIFESTYLE_FRUGAL : level === 'lavish' ? LIFESTYLE_LAVISH : LIFESTYLE_SHARE;
   const save = level === 'normal' ? LIFESTYLE_SHARE_SAVING : full;
-  const debt = Math.min(LIFESTYLE_SHARE_IN_DEBT, full);
+  // V2.1 task 8: a lavish household does not cut back by itself in debt (the player decides: base.lavish_cut)
+  const debt = level === 'lavish' ? full : Math.min(LIFESTYLE_SHARE_IN_DEBT, full);
   const m = p.money;
   return full * x - Math.min((full - save) * x, Math.max(0, SAVINGS_CUSHION * col - m)) - Math.min((save - debt) * x, Math.max(0, -m));
 }
 /** Share of the money left above the basics that the household spends this year (lifestyleSpend of 1 coin). */
 export function lifestyleShare(p: Player, col: number): number {
   const level = lifestyleOf(p);
+  if (level === 'lavish') return LIFESTYLE_LAVISH;
   if (p.money < 0) return Math.min(LIFESTYLE_SHARE_IN_DEBT, level === 'frugal' ? LIFESTYLE_FRUGAL : LIFESTYLE_SHARE_IN_DEBT);
   if (level === 'frugal') return LIFESTYLE_FRUGAL;
-  if (level === 'lavish') return LIFESTYLE_LAVISH;
   return p.money < SAVINGS_CUSHION * col ? LIFESTYLE_SHARE_SAVING : LIFESTYLE_SHARE;
 }
 
@@ -799,7 +819,12 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // renter with the same income would: the rent it no longer pays (or the instalment, when that is more) counts as its
   // housing here, so the rent saved is saved, not spent, and not cut from the lifestyle either.
   const rentSaved = p.home.owned ? Math.max(0, rentEquivalent - instalment) : 0;
-  const lifestyle = lifestyleSpend(p, surplus - interest - rentSaved, col);
+  // V2.1 task 8: a lavish household spends out of every usable income (a company's dividends, rent, fund income, freelance
+  // work: `collect`), and carries the lavish extras whatever comes in (lavishExtra); normal and frugal keep the old base
+  // (the wage, support and the shop's payout: P0 note, left to the property and business balance)
+  const lavish = lifestyleOf(p) === 'lavish';
+  const settled = age >= 23 && !atParents && p.school !== 'university';
+  const lifestyle = lifestyleSpend(p, (lavish ? collect : surplus) - interest - rentSaved, col) + (settled ? lavishExtra(p, basic, col) : 0);
   // the floor the safety net covers: the (cut) basics and care, not housing above them, not interest
   const floor = mt.floor ? cost + care : 0;
   cost += lifestyle;

@@ -23,7 +23,7 @@ import { yearlyStatDrift } from './stats';
 import { instalmentSplit } from './money-story';
 import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, trueUpSupport, tuitionFor, usableOutside, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
-import { debtNudge, debtOf, debtTerms, insolventNow, repayFamily } from '../content/base/debt-cascade';
+import { debtNudge, debtOf, debtTerms, insolventNow, lavishCutDue, repayFamily } from '../content/base/debt-cascade';
 import { econOf, payScar, trackEconYear } from './econ-status';
 import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
@@ -1039,6 +1039,8 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   const kids = h.relatives('child');
   // money first: the debt cascade (Economy V2, content/base/debt-cascade.ts): the spending question, the bank's letter,
   // family, selling, a cheaper home, and bankruptcy only when nothing else is left
+  // V2.1 task 8: a lavish life that costs more than comes in: cutting back is the player's decision (debt-cascade.ts)
+  if (opened(p, 'base.lavish_cut') < 3 && yearsSince(p, age, 'base.lavish_cut') >= 4 && lavishCutDue(c)) return 'base.lavish_cut';
   if (age >= 23 && p.money < 0) {
     const step = debtNudge(c, opened(p, 'base.debt_letter') < DEBT_LETTERS_PER_LIFE && yearsSince(p, age, 'base.debt_letter') >= 4);
     if (step) return step;

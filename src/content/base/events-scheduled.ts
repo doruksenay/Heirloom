@@ -12,7 +12,7 @@ import { MAJORS, peekCampus } from '../shared/campus-state';
 import { moveTo } from './activities-home';
 import { askFamily, debtEvents, helperOf } from './debt-cascade';
 import { getCountry } from '../../engine/world';
-import { adoptChild, adoptTone, canAdopt } from './adoption';
+import { adoptChild, adoptsOlder, adoptTone, canAdopt } from './adoption';
 import { ringWeddingLine } from './heirloom-words';
 import { retirementScene } from './career-helpers';
 
@@ -489,9 +489,10 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'adopt',
         label: (c) => c.t('Adopt a child', 'Evlat edinin'),
         badge: 'Big change',
-        requires: (c) => canAdopt(c) && c.p.money >= wage(c, 2500),
-        requiresLabel: 'Not enough money',
-        resolve: (c) => adoptChild(c, c.p.money < wage(c, 6000)),
+        // V2.1 task 8: no cash test (an older child through the state, adoption.ts adoptFee)
+        requires: (c) => canAdopt(c),
+        requiresLabel: 'Not right now',
+        resolve: (c) => adoptChild(c, adoptsOlder(c)),
         tone: adoptTone,
       },
       {
@@ -538,9 +539,10 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'adopt',
         label: (c) => c.t('Start the adoption papers', 'Evlat edinme başvurusu yap'),
         badge: 'Big change',
-        requires: (c) => canAdopt(c) && c.p.money >= wage(c, 2500),
-        requiresLabel: 'Not enough money',
-        resolve: (c) => adoptChild(c, c.p.money < wage(c, 6000)),
+        // V2.1 task 8: no cash test (an older child through the state, adoption.ts adoptFee)
+        requires: (c) => canAdopt(c),
+        requiresLabel: 'Not right now',
+        resolve: (c) => adoptChild(c, adoptsOlder(c)),
         tone: adoptTone,
       },
       {
@@ -835,9 +837,10 @@ export const scheduledEvents: EventDef[] = [
         id: 'adopt',
         label: (c) => c.t('Start the adoption papers', 'Evlat edinme başvurusu yap'),
         badge: 'Big change',
-        requires: (c) => canAdopt(c) && c.p.money >= wage(c, 2500),
-        requiresLabel: 'Not enough money',
-        resolve: (c) => adoptChild(c, c.p.money < wage(c, 6000)),
+        // V2.1 task 8: no cash test (an older child through the state, adoption.ts adoptFee)
+        requires: (c) => canAdopt(c),
+        requiresLabel: 'Not right now',
+        resolve: (c) => adoptChild(c, adoptsOlder(c)),
         tone: adoptTone,
       },
       {

@@ -340,7 +340,7 @@ const STYLE_NAME: Record<Lifestyle, string> = { frugal: 'Frugal', normal: 'Norma
 const STYLE_HINT: Record<Lifestyle, string> = {
   frugal: 'Frugal: you spend under half of what is left and save the rest. Counting every coin costs a little happiness each year.',
   normal: 'Normal: until a year of living costs is saved you spend a little over half of what is left, after that most of it.',
-  lavish: 'Lavish: you spend nearly everything that is left. Each year: more happiness, friends and partner closer, better luck on dates, now and then better looks, and more fans if you are famous.',
+  lavish: 'Lavish: you spend nearly everything that comes in, plus a fifth of your basic living costs and a share of your savings, even when it is more than you earn. Each year: more happiness, friends and partner closer, better luck on dates, now and then better looks, and more fans if you are famous.',
 };
 function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
   const s = app.game!;
@@ -624,7 +624,10 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
         </div>
         <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>{T(STYLE_HINT[level])}</p>
         {p.money < 0 && (
-          <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>{T('While you are in debt, every lifestyle spends less than half of what is left, and the rest pays the debt down.')}</p>
+          <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>
+            {/* V2.1 task 8: lavish no longer cuts back by itself in debt (economy.ts LAVISH_STANDARD) */}
+            {T(level === 'lavish' ? 'While you are in debt, a lavish lifestyle does not cut back by itself: the difference is borrowed, with interest. Normal and frugal spend less than half of what is left.' : 'While you are in debt, every lifestyle spends less than half of what is left, and the rest pays the debt down.')}
+          </p>
         )}
         <p class="muted small" style={{ margin: 0, lineHeight: 1.5 }}>
           {T('About a quarter of a salary goes in taxes, then rent, food and bills. Your lifestyle decides how much of the rest you spend. Events, activities and purchases come on top.')}
