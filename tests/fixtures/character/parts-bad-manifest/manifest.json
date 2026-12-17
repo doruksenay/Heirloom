@@ -1,0 +1,143 @@
+{
+ "schema": "heirloom.charparts/1.0",
+ "catalog": 3,
+ "canvas": {
+  "width": 64,
+  "height": 64,
+  "anchors": []
+ },
+ "parts": [
+  {
+   "id": "nose.plain.01",
+   "slot": "nose",
+   "catalog": 2,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "../parts-good/nose.plain.01-baby.svg",
+    "child": "../parts-good/nose.plain.01-child.svg",
+    "teen": "../parts-good/nose.plain.01-teen.svg",
+    "adult": "../parts-good/nose.plain.01-adult.svg",
+    "middle": "../parts-good/nose.plain.01-middle.svg",
+    "old": "../parts-good/nose.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "nose.plain.01",
+   "slot": "nose",
+   "catalog": 2,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "../parts-good/nose.plain.01-baby.svg",
+    "child": "../parts-good/nose.plain.01-child.svg",
+    "teen": "../parts-good/nose.plain.01-teen.svg",
+    "adult": "../parts-good/nose.plain.01-adult.svg",
+    "middle": "../parts-good/nose.plain.01-middle.svg",
+    "old": "../parts-good/nose.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "mouth.plain.01",
+   "slot": "nose",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "../parts-good/mouth.plain.01-baby.svg",
+    "child": "../parts-good/mouth.plain.01-child.svg",
+    "teen": "../parts-good/mouth.plain.01-teen.svg",
+    "adult": "../parts-good/mouth.plain.01-adult.svg",
+    "middle": "../parts-good/mouth.plain.01-middle.svg",
+    "old": "../parts-good/mouth.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "brows.plain.1",
+   "slot": "brows",
+   "catalog": 2,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "../parts-good/brows.plain.1-baby.svg",
+    "child": "../parts-good/brows.plain.1-child.svg",
+    "teen": "../parts-good/brows.plain.1-teen.svg",
+    "adult": "../parts-good/brows.plain.1-adult.svg",
+    "middle": "../parts-good/brows.plain.1-middle.svg",
+    "old": "../parts-good/brows.plain.1-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "eyes.almond.01",
+   "slot": "eyes",
+   "catalog": 2,
+   "fits": {
+    "eyeShape": [
+     1
+    ],
+    "lines": [
+     2
+    ],
+    "gender": [
+     "other"
+    ],
+    "frame": [
+     4
+    ]
+   },
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "../parts-good/eyes.almond.01-baby.webp",
+    "child": "../parts-good/eyes.almond.01-child.webp",
+    "teen": "../parts-good/eyes.almond.01-teen.webp",
+    "adult": "../parts-good/eyes.almond.01-adult.webp",
+    "middle": "../parts-good/eyes.almond.01-middle.webp",
+    "old": "../parts-good/eyes.almond.01-old.webp"
+   },
+   "status": "approved",
+   "tint": [
+    "skin",
+    "iris"
+   ]
+  }
+ ]
+}

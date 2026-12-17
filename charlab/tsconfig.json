@@ -1,0 +1,6 @@
+{
+  "//": "Dev-only lab: type-check with `npx tsc -p charlab` (no output). Not part of the app's tsconfig (like itemlab).",
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": [".", "../src/globals.d.ts"]
+}

@@ -1,0 +1,27 @@
+[
+  {
+    "file": "fresh-0.json",
+    "what": "a new Türkiye family at age 0, nothing played",
+    "botSeed": 1101
+  },
+  {
+    "file": "life-40.json",
+    "what": "a US life played 40 years by the bot",
+    "botSeed": 1202
+  },
+  {
+    "file": "dynasty-2gen.json",
+    "what": "a 2-generation dynasty: played to death, continueAsChild, 3 more years",
+    "botSeed": 1301
+  },
+  {
+    "file": "adopted.json",
+    "what": "a life with a baby adopted through base.adopt",
+    "botSeed": 1401
+  },
+  {
+    "file": "step-parent.json",
+    "what": "an heir whose late parent remarried: a step-parent on record (Relation.step)",
+    "botSeed": 1501
+  }
+]

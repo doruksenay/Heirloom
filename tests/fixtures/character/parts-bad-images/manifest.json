@@ -1,0 +1,106 @@
+{
+ "schema": "heirloom.charparts/1.0",
+ "catalog": 1,
+ "canvas": {
+  "width": 64,
+  "height": 64,
+  "anchors": []
+ },
+ "parts": [
+  {
+   "id": "eyes.small.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "adult"
+   ],
+   "files": {
+    "adult": "eyes.small.01-adult.webp"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "eyes.opaque.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "adult"
+   ],
+   "files": {
+    "adult": "eyes.opaque.01-adult.webp"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "eyes.corner.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "adult"
+   ],
+   "files": {
+    "adult": "eyes.corner.01-adult.webp"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "eyes.haze.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "adult"
+   ],
+   "files": {
+    "adult": "eyes.haze.01-adult.webp"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "eyes.missing.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "adult"
+   ],
+   "files": {
+    "adult": "eyes.missing.01-adult.webp"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "eyes.nomask.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "adult"
+   ],
+   "files": {
+    "adult": "eyes.nomask.01-adult.webp"
+   },
+   "status": "approved",
+   "tint": [
+    "skin",
+    "iris"
+   ]
+  },
+  {
+   "id": "eyes.named.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "adult"
+   ],
+   "files": {
+    "adult": "eyes_wrongname_adult.webp"
+   },
+   "status": "approved"
+  }
+ ]
+}

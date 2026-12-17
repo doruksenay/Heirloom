@@ -3,6 +3,7 @@ import { IDENTITY_BY_ID, PORTRAIT_IDENTITIES, type PortraitIdentity, type Portra
 import { keepSkin, skinTone } from './skin';
 import { ageOf } from './context';
 import { inheritLooks, keepPresentation } from './looks';
+import { CHARACTER_V2_DATA, keepCharacter } from './character/keep';
 
 /**
  * Portrait identity manager. Every person is drawn as one painted identity for their whole life
@@ -230,6 +231,8 @@ export function keepPortrait(s: GameState, q: Person): void {
   const ident = IDENTITY_BY_ID[q.portrait];
   if (fresh && ident && q.skin !== ident.skin) q.skin = ident.skin;
   keepPresentation(s, q);
+  // Character System V2 data (dna, lineage, aging, body...) stored with the face; off until Doruk approves the switch
+  if (CHARACTER_V2_DATA.on) keepCharacter(s, q, { newFace: fresh });
 }
 
 /** Fixes the faces of the player and every relative on record; called once a year and when the torch passes. */
@@ -244,6 +247,15 @@ export function keepPortraits(s: GameState): void {
   for (const r of s.player.relations) {
     const p = s.people[r.personId];
     if (p) keepPortrait(s, p);
+  }
+  // grandchildren, nieces and nephews: the heir cards and the Family screen show them before they are on record
+  // (Character System V2 bug 2: 7 of them changed face at continueAsChild in 12 dynasties, once the heir himself)
+  for (const r of s.player.relations) {
+    if (r.kind !== 'child' && r.kind !== 'sibling') continue;
+    for (const id of s.people[r.personId]?.childIds ?? []) {
+      const g = s.people[id];
+      if (g && id !== s.player.id) keepPortrait(s, g);
+    }
   }
 }
 

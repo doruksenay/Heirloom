@@ -1,0 +1,328 @@
+{
+ "schema": "heirloom.charparts/1.0",
+ "catalog": 1,
+ "canvas": {
+  "width": 64,
+  "height": 64,
+  "anchors": [
+   "eyeL",
+   "eyeR",
+   "crown"
+  ]
+ },
+ "parts": [
+  {
+   "id": "body.plain.01",
+   "slot": "body",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "body.plain.01-baby.svg",
+    "child": "body.plain.01-child.svg",
+    "teen": "body.plain.01-teen.svg",
+    "adult": "body.plain.01-adult.svg",
+    "middle": "body.plain.01-middle.svg",
+    "old": "body.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "outfit.plain.01",
+   "slot": "outfit",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "outfit.plain.01-baby.svg",
+    "child": "outfit.plain.01-child.svg",
+    "teen": "outfit.plain.01-teen.svg",
+    "adult": "outfit.plain.01-adult.svg",
+    "middle": "outfit.plain.01-middle.svg",
+    "old": "outfit.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "neck.plain.01",
+   "slot": "neck",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "neck.plain.01-baby.svg",
+    "child": "neck.plain.01-child.svg",
+    "teen": "neck.plain.01-teen.svg",
+    "adult": "neck.plain.01-adult.svg",
+    "middle": "neck.plain.01-middle.svg",
+    "old": "neck.plain.01-old.svg"
+   },
+   "status": "approved",
+   "tint": [
+    "skin"
+   ]
+  },
+  {
+   "id": "head.plain.01",
+   "slot": "head",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "head.plain.01-baby.svg",
+    "child": "head.plain.01-child.svg",
+    "teen": "head.plain.01-teen.svg",
+    "adult": "head.plain.01-adult.svg",
+    "middle": "head.plain.01-middle.svg",
+    "old": "head.plain.01-old.svg"
+   },
+   "status": "approved",
+   "tint": [
+    "skin"
+   ]
+  },
+  {
+   "id": "ears.plain.01",
+   "slot": "ears",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "ears.plain.01-baby.svg",
+    "child": "ears.plain.01-child.svg",
+    "teen": "ears.plain.01-teen.svg",
+    "adult": "ears.plain.01-adult.svg",
+    "middle": "ears.plain.01-middle.svg",
+    "old": "ears.plain.01-old.svg"
+   },
+   "status": "approved",
+   "tint": [
+    "skin"
+   ]
+  },
+  {
+   "id": "brows.plain.01",
+   "slot": "brows",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "brows.plain.01-baby.svg",
+    "child": "brows.plain.01-child.svg",
+    "teen": "brows.plain.01-teen.svg",
+    "adult": "brows.plain.01-adult.svg",
+    "middle": "brows.plain.01-middle.svg",
+    "old": "brows.plain.01-old.svg"
+   },
+   "status": "approved",
+   "tint": [
+    "hair"
+   ]
+  },
+  {
+   "id": "nose.plain.01",
+   "slot": "nose",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "nose.plain.01-baby.svg",
+    "child": "nose.plain.01-child.svg",
+    "teen": "nose.plain.01-teen.svg",
+    "adult": "nose.plain.01-adult.svg",
+    "middle": "nose.plain.01-middle.svg",
+    "old": "nose.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "mouth.plain.01",
+   "slot": "mouth",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "mouth.plain.01-baby.svg",
+    "child": "mouth.plain.01-child.svg",
+    "teen": "mouth.plain.01-teen.svg",
+    "adult": "mouth.plain.01-adult.svg",
+    "middle": "mouth.plain.01-middle.svg",
+    "old": "mouth.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "hairFront.plain.01",
+   "slot": "hairFront",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "hairFront.plain.01-baby.svg",
+    "child": "hairFront.plain.01-child.svg",
+    "teen": "hairFront.plain.01-teen.svg",
+    "adult": "hairFront.plain.01-adult.svg",
+    "middle": "hairFront.plain.01-middle.svg",
+    "old": "hairFront.plain.01-old.svg"
+   },
+   "status": "approved",
+   "tint": [
+    "hair"
+   ]
+  },
+  {
+   "id": "eyes.plain.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "eyes.plain.01-baby.webp",
+    "child": "eyes.plain.01-child.webp",
+    "teen": "eyes.plain.01-teen.webp",
+    "adult": "eyes.plain.01-adult.webp",
+    "middle": "eyes.plain.01-middle.webp",
+    "old": "eyes.plain.01-old.webp"
+   },
+   "status": "approved",
+   "tint": [
+    "skin",
+    "iris"
+   ]
+  },
+  {
+   "id": "eyes.almond.01",
+   "slot": "eyes",
+   "catalog": 1,
+   "fits": {
+    "eyeShape": [
+     "almond"
+    ],
+    "eyeColor": [
+     "brown",
+     "blue"
+    ]
+   },
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "eyes.almond.01-baby.webp",
+    "child": "eyes.almond.01-child.webp",
+    "teen": "eyes.almond.01-teen.webp",
+    "adult": "eyes.almond.01-adult.webp",
+    "middle": "eyes.almond.01-middle.webp",
+    "old": "eyes.almond.01-old.webp"
+   },
+   "status": "approved",
+   "tint": [
+    "skin",
+    "iris"
+   ]
+  },
+  {
+   "id": "facialHair.beard.01",
+   "slot": "facialHair",
+   "catalog": 1,
+   "fits": {
+    "gender": [
+     "male"
+    ],
+    "facialHair": [
+     "beard"
+    ],
+    "skin": [
+     3,
+     4,
+     5
+    ]
+   },
+   "stages": [
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "adult": "facialHair.beard.01-adult.svg",
+    "middle": "facialHair.beard.01-middle.svg",
+    "old": "facialHair.beard.01-old.svg"
+   },
+   "status": "approved"
+  }
+ ]
+}

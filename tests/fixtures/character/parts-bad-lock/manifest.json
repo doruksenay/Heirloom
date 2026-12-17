@@ -1,0 +1,80 @@
+{
+ "schema": "heirloom.charparts/1.0",
+ "catalog": 2,
+ "canvas": {
+  "width": 64,
+  "height": 64,
+  "anchors": []
+ },
+ "parts": [
+  {
+   "id": "nose.plain.01",
+   "slot": "nose",
+   "catalog": 1,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "../parts-good/nose.plain.01-baby.svg",
+    "child": "../parts-good/nose.plain.01-child.svg",
+    "teen": "../parts-good/nose.plain.01-teen.svg",
+    "adult": "../parts-good/nose.plain.01-adult.svg",
+    "middle": "../parts-good/nose.plain.01-middle.svg",
+    "old": "../parts-good/nose.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "mouth.plain.01",
+   "slot": "mouth",
+   "catalog": 2,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "../parts-good/mouth.plain.01-baby.svg",
+    "child": "../parts-good/mouth.plain.01-child.svg",
+    "teen": "../parts-good/mouth.plain.01-teen.svg",
+    "adult": "../parts-good/mouth.plain.01-adult.svg",
+    "middle": "../parts-good/mouth.plain.01-middle.svg",
+    "old": "../parts-good/mouth.plain.01-old.svg"
+   },
+   "status": "approved"
+  },
+  {
+   "id": "head.plain.01",
+   "slot": "head",
+   "catalog": 2,
+   "fits": {},
+   "stages": [
+    "baby",
+    "child",
+    "teen",
+    "adult",
+    "middle",
+    "old"
+   ],
+   "files": {
+    "baby": "../parts-good/head.plain.01-baby.svg",
+    "child": "../parts-good/head.plain.01-child.svg",
+    "teen": "../parts-good/head.plain.01-teen.svg",
+    "adult": "../parts-good/head.plain.01-adult.svg",
+    "middle": "../parts-good/head.plain.01-middle.svg",
+    "old": "../parts-good/head.plain.01-old.svg"
+   },
+   "status": "approved"
+  }
+ ]
+}

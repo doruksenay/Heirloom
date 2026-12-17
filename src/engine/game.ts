@@ -1984,6 +1984,12 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
     ...(p.npcPlan && { npcPlan: { ...p.npcPlan }, jobId: p.jobId, education: p.education, major: p.major }),
     // the portrait keeps its tone once the life is a relative of the heir (engine/skin.ts)
     skin: skinTone(s, p),
+    // and the face, looks, layers and V2 character the player wore (Character System V2: these were dropped here, so
+    // the album could dress a finished life differently and a V2 record was re-derived from the heir's point of view)
+    ...(p.portrait !== undefined && { portrait: p.portrait }),
+    ...(p.look && { look: { ...p.look } }),
+    ...(p.presentation && { presentation: p.presentation }),
+    ...(p.character && { character: p.character }),
   };
   s.people[p.id] = asPerson;
   return record;
@@ -2113,6 +2119,7 @@ export function continueAsChild(s: GameState, heirId: string): void {
   // and their portrait identities, so nobody changes face when the family is seen from the heir (engine/portraits.ts)
   keepPortraits(s);
   if (prevPerson && prevPerson.portrait === undefined && prev.portrait) prevPerson.portrait = prev.portrait;
+  if (prevPerson && !prevPerson.character && prev.character) prevPerson.character = prev.character;
   for (const g of [...grandchildren(s), ...niblings(s)]) keepPortrait(s, g.person);
   keepPortrait(s, child);
   const { childIds: ownKids = [], kids: kidCount = 0 } = child;

@@ -1,0 +1,2116 @@
+{
+ "schema": "heirloom.chargodot/1.0",
+ "year": 2064,
+ "playerId": "p0",
+ "people": [
+  {
+   "schema": "heirloom.chargodot/1.0",
+   "id": "p0",
+   "name": {
+    "first": "Elif",
+    "last": "Yıldız",
+    "full": "Elif Yıldız"
+   },
+   "born": 2026,
+   "age": 38,
+   "alive": true,
+   "stage": "adult",
+   "gender": "female",
+   "heightCm": 163,
+   "build": 0.625,
+   "colors": {
+    "skinTone": 3,
+    "skin": "#B57A55",
+    "lips": "#844D3D",
+    "hair": "#1F1F1F",
+    "hairNatural": "#1F1F1F",
+    "brows": "#171717",
+    "facialHair": "#1C1C1C",
+    "iris": "#4A2E1E"
+   },
+   "hair": {
+    "style": "hair.bob",
+    "styleBasic": "long",
+    "texture": "curly",
+    "colorName": "black",
+    "dyed": false,
+    "grey": 0,
+    "loss": 0
+   },
+   "face": {
+    "faceShape": "square",
+    "jaw": "strong",
+    "eyeShape": "round",
+    "eyeColor": "brown",
+    "brow": "arched",
+    "nose": "straight",
+    "mouth": "medium",
+    "ears": "protruding",
+    "freckles": false,
+    "lines": 0
+   },
+   "facialHair": "none",
+   "glasses": null,
+   "makeup": "none",
+   "headwear": "none",
+   "wardrobe": {
+    "style": "casual",
+    "palette": 5,
+    "top": "#56705C",
+    "bottom": "#3A3C48",
+    "shoes": "#3A3436",
+    "accent": "#E3D4BA"
+   },
+   "marks": [
+    {
+     "type": "mole",
+     "at": "cheekR",
+     "from": 0,
+     "node": "mark_mole_cheekR"
+    }
+   ],
+   "skeleton": {
+    "reference": {
+     "heightCm": 175,
+     "figure": "adult"
+    },
+    "rootScale": 0.931,
+    "hipsHeight": 1,
+    "segments": {
+     "hips": [
+      1.097,
+      1,
+      1.045
+     ],
+     "spine": [
+      1.045,
+      1,
+      1.045
+     ],
+     "chest": [
+      0.993,
+      1,
+      1.045
+     ],
+     "neck": [
+      0.981,
+      1,
+      1.022
+     ],
+     "head": [
+      1,
+      1,
+      1
+     ],
+     "thigh_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "shin_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "foot_l": [
+      1.017,
+      1,
+      1.017
+     ],
+     "thigh_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "shin_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "foot_r": [
+      1.017,
+      1,
+      1.017
+     ],
+     "upper_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "fore_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "hand_l": [
+      1.017,
+      1,
+      1.017
+     ],
+     "upper_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "fore_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "hand_r": [
+      1.017,
+      1,
+      1.017
+     ]
+    },
+    "bones": {
+     "hips": [
+      1.097,
+      1,
+      1.045
+     ],
+     "spine": [
+      0.952,
+      1,
+      1
+     ],
+     "chest": [
+      0.95,
+      1,
+      1
+     ],
+     "neck": [
+      0.989,
+      1,
+      0.978
+     ],
+     "head": [
+      1.019,
+      1,
+      0.978
+     ],
+     "thigh_l": [
+      0.943,
+      1,
+      0.99
+     ],
+     "shin_l": [
+      1,
+      1,
+      1
+     ],
+     "foot_l": [
+      0.983,
+      1,
+      0.983
+     ],
+     "thigh_r": [
+      0.943,
+      1,
+      0.99
+     ],
+     "shin_r": [
+      1,
+      1,
+      1
+     ],
+     "foot_r": [
+      0.983,
+      1,
+      0.983
+     ],
+     "upper_l": [
+      1.043,
+      1,
+      0.99
+     ],
+     "fore_l": [
+      1,
+      1,
+      1
+     ],
+     "hand_l": [
+      0.983,
+      1,
+      0.983
+     ],
+     "upper_r": [
+      1.043,
+      1,
+      0.99
+     ],
+     "fore_r": [
+      1,
+      1,
+      1
+     ],
+     "hand_r": [
+      0.983,
+      1,
+      0.983
+     ]
+    }
+   },
+   "blendShapes": {
+    "face_round": 0,
+    "face_long": 0,
+    "face_square": 1,
+    "face_heart": 0,
+    "jaw_wide": 0,
+    "jaw_narrow": 0,
+    "jaw_strong": 1,
+    "jaw_soft": 0,
+    "eye_round": 1,
+    "eye_almond": 0,
+    "eye_hooded": 0,
+    "eye_narrow": 0,
+    "eye_upturned": 0,
+    "eye_downturned": 0,
+    "brow_thick": 0,
+    "brow_thin": 0,
+    "brow_arched": 1,
+    "brow_straight": 0,
+    "nose_wide": 0,
+    "nose_narrow": 0.4,
+    "nose_long": 0,
+    "nose_short": 0,
+    "nose_hooked": 0,
+    "nose_button": 0,
+    "mouth_full": 0,
+    "mouth_thin": 0,
+    "mouth_wide": 0,
+    "mouth_small": 0,
+    "ears_big": 0,
+    "ears_small": 0,
+    "ears_out": 1,
+    "age_baby": 0,
+    "age_lines": 0,
+    "age_sag": 0,
+    "body_heavy": 0.25,
+    "body_slim": 0,
+    "hair_loss": 0
+   },
+   "slots": {
+    "hairBack": {
+     "mesh": "hair_back",
+     "variant": "long",
+     "part": null
+    },
+    "body": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "outfit": {
+     "mesh": "outfit",
+     "variant": "casual",
+     "part": null
+    },
+    "neck": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "head": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "ears": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "eyes": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "brows": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "nose": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "mouth": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "marks": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "lines": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "hairFront": {
+     "mesh": "hair_front",
+     "variant": "long",
+     "part": null
+    }
+   },
+   "family": {
+    "birth": [
+     "p1",
+     "p2"
+    ],
+    "raisedBy": []
+   }
+  },
+  {
+   "schema": "heirloom.chargodot/1.0",
+   "id": "p1",
+   "name": {
+    "first": "Mira",
+    "last": "Şahin",
+    "full": "Mira Şahin"
+   },
+   "born": 2002,
+   "age": 59,
+   "alive": false,
+   "stage": "middle",
+   "gender": "female",
+   "heightCm": 165,
+   "build": 0.625,
+   "colors": {
+    "skinTone": 3,
+    "skin": "#B57A55",
+    "lips": "#844D3D",
+    "hair": "#BDB6AE",
+    "hairNatural": "#3B2418",
+    "brows": "#8E8983",
+    "facialHair": "#AAA49D",
+    "iris": "#4A2E1E"
+   },
+   "hair": {
+    "style": "hair.long.straight",
+    "styleBasic": "long",
+    "texture": "curly",
+    "colorName": "brown",
+    "dyed": false,
+    "grey": 1,
+    "loss": 0
+   },
+   "face": {
+    "faceShape": "square",
+    "jaw": "strong",
+    "eyeShape": "hooded",
+    "eyeColor": "brown",
+    "brow": "thick",
+    "nose": "aquiline",
+    "mouth": "medium",
+    "ears": "free",
+    "freckles": false,
+    "lines": 0.675
+   },
+   "facialHair": "none",
+   "glasses": null,
+   "makeup": "none",
+   "headwear": "none",
+   "wardrobe": {
+    "style": "casual",
+    "palette": 8,
+    "top": "#763949",
+    "bottom": "#2F2A2E",
+    "shoes": "#4A2E24",
+    "accent": "#E3D4BA"
+   },
+   "marks": [
+    {
+     "type": "mole",
+     "at": "mouthR",
+     "from": 0,
+     "node": "mark_mole_mouthR"
+    }
+   ],
+   "skeleton": {
+    "reference": {
+     "heightCm": 175,
+     "figure": "adult"
+    },
+    "rootScale": 0.943,
+    "hipsHeight": 1,
+    "segments": {
+     "hips": [
+      1.097,
+      1,
+      1.045
+     ],
+     "spine": [
+      1.045,
+      1,
+      1.045
+     ],
+     "chest": [
+      0.993,
+      1,
+      1.045
+     ],
+     "neck": [
+      0.981,
+      1,
+      1.022
+     ],
+     "head": [
+      1,
+      1,
+      1
+     ],
+     "thigh_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "shin_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "foot_l": [
+      1.017,
+      1,
+      1.017
+     ],
+     "thigh_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "shin_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "foot_r": [
+      1.017,
+      1,
+      1.017
+     ],
+     "upper_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "fore_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "hand_l": [
+      1.017,
+      1,
+      1.017
+     ],
+     "upper_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "fore_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "hand_r": [
+      1.017,
+      1,
+      1.017
+     ]
+    },
+    "bones": {
+     "hips": [
+      1.097,
+      1,
+      1.045
+     ],
+     "spine": [
+      0.952,
+      1,
+      1
+     ],
+     "chest": [
+      0.95,
+      1,
+      1
+     ],
+     "neck": [
+      0.989,
+      1,
+      0.978
+     ],
+     "head": [
+      1.019,
+      1,
+      0.978
+     ],
+     "thigh_l": [
+      0.943,
+      1,
+      0.99
+     ],
+     "shin_l": [
+      1,
+      1,
+      1
+     ],
+     "foot_l": [
+      0.983,
+      1,
+      0.983
+     ],
+     "thigh_r": [
+      0.943,
+      1,
+      0.99
+     ],
+     "shin_r": [
+      1,
+      1,
+      1
+     ],
+     "foot_r": [
+      0.983,
+      1,
+      0.983
+     ],
+     "upper_l": [
+      1.043,
+      1,
+      0.99
+     ],
+     "fore_l": [
+      1,
+      1,
+      1
+     ],
+     "hand_l": [
+      0.983,
+      1,
+      0.983
+     ],
+     "upper_r": [
+      1.043,
+      1,
+      0.99
+     ],
+     "fore_r": [
+      1,
+      1,
+      1
+     ],
+     "hand_r": [
+      0.983,
+      1,
+      0.983
+     ]
+    }
+   },
+   "blendShapes": {
+    "face_round": 0,
+    "face_long": 0,
+    "face_square": 1,
+    "face_heart": 0,
+    "jaw_wide": 0,
+    "jaw_narrow": 0,
+    "jaw_strong": 1,
+    "jaw_soft": 0,
+    "eye_round": 0,
+    "eye_almond": 0,
+    "eye_hooded": 1,
+    "eye_narrow": 0,
+    "eye_upturned": 0,
+    "eye_downturned": 0,
+    "brow_thick": 1,
+    "brow_thin": 0,
+    "brow_arched": 0,
+    "brow_straight": 0,
+    "nose_wide": 0,
+    "nose_narrow": 0,
+    "nose_long": 0,
+    "nose_short": 0,
+    "nose_hooked": 1,
+    "nose_button": 0,
+    "mouth_full": 0,
+    "mouth_thin": 0,
+    "mouth_wide": 0,
+    "mouth_small": 0,
+    "ears_big": 0,
+    "ears_small": 0,
+    "ears_out": 0,
+    "age_baby": 0,
+    "age_lines": 0.675,
+    "age_sag": 0.112,
+    "body_heavy": 0.25,
+    "body_slim": 0,
+    "hair_loss": 0
+   },
+   "slots": {
+    "hairBack": {
+     "mesh": "hair_back",
+     "variant": "long",
+     "part": null
+    },
+    "body": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "outfit": {
+     "mesh": "outfit",
+     "variant": "casual",
+     "part": null
+    },
+    "neck": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "head": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "ears": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "eyes": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "brows": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "nose": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "mouth": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "marks": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "lines": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "hairFront": {
+     "mesh": "hair_front",
+     "variant": "long",
+     "part": null
+    }
+   },
+   "family": {
+    "birth": [
+     null,
+     null
+    ],
+    "raisedBy": []
+   }
+  },
+  {
+   "schema": "heirloom.chargodot/1.0",
+   "id": "p2",
+   "name": {
+    "first": "Can",
+    "last": "Yıldız",
+    "full": "Can Yıldız"
+   },
+   "born": 1989,
+   "age": 75,
+   "alive": true,
+   "stage": "old",
+   "gender": "male",
+   "heightCm": 174.8,
+   "build": 0.375,
+   "colors": {
+    "skinTone": 3,
+    "skin": "#B57A55",
+    "lips": "#844D3D",
+    "hair": "#BDB6AE",
+    "hairNatural": "#1F1F1F",
+    "brows": "#8E8983",
+    "facialHair": "#AAA49D",
+    "iris": "#4A2E1E"
+   },
+   "hair": {
+    "style": "hair.short.buzz",
+    "styleBasic": "bald",
+    "texture": "straight",
+    "colorName": "black",
+    "dyed": false,
+    "grey": 1,
+    "loss": 1
+   },
+   "face": {
+    "faceShape": "square",
+    "jaw": "strong",
+    "eyeShape": "monolid",
+    "eyeColor": "brown",
+    "brow": "thick",
+    "nose": "straight",
+    "mouth": "medium",
+    "ears": "protruding",
+    "freckles": false,
+    "lines": 0.85
+   },
+   "facialHair": "none",
+   "glasses": null,
+   "makeup": "none",
+   "headwear": "none",
+   "wardrobe": {
+    "style": "casual",
+    "palette": 3,
+    "top": "#6B5A4A",
+    "bottom": "#3A302A",
+    "shoes": "#3A2A22",
+    "accent": "#E3D4BA"
+   },
+   "marks": [],
+   "skeleton": {
+    "reference": {
+     "heightCm": 175,
+     "figure": "adult"
+    },
+    "rootScale": 0.999,
+    "hipsHeight": 0.996,
+    "segments": {
+     "hips": [
+      0.907,
+      1.006,
+      0.955
+     ],
+     "spine": [
+      0.955,
+      1.006,
+      0.955
+     ],
+     "chest": [
+      1.003,
+      1.006,
+      0.955
+     ],
+     "neck": [
+      1.016,
+      0.95,
+      0.977
+     ],
+     "head": [
+      1.014,
+      1.014,
+      1.014
+     ],
+     "thigh_l": [
+      0.965,
+      0.996,
+      0.965
+     ],
+     "shin_l": [
+      0.965,
+      0.996,
+      0.965
+     ],
+     "foot_l": [
+      0.982,
+      0.996,
+      0.982
+     ],
+     "thigh_r": [
+      0.965,
+      0.996,
+      0.965
+     ],
+     "shin_r": [
+      0.965,
+      0.996,
+      0.965
+     ],
+     "foot_r": [
+      0.982,
+      0.996,
+      0.982
+     ],
+     "upper_l": [
+      0.965,
+      1,
+      0.965
+     ],
+     "fore_l": [
+      0.965,
+      1,
+      0.965
+     ],
+     "hand_l": [
+      0.982,
+      1,
+      0.982
+     ],
+     "upper_r": [
+      0.965,
+      1,
+      0.965
+     ],
+     "fore_r": [
+      0.965,
+      1,
+      0.965
+     ],
+     "hand_r": [
+      0.982,
+      1,
+      0.982
+     ]
+    },
+    "bones": {
+     "hips": [
+      0.907,
+      1.006,
+      0.955
+     ],
+     "spine": [
+      1.053,
+      1,
+      1
+     ],
+     "chest": [
+      1.05,
+      1,
+      1
+     ],
+     "neck": [
+      1.014,
+      0.944,
+      1.023
+     ],
+     "head": [
+      0.998,
+      1.068,
+      1.038
+     ],
+     "thigh_l": [
+      1.064,
+      0.99,
+      1.01
+     ],
+     "shin_l": [
+      1,
+      1,
+      1
+     ],
+     "foot_l": [
+      1.018,
+      1,
+      1.018
+     ],
+     "thigh_r": [
+      1.064,
+      0.99,
+      1.01
+     ],
+     "shin_r": [
+      1,
+      1,
+      1
+     ],
+     "foot_r": [
+      1.018,
+      1,
+      1.018
+     ],
+     "upper_l": [
+      0.962,
+      0.994,
+      1.01
+     ],
+     "fore_l": [
+      1,
+      1,
+      1
+     ],
+     "hand_l": [
+      1.018,
+      1,
+      1.018
+     ],
+     "upper_r": [
+      0.962,
+      0.994,
+      1.01
+     ],
+     "fore_r": [
+      1,
+      1,
+      1
+     ],
+     "hand_r": [
+      1.018,
+      1,
+      1.018
+     ]
+    }
+   },
+   "blendShapes": {
+    "face_round": 0,
+    "face_long": 0,
+    "face_square": 1,
+    "face_heart": 0,
+    "jaw_wide": 0,
+    "jaw_narrow": 0,
+    "jaw_strong": 1,
+    "jaw_soft": 0,
+    "eye_round": 0,
+    "eye_almond": 0,
+    "eye_hooded": 0.4,
+    "eye_narrow": 0.6,
+    "eye_upturned": 0,
+    "eye_downturned": 0,
+    "brow_thick": 1,
+    "brow_thin": 0,
+    "brow_arched": 0,
+    "brow_straight": 0,
+    "nose_wide": 0,
+    "nose_narrow": 0.4,
+    "nose_long": 0,
+    "nose_short": 0,
+    "nose_hooked": 0,
+    "nose_button": 0,
+    "mouth_full": 0,
+    "mouth_thin": 0,
+    "mouth_wide": 0,
+    "mouth_small": 0,
+    "ears_big": 0,
+    "ears_small": 0,
+    "ears_out": 1,
+    "age_baby": 0,
+    "age_lines": 0.85,
+    "age_sag": 0.617,
+    "body_heavy": 0,
+    "body_slim": 0.25,
+    "hair_loss": 1
+   },
+   "slots": {
+    "body": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "outfit": {
+     "mesh": "outfit",
+     "variant": "casual",
+     "part": null
+    },
+    "neck": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "head": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "ears": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "eyes": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "brows": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "nose": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "mouth": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "lines": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    }
+   },
+   "family": {
+    "birth": [
+     null,
+     null
+    ],
+    "raisedBy": []
+   }
+  },
+  {
+   "schema": "heirloom.chargodot/1.0",
+   "id": "p4",
+   "name": {
+    "first": "Didem",
+    "last": "Güler",
+    "full": "Didem Güler"
+   },
+   "born": 2025,
+   "age": 39,
+   "alive": true,
+   "stage": "adult",
+   "gender": "female",
+   "heightCm": 167,
+   "build": 0.25,
+   "colors": {
+    "skinTone": 2,
+    "skin": "#D9A27E",
+    "lips": "#8F5A4A",
+    "hair": "#383736",
+    "hairNatural": "#1F1F1F",
+    "brows": "#2A2929",
+    "facialHair": "#323231",
+    "iris": "#4A2E1E"
+   },
+   "hair": {
+    "style": "hair.braid",
+    "styleBasic": "long",
+    "texture": "straight",
+    "colorName": "black",
+    "dyed": false,
+    "grey": 0.158,
+    "loss": 0
+   },
+   "face": {
+    "faceShape": "long",
+    "jaw": "strong",
+    "eyeShape": "round",
+    "eyeColor": "brown",
+    "brow": "arched",
+    "nose": "wide",
+    "mouth": "full",
+    "ears": "protruding",
+    "freckles": false,
+    "lines": 0.075
+   },
+   "facialHair": "none",
+   "glasses": null,
+   "makeup": "none",
+   "headwear": "none",
+   "wardrobe": {
+    "style": "casual",
+    "palette": 5,
+    "top": "#56705C",
+    "bottom": "#3A3C48",
+    "shoes": "#3A3436",
+    "accent": "#E3D4BA"
+   },
+   "marks": [],
+   "skeleton": {
+    "reference": {
+     "heightCm": 175,
+     "figure": "adult"
+    },
+    "rootScale": 0.954,
+    "hipsHeight": 1,
+    "segments": {
+     "hips": [
+      0.956,
+      1,
+      0.91
+     ],
+     "spine": [
+      0.91,
+      1,
+      0.91
+     ],
+     "chest": [
+      0.864,
+      1,
+      0.91
+     ],
+     "neck": [
+      0.916,
+      1,
+      0.954
+     ],
+     "head": [
+      1,
+      1,
+      1
+     ],
+     "thigh_l": [
+      0.93,
+      1,
+      0.93
+     ],
+     "shin_l": [
+      0.93,
+      1,
+      0.93
+     ],
+     "foot_l": [
+      0.964,
+      1,
+      0.964
+     ],
+     "thigh_r": [
+      0.93,
+      1,
+      0.93
+     ],
+     "shin_r": [
+      0.93,
+      1,
+      0.93
+     ],
+     "foot_r": [
+      0.964,
+      1,
+      0.964
+     ],
+     "upper_l": [
+      0.93,
+      1,
+      0.93
+     ],
+     "fore_l": [
+      0.93,
+      1,
+      0.93
+     ],
+     "hand_l": [
+      0.964,
+      1,
+      0.964
+     ],
+     "upper_r": [
+      0.93,
+      1,
+      0.93
+     ],
+     "fore_r": [
+      0.93,
+      1,
+      0.93
+     ],
+     "hand_r": [
+      0.964,
+      1,
+      0.964
+     ]
+    },
+    "bones": {
+     "hips": [
+      0.956,
+      1,
+      0.91
+     ],
+     "spine": [
+      0.952,
+      1,
+      1
+     ],
+     "chest": [
+      0.95,
+      1,
+      1
+     ],
+     "neck": [
+      1.059,
+      1,
+      1.048
+     ],
+     "head": [
+      1.092,
+      1,
+      1.048
+     ],
+     "thigh_l": [
+      0.973,
+      1,
+      1.022
+     ],
+     "shin_l": [
+      1,
+      1,
+      1
+     ],
+     "foot_l": [
+      1.037,
+      1,
+      1.037
+     ],
+     "thigh_r": [
+      0.973,
+      1,
+      1.022
+     ],
+     "shin_r": [
+      1,
+      1,
+      1
+     ],
+     "foot_r": [
+      1.037,
+      1,
+      1.037
+     ],
+     "upper_l": [
+      1.076,
+      1,
+      1.022
+     ],
+     "fore_l": [
+      1,
+      1,
+      1
+     ],
+     "hand_l": [
+      1.037,
+      1,
+      1.037
+     ],
+     "upper_r": [
+      1.076,
+      1,
+      1.022
+     ],
+     "fore_r": [
+      1,
+      1,
+      1
+     ],
+     "hand_r": [
+      1.037,
+      1,
+      1.037
+     ]
+    }
+   },
+   "blendShapes": {
+    "face_round": 0,
+    "face_long": 1,
+    "face_square": 0,
+    "face_heart": 0,
+    "jaw_wide": 0,
+    "jaw_narrow": 0,
+    "jaw_strong": 1,
+    "jaw_soft": 0,
+    "eye_round": 1,
+    "eye_almond": 0,
+    "eye_hooded": 0,
+    "eye_narrow": 0,
+    "eye_upturned": 0,
+    "eye_downturned": 0,
+    "brow_thick": 0,
+    "brow_thin": 0,
+    "brow_arched": 1,
+    "brow_straight": 0,
+    "nose_wide": 1,
+    "nose_narrow": 0,
+    "nose_long": 0,
+    "nose_short": 0,
+    "nose_hooked": 0,
+    "nose_button": 0,
+    "mouth_full": 1,
+    "mouth_thin": 0,
+    "mouth_wide": 0,
+    "mouth_small": 0,
+    "ears_big": 0,
+    "ears_small": 0,
+    "ears_out": 1,
+    "age_baby": 0,
+    "age_lines": 0.075,
+    "age_sag": 0,
+    "body_heavy": 0,
+    "body_slim": 0.5,
+    "hair_loss": 0
+   },
+   "slots": {
+    "hairBack": {
+     "mesh": "hair_back",
+     "variant": "long",
+     "part": null
+    },
+    "body": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "outfit": {
+     "mesh": "outfit",
+     "variant": "casual",
+     "part": null
+    },
+    "neck": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "head": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "ears": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "eyes": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "brows": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "nose": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "mouth": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "lines": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "hairFront": {
+     "mesh": "hair_front",
+     "variant": "long",
+     "part": null
+    }
+   },
+   "family": {
+    "birth": [
+     null,
+     null
+    ],
+    "raisedBy": []
+   }
+  },
+  {
+   "schema": "heirloom.chargodot/1.0",
+   "id": "p5",
+   "name": {
+    "first": "Tuna",
+    "last": "Yıldız",
+    "full": "Tuna Yıldız"
+   },
+   "born": 2034,
+   "age": 30,
+   "alive": true,
+   "stage": "adult",
+   "gender": "male",
+   "heightCm": 176,
+   "build": 0.625,
+   "colors": {
+    "skinTone": 3,
+    "skin": "#B57A55",
+    "lips": "#844D3D",
+    "hair": "#3B2418",
+    "hairNatural": "#3B2418",
+    "brows": "#2C1B12",
+    "facialHair": "#352016",
+    "iris": "#4A2E1E"
+   },
+   "hair": {
+    "style": "hair.short.side",
+    "styleBasic": "short",
+    "texture": "curly",
+    "colorName": "brown",
+    "dyed": false,
+    "grey": 0,
+    "loss": 0
+   },
+   "face": {
+    "faceShape": "square",
+    "jaw": "strong",
+    "eyeShape": "round",
+    "eyeColor": "brown",
+    "brow": "thick",
+    "nose": "aquiline",
+    "mouth": "medium",
+    "ears": "protruding",
+    "freckles": false,
+    "lines": 0
+   },
+   "facialHair": "none",
+   "glasses": null,
+   "makeup": "none",
+   "headwear": "none",
+   "wardrobe": {
+    "style": "casual",
+    "palette": 6,
+    "top": "#A8553A",
+    "bottom": "#3B2C26",
+    "shoes": "#4A2E24",
+    "accent": "#EFE2C8"
+   },
+   "marks": [],
+   "skeleton": {
+    "reference": {
+     "heightCm": 175,
+     "figure": "adult"
+    },
+    "rootScale": 1.006,
+    "hipsHeight": 1,
+    "segments": {
+     "hips": [
+      0.993,
+      1,
+      1.045
+     ],
+     "spine": [
+      1.045,
+      1,
+      1.045
+     ],
+     "chest": [
+      1.097,
+      1,
+      1.045
+     ],
+     "neck": [
+      1.063,
+      1,
+      1.022
+     ],
+     "head": [
+      1,
+      1,
+      1
+     ],
+     "thigh_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "shin_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "foot_l": [
+      1.017,
+      1,
+      1.017
+     ],
+     "thigh_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "shin_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "foot_r": [
+      1.017,
+      1,
+      1.017
+     ],
+     "upper_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "fore_l": [
+      1.035,
+      1,
+      1.035
+     ],
+     "hand_l": [
+      1.017,
+      1,
+      1.017
+     ],
+     "upper_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "fore_r": [
+      1.035,
+      1,
+      1.035
+     ],
+     "hand_r": [
+      1.017,
+      1,
+      1.017
+     ]
+    },
+    "bones": {
+     "hips": [
+      0.993,
+      1,
+      1.045
+     ],
+     "spine": [
+      1.053,
+      1,
+      1
+     ],
+     "chest": [
+      1.05,
+      1,
+      1
+     ],
+     "neck": [
+      0.969,
+      1,
+      0.978
+     ],
+     "head": [
+      0.941,
+      1,
+      0.978
+     ],
+     "thigh_l": [
+      1.043,
+      1,
+      0.99
+     ],
+     "shin_l": [
+      1,
+      1,
+      1
+     ],
+     "foot_l": [
+      0.983,
+      1,
+      0.983
+     ],
+     "thigh_r": [
+      1.043,
+      1,
+      0.99
+     ],
+     "shin_r": [
+      1,
+      1,
+      1
+     ],
+     "foot_r": [
+      0.983,
+      1,
+      0.983
+     ],
+     "upper_l": [
+      0.943,
+      1,
+      0.99
+     ],
+     "fore_l": [
+      1,
+      1,
+      1
+     ],
+     "hand_l": [
+      0.983,
+      1,
+      0.983
+     ],
+     "upper_r": [
+      0.943,
+      1,
+      0.99
+     ],
+     "fore_r": [
+      1,
+      1,
+      1
+     ],
+     "hand_r": [
+      0.983,
+      1,
+      0.983
+     ]
+    }
+   },
+   "blendShapes": {
+    "face_round": 0,
+    "face_long": 0,
+    "face_square": 1,
+    "face_heart": 0,
+    "jaw_wide": 0,
+    "jaw_narrow": 0,
+    "jaw_strong": 1,
+    "jaw_soft": 0,
+    "eye_round": 1,
+    "eye_almond": 0,
+    "eye_hooded": 0,
+    "eye_narrow": 0,
+    "eye_upturned": 0,
+    "eye_downturned": 0,
+    "brow_thick": 1,
+    "brow_thin": 0,
+    "brow_arched": 0,
+    "brow_straight": 0,
+    "nose_wide": 0,
+    "nose_narrow": 0,
+    "nose_long": 0,
+    "nose_short": 0,
+    "nose_hooked": 1,
+    "nose_button": 0,
+    "mouth_full": 0,
+    "mouth_thin": 0,
+    "mouth_wide": 0,
+    "mouth_small": 0,
+    "ears_big": 0,
+    "ears_small": 0,
+    "ears_out": 1,
+    "age_baby": 0,
+    "age_lines": 0,
+    "age_sag": 0,
+    "body_heavy": 0.25,
+    "body_slim": 0,
+    "hair_loss": 0
+   },
+   "slots": {
+    "body": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "outfit": {
+     "mesh": "outfit",
+     "variant": "casual",
+     "part": null
+    },
+    "neck": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "head": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "ears": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "eyes": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "brows": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "nose": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "mouth": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "lines": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "hairFront": {
+     "mesh": "hair_front",
+     "variant": "short",
+     "part": null
+    }
+   },
+   "family": {
+    "birth": [
+     "p1",
+     "p2"
+    ],
+    "raisedBy": []
+   }
+  },
+  {
+   "schema": "heirloom.chargodot/1.0",
+   "id": "p7",
+   "name": {
+    "first": "Çınar",
+    "last": "Şimşek",
+    "full": "Çınar Şimşek"
+   },
+   "born": 2025,
+   "age": 39,
+   "alive": true,
+   "stage": "adult",
+   "gender": "male",
+   "heightCm": 178,
+   "build": 0.25,
+   "colors": {
+    "skinTone": 2,
+    "skin": "#D9A27E",
+    "lips": "#8F5A4A",
+    "hair": "#565451",
+    "hairNatural": "#1F1F1F",
+    "brows": "#413F3D",
+    "facialHair": "#4D4C49",
+    "iris": "#4A2E1E"
+   },
+   "hair": {
+    "style": "hair.short.curly",
+    "styleBasic": "curly",
+    "texture": "straight",
+    "colorName": "black",
+    "dyed": false,
+    "grey": 0.35,
+    "loss": 0
+   },
+   "face": {
+    "faceShape": "long",
+    "jaw": "strong",
+    "eyeShape": "almond",
+    "eyeColor": "brown",
+    "brow": "arched",
+    "nose": "aquiline",
+    "mouth": "wide",
+    "ears": "free",
+    "freckles": false,
+    "lines": 0.05
+   },
+   "facialHair": "none",
+   "glasses": null,
+   "makeup": "none",
+   "headwear": "none",
+   "wardrobe": {
+    "style": "casual",
+    "palette": 6,
+    "top": "#A8553A",
+    "bottom": "#3B2C26",
+    "shoes": "#4A2E24",
+    "accent": "#EFE2C8"
+   },
+   "marks": [],
+   "skeleton": {
+    "reference": {
+     "heightCm": 175,
+     "figure": "adult"
+    },
+    "rootScale": 1.017,
+    "hipsHeight": 1,
+    "segments": {
+     "hips": [
+      0.864,
+      1,
+      0.91
+     ],
+     "spine": [
+      0.91,
+      1,
+      0.91
+     ],
+     "chest": [
+      0.956,
+      1,
+      0.91
+     ],
+     "neck": [
+      0.992,
+      1,
+      0.954
+     ],
+     "head": [
+      1,
+      1,
+      1
+     ],
+     "thigh_l": [
+      0.93,
+      1,
+      0.93
+     ],
+     "shin_l": [
+      0.93,
+      1,
+      0.93
+     ],
+     "foot_l": [
+      0.964,
+      1,
+      0.964
+     ],
+     "thigh_r": [
+      0.93,
+      1,
+      0.93
+     ],
+     "shin_r": [
+      0.93,
+      1,
+      0.93
+     ],
+     "foot_r": [
+      0.964,
+      1,
+      0.964
+     ],
+     "upper_l": [
+      0.93,
+      1,
+      0.93
+     ],
+     "fore_l": [
+      0.93,
+      1,
+      0.93
+     ],
+     "hand_l": [
+      0.964,
+      1,
+      0.964
+     ],
+     "upper_r": [
+      0.93,
+      1,
+      0.93
+     ],
+     "fore_r": [
+      0.93,
+      1,
+      0.93
+     ],
+     "hand_r": [
+      0.964,
+      1,
+      0.964
+     ]
+    },
+    "bones": {
+     "hips": [
+      0.864,
+      1,
+      0.91
+     ],
+     "spine": [
+      1.053,
+      1,
+      1
+     ],
+     "chest": [
+      1.05,
+      1,
+      1
+     ],
+     "neck": [
+      1.038,
+      1,
+      1.048
+     ],
+     "head": [
+      1.008,
+      1,
+      1.048
+     ],
+     "thigh_l": [
+      1.076,
+      1,
+      1.022
+     ],
+     "shin_l": [
+      1,
+      1,
+      1
+     ],
+     "foot_l": [
+      1.037,
+      1,
+      1.037
+     ],
+     "thigh_r": [
+      1.076,
+      1,
+      1.022
+     ],
+     "shin_r": [
+      1,
+      1,
+      1
+     ],
+     "foot_r": [
+      1.037,
+      1,
+      1.037
+     ],
+     "upper_l": [
+      0.973,
+      1,
+      1.022
+     ],
+     "fore_l": [
+      1,
+      1,
+      1
+     ],
+     "hand_l": [
+      1.037,
+      1,
+      1.037
+     ],
+     "upper_r": [
+      0.973,
+      1,
+      1.022
+     ],
+     "fore_r": [
+      1,
+      1,
+      1
+     ],
+     "hand_r": [
+      1.037,
+      1,
+      1.037
+     ]
+    }
+   },
+   "blendShapes": {
+    "face_round": 0,
+    "face_long": 1,
+    "face_square": 0,
+    "face_heart": 0,
+    "jaw_wide": 0,
+    "jaw_narrow": 0,
+    "jaw_strong": 1,
+    "jaw_soft": 0,
+    "eye_round": 0,
+    "eye_almond": 1,
+    "eye_hooded": 0,
+    "eye_narrow": 0,
+    "eye_upturned": 0,
+    "eye_downturned": 0,
+    "brow_thick": 0,
+    "brow_thin": 0,
+    "brow_arched": 1,
+    "brow_straight": 0,
+    "nose_wide": 0,
+    "nose_narrow": 0,
+    "nose_long": 0,
+    "nose_short": 0,
+    "nose_hooked": 1,
+    "nose_button": 0,
+    "mouth_full": 0,
+    "mouth_thin": 0,
+    "mouth_wide": 1,
+    "mouth_small": 0,
+    "ears_big": 0,
+    "ears_small": 0,
+    "ears_out": 0,
+    "age_baby": 0,
+    "age_lines": 0.05,
+    "age_sag": 0,
+    "body_heavy": 0,
+    "body_slim": 0.5,
+    "hair_loss": 0
+   },
+   "slots": {
+    "hairBack": {
+     "mesh": "hair_back",
+     "variant": "curly",
+     "part": null
+    },
+    "body": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "outfit": {
+     "mesh": "outfit",
+     "variant": "casual",
+     "part": null
+    },
+    "neck": {
+     "mesh": "body",
+     "variant": null,
+     "part": null
+    },
+    "head": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "ears": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "eyes": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "brows": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "nose": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "mouth": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "lines": {
+     "mesh": "head",
+     "variant": null,
+     "part": null
+    },
+    "hairFront": {
+     "mesh": "hair_front",
+     "variant": "curly",
+     "part": null
+    }
+   },
+   "family": {
+    "birth": [
+     null,
+     null
+    ],
+    "raisedBy": []
+   }
+  }
+ ]
+}

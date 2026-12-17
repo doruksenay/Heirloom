@@ -1,0 +1,18 @@
+{
+  "schema": "heirloom.charparts.lock/1",
+  "catalog": 2,
+  "parts": {
+    "nose.plain.01": {
+      "slot": "nose",
+      "catalog": 1
+    },
+    "mouth.plain.01": {
+      "slot": "mouth",
+      "catalog": 1
+    },
+    "ears.plain.01": {
+      "slot": "ears",
+      "catalog": 1
+    }
+  }
+}

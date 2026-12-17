@@ -19,8 +19,8 @@ import { playHouseholds } from '../scripts/households-demo';
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
 // Character System V2 (17 Dec 2026): newGame keeps every face before the first screen, so the portrait salt is
 // taken where the app always took it (at the first screen, right after newGame) instead of at the bot's first ageUp;
-// regenerated for that and the faces now kept at birth (no event or rng change: tests/packs base-equality proof in the PR)
-const PRE_HOUSEHOLD_HASHES = ['f6ac3417ae2de7b1', '6b8e858898e8054e', '5f253f6b3c0a1d6b', '1e5bcb7c962a60f8', 'f31c8cab392a76c4', '37fbcef6ef6707b7', 'ea4e64ce2d892cee', '073c018fc07d0334', '266136fb6aab4854', '09f31c94f5c6e59f', '42d8265008197139', '8cbf76743ecd2baa', '48e25748f439cda6', 'caf1d3f7976805e4', '8a935de84250909c', 'dd41de9f5636c2a6'];
+// regenerated for that, the faces now kept at birth and the face/looks a finished life keeps in the album (no event or rng change: tests/packs base-equality proof in the PR)
+const PRE_HOUSEHOLD_HASHES = ['15e839661fd689df', 'dd1e6b32c479970c', 'e031239f89108f0c', '82105a3ee1256d9a', 'fe73d1e9187c7b1f', 'ea753e6ff38e05f4', 'a80a8651cfe1e8bc', '9c3b864e8597d755', 'bb4f3f2423e5ceac', '5844f0ace65f6c54', '609c338d5ef0752d', 'bbf9bd4e4b7a2ec3', '66c76319c0839ca0', '2de9e0a129be9766', '78e11ab6e0853e44', '07e6d46c475c9a7a'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
