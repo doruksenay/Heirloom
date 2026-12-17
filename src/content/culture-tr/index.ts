@@ -12,7 +12,7 @@ import { pickIndex, say, type Pair } from '../base/lines';
 import { closeAll, hasDad, hasMom, inTR } from './common';
 import { aliveKin } from '../base/kin';
 import { inFlat } from '../base/events-flavour';
-import { milestoneEvents, trOnInherit, trOnYear, trSchedule } from './milestones';
+import { milestoneEvents, trOnInherit, trOnYear, trSchedule, yksStudy } from './milestones';
 import { muhtarActivities, muhtarEvents, muhtarRunning, muhtarSchedule } from './muhtar';
 import { homeSince, placeOf, renew, renewalBlock, renewalTerms, RENEWAL_RISKY_CONDITION, RENEWAL_WAIT, type RenewalOutcome, type RenewalResult } from '../../engine/housing';
 import { bayramLine, FERRY_IST, FERRY_IZMIR, HALISAHA, HALISAHA_HURT, kahveLine, pazarLines, sayBand, TAVLA, teaLine } from './lines';
@@ -1940,7 +1940,7 @@ export const cultureTrPack: ContentPack = {
   entitlement: null,
   // round 7 (balance): running for muhtar (muhtar.ts)
   events: [...events, ...muhtarEvents, ...fixedWeight([...everydayTrEvents, ...moreTrEvents], 12)],
-  activities: [...activities, ...muhtarActivities],
+  activities: [...activities, ...muhtarActivities, yksStudy],
   ribbons,
   goals,
   schedule: (c, current) => muhtarSchedule(c, trSchedule(c, current)),

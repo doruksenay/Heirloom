@@ -497,6 +497,12 @@ export const isMajorId = (id: unknown): id is MajorId => typeof id === 'string' 
 
 export const majorName = (id: MajorId, lang: 'en' | 'tr' = 'en') => (lang === 'tr' ? MAJOR_INFO[id].tr : MAJOR_INFO[id].en);
 
+/**
+ * How far above a YKS score a private (vakıf) university still takes you (Türkiye's tercih, culture-tr/milestones.ts).
+ * Kept here so the job board can name the way to a degree without importing the culture pack.
+ */
+export const VAKIF_REACH = 60;
+
 /** Jobs that need a particular degree, as in real life. Every other job takes any graduate (or none). */
 export const JOB_MAJORS: Record<string, MajorId[]> = {
   doctor: ['medicine'],

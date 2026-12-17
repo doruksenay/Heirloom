@@ -2,7 +2,7 @@ import type { ChoiceDef, Ctx, EventDef, PackPanel } from '../types';
 import { PHYSICAL_JOBS, conditioning, physicalEdge } from './fitness-state';
 import { uniYearLabel } from '../../engine/degree';
 import type { GameState } from '../../engine/types';
-import { EDUCATION_RANK, KPSS_JOBS, MAJOR_INFO, jobMajors, majorOf, majorReason, salaryFor, sameTrack, titleFor, type JobDef } from '../../engine/careers';
+import { EDUCATION_RANK, KPSS_JOBS, MAJOR_INFO, VAKIF_REACH, jobMajors, majorOf, majorReason, salaryFor, sameTrack, titleFor, type JobDef } from '../../engine/careers';
 import { lastJobOf, makeCtx } from '../../engine/context';
 import { getCountry } from '../../engine/world';
 import { allJobs } from '../registry';
@@ -116,6 +116,21 @@ export function jobRequirements(c: Ctx, j: JobDef): string[] {
   return out;
 }
 
+/**
+ * Economy V2.1 (task 7): "Needs a medicine degree.", and under Türkiye's rules how to get one: the YKS score a state
+ * university takes and the lower one a private (vakıf) university takes for a fee. No RNG.
+ */
+export function degreeRoute(c: Ctx, j: JobDef): string {
+  const m = jobMajors(j)[0];
+  const base = `${majorReason(j, c.lang)}`;
+  if (!m || !trRules(c)) return `${base}.`;
+  const min = MAJOR_INFO[m].minScore;
+  return c.t(
+    `${base}: a YKS score of ${min} for a state university, ${min - VAKIF_REACH} for a private one.`,
+    `${base}: devlet üniversitesi için YKS'den ${min}, vakıf üniversitesi için ${min - VAKIF_REACH} puan.`,
+  );
+}
+
 /** The localized "why not" for the first gap. */
 export function gapReason(c: Ctx, j: JobDef, gap: JobGap): string {
   const r = j.req ?? {};
@@ -149,12 +164,14 @@ export function gapReason(c: Ctx, j: JobDef, gap: JobGap): string {
     case 'askerlik':
       return c.t('Do your military service first, or get it postponed.', 'Önce askerliğini yapmalı ya da tecil ettirmelisin.');
     case 'education': {
+      // Economy V2.1 (task 7): a job that needs one degree names it, and in Türkiye the YKS score that opens it
+      if (jobMajors(j).length) return degreeRoute(c, j);
       const e = EDU_LABEL[j.education] ?? EDU_LABEL.primary;
       const en = j.education === 'university' ? 'a university degree' : j.education === 'highschool' ? 'a high school diploma' : 'primary school';
       return c.t(`Needs ${en}.`, `${e[1]} gerekiyor.`);
     }
     case 'major':
-      return `${majorReason(j, c.lang)}.`;
+      return degreeRoute(c, j);
     case 'smarts':
       return c.t(`Needs Smarts ${Math.max(r.smarts ?? 0, j.minSmarts - 10)}+.`, `Zekâ ${Math.max(r.smarts ?? 0, j.minSmarts - 10)}+ gerekiyor.`);
     case 'health':

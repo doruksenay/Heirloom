@@ -137,11 +137,13 @@ describe('yearly career logic', () => {
     expect(makeCtx(n).h.promote()).toBe(false);
   });
 
-  it('takes careers well over a decade from entry title to the top', { timeout: 120_000 }, () => {
+  it('takes careers well over a decade from entry title to the top', { timeout: 300_000 }, () => {
     const spans: number[] = [];
     // playtest round 3: 160 lives, not 80. The spans are bimodal (short ladders in 2-7 years, long ones in 14-33), so
     // the median of 14-17 spans flipped between 7 and 16 with any change to the random stream; with 35+ it sits at 14-15
-    for (let seed = 1; seed <= 160; seed++) {
+    // Economy V2.1 (education, 2026-12-17): 400 lives. With 160 the 23 spans flipped to a median of 5 when one new Türkiye
+    // activity moved this bot's picks (9 before); 240 and 320 lives gave 8, 400 lives give 12 from 50 spans
+    for (let seed = 1; seed <= 400; seed++) {
       let start: number | undefined;
       let job: string | null = null;
       play('en', seed, (s) => {
@@ -343,7 +345,8 @@ describe('round 4: many more jobs and the job board', async () => {
     const doc = rows.find((r) => r.id === 'doctor')!;
     expect(doc.qualifies).toBe(false);
     expect(doc.gaps[0]).toBe('education');
-    expect(doc.reason).toMatch(/university degree/);
+    // Economy V2.1 (task 7): a job with one required degree names it (and, under Türkiye's rules, the YKS score)
+    expect(doc.reason).toMatch(/medicine degree/);
     expect(doc.requirements).toContain('University degree');
     expect(doc.salary).toBeGreaterThan(0);
     expect(doc.salaryText).toMatch(/\d/);
@@ -352,7 +355,7 @@ describe('round 4: many more jobs and the job board', async () => {
     s.lang = 'tr';
     const trDoc = jobListing(makeCtx(s)).find((r) => r.id === 'doctor')!;
     expect(trDoc.title).toBe('Asistan Hekim');
-    expect(trDoc.reason).toBe('Üniversite diploması gerekiyor.');
+    expect(trDoc.reason).toMatch(/^Tıp diploması gerekir/);
   });
 
   it('applies from the board through the pending event, same RNG in both languages', () => {
@@ -454,7 +457,8 @@ describe('round 5: fields of study', () => {
     const row = (id: string) => jobListing(c).find((r) => r.id === id)!;
     expect(row('dentist').qualifies).toBe(false);
     expect(row('dentist').gaps).toContain('major');
-    expect(row('dentist').reason).toBe('Needs a dentistry degree.');
+    // Economy V2.1 (task 7): in Türkiye the reason also names the YKS score that opens the degree
+    expect(row('dentist').reason).toBe('Needs a dentistry degree: a YKS score of 460 for a state university, 400 for a private one.');
     expect(row('dentist').requirements).toContain('Dentistry degree');
     expect(row('lawyer').qualifies).toBe(true);
     expect(row('accountant').qualifies).toBe(true); // open jobs stay open

@@ -23,6 +23,15 @@ import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-sc
 // has been seen in this life. Outdoor activities set `jailOk: false`; the gym, library, meditation
 // and doctor work in prison with their own lines.
 
+
+/**
+ * Economy V2.1 (task 7): in the year of a Türkiye retake (mezuna kalmak, culture-tr milestones.ts) the next YKS is a year
+ * away; "Go to university" opened the tercih at once and re-drew the score in the same year with the retake's bonus,
+ * so a retake took no year of study at all (the matrix bot did this every time). No RNG.
+ */
+const waitingForYks = (c: Ctx): boolean =>
+  c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr') && (c.p.ext?.culture_tr as { retake?: number } | undefined)?.retake === c.s.year;
+
 const coastal = (c: Ctx) => isCoastal(c.p.city);
 const cityTr = (c: Ctx) => cityName(c.p.city, 'tr');
 /** "him" / "her" (Helpers only has he/his). */
@@ -1307,7 +1316,8 @@ export const baseActivities: ActivityDef[] = [
     minAge: 18,
     maxAge: 45,
     // round 7: no full-time degree alongside a full-time job (a footballer, a surgeon, a police officer): quit first
-    available: (c) => c.p.education === 'highschool' && c.p.school === null && c.p.jailYears === 0 && !atAcademy(c) && (!c.p.jobId || PART_TIME_JOBS.has(c.p.jobId)),
+    available: (c) => c.p.education === 'highschool' && c.p.school === null && c.p.jailYears === 0 && !atAcademy(c) && (!c.p.jobId || PART_TIME_JOBS.has(c.p.jobId)) && !waitingForYks(c),
+    lockReason: (c) => (waitingForYks(c) ? c.t('You sit the YKS again next year', "YKS'ye seneye yeniden gireceksin") : c.t('Not right now', 'Şu an olmaz')),
     run: (c) => {
       // in Türkiye university goes through the YKS and the tercih (culture-tr/milestones.ts)
       if (c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr')) return { event: 'tr.tercih' };
