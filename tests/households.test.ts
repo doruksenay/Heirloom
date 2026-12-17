@@ -30,7 +30,10 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // householdsYear(c) call in game.ts removed (no household ever created): identical hashes
 // UI fixes + balance fixes merged (2026-12-15): regenerated on the merged tree, checked the same way (scratch run
 // without householdsYear(c)): identical hashes
-const PRE_HOUSEHOLD_HASHES = ['8327e464eed8f33c', 'fc84d03826d21005', '0d68eda425b42304', '0d6198ec9cbcc9f7', 'a070ed6400bade83', 'd6f937c8624c202f', '9a8ab85842934cf0', '45fc6fbb0ba94959', 'cf54bc8e77624ca6', 'fc61cd887d2760d4', '3f85d49e7dd769ec', '61ab0c305e92cd40', 'ee28d5c167c6116f', '2d03a6ae62a4861f', 'bc3bd3e6bd0e2bd5', '2b9b7cdb9f77570c'];
+// Economy V2.1 (education, 2026-12-17): all 16 regenerated. The Türkiye pack has one more activity ("Study for the YKS"),
+// so the activity list every family's bot draws from is longer (Türkiye and US lives alike), the YKS counts the school
+// diploma and "Go to university" waits for a retake: the base game itself changed, not the hidden households.
+const PRE_HOUSEHOLD_HASHES = ['4b8387d3fd17e887', '24f27d196a17bafa', 'a9cce367e1d34baf', '47f4536f1ba5f100', '7a742f2bea8501be', '80edd8963032f2dd', '0635627bdf5f2bbb', '3bd5d8da007633ce', '80e8a089fe56b6b7', '3957901e7a2413aa', '3e311096a14de921', 'ff1f6b65fe8f9641', '742887851d8adee9', 'ff8dea70e17aa5e4', 'b7c9daee9d4225ae', 'bae0424fe031c4aa'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
