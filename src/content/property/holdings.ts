@@ -1,7 +1,7 @@
 import type { Ctx } from '../types';
 import type { GameState, Mortgage, Player } from '../../engine/types';
 import { getCountry } from '../../engine/world';
-import { HOME_GROWTH, HOME_UPKEEP, canBorrow, mortgagePayoff, newMortgage } from '../../engine/economy';
+import { HOME_GROWTH, HOME_UPKEEP, canBorrow, creditIncome, mortgagePayoff, newMortgage } from '../../engine/economy';
 
 /**
  * What the Property pack owns, at the same scale as the Home pack's homes (money P0, Doruk 2026-12-11). Before, a flat
@@ -121,7 +121,7 @@ export function canBuy(c: Ctx, id: HoldingId, withLoan = false): boolean {
   if (!RENT_YIELD[id] || propOf(c.p).loan) return false;
   const job = c.p.jobId ? c.p.lastSalary ?? 0 : 0;
   // Economy V2: no loan while a bankruptcy is on the record (flag credit_blocked, base debt-cascade.ts)
-  return c.p.money >= price * DEPOSIT && !('credit_blocked' in c.p.flags) && canBorrow(c.age, job, price * (1 - DEPOSIT), c.p.countryId);
+  return c.p.money >= price * DEPOSIT && !('credit_blocked' in c.p.flags) && canBorrow(c.age, job, price * (1 - DEPOSIT), c.p.countryId, creditIncome(c.p, c.s.year));
 }
 /** Buys the holding at today's price (cash or a loan), sets its flag. */
 export function buy(c: Ctx, id: HoldingId, withLoan = false, price = priceOf(c.p, id)): void {

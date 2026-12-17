@@ -581,10 +581,13 @@ function closeStartup(c: Ctx, st: SwStartup, end: 'sold' | 'closed'): void {
   sw.ended = { name: st.name, idea: st.idea, peak: st.peak, end, year: c.s.year };
   delete sw.startup;
 }
-/** The founder takes back the cash left in the company (closing or selling). */
+/**
+ * The founder takes back the cash left in the company (closing or selling). V2.1 P0: booked as a company sale (capital
+ * coming back once), not as a yearly distribution, so it never counts as usable income (economy.ts usableOutside).
+ */
 function emptyTill(c: Ctx, st: SwStartup): number {
   const left = Math.max(0, st.cash);
-  if (left > 0) c.h.money(left, 'companyDistribution');
+  if (left > 0) c.h.money(left, 'companySale');
   st.cash = 0;
   return left;
 }

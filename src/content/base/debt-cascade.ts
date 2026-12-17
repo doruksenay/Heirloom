@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person, Relation } from '../../engine/types';
-import { HOME_LTV, MORTGAGE_BREAK_YEARS, debtInterest, homeEquity, lastSurplus, mortgageBreakPayment, onFloor, unsecuredDebt, type DebtInterest } from '../../engine/economy';
+import { HOME_LTV, MORTGAGE_BREAK_YEARS, debtInterest, homeEquity, lastSurplus, mortgageBreakPayment, onFloor, unsecuredDebt, usableIncome, usableOutside, type DebtInterest } from '../../engine/economy';
 import { CREDIT_BLOCK_YEARS, econOf, isInsolvent, reachStage, stageYear, type FamilyHelp } from '../../engine/econ-status';
 import { currentTier, furniture as furnitureItem, homeTier, type HomeTier } from '../../engine/home';
 import { getCountry } from '../../engine/world';
@@ -34,11 +34,18 @@ const pct = (c: Ctx, r: number) => (c.lang === 'tr' ? `%${(r * 100).toLocaleStri
 const working = (c: Ctx) => !!c.p.jobId && c.p.jailYears === 0;
 /** The debt's terms as next year's budget will charge them (the same working / floor test as yearBudget). */
 // (household income V2: with this year's surplus from the budget record, so the text follows the same collection cap)
-export const debtOf = (c: Ctx): DebtInterest => debtInterest(c.p, working(c), onFloor(c.p, c.age, working(c) ? 1 : 0), lastSurplus(c.p, c.s.year));
-const yearIncome = (c: Ctx) => {
-  const b = (c.p.ext?.engine as { budget?: { pay: number; support: number } } | undefined)?.budget;
-  return b ? b.pay + b.support : 0;
+// (V2.1 P0: "working" means any usable income, a practice's payout too, not only a wage)
+export const debtOf = (c: Ctx): DebtInterest => {
+  const earning = working(c) || usableOutside(c.p, c.s.year).outside > 0;
+  return debtInterest(c.p, earning, onFloor(c.p, c.age, earning ? 1 : 0), lastSurplus(c.p, c.s.year));
 };
+/**
+ * The household's payment capacity: its usable income this year (economy.ts usableIncome, ONE definition for the whole
+ * economy). V2.1 P0 (GPT audit of 9111d14): before, only the wage and the support counted, so a practice or a shop that
+ * paid ₺600,000 home a year (companyDistribution) counted as no income at all: insolvency, the bank's letter and
+ * personal bankruptcy followed for owners whom the same ₺600,000 as a salary would have kept safe.
+ */
+export const yearIncome = (c: Ctx): number => usableIncome(c.p, c.s.year).total;
 
 /** The terms of a debt in one sentence, exactly as the yearly budget charges them (rates and next year's interest). */
 export function debtTerms(c: Ctx, d: DebtInterest = debtOf(c)): string {

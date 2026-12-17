@@ -15,13 +15,13 @@ import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
-import { activityCashCategory, budgetCashParts, changeCash, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear, type CashCategory } from './cash-ledger';
+import { activityCashCategory, budgetCashParts, changeCash, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear } from './cash-ledger';
 import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
 import { instalmentSplit } from './money-story';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, sideIncome, payMortgage, safetyNet, trueUpSupport, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, trueUpSupport, tuitionFor, usableOutside, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, repayFamily } from '../content/base/debt-cascade';
 import { econOf, payScar, trackEconYear } from './econ-status';
@@ -972,17 +972,12 @@ const roundSig = (x: number, digits: number) => {
  * ₺604,280 a year, and said the savings would run out in 4 years while they grew. No RNG.
  */
 export function outsideIncome(p: Player, year: number): number {
+  // V2.1 P0: the shared usable income (economy.ts usableOutside: business payout, net rent, dividends, freelance work, with
+  // its timing rule), less the let property's loan instalment, which leaves the savings every year like a cost
   const now = p.cashLedger?.find((x) => x.year === year);
   const last = p.cashLedger?.find((x) => x.year === year - 1);
-  // the shop's books run before the budget (this year's payout is booked); a company's dividends, rent and fund
-  // returns come later in the year (last year's stand for them): the larger of the two for each
-  const pick = (k: CashCategory, side: 'credits' | 'debits') => {
-    const a = now?.[side][k] ?? 0;
-    const b = last?.[side][k] ?? 0;
-    return Math.abs(a) >= Math.abs(b) ? a : b;
-  };
-  if (!now && !last) return Math.max(0, sideIncome(p));
-  return Math.round(pick('companyDistribution', 'credits') + pick('side', 'credits') + pick('side', 'debits') + pick('rentIn', 'credits') + pick('divIn', 'credits') + pick('propCost', 'debits') + pick('propLoan', 'debits'));
+  const propLoan = (now?.debits.propLoan ?? 0) || (last?.debits.propLoan ?? 0);
+  return Math.round(usableOutside(p, year).outside + propLoan);
 }
 
 export function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
@@ -1151,15 +1146,18 @@ function econStage1(c: Ctx): void {
  */
 function debtCause(c: Ctx): [string, string] | undefined {
   const b = lastYearMoney(c.p);
-  if (!b || b.year !== c.s.year || b.saved >= 0) return undefined;
-  const income = b.pay + b.support;
+  if (!b || b.year !== c.s.year) return undefined;
+  // V2.1 P0: what a business, rent or dividends paid home this year came in too
+  const saved = b.saved + usableOutside(c.p, c.s.year).outside;
+  if (saved >= 0) return undefined;
+  const income = b.pay + b.support + usableOutside(c.p, c.s.year).outside;
   const upkeep = b.lines?.upkeep ?? 0;
   if (b.owned && upkeep > 0 && income < upkeep)
     return [
       `Your home's upkeep and property tax (${c.h.fmt(upkeep)} a year) have no income to pay them.`,
       `Evinin bakımı ve emlak vergisi (yılda ${c.h.fmt(upkeep)}) karşılayacak bir gelir olmadan ödeniyor.`,
     ];
-  return [`This year you spent ${c.h.fmt(-b.saved)} more than came in.`, `Bu yıl gelirinden ${c.h.fmt(-b.saved)} fazla harcadın.`];
+  return [`This year you spent ${c.h.fmt(-saved)} more than came in.`, `Bu yıl gelirinden ${c.h.fmt(-saved)} fazla harcadın.`];
 }
 
 /**

@@ -12,6 +12,7 @@ import { fmtMoney, promoteAnyway } from '../../engine/context';
 import { RANK_RULES, salaryFor } from '../../engine/careers';
 import { hasCareerPath } from '../../engine/career-paths';
 import { getCountry } from '../../engine/world';
+import { creditIncome } from '../../engine/economy';
 import { discOfJob } from './fight-state';
 import {
   CAR_GOOD,
@@ -104,7 +105,7 @@ const payEvent: EventDef = {
     const pick = c.p.ext?.carPick as CarPick | undefined;
     if (c.p.ext) delete c.p.ext.carPick;
     if (!pick) return;
-    const q = carLoanQuote(c.p, pick.price, salary(c));
+    const q = carLoanQuote(c.p, pick.price, salary(c), creditIncome(c.p, c.s.year));
     c.vars.tier = pick.tier;
     c.vars.price = pick.price;
     c.vars.down = q.down;

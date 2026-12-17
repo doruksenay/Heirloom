@@ -4,7 +4,7 @@ import type { GameState, Mortgage, Player, StatKey } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { salaryFor } from '../../engine/careers';
 import { addPerformance, nameClashesWithFamily } from '../../engine/context';
-import { canBorrow, mortgagePayoff, newMortgage, yearBudget, yearlyIncome } from '../../engine/economy';
+import { canBorrow, creditIncome, mortgagePayoff, newMortgage, usableOutside, yearBudget, yearlyIncome } from '../../engine/economy';
 import { COMFORT_BARE, COMFORT_COSY, COMFORT_OK, FURNITURE, STYLE_SETS, comfortOf, currentTier, goodBed, goodDesk, goodKitchen, salonReady, setProgress, homeTier, houseState, type HomeTier, type HomeTierDef } from '../../engine/home';
 import {
   MAX_PETS,
@@ -85,7 +85,7 @@ export function homePurchaseQuote(c: Ctx, tier: HomeTier): HomePurchaseQuote | u
   const funds = p.money + saleProceeds(p);
   if (funds >= price) return { price, down: price };
   // Economy V2: no mortgage while a bankruptcy is on the record (flag credit_blocked, debt-cascade.ts)
-  if (p.retired || 'credit_blocked' in p.flags || funds < price * 0.2 || !canBorrow(c.age, salary(c), price - funds, p.countryId)) return;
+  if (p.retired || 'credit_blocked' in p.flags || funds < price * 0.2 || !canBorrow(c.age, salary(c), price - funds, p.countryId, creditIncome(p, c.s.year))) return;
   return { price, down: funds, loan: newMortgage(price - funds, c.age, p.countryId) };
 }
 
@@ -134,7 +134,8 @@ function budgetOf(c: Ctx, p: Player): HomeBudget {
   const kids = c.h.relatives('child').filter((k) => c.h.ageOf(k.person) < 18).length;
   const age = Math.max(18, c.age + 1);
   const b = yearBudget(p, age, salary(c), partner, kids);
-  const income = Math.round(b.pay + b.support);
+  // V2.1 P0: what a business, rent or dividends pay home is income here too (economy.ts usableOutside)
+  const income = Math.round(b.pay + b.support + usableOutside(p, c.s.year).outside);
   const costs = Math.round(b.cost + extraHomeCost(c, p));
   return { income, costs, net: income - costs };
 }
@@ -809,7 +810,7 @@ const TRICK_FAIL: [string, string][] = [
 export function listingOptions(c: Ctx): { tier: HomeTier; mode: 'rent' | 'buy'; loan: boolean }[] {
   const p = c.p;
   const now = currentTier(p);
-  const income = yearlyIncome(p, salary(c));
+  const income = yearlyIncome(p, salary(c), creditIncome(p, c.s.year));
   const out: { tier: HomeTier; mode: 'rent' | 'buy'; loan: boolean }[] = [];
   for (const t of ['room', 'studio', 'flat', 'farm', 'house', 'villa'] as HomeTier[]) {
     const def = homeTier(t)!;

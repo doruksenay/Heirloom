@@ -264,11 +264,14 @@ export function newMortgage(principal: number, age: number, countryId?: string):
   return { balance: payment * term, payment, yearsLeft: term, term, principal: Math.round(principal), rate };
 }
 
-/** Whether a bank lends `amount` to this borrower: the instalment must fit in MORTGAGE_MAX_SHARE of take-home pay. */
-export function canBorrow(age: number, salary: number, amount: number, countryId?: string): boolean {
+/** Whether a bank lends `amount` to this borrower: the instalment must fit in MORTGAGE_MAX_SHARE of take-home pay and other usable income. */
+// V2.1 P0: `other` is the usable income beside the salary (creditIncome: a practice's or a company's payout, rent,
+// dividends, freelance work); before, only a salary counted, so a doctor living on her own practice never got a loan
+export function canBorrow(age: number, salary: number, amount: number, countryId?: string, other = 0): boolean {
   if (amount <= 0) return true;
-  if (!salary) return false;
-  return annuity(amount, mortgageRate(countryId), loanTerm(age)) <= MORTGAGE_MAX_SHARE * salary * NET_PAY;
+  const income = salary * NET_PAY + Math.max(0, other);
+  if (!income) return false;
+  return annuity(amount, mortgageRate(countryId), loanTerm(age)) <= MORTGAGE_MAX_SHARE * income;
 }
 
 /** What it takes to clear the loan today: the remaining instalments discounted at its rate (old loans: the balance). */
@@ -353,7 +356,8 @@ export interface Budget {
   /** Household income V2: the last-resort floor top-up of this budget (safetyNet), and the means test for the true-up. */
   net?: number;
   means?: MeansTest;
-  /** The money left above the basics, care and the instalment (before lifestyle and interest): what debt collection sees. */
+  /** The money left above the basics, care and the instalment (before lifestyle and interest) out of all usable income
+   * (V2.1 P0: usableOutside included): what debt collection sees. */
   surplus?: number;
   /** `cost` split by what it pays for (money P0, 2026-12-11): the lines add up to `cost`. */
   lines?: BudgetLines;
@@ -579,9 +583,110 @@ export function realizedHouseholdIncome(p: Player, year: number): RealizedIncome
   const r = { side: cr('side'), companyDistribution: cr('companyDistribution'), rentIn: cr('rentIn'), divIn: cr('divIn') };
   const e = p.ext?.econ as EconExt | undefined;
   const ownerProfit = e?.biz && e.biz.y === year ? Math.max(0, e.biz.v) : Math.max(0, sideIncome(p)) + companyIncome(p);
-  const drawn = r.side + r.companyDistribution;
-  return { ...r, ownerProfit, total: r.rentIn + r.divIn + Math.max(drawn, ownerProfit) };
+  // V2.1 P0: the same usable income as payment capacity (usableOutside, this year's books), plus the anti-gaming rule
+  // of the means test: profit kept inside the business counts here (it does not unlock support), never for payment
+  const u = usableOutside(p, year, 'year');
+  return { ...r, ownerProfit, total: u.rent + u.dividends + u.work + Math.max(u.business, ownerProfit) };
 }
+
+// ---------------------------------------------------------------- V2.1 P0: usable household income (one definition)
+
+/**
+ * Economy V2.1 P0 (Doruk 2026-12-17, GPT audit): ONE definition of the household's usable, sustainable income, used by
+ * payment capacity (insolvency, the bank letter, bankruptcy), interest collection (debtInterest's surplus), the means test
+ * (realizedHouseholdIncome), credit (home, investment-property and car loans) and the budget warning. Before, the debt
+ * cascade counted only the wage and the support: a doctor whose own practice paid ₺600,000 home a year (ledger
+ * companyDistribution) had "income 0" and was driven to insolvency and personal bankruptcy, while a salaried doctor with
+ * the same ₺600,000 and the same debt was fine.
+ *
+ * Counted (cash that reaches the household and comes back every year):
+ *   pay        take-home salary (the budget's pay)
+ *   support    pension, benefits, in-work top-up, last-resort floor (the budget's support; not for credit)
+ *   business   what a business paid home: a shop's / practice's wage and payout, a partnership's share, a company's
+ *              dividends (companyDistribution credits), the old round-1 side profit (side, net of a side loss)
+ *   rent       rent received less the let property's own upkeep (rentIn − propCost); its loan instalment is a debt
+ *              payment, like a home loan's, not a cut in income
+ *   dividends  fund and share dividends (divIn)
+ *   work       freelance, tips, commission, harvests, royalties, creative sales (work + creative, net)
+ * Not counted: turnover (it never reaches the household), profit kept in the business (except for the means test, see
+ * realizedHouseholdIncome), loans in (loan, familyHelpLoan), money put into a company (companyCapital, a negative
+ * companyDistribution), asset and company sales (assetSale, companySale), inheritance, hand-overs, gifts (family),
+ * family loans coming back (familyLoanIn), debt written off (debtRelief), anything unlabelled (other).
+ * No double counting: a shop's payout is booked once (companyDistribution) and side.paid is the same money (used only
+ * when there is no statement at all); the owner's profit share (bookOwnerProfit) is never added to it.
+ *
+ * Timing ('current', used during the year's tick and between ticks): this year's books for each kind when they are
+ * already in, else last year's. A shop, a practice and a partnership close their books before the budget
+ * (shop-owner.ts shopSchedule, partnership.ts), so their payout is this year's, even when it is 0. A Boss company, the
+ * software pilot and the Property pack pay after the budget (onYear, activities), so until they do, last year's stands
+ * for this year's, exactly like the means test's estimate. 'year' (the year-end true-up): this year's books only.
+ */
+export interface UsableOutside {
+  business: number;
+  rent: number;
+  dividends: number;
+  work: number;
+  /** business + rent + dividends + work. */
+  outside: number;
+}
+export interface UsableIncome extends UsableOutside {
+  pay: number;
+  support: number;
+  total: number;
+}
+type LedgerPeriod = { credits: Partial<Record<string, number>>; debits: Partial<Record<string, number>> };
+const USABLE_GROUPS: Record<Exclude<keyof UsableOutside, 'outside'>, { credits: string[]; debits: string[] }> = {
+  business: { credits: ['companyDistribution', 'side'], debits: ['side'] },
+  rent: { credits: ['rentIn'], debits: ['propCost'] },
+  dividends: { credits: ['divIn'], debits: [] },
+  work: { credits: ['work', 'creative'], debits: ['work', 'creative'] },
+};
+const groupNet = (per: LedgerPeriod | undefined, g: keyof typeof USABLE_GROUPS): number => {
+  if (!per) return 0;
+  const k = USABLE_GROUPS[g];
+  return k.credits.reduce((a, x) => a + Math.max(0, per.credits[x] ?? 0), 0) + k.debits.reduce((a, x) => a + Math.min(0, per.debits[x] ?? 0), 0);
+};
+/** A business that pays the household after the budget (a Boss company, the software pilot's startup). */
+const latePayer = (p: Pick<Player, 'ext'>): boolean => {
+  const ext = p.ext as Record<string, { company?: unknown; startup?: unknown } | undefined> | undefined;
+  return !!ext?.boss?.company || !!ext?.software?.startup;
+};
+
+/** The usable income from outside the budget (business, rent, dividends, work), see the contract above. No RNG. */
+export function usableOutside(p: Player, year: number, timing: 'current' | 'year' = 'current'): UsableOutside {
+  const now = p.cashLedger?.find((x) => x.year === year) as LedgerPeriod | undefined;
+  const last = timing === 'current' ? (p.cashLedger?.find((x) => x.year === year - 1) as LedgerPeriod | undefined) : undefined;
+  const pick = (g: keyof typeof USABLE_GROUPS): number => {
+    const a = groupNet(now, g);
+    if (timing === 'year') return a;
+    // the shop's books are in for the year: its payout is this year's, a lean year's 0 included
+    if (g === 'business' && now && !latePayer(p)) return a;
+    return a !== 0 ? a : groupNet(last, g);
+  };
+  let business = Math.max(0, pick('business'));
+  // no statement at all (a test player, a save from before the cash ledger): the shop's last payout
+  if (!now && !last && timing === 'current') business = Math.max(business, Math.max(0, sideIncome(p)));
+  const rent = Math.max(0, pick('rent'));
+  const dividends = Math.max(0, pick('dividends'));
+  const work = Math.max(0, pick('work'));
+  return { business, rent, dividends, work, outside: business + rent + dividends + work };
+}
+
+/**
+ * The household's usable income this year: the budget's pay and support (this year's record, or `pay` / `support`
+ * when given) plus usableOutside. `support: 0` for credit (a bank does not lend on benefits). No RNG.
+ */
+export function usableIncome(p: Player, year: number, opts: { pay?: number; support?: number } = {}): UsableIncome {
+  const b = (p.ext?.engine as { budget?: { year: number; pay?: number; support?: number } } | undefined)?.budget;
+  const rec = b && b.year === year ? b : undefined;
+  const pay = Math.max(0, opts.pay ?? rec?.pay ?? 0);
+  const support = Math.max(0, opts.support ?? rec?.support ?? 0);
+  const o = usableOutside(p, year, 'current');
+  return { pay, support, ...o, total: pay + support + o.outside };
+}
+
+/** What a bank counts beside the salary (home, property and car loans): the usable income from outside the budget. */
+export const creditIncome = (p: Player, year: number): number => usableOutside(p, year, 'current').outside;
 
 /**
  * Year-end true-up (game.ts, just before the year's cash statement closes): the support of `year` recomputed on the
@@ -677,7 +782,13 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // income V2: interest is collected from the money above the basics, see debtInterest)
   const instalment = mortgagePayment(p);
   const surplus = pay + support + net + other - cost - care - instalment;
-  const interest = debtInterest(p, salary > 0, hardship, surplus).interest;
+  // V2.1 P0: interest is collected from the money left above the basics out of ALL usable income (usableOutside: a
+  // company's dividends, rent, fund income, freelance work), not only the wage and the shop's payout: with the same
+  // usable income and the same debt, a salaried and a self-employed household pay the same interest. The lifestyle
+  // spending below keeps its old base (the wage, support and the shop's payout), so this changes collection only.
+  const outside = usableOutside(p, year, 'current').outside;
+  const collect = surplus + Math.max(0, outside - other);
+  const interest = debtInterest(p, salary > 0 || outside > 0, hardship, collect).interest;
   // Doruk 12:52 item 5: owning the home no longer changes the optional spending. An owner spends on lifestyle what a
   // renter with the same income would: the rent it no longer pays (or the instalment, when that is more) counts as its
   // housing here, so the rent saved is saved, not spent, and not cut from the lifestyle either.
@@ -709,7 +820,7 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   cost += upkeep;
   cost += interest;
   return {
-    pay, cost, support, net, lifestyle, surplus, hardship: hardship || undefined, floor: mt.floor ? floor : undefined, means: mt,
+    pay, cost, support, net, lifestyle, surplus: collect, hardship: hardship || undefined, floor: mt.floor ? floor : undefined, means: mt,
     lines: { living, kids, rent, instalment, upkeep, care, lifestyle, wealth, interest, plan },
   };
 }
@@ -734,8 +845,9 @@ export function safetyNet(p: Player, age: number, b: Budget): number {
   return Math.max(0, Math.round(b.net ?? 0));
 }
 /** Rough yearly income for affordability checks (mortgages): take-home pay, or the pension once retired. */
-export function yearlyIncome(p: Player, salary: number): number {
-  if (salary) return salary * NET_PAY;
+// V2.1 P0: plus the usable income from outside the budget (`other`, creditIncome)
+export function yearlyIncome(p: Player, salary: number, other = 0): number {
+  if (salary) return salary * NET_PAY + Math.max(0, other);
   const country = getCountry(p.countryId);
-  return p.retired ? pensionFor(p, country.costOfLiving, PENSION_AGE) : 0;
+  return (p.retired ? pensionFor(p, country.costOfLiving, PENSION_AGE) : 0) + Math.max(0, other);
 }

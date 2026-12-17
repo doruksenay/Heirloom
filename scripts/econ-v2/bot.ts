@@ -98,6 +98,8 @@ export interface GenRow {
   /** Sim-derived: episodes of net worth below minus one year of living costs, how many ended, and years to get back to zero. */
   insolvEpisodes: number; insolvRecovered: number; insolvRecoveryYears: number | null;
   cashDebtEpisodes: number; cashDebtRecovered: number; permanentDebt: boolean; bizYears: number; bizLossYears: number;
+  /** Engine insolvency (econ-status isInsolvent, the cascade's own test): years insolvent in this life, and episodes (runs of such years). */
+  engInsolvYears?: number; engInsolvEpisodes?: number;
   bizOpened?: number; bizSold?: number; bizClosed?: number; bizLiquidated?: number; bizFamilyLoan?: number; bizGap?: number; bizInherited?: number;
   classStart: string; classEnd: string;
   target: string | null; targetReached: boolean | null; peakRung: number | null; topRung: number | null; reachedTop: boolean | null;
@@ -164,7 +166,7 @@ export function playDynasty(o: PlayOpts): DynastyResult {
     let startCash = s.player.money;
     let startNW = nw();
     let ageStart = age();
-    const counters = { adult: 0, unemployed: 0, job: 0, negCash: 0, negNW: 0, episodes: 0, recovered: 0, recYears: [] as number[], cashDebtEp: 0, cashDebtBack: 0, bizYears: 0, bizLossYears: 0 };
+    const counters = { adult: 0, unemployed: 0, job: 0, negCash: 0, negNW: 0, episodes: 0, recovered: 0, recYears: [] as number[], cashDebtEp: 0, cashDebtBack: 0, bizYears: 0, bizLossYears: 0, engInsolv: 0, engInsolvEp: 0 };
     let cashEp = false;
     let inEpisode = -1;
     const periods = new Set<object>();
@@ -435,6 +437,11 @@ export function playDynasty(o: PlayOpts): DynastyResult {
         if (working) counters.job++;
         if (!working && !p.school && !p.retired && now < 65 && !sideBiz(p)) counters.unemployed++;
         if (p.money < 0) counters.negCash++;
+        const insolvNow = ((p.ext?.econ as { insolvent?: number } | undefined)?.insolvent ?? 0) > 0;
+        if (insolvNow) {
+          if (((p.ext?.econ as { insolvent?: number }).insolvent ?? 0) === 1) counters.engInsolvEp++;
+          counters.engInsolv++;
+        }
         // Doruk 12:52: temporary vs permanent debt apart (a cash-debt episode that ends in the same life is temporary)
         if (!cashEp && p.money < 0) { cashEp = true; counters.cashDebtEp++; }
         else if (cashEp && p.money >= 0) { cashEp = false; counters.cashDebtBack++; }
@@ -484,7 +491,7 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       debt: Math.round(Math.max(0, -p.money) + mortgage),
       adultYears: counters.adult, unemployedYears: counters.unemployed, jobYears: counters.job, negCashYears: counters.negCash, negNWYears: counters.negNW,
       bankruptcies: num('bankruptcies', 'bankruptcyCount', 'bankrupt'), bankruptcyRecoveryYears: num('recoverYears', 'recoveryYears', 'bankruptcyRecoveryYears', 'recovery'),
-      insolvEpisodes: counters.episodes, insolvRecovered: counters.recovered,
+      insolvEpisodes: counters.episodes, insolvRecovered: counters.recovered, engInsolvYears: counters.engInsolv, engInsolvEpisodes: counters.engInsolvEp,
       cashDebtEpisodes: counters.cashDebtEp, cashDebtRecovered: counters.cashDebtBack,
       permanentDebt: p.money < 0 || s.dead.netWorth < 0, bizYears: counters.bizYears, bizLossYears: counters.bizLossYears,
       ...bizEvents(s, p.id),
