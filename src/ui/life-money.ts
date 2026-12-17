@@ -2,7 +2,8 @@ import type { GameState, Lang, Player } from '../engine/types';
 import { nextSalaryOf } from '../engine/game';
 import { PENSION_AGE } from '../engine/economy';
 import { ownsJobBusiness } from '../engine/income-groups';
-import { bizPlace, sideBiz } from '../content/base/side-business';
+import { bizDebts, bizNameOf, bizPlace, sideBiz, yearPnlOf } from '../content/base/side-business';
+import { makeCtx } from '../engine/context';
 import { T } from '../i18n/ui';
 import { fmtShort } from './money';
 
@@ -37,4 +38,61 @@ export function businessStatus(p: Player, lang: Lang): string | undefined {
  */
 export function supportLabel(age: number, retired: boolean, gross: number): string {
   return age >= PENSION_AGE || retired ? T('Pension') : gross > 0 ? T('Low-pay top-up') : T('Benefits and odd jobs');
+}
+
+/** One line of the business card on the Bank sheet (game money; `sub` lines explain the line above). */
+export interface BizRow {
+  key: string;
+  label: string;
+  amount: number;
+  sub?: string;
+  tone?: 'good' | 'bad';
+}
+
+/**
+ * V2.1 (P2, Doruk: "işletme cirosu/gideri/kârı/kasası/eve giren ayrışsın"): the business's last books as rows, kept apart
+ * from the household's money: turnover, costs, the profit or the loss, what was paid home (wage and payout), what stayed
+ * in or came out of the till, the till at the year's end, the business's debts. `estimate` is a separate list: an ordinary
+ * and a bad year at today's prices (shop-owner.ts manageEvent's own numbers), never mixed with what happened. Pure.
+ */
+export function businessYear(s: GameState): { year: number; name: string; share: number; done: BizRow[]; estimate: BizRow[] } | undefined {
+  const b = sideBiz(s.player);
+  const k = b?.year;
+  if (!b || !k) return undefined;
+  const lang = s.lang ?? 'en';
+  const pnl = k.pnl;
+  const costs = pnl.revenue - pnl.result;
+  const home = k.cash.wage + k.cash.toOwner;
+  const done: BizRow[] = [];
+  const add = (key: string, label: string, amount: number, extra: Partial<BizRow> = {}) => done.push({ key, label, amount: Math.round(amount), ...extra });
+  add('sales', T('Turnover (sales)'), pnl.revenue);
+  add('costs', T('Costs'), -costs, {
+    tone: 'bad',
+    sub: T('Materials {m}, rent {r}, staff {w}, other {o}, interest and tax {i}', {
+      m: fmtShort(pnl.materials, s.player.countryId, lang),
+      r: fmtShort(pnl.rent, s.player.countryId, lang),
+      w: fmtShort(pnl.staff + pnl.cover, s.player.countryId, lang),
+      o: fmtShort(pnl.energy + pnl.other, s.player.countryId, lang),
+      i: fmtShort(pnl.interest + pnl.tax, s.player.countryId, lang),
+    }),
+  });
+  add('result', pnl.result < 0 ? T('Loss') : T('Profit'), pnl.result, { tone: pnl.result < 0 ? 'bad' : 'good' });
+  add('home', T('Paid home to the household'), home, {
+    tone: home > 0 ? 'good' : undefined,
+    sub: k.cash.wage > 0 && k.cash.toOwner > 0 ? T('Your wage {w}, payout {p}', { w: fmtShort(k.cash.wage, s.player.countryId, lang), p: fmtShort(k.cash.toOwner, s.player.countryId, lang) }) : undefined,
+  });
+  if (k.cash.toPartner > 0) add('partner', T('Paid to the partner'), k.cash.toPartner);
+  if (k.cash.familyRepay > 0) add('family', T('Paid back to families who lent'), k.cash.familyRepay);
+  if (k.cash.principal > 0) add('principal', T('Bank loan repaid'), k.cash.principal);
+  add('till', T('Till at the end of {year}', { year: k.y }), k.cash.closing, { sub: T('The business’s own money: not in your bank account'), tone: k.cash.closing < 0 ? 'bad' : undefined });
+  const debts = bizDebts(b);
+  if (debts > 0) add('debts', T('Business debts now'), -debts, { tone: 'bad' });
+  const c = makeCtx(s);
+  const ord = yearPnlOf(c, b, 1).result;
+  const bad = yearPnlOf(c, b, 0.5).result;
+  const estimate: BizRow[] = [
+    { key: 'ordinary', label: T('An ordinary year at today’s prices'), amount: Math.round(ord), tone: ord < 0 ? 'bad' : undefined },
+    { key: 'bad', label: T('A bad year (half the customers)'), amount: Math.round(bad), tone: bad < 0 ? 'bad' : undefined },
+  ];
+  return { year: k.y, name: bizNameOf(lang, b), share: b.share ?? 1, done, estimate };
 }

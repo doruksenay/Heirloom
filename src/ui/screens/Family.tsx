@@ -357,10 +357,19 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
             {loan.remaining > 0 ? (
               <>
                 <strong>{T('Still owed to you: {amount}', { amount: fmtMoney(loan.remaining, s.player.countryId, app.lang) })}</strong>
+                {/* V2.1 (P2): what was really paid back, apart from the planned instalment below (an estimate) */}
+                {loan.principal > loan.remaining && (
+                  <div class="item-sub">
+                    {T('Paid back so far: {amount}', { amount: fmtMoney(loan.principal - loan.remaining, s.player.countryId, app.lang) })}
+                    {loan.lastPaymentYear !== undefined && loan.lastOutcome
+                      ? ` · ${loan.lastOutcome === 'paid' ? T('last paid in {year}', { year: loan.lastPaymentYear }) : loan.lastOutcome === 'short' ? T('only part paid in {year}', { year: loan.lastPaymentYear }) : T('nothing paid in {year}', { year: loan.lastPaymentYear })}`
+                      : ''}
+                  </div>
+                )}
                 <div class="item-sub">
                   {loan.fromWages
-                    ? T('Extended terms: {amount} a year from wages', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })
-                    : T('Instalment: up to {amount} a year, when the shop can pay', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })}
+                    ? T('Planned, on extended terms: {amount} a year from wages', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })
+                    : T('Planned instalment: up to {amount} a year, when the shop can pay', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })}
                 </div>
                 <div class="item-sub">{loan.state === 'failed' ? T('The repair shop closed.') : loan.state === 'growing' ? T('The repair shop expanded.') : T('The repair shop is open.')}</div>
               </>

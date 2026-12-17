@@ -3,6 +3,7 @@ import type { LogEntry, Stats } from '../../engine/types';
 import type { Skin } from '../../themes/registry';
 import { Icon } from '../icons';
 import { T } from '../../i18n/ui';
+import { glueMoney } from '../money';
 
 /**
  * Swappable UI parts. Each theme picks one variant per slot (ThemeDef.skin).
@@ -146,8 +147,8 @@ function Entries({ entries }: { entries: Entry[] }) {
         const title = e.title && e.title !== entries[i - 1]?.title ? e.title : null;
         return (
           <div class={`log-entry ${toneClass(e.tone)}`} key={i}>
-            {title && <div class="log-title">{title}</div>}
-            <div>{e.text}</div>
+            {title && <div class="log-title">{glueMoney(title)}</div>}
+            <div>{glueMoney(e.text)}</div>
           </div>
         );
       })}

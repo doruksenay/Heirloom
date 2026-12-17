@@ -218,7 +218,8 @@ describe('item 7: no "₺0 a year in benefits"', () => {
     settle(s);
     const t = logText(s);
     expect(t).not.toMatch(/₺0 sosyal destek/);
-    expect(t).toMatch(/Birikim bitti, maaş yok: eve yalnız işletmenin verdiği giriyor/);
+    // V2.1 (P2): the line says what the business paid home this year
+    expect(t).toMatch(/Birikim bitti, maaş yok\. İşletme bu yıl eve ₺[\d.]+ verdi ama hanenin giderine yetmedi: hane asgariye indi/);
   });
 });
 

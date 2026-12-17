@@ -632,9 +632,17 @@ export function bizCard(c: Pick<Ctx, 't' | 'h' | 'lang'>, b: SideExt): string {
         : c.t(` Paid back to the ${r.name} family: ${f(r.amt)}; that family loan is paid off.`, ` ${r.name} ailesine ${f(r.amt)} ödendi; bu aile borcu kapandı.`),
     )
     .join('');
+  // V2.1 (P2, Doruk): the five numbers apart and named for what they are: turnover, costs, the profit or the loss, the
+  // till at the year's end with the business's debts, and what was paid home (the owner's wage and the payout apart)
+  const res = k.pnl.result;
+  const [resEn, resTr] = res < 0 ? [`loss ${sign(res)}${f(res)}`, `zarar ${sign(res)}${f(res)}`] : [`profit ${f(res)}`, `kâr ${f(res)}`];
+  const split = k.cash.wage > 0 && k.cash.toOwner > 0;
+  const [homeEn, homeTr] = split
+    ? [`${f(home)} (your wage ${f(k.cash.wage)}, payout ${f(k.cash.toOwner)})`, `${f(home)} (ücretin ${f(k.cash.wage)}, dağıtım ${f(k.cash.toOwner)})`]
+    : [f(home), f(home)];
   return c.t(
-    `${nm} ${k.y}: sales ${f(k.pnl.revenue)}, costs ${f(costs)}, result ${sign(k.pnl.result)}${f(k.pnl.result)}. Till ${f(k.cash.closing)}, debts ${f(debt)}, home ${f(home)}.${fam} Why: ${why}.${state}`,
-    `${nm} ${k.y}: ciro ${f(k.pnl.revenue)}, gider ${f(costs)}, sonuç ${sign(k.pnl.result)}${f(k.pnl.result)}. Kasa ${f(k.cash.closing)}, borç ${f(debt)}, eve giren ${f(home)}.${fam} Neden: ${why}.${state}`,
+    `${nm} ${k.y}: sales ${f(k.pnl.revenue)} · costs ${f(costs)} · ${resEn}. Till at year end ${f(k.cash.closing)}, business debts ${f(debt)}. Paid home: ${homeEn}.${fam} Why: ${why}.${state}`,
+    `${nm} ${k.y}: ciro ${f(k.pnl.revenue)} · gider ${f(costs)} · ${resTr}. Yıl sonu kasa ${f(k.cash.closing)}, işletme borcu ${f(debt)}. Eve giren: ${homeTr}.${fam} Neden: ${why}.${state}`,
   );
 }
 

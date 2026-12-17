@@ -525,7 +525,8 @@ describe('§4 the year-end card', () => {
       const b = tableShop(s, 10_000);
       sideOnYear(forceLuck(s, 0.5));
       const card = bizCard(makeCtx(s), b);
-      expect(card).toMatch(lang === 'tr' ? /ciro .*gider .*sonuç .*Kasa .*borç .*eve giren .*Neden: .*;/ : /sales .*costs .*result .*Till .*debts .*home .*Why: .*;/);
+      // V2.1 (P2): the result is named a profit or a loss; the till, the business's debts and the money home apart
+      expect(card).toMatch(lang === 'tr' ? /ciro .*gider .*(kâr|zarar) .*kasa .*işletme borcu .*Eve giren: .*Neden: .*;/ : /sales .*costs .*(profit|loss) .*Till .*business debts .*Paid home: .*Why: .*;/);
     }
   });
 });

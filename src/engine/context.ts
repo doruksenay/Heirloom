@@ -465,7 +465,9 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
       p.relations.push({ personId: person.id, kind, closeness: clamp(closeness), sinceYear: s.year });
     },
     ageOf: (person) => ageOf(s, person),
-    fmt: (n) => fmtMoney(n, p.countryId, s.lang),
+    // V2.1 (P2): story texts name whole game units, like every amount the engine books ("₺145.642 fazla harcadın" was the
+    // one line that formatted an unrounded difference; every other amount in Turkish is a multiple of ₺40)
+    fmt: (n) => fmtMoney(Math.round(n), p.countryId, s.lang),
     ownSavings(q) {
       return heirOwnSavings(s, q);
     },

@@ -59,6 +59,8 @@ export interface EconExt {
   recoverYears?: number;
   /** The first year in hardship of the current spell (living on the floor), for the one-time log line. */
   hardshipY?: number;
+  /** V2.1 (P2): the year and the kind (biz, support, none) and the benefits named (a) of the last "bare minimum" log line, so it does not come every year. */
+  hardshipNote?: { y: number; k: string; a?: number };
   help?: Record<string, FamilyHelp>;
   scar?: { f: number; until: number };
   /** Last year the tracker ran (one count per year, even when the tick runs twice in a test). */

@@ -323,6 +323,17 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex: 1 1 0; min-width: 0; }
 .life .ledger[data-n='3'] .ledger-item:nth-child(3) { flex: 0 0 auto; }
 @media (max-width: 380px) { .ledger-more .k { display: none; } .ledger-more { justify-content: center; } }
+/* V2.1 (P2): on a 320–380 px phone the folded row cut "₺800 bin", "İşletme / yıl" and "Salary next year". Each tile now takes
+   the width its content needs (flex-basis auto), a label may wrap to a second line, and an amount is never cut: when even
+   that does not fit, the last tile goes to a second row instead. */
+@media (max-width: 380px) {
+  .life .ledger { gap: 5px; }
+  .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex: 1 1 auto; min-width: min-content; padding-left: 8px; padding-right: 8px; }
+  .life .ledger[data-n='3'] .ledger-item:nth-child(3) { flex: 0 1 auto; }
+  .life .ledger-item .k { white-space: normal; line-height: 1.15; }
+  .life .ledger-item .v { overflow: visible; text-overflow: clip; }
+  .ledger-more { padding-left: 7px; padding-right: 7px; }
+}
 @media (max-height: 720px) {
   .life .ledger-item { padding: 5px 10px 6px; }
   .life .ledger-item .v { font-size: calc(15px * var(--fs, 1)); }

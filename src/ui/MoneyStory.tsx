@@ -16,6 +16,8 @@ import { playerAge } from '../engine/game';
 import { yearSummary, type SummaryRow } from '../engine/money-story';
 import type { GameState } from '../engine/types';
 import { EstateBreakdown } from './EstateBreakdown';
+import { businessYear } from './life-money';
+import { glueMoney } from './money';
 
 const pctOf = (r: number, lang: string) =>
   lang === 'tr' ? `%${(r * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : `${(r * 100).toLocaleString('en-US', { maximumFractionDigits: 1 })}%`;
@@ -133,5 +135,45 @@ export function HeirFirstYear({ app }: { app: AppApi }) {
       </button>
       {open && <EstateBreakdown st={st} countryId={s.player.countryId} lang={app.lang} />}
     </div>
+  );
+}
+
+/**
+ * V2.1 (P2): the business's last books on the Bank sheet, apart from the household's cash: turnover, costs, profit or
+ * loss, what was paid home, the till and the debts (what happened), then an ordinary and a bad year (an estimate).
+ */
+export function BusinessYearCard({ app }: { app: AppApi }) {
+  const s = app.game!;
+  const y = businessYear(s);
+  if (!y) return null;
+  const fmt = (n: number) => fmtMoney(n, s.player.countryId, app.lang);
+  const signed = (n: number) => (n < 0 ? fmt(n) : `+${fmt(n)}`);
+  const pct = (n: number) => (app.lang === 'tr' ? `%${n}` : `${n}%`);
+  const name = y.name.charAt(0).toLocaleUpperCase(app.lang === 'tr' ? 'tr' : 'en') + y.name.slice(1);
+  return (
+    <section class="card tight" aria-label={T('Your business in {year}', { year: y.year })} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <div class="eyebrow">{T('{name} · books of {year}', { name, year: y.year })}</div>
+      {y.share < 1 && <div class="item-sub">{T('The whole business; your family owns {p}.', { p: pct(Math.round(y.share * 100)) })}</div>}
+      <dl class="money-rows">
+        {y.done.map((r) => (
+          <div key={r.key} class={r.key === 'result' || r.key === 'home' ? 'money-total' : undefined}>
+            <dt>
+              {r.label}
+              {r.sub && <span class="money-sub">{glueMoney(r.sub)}</span>}
+            </dt>
+            <dd class={`num${r.tone ? ` ${r.tone}` : ''}`}>{r.key === 'result' ? signed(r.amount) : fmt(r.amount)}</dd>
+          </div>
+        ))}
+        <div class="money-head">
+          <dt class="eyebrow">{T('Estimate, not booked')}</dt>
+        </div>
+        {y.estimate.map((r) => (
+          <div key={r.key}>
+            <dt>{r.label}</dt>
+            <dd class={`num${r.tone ? ` ${r.tone}` : ''}`}>≈ {signed(r.amount)}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }

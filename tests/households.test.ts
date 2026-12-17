@@ -34,11 +34,10 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // meetings); checked the same way (scratch run without householdsYear(c)): the 16 hashes below, identical
 // Economy V2.1 merged (income, loans, memory, education; 2026-12-17): regenerated on the merged tree and checked against
 // a scratch run with householdsYear(c) removed: identical hashes
-// Economy V2.1 task 8 (lavish living, adoption; 2026-12-17): 7 of the 16 families changed (an older child can now be
-// adopted without the fee in the bank, so the free families' random answers see the adoption choice open; the lavish
-// rules do not touch these normal-lifestyle families). Checked against a scratch run with householdsYear(c) removed:
-// identical hashes
-const PRE_HOUSEHOLD_HASHES = ['b82479b39deb90c2', '5813cbc296c8fca9', 'ee870c57c5274d8c', '47f4536f1ba5f100', '7a742f2bea8501be', 'f6da9eb7373dacfd', '0635627bdf5f2bbb', '2fb7468a4f4db6a0', '0c91ad98458e59fd', 'f66507af83d1f5ac', 'a2d6239104e8e95d', '94dc6998e9112c68', 'cb70d532c9eac35c', 'ff8dea70e17aa5e4', 'b7c9daee9d4225ae', '09aa3441de0202fd'];
+// Economy V2.1 interface (2026-12-17): 7 of 16 regenerated. Story texts changed (the business year-end card, the "bare
+// minimum" line now at most every 5 years, whole-unit amounts in texts, the bank's reasons on the listings), so the saved
+// logs differ; checked against a scratch run with householdsYear(c) removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['11aa217b1adef96b', '5813cbc296c8fca9', 'a9cce367e1d34baf', 'e4e354334325d4d6', '7a742f2bea8501be', 'd058e6324c5e26de', '0635627bdf5f2bbb', '2fb7468a4f4db6a0', 'b95b3e714d9f4255', 'a7d9de2a1d4165a4', 'a2d6239104e8e95d', '7e116570d7a9928e', '742887851d8adee9', 'bc1720c1daad3464', 'b7c9daee9d4225ae', 'bae0424fe031c4aa'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>

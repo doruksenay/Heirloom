@@ -36,7 +36,7 @@ import { FamilyReferral } from '../FamilyReferral';
 import { cashDisplayAmounts, cashStatements } from '../../engine/cash-ledger';
 import { PartnershipStatements } from '../Partnership';
 import { fmtMoney } from '../../engine/context';
-import { HeirFirstYear, NetWorthCard, interestOutlook, yearSummaryText } from '../MoneyStory';
+import { BusinessYearCard, HeirFirstYear, NetWorthCard, interestOutlook, yearSummaryText } from '../MoneyStory';
 
 const MILESTONES = [1, 3, 6, 12, 18, 25, 40, 60, 80, 100];
 /** Categories whose label means nothing to a player ("random" is how the engine files odd moments). */
@@ -511,6 +511,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
           </label>
         )}
         <NetWorthCard app={app} />
+        <BusinessYearCard app={app} />
         {shownStatement && statement ? (
           <section class="card tight" aria-label={T('Year {year} cash statement', { year: statement.year })} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div class="row between" style={{ gap: '8px' }}>
