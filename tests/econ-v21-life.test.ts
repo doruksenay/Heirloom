@@ -10,7 +10,8 @@ import { debtEvents, lavishCutDue } from '../src/content/base/debt-cascade';
 import { ADOPT_DEBT_ODDS, ADOPT_FEE_BABY, adoptFee, adoptsOlder, adoptionEvents } from '../src/content/base/adoption';
 import { eventsFor } from '../src/content/registry';
 import { wage } from '../src/content/base/util';
-import type { GameState, Lifestyle } from '../src/engine/types';
+import type { GameState } from '../src/engine/types';
+import type { Lifestyle } from '../src/engine/economy';
 import type { Ctx, EventDef } from '../src/content/types';
 
 // Economy V2.1 task 8 (Doruk 2026-12-17 §8): lavish living, poverty and family formation.
