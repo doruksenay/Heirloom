@@ -372,7 +372,7 @@ export function bankRefusal(c: Ctx, b: SideExt): [string, string] | undefined {
   const f = c.h.fmt;
   if ((b.overdue ?? 0) > 0) return ['No bank lends to a business with overdue bills.', 'Vadesi geçmiş borcu olan işletmeye banka kredi vermiyor.'];
   if (c.p.money <= -colOf(c)) return [`No bank lends to the business while your own account is ${f(-c.p.money)} in the red.`, `Kendi hesabın ${f(-c.p.money)} eksideyken banka işletmeye kredi vermiyor.`];
-  if ((b.loan?.left ?? 0) >= 3 * tierOf(b).fitOut * unit(c, b)) return [`No bank adds to a business loan of ${f(b.loan!.left)} already.`, `İşletmenin zaten ${f(b.loan!.left)} kredi borcu var; banka üstüne kredi vermiyor.`];
+  if ((b.loan?.left ?? 0) >= 3 * tierOf(b).fitOut * unit(c, b)) return [`No bank adds to a business loan of ${f(b.loan?.left ?? 0)} already.`, `İşletmenin zaten ${f(b.loan?.left ?? 0)} kredi borcu var; banka üstüne kredi vermiyor.`];
   const ordinary = yearPnlOf(c, b, 1).result;
   const pay = annuity(gapOf(c), BIZ_LOAN.rate, BIZ_LOAN.years);
   const old = b.loan?.pay ?? 0;
