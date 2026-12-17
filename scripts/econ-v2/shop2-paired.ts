@@ -28,6 +28,7 @@ import { homeEquity } from '../../src/engine/economy';
 import type { GameState } from '../../src/engine/types';
 import * as SB from '../../src/content/base/side-business';
 import * as EST from '../../src/content/base/estate';
+import { OWNER_JOBS } from '../../src/engine/income-groups';
 
 type Route = 'maas' | 'sahip' | 'maas_yan' | 'ortak' | 'borclu' | 'yedek';
 const ROUTES: Route[] = ['maas', 'sahip', 'maas_yan', 'ortak', 'borclu', 'yedek'];
@@ -45,7 +46,7 @@ const has = (s: GameState, id: string) => activitiesFor(s.enabledPacks).some((a)
 const GAP_ORDER = ['savings', 'loan', 'home', 'family_loan', 'defer', 'partner', 'close', 'wait'];
 
 /** Answers the open cards: the route's own answers, the gap policy, otherwise the bot's coin. */
-function settle(s: GameState, bot: Rng, route: Route | 'dyn', fork: string): string[] {
+export function settle(s: GameState, bot: Rng, route: Route | 'dyn', fork: string): string[] {
   const seen: string[] = [];
   for (let n = 0; n < 12 && s.pending && !s.dead; n++) {
     const ev = s.pending.eventId;
@@ -102,14 +103,16 @@ export interface Row {
   years: Year[];
 }
 
-function start(seed: number): GameState {
+export function start(seed: number): GameState {
   const s = newGame({ firstName: 'Ali', lastName: 'Kaya', gender: seed % 2 ? 'male' : 'female', countryId: 'tr', city: 'Mersin', seed }, { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: false, language: 'tr' } });
   s.player.birthYear = s.year - 35;
   s.player.school = null;
   s.player.education = 'highschool';
   s.player.stats = { ...s.player.stats, health: 85, smarts: 60, happiness: 70 };
-  makeCtx(s).h.setJob('baker');
-  s.player.jobLevel = 3;
+  // SHOP_JOB (V2.1): the same test for another trade (mechanic: the garage), at the rung the fork opens from
+  const job = process.env.SHOP_JOB ?? 'baker';
+  makeCtx(s).h.setJob(job);
+  s.player.jobLevel = job === 'baker' ? 3 : (OWNER_JOBS[job]?.from ?? 3);
   s.player.jobYears = 8;
   (s.player.ext as Record<string, unknown>).levelYear = s.year - 4;
   s.player.money = 50_000; // ₺2.000.000
@@ -392,7 +395,7 @@ export function dynSummary(eps: Episode[], gensOut: GenRow[]) {
   };
 }
 
-if (!process.env.VITEST) {
+if (!process.env.VITEST && !process.env.SHOP_LIB) {
   const N = Number(process.argv[2] ?? 50);
   const dir = process.argv[3];
   const label = process.argv[4] ?? 'branch';

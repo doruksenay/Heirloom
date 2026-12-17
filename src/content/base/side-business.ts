@@ -8,7 +8,7 @@ import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
 import { lemonadeBeat } from './progress-beats';
-import { BIZ_KINDS, LOYALTY_MAX, LOYALTY_STEP, OVERDUE, SPOTS, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
+import { BIZ_KINDS, LEAN, LOYALTY_MAX, LOYALTY_STEP, OVERDUE, SPOTS, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
 import { OWNER_JOBS, ownsJobBusiness as ownsJobBiz } from '../../engine/income-groups';
 import { bandOf } from '../../engine/households';
 
@@ -225,6 +225,8 @@ export const SHOP = {
   /** Event money (a big order, a fine) grows with the size of the business. */
   eventScale: [1, 1.6, 2.5, 4],
 } as const;
+/** V2.1 (task 4.4): what a full-time job and a business of each size beside it cost in mood a year (evenings, weekends, family time). */
+export const TWO_JOBS = { happiness: [1, 1, 2, 2] } as const;
 /** The kit's price in a forced liquidation. */
 export const FIRE_SALE = 0.25;
 
@@ -296,7 +298,7 @@ export const interestOf = (b: SideExt) => Math.round((b.loan ? b.loan.left * (b.
 /** The profit and loss of one year at this luck (1 = an ordinary year) and these hours. Exported for tests and sims. */
 export function yearPnlOf(c: Ctx, b: SideExt, luck: number, hours = ownerHours(c, b)): Pnl {
   const { demand, capacity } = bizIndices(c, b, luck, hours);
-  return yearPnl({ tier: tierOf(b), col: colOf(c), scale: b.scale, demand, capacity, hours, price: b.price, spot: b.spot, lean: b.lean, interest: interestOf(b) });
+  return yearPnl({ tier: tierOf(b), col: colOf(c), scale: b.scale, demand, capacity, hours, price: b.price, spot: b.spot, lean: b.lean, interest: interestOf(b), partnerWorks: !!b.partner?.works && (b.share ?? 1) < 1 });
 }
 
 /** Round 1's view of the same year (kept for the sims and older callers). */
@@ -413,10 +415,21 @@ export const RESTART_YEARS = 3;
  */
 export function saleValue(c: Ctx, b: SideExt): number {
   const years = Math.max(0, c.s.year - b.since);
-  const steady = Math.max(0, Math.min(b.last, yearPnlOf(c, { ...b, pushed: undefined, overdue: 0 }, 1, SHOP.hours.full).result));
+  // V2.1 (task 4.1): the buyer looks at the better of the last two years, never above a steady year. Before, last year
+  // alone: one slump year (one year in eight) wiped the goodwill of a shop that had paid well for a decade (a settled
+  // bakery ₺1,43 Mn → ₺0,45 Mn in a single year, the heir's hand-over value with it); two bad years in a row still do.
+  const seen = Math.max(b.last, b.prevLast ?? b.last);
+  const steady = Math.max(0, Math.min(seen, yearPnlOf(c, { ...b, pushed: undefined, overdue: 0 }, 1, SHOP.hours.full).result));
   const multiple = years < 1 ? 0 : Math.min(2.5, 0.3 + (2.2 * (years - 1)) / (SALE_FULL_YEARS - 1));
-  return Math.round(steady * multiple + kitOf(c, b) * 0.5);
+  return Math.round((hasGoodwill(b) ? steady * multiple : 0) + kitOf(c, b) * 0.5);
 }
+/**
+ * V2.1 (task 4.4): a business that is only the owner's own hands (no premises, no staff: baking at home, lessons at the
+ * kitchen table, repairs in the evening) has no goodwill a buyer pays for: the customers come for the person. It sells
+ * for its kit. Before, an evening home bakery beside a full-time job was worth 2.5 years of its profit (≈ ₺190.000 after
+ * ten years), most of the salary + side business route's lead over the salaried foreman (GPT: 46/50).
+ */
+export const hasGoodwill = (b: Pick<SideExt, 'kind' | 'level'>) => tierOf(b).rent + tierOf(b).staff > 0;
 /**
  * What the business adds to the family's net worth: the sale price, plus the till, less every debt of the business
  * (loan, bills due or overdue, a relative's loan), times the family's share. The till and the debts are counted here and
@@ -750,10 +763,15 @@ export function sideOnYear(c: Ctx): void {
   // the name: the market pulls it to the middle; the owner's presence pulls it up, an absent owner lets it slip
   // round 2: a full-time owner +1.5 a year (before +0.5): the name settles near 62 instead of 54
   const presence = hours >= 0.9 ? SHOP.presence : hours <= 0.45 ? -1 : 0;
-  b.rep = clampRep(b.rep + (SHOP.repHome - b.rep) * SHOP.repPull + presence + (luck > 1.1 ? 3 : luck < 0.8 ? -4 : 0) - (state === 'overdue' ? 3 : 0));
-  // two jobs at once: the day job's performance and the body pay for a bigger business (careers.ts drifts it back)
+  // V2.1: staff cut to the bone serve worse (LEAN.rep a year), so a cut is a saving now and a smaller name later
+  const understaffed = b.lean && tierOf(b).staff > 0 ? LEAN.rep : 0;
+  b.rep = clampRep(b.rep + (SHOP.repHome - b.rep) * SHOP.repPull + presence + (luck > 1.1 ? 3 : luck < 0.8 ? -4 : 0) - (state === 'overdue' ? 3 : 0) - understaffed);
+  // two jobs at once: the day job's performance and the body pay for a bigger business (careers.ts drifts it back).
+  // V2.1 (task 4.4): the evenings and weekends cost at every size (mood, family time): before, a home business beside a
+  // full-time job cost only day-job performance, which changes nothing at the top salaried rung.
   if (c.p.jobId && !c.p.retired && !c.h.job()?.partTime && !ownsJobBusiness(c.p)) {
     addPerformance(c.p, -(2 + b.level));
+    c.h.stat('happiness', -TWO_JOBS.happiness[Math.min(3, b.level)]);
     if (b.level >= 2) c.h.stat('health', -1);
   }
   const x = bizName(c);
@@ -948,7 +966,11 @@ const EVENTS: EventDef[] = [
   }),
   bizEvent({
     id: 'buyout',
-    when: (c) => (peek(c.p)?.level ?? 0) >= 1,
+    // V2.1: nobody buys a business that is only the owner's own hands (hasGoodwill): they would be buying the kit
+    when: (c) => {
+      const b = peek(c.p);
+      return !!b && b.level >= 1 && hasGoodwill(b);
+    },
     title: ['Someone wants to buy {x}.', 'Biri {x} işini satın almak istiyor.'],
     text: ['A real offer, in writing, from someone who has clearly done the sums.', 'Hesabını belli ki yapmış birinden, yazılı ve ciddi bir teklif.'],
     options: [

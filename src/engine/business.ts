@@ -284,8 +284,23 @@ export const LOYALTY_MAX = 0.12;
 /** Income tax on a year's positive result above the exemption (years of cost of living): small home trades pay none. */
 export const BIZ_TAX = 0.2;
 export const TAX_FREE = 0.5;
-/** Cutting staff saves this share of the staff bill and carries this share of their capacity. */
-export const LEAN = { cost: 0.6, capacity: 0.6 } as const;
+/**
+ * Cutting staff saves this share of the staff bill and carries this share of their capacity, and the service suffers:
+ * the name loses `rep` points a year while the staff stay cut (side-business.ts). V2.1 (2026-12-17, task 4.1): before,
+ * cutting the staff cost nothing but capacity, and a bakery rarely sells at its capacity (1.6× an ordinary year), so the
+ * "badly run" shop (staff cut, low prices) beat the well-run one: GPT setup, 50 seeds, 10 years, median net worth
+ * ₺2,50 Mn against ₺2,29 Mn, 39/50 above the salaried foreman. Queues, slower service and tired staff cost regulars:
+ * with 5 a year the name of a full-time owner who keeps the staff cut settles near 21 instead of 62 (a third fewer
+ * customers after a few years); 3 a year still left the cut garage ahead of the full one (2,75 Mn against 2,38 Mn).
+ */
+export const LEAN = { cost: 0.6, capacity: 0.6, rep: 5 } as const;
+/**
+ * V2.1 (task 4.2): a partner who works in the shop takes the place of hired help: the staff bill is this much smaller
+ * (their pay is their share of the profit). Before, a working partner added no capacity next to a full-time owner (the
+ * hours were capped at a full day), the full staff bill was still paid, and the partner took half the profit: the
+ * shared bakery paid the player half of a one-master shop for a full-time job (GPT: 0/50 above the salaried foreman).
+ */
+export const PARTNER_STAFF = 0.5;
 /** Overdue bills: suppliers deliver less (capacity ×) and charge a penalty rate on what is overdue. */
 export const OVERDUE = { capacity: 0.8, rate: 0.25 } as const;
 /** Business loans: equipment and working capital, a fixed yearly instalment. */
@@ -385,6 +400,8 @@ export interface PnlIn {
   taxRate?: number;
   /** Scale of the whole shop (a practice for a better-paid profession). */
   scale?: number;
+  /** A partner works in the shop: they take the place of hired help (PARTNER_STAFF). */
+  partnerWorks?: boolean;
 }
 export function yearPnl(i: PnlIn): Pnl {
   const t = i.tier;
@@ -396,7 +413,7 @@ export function yearPnl(i: PnlIn): Pnl {
   const revenue = Math.round(list * realised);
   const materials = Math.round(lineCost(t.materials, list, v, unit));
   const rent = Math.round(t.rent * SPOTS[i.spot ?? 'street'].rent * unit);
-  const staff = Math.round(t.staff * (i.lean ? LEAN.cost : 1) * unit);
+  const staff = Math.round(t.staff * (i.lean ? LEAN.cost : 1) * (i.partnerWorks ? 1 - PARTNER_STAFF : 1) * unit);
   const energy = Math.round(lineCost(t.energy, list, v, unit));
   const other = Math.round(lineCost(t.other, list, v, unit));
   const cover = Math.round(t.cover * Math.max(0, 1 - i.hours) * i.col);

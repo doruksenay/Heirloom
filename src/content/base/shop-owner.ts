@@ -4,7 +4,7 @@ import { getCountry } from '../../engine/world';
 import { homeEquity } from '../../engine/economy';
 import { yearsAtLevel } from '../../engine/context';
 import { titleFor, type JobDef } from '../../engine/careers';
-import { BIZ_LOAN, DEFER_FEE, PRICES, annuity, demandIndex, yearPnl, type Payout, type PriceLevel } from '../../engine/business';
+import { BIZ_LOAN, DEFER_FEE, LEAN, PRICES, annuity, demandIndex, yearPnl, type Payout, type PriceLevel } from '../../engine/business';
 import { OWNER_JOBS, type OwnerJob } from '../../engine/income-groups';
 import { COMFORT_COL, HOUSEHOLDS, REPAY_CUSHION, activeHouseholds, bandOf, isKinHousehold, type Household } from '../../engine/households';
 import {
@@ -162,8 +162,10 @@ function takeShop(c: Ctx, mode: 'open' | 'buy' | 'partner'): string {
     b.cash = (old.cash ?? 0) + k.till;
     if (old.loan) b.loan = { ...old.loan };
   } else {
-    b.kit = Math.round(mode === 'open' ? k.price : k.price * 0.7);
-    b.cash = k.till;
+    // V2.1 (task 4.2): the books hold the whole shop. A half partner's kit and till are the whole shop's (the partner
+    // put in the other half); before, both were halved here and halved again by the share in the owner's equity.
+    b.kit = Math.round(mode === 'open' ? k.price : (k.price / k.share) * 0.7);
+    b.cash = Math.round(k.till / k.share);
   }
   c.h.money(-k.down, 'companyCapital');
   if (k.loan) addLoan(b, k.loan);
@@ -593,7 +595,7 @@ export const manageEvent: EventDef = {
       id: 'lean',
       label: (c) => {
         const b = sideBiz(c.p)!;
-        return b.lean ? c.t(`Hire the staff back (${effect(c, b, { lean: false })})`, `Personeli geri al (${effect(c, b, { lean: false })})`) : c.t(`Cut the staff (${effect(c, b, { lean: true })}; less capacity in a good year)`, `Personeli azalt (${effect(c, b, { lean: true })}; iyi yılda kapasite düşer)`);
+        return b.lean ? c.t(`Hire the staff back (${effect(c, b, { lean: false })})`, `Personeli geri al (${effect(c, b, { lean: false })})`) : c.t(`Cut the staff (${effect(c, b, { lean: true })}; less capacity in a good year, and slower service costs ${LEAN.rep} points of name a year)`, `Personeli azalt (${effect(c, b, { lean: true })}; iyi yılda kapasite düşer, yavaşlayan hizmet her yıl ${LEAN.rep} puan itibar kaybettirir)`);
       },
       hidden: (c) => (tierOf(sideBiz(c.p) ?? { kind: 'stall', level: 0 }).staff ?? 0) <= 0,
       resolve: (c) => {
