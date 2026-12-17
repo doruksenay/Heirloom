@@ -735,8 +735,9 @@ export function householdClaims(s: GameState): number {
  *    a loan paid back in full is a finished story (it may come back later as a meeting: thanks, an offer, a dinner);
  *  - it comes back only as strongly as the family still carries it (GEN_WEIGHTS: the old player's own story 60% for
  *    the heir, 30% a generation later…; an important one always), one stable roll per story and generation;
- *  - cooldowns: one optional return a life; the same family at most every FAMILY_GAP_GENS generations; the same kind of
- *    return (a favour returned, a refusal remembered, a dinner, a feud…) at most every KIND_GAP_GENS generations.
+ *  - cooldowns: one optional return a life; the same family once a generation (FAMILY_GAP_GENS), the same family with
+ *    the same kind of return once in FAMILY_KIND_GAP_GENS; the same kind (a favour returned, a refusal remembered, a
+ *    dinner, a feud…) from any family once in KIND_GAP_GENS generations.
  * The rate this gives is measured, not set (scripts/econ-v2/memory-freq.ts).
  */
 export const MEMORY_RETURN = { gate: true };
