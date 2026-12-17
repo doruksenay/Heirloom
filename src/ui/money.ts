@@ -54,6 +54,6 @@ export function shownMoney(n: number, countryId = 'us', lang: Lang = 'en'): numb
 export function glueMoney(text: string): string {
   if (!text) return text;
   return text
-    .replace(/([\u2212-])(?=[₺$€£¥])/g, '$1\u2060')
+    .replace(/([\u2212+-])(?=[₺$€£¥])/g, '$1\u2060')
     .replace(/([₺$€£¥][\d.,]+) (bin|milyon|milyar|mn|mlr)(?![\p{L}])/gu, '$1\u00a0$2');
 }

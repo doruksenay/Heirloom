@@ -72,7 +72,7 @@ export interface ChoiceDef {
   badge?: string;
   requires?: (c: Ctx) => boolean;
   /** Shown as badge when `requires` fails, e.g. "Needs Smarts 80+". */
-  requiresLabel?: string;
+  requiresLabel?: string | ((c: Ctx) => string);
   /**
    * Leaves the choice out entirely (no rng; checked when the event opens). For slot choices with nothing in the slot,
    * such as the third child in a will with two children, which otherwise showed as a disabled "—".

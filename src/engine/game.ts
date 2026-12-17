@@ -1574,7 +1574,7 @@ function openEventInner(s: GameState, def: EventDef): boolean {
     body: def.title ? body : '',
     choices: def.choices.filter((ch: ChoiceDef) => !ch.hidden?.(c)).map((ch: ChoiceDef) => {
       const ok = !ch.requires || ch.requires(c);
-      return { id: ch.id, label: txt(ch.label, c) ?? ch.id, badge: ok ? ch.badge : ch.requiresLabel, disabled: !ok };
+      return { id: ch.id, label: txt(ch.label, c) ?? ch.id, badge: ok ? ch.badge : typeof ch.requiresLabel === 'function' ? ch.requiresLabel(c) : ch.requiresLabel, disabled: !ok };
     }),
     vars: { ...c.vars },
   };

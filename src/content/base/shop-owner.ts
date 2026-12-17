@@ -37,6 +37,7 @@ import {
   type SideExt,
 } from './side-business';
 import { pctPoss } from '../../i18n/tr-grammar';
+import { creditBlocked } from '../../engine/econ-status';
 
 /**
  * Economy V2 · shopkeeping round 2 (Doruk, 2026-12-15, brief §2 and §4). What a shopkeeper decides:
@@ -120,8 +121,10 @@ export function forkCost(c: Ctx, own: OwnerJob, jobId: string, mode: 'open' | 'b
   const price = Math.round(whole * share);
   const till = Math.round(t.workingCapital * u * share);
   const total = price + till;
-  // the bank lends up to 70% of the price (equipment), never the till; the rest is the down payment
-  const down = Math.max(Math.round(total - price * SHOP.loanShare), Math.min(total, Math.max(0, c.p.money)));
+  // the bank lends up to 70% of the price (equipment), never the till; the rest is the down payment.
+  // After a personal bankruptcy no bank lends until the ban ends: the whole price from savings.
+  const banned = creditBlocked(c.p, c.s.year);
+  const down = banned ? total : Math.max(Math.round(total - price * SHOP.loanShare), Math.min(total, Math.max(0, c.p.money)));
   const loan = Math.max(0, total - down);
   const bad = yearPnlOf(c, b, 0.5, SHOP.hours.full);
   return { price, till, total, down, loan, pay: annuity(loan, SHOP.loanRate, SHOP.loanYears), share, ordinary: Math.round(ord.result * share), bad: Math.round(bad.result * share), ok: c.p.money >= down };
@@ -208,7 +211,8 @@ const forkChoice = (mode: 'open' | 'buy' | 'partner'): ChoiceDef => ({
     const f = ownerFork(c);
     return !!f && forkCost(c, f.own, f.job.id, mode).ok;
   },
-  requiresLabel: 'Not enough money',
+  // the bank's ban after a bankruptcy, not the purse, is why a loan-financed option is shut
+  requiresLabel: (c) => (creditBlocked(c.p, c.s.year) ? 'No bank loans yet' : 'Not enough money'),
   resolve: (c) => takeShop(c, mode),
 });
 
