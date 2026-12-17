@@ -37,4 +37,4 @@ for r in routes:
     s = data.get(last, {}).get(r)
     if not s:
         continue
-    print(f"| {NAMES.get(r, r)} | {M(s['paidHome_med'])} / {M(s['paidHome_mean'])} | {M(s['bizEquity_med'])} | {M(s.get('startEq_med', 0))} | {M(s.get('liq_med', 0))} | {M(s['money_med'])} | {str(s['lossYears']).replace('.', ',')} | {s['personalNeg']}/{s['n']} | {s.get('level3', 0)} |")
+    print(f"| {NAMES.get(r, r)} | {M(s['paidHome_med'])} / {M(s['paidHome_mean'])} | {M(s['bizEquity_med'])} | {M(s['startEq_med']) if 'startEq_med' in s else '–'} | {M(s['liq_med']) if 'liq_med' in s else '–'} | {M(s['money_med'])} | {str(s['lossYears']).replace('.', ',')} | {s['personalNeg']}/{s['n']} | {s.get('level3', 0)} |")
