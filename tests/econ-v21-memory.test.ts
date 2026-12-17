@@ -18,6 +18,7 @@ import {
   MEMORY_RETURN,
   askAmount,
   familyCooled,
+  heirDueHousehold,
   householdsOnInherit,
   kindCooled,
   resurfaces,
@@ -204,6 +205,11 @@ describe('Economy V2.1: what comes back at the hand-over', () => {
     const p = handOver(s);
     expect(p?.id === 'base.hh_heir' && p.choices.includes('lend2')).toBe(false);
     expect(hh.heirDue).toBeUndefined();
+    // an older save (or a loan paid off before the child could come) still waiting with that loan: nothing is asked
+    hh.heirDue = hh.decisions.findIndex((d) => d.kind === 'lent');
+    expect(heirDueHousehold(s)).toBeUndefined();
+    MEMORY_RETURN.gate = false;
+    expect(heirDueHousehold(s)?.id).toBe(hh.id);
   });
 
   it('an answer to a card closes the story: the next heir is not asked about the same household again', () => {

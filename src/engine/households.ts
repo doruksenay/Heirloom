@@ -887,5 +887,16 @@ export function isKinHousehold(s: GameState, hh: Household, p: Player = s.player
 /** The household whose old decision the heir is now asked about, when its child (or head) is there to ask. */
 export function heirDueHousehold(s: GameState): Household | undefined {
   if (!HOUSEHOLDS.visible || s.daily || s.dead || ageOf(s, s.player) < 18) return undefined;
-  return (s.households?.list ?? []).find((hh) => hh.heirDue !== undefined && !hh.archived && livingMembers(s, hh).some((q) => ageOf(s, q) >= 18));
+  return (s.households?.list ?? []).find((hh) => hh.heirDue !== undefined && !hh.archived && !settledLoanDue(hh) && livingMembers(s, hh).some((q) => ageOf(s, q) >= 18));
+}
+
+/**
+ * Economy V2.1: the hand-over question was about a loan that is no longer open (paid off before the household's child
+ * could come, or an older save waiting with a paid-off loan): nothing is left to decide, and asking for a new loan
+ * instead was the repeated story. With MEMORY_RETURN.gate off it is asked as before.
+ */
+function settledLoanDue(hh: Household): boolean {
+  if (!MEMORY_RETURN.gate) return false;
+  const d = hh.decisions[hh.heirDue ?? -1];
+  return !!d && (d.kind === 'lent' || d.kind === 'lend2') && hh.claim?.state !== 'open';
 }
