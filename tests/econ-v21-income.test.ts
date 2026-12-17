@@ -82,7 +82,12 @@ describe('V2.1 P0 · A/B: ₺600,000 as a salary or as the practice\'s payout, �
   });
 
   it('same interest collected (debtInterest on the same surplus) and the same support (none)', () => {
-    const { a, b, ba2, bb2 } = pair();
+    const { a, b, ba2 } = pair();
+    // the practice's payout is booked before the budget (shop-owner.ts shopSchedule): when the budget runs, B's account
+    // already holds it; both years opened ₺600,000 in debt (economy.ts preBudgetIncome reads the opening balance back)
+    b.player.money = -K600 + K600;
+    const bb2 = yearBudget(b.player, 40, 0, false, 0, { year: b.year });
+    b.player.money = -K600;
     expect(Math.round(ba2.lines!.interest)).toBe(Math.round(bb2.lines!.interest));
     expect(ba2.lines!.interest).toBeGreaterThan(0);
     expect(Math.round(ba2.surplus!)).toBe(Math.round(bb2.surplus!));

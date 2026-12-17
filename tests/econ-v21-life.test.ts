@@ -111,7 +111,8 @@ describe('V2.1 task 8 · lavish living can cost more than comes in', () => {
       const s = fresh();
       style(s, l);
       if (payout) changeCash(s, 600_000 / TL, 'companyDistribution');
-      s.player.money = 0;
+      // the payout is booked before the budget; the year opened at 0 either way (economy.ts preBudgetIncome)
+      s.player.money = payout ? 600_000 / TL : 0;
       return yearBudget(s.player, 35, lowSalary(s), false, 0, { year: s.year }).lifestyle ?? 0;
     };
     expect(base('lavish', true) - base('lavish', false)).toBeCloseTo((LIFESTYLE_LAVISH * 600_000) / TL, -1);

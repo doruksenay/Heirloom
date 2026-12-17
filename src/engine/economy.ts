@@ -159,6 +159,14 @@ export const lastSurplus = (p: Pick<Player, 'ext'>, year: number): number | unde
   return b && b.year === year && typeof b.surplus === 'number' ? b.surplus : undefined;
 };
 
+/** This year's household income booked before the yearly budget runs (a business's payout and the side profit: shop-owner.ts
+ * shopSchedule runs the books first); the budget reads the year's opening money without it (V2.1). */
+export function preBudgetIncome(p: Pick<Player, 'cashLedger'>, year: number | undefined): number {
+  if (year === undefined) return 0;
+  const cr = p.cashLedger?.find((x) => x.year === year)?.credits as Record<string, number> | undefined;
+  return Math.max(0, (cr?.companyDistribution ?? 0) + (cr?.side ?? 0));
+}
+
 /** Debt that nothing secures (what the bank letter and the cascade look at). */
 export const unsecuredDebt = (p: Pick<Player, 'money' | 'home' | 'countryId' | 'flags' | 'retired'>) => {
   const d = debtInterest(p, true);
@@ -823,7 +831,12 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // spending below keeps its old base (the wage, support and the shop's payout), so this changes collection only.
   const outside = usableOutside(p, year, 'current').outside;
   const collect = surplus + Math.max(0, outside - other);
-  const interest = debtInterest(p, salary > 0 || outside > 0, hardship, collect).interest;
+  // V2.1 play test (scenario 6): a business books its payout before the budget (shop-owner.ts shopSchedule), the wage
+  // comes after it. Interest, the lifestyle's debt and savings shares and the wealth creep read the money as it stood
+  // before this year's income, whatever its source, so an indebted owner pays interest on the year's opening debt like
+  // an indebted employee does (before, the payout had already cleared the debt: no interest, a full lifestyle share)
+  const opening = { ...p, money: p.money - preBudgetIncome(p, year) };
+  const interest = debtInterest(opening, salary > 0 || outside > 0, hardship, collect).interest;
   // Doruk 12:52 item 5: owning the home no longer changes the optional spending. An owner spends on lifestyle what a
   // renter with the same income would: the rent it no longer pays (or the instalment, when that is more) counts as its
   // housing here, so the rent saved is saved, not spent, and not cut from the lifestyle either.
@@ -833,7 +846,7 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   // (the wage, support and the shop's payout: P0 note, left to the property and business balance)
   const lavish = lifestyleOf(p) === 'lavish';
   const settled = age >= 23 && !atParents && p.school !== 'university';
-  const lifestyle = lifestyleSpend(p, (lavish ? collect : surplus) - interest - rentSaved, col) + (settled ? lavishExtra(p, basic, col) : 0);
+  const lifestyle = lifestyleSpend(opening, (lavish ? collect : surplus) - interest - rentSaved, col) + (settled ? lavishExtra(opening, basic, col) : 0);
   // the floor the safety net covers: the (cut) basics and care, not housing above them, not interest
   const floor = mt.floor ? cost + care : 0;
   cost += lifestyle;
@@ -842,15 +855,15 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   let plan = 0;
   // a repayment plan (the bank letter) or a tightened belt (the spending question, debt-cascade.ts): 10% less, but no
   // more than the debt (Economy V2: before, the cut fell away all at once at the first coin of savings)
-  if (('debt_plan' in p.flags || 'debt_belt' in p.flags) && p.money < 0) {
-    plan = -Math.min(0.1 * cost, -p.money);
+  if (('debt_plan' in p.flags || 'debt_belt' in p.flags) && opening.money < 0) {
+    plan = -Math.min(0.1 * cost, -opening.money);
     cost += plan;
   }
   // on top: spending that grows with savings, and interest
   let wealth = 0;
   if (age >= 23) {
-    const creep = WEALTH_SPEND * Math.max(0, p.money - WEALTH_CUSHION * col);
-    const rich = RICH_SPEND * Math.max(0, p.money - RICH_CUSHION * col);
+    const creep = WEALTH_SPEND * Math.max(0, opening.money - WEALTH_CUSHION * col);
+    const rich = RICH_SPEND * Math.max(0, opening.money - RICH_CUSHION * col);
     cost += creep;
     cost += rich;
     wealth = creep + rich;
