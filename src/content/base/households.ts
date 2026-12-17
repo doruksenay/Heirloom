@@ -9,7 +9,7 @@ import { stableSeed } from '../../engine/rng';
 import { familyMemory } from '../../engine/family-memory';
 import { heirJobTitle } from '../../engine/game';
 import { localizeEn } from '../../i18n/dialect';
-import { abl, da, dat, gen, wth } from '../../i18n/tr-grammar';
+import { abl, da, dat, gen, pctPoss, wth } from '../../i18n/tr-grammar';
 import {
   HOUSEHOLDS,
   INSTALMENT_SHARE,
@@ -278,8 +278,8 @@ export function shareWarning(c: Ctx, amt: number): string {
   if (cash <= 0) return c.t('You have no cash of your own to give.', 'Verebileceğin kendi nakdin yok.');
   if (amt > cash) return c.t(`That is more than all the cash you have (${c.h.fmt(cash)}).`, `Bu, bankadaki bütün paran olan ${c.h.fmt(cash)} tutarından fazla.`);
   const pct = Math.round((amt / cash) * 100);
-  if (pct >= 67) return c.t(`Careful: that is ${pct}% of your cash; ${c.h.fmt(cash - amt)} would be left.`, `Dikkat: bu, nakdinin %${pct}'i; geriye ${c.h.fmt(cash - amt)} kalır.`);
-  if (pct >= 33) return c.t(`That is ${pct}% of your cash.`, `Bu, nakdinin %${pct}'i.`);
+  if (pct >= 67) return c.t(`Careful: that is ${pct}% of your cash; ${c.h.fmt(cash - amt)} would be left.`, `Dikkat: bu, nakdinin ${pctPoss(pct)}; geriye ${c.h.fmt(cash - amt)} kalır.`);
+  if (pct >= 33) return c.t(`That is ${pct}% of your cash.`, `Bu, nakdinin ${pctPoss(pct)}.`);
   return '';
 }
 

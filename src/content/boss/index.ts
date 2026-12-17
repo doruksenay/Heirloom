@@ -44,6 +44,7 @@ import { say, sayWith, type Pair } from '../base/lines';
 import { inTr } from '../base/events-flavour';
 import { kinNamesTr } from '../base/kin-names';
 import { bossExtraEvents } from './events-extra';
+import { pctPossAcc } from '../../i18n/tr-grammar';
 
 // "Boss" expansion: start a company, grow it, raise money, sell it, take it public, or lose everything.
 export const BOSS_ENTITLEMENT = 'pack.boss';
@@ -408,7 +409,7 @@ const events: EventDef[] = [
           const pct = Math.round(t.stake * 100);
           return c.t(
             `Emergency bank loan: your guarantee rises to ${c.h.fmt(t.guarantee)}, the bank takes ${pct}% of the company, and it may say no`,
-            `Acil banka kredisi: kefaletin ${c.h.fmt(t.guarantee)} olur, banka şirketin %${pct}'ini alır, kredi reddedilebilir`,
+            `Acil banka kredisi: kefaletin ${c.h.fmt(t.guarantee)} olur, banka şirketin ${pctPossAcc(pct)} alır, kredi reddedilebilir`,
           );
         },
         resolve: (c) => {

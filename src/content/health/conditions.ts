@@ -411,7 +411,8 @@ export const condDef = (id: string): CondDef | undefined => CONDITIONS.find((d) 
  */
 export const ONSET_MORE: Record<string, Pair[]> = {
   flu: [
-    ['Half the office was coughing. Then you were too. A week under a blanket followed.', 'Ofisin yarısı öksürüyordu. Sonra sen de başladın. Ardından battaniye altında bir hafta.'],
+    // play test V2.1 (item 9): "half the office" reached a baker and the jobless; the onset is for everyone
+    ['Everyone around you was coughing. Then you were too. A week under a blanket followed.', 'Etrafındaki herkes öksürüyordu. Sonra sen de başladın. Ardından battaniye altında bir hafta.'],
     ['You woke up shivering in a warm room. The thermometer agreed with your bones: flu.', 'Sıcak bir odada titreyerek uyandın. Termometre kemiklerinle aynı fikirdeydi: grip.'],
     ['A sore throat on Sunday, a fever on Monday, and by Wednesday you could not lift a cup of tea.', 'Pazar boğaz ağrısı, pazartesi ateş; çarşambaya kadar bir bardak çayı bile kaldıramaz oldun.'],
     ['Someone sneezed on the bus. Three days later you knew exactly who to blame.', 'Otobüste biri hapşırdı. Üç gün sonra kimi suçlayacağını çok iyi biliyordun.'],

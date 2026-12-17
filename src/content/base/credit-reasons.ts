@@ -12,6 +12,7 @@ import { econOf } from '../../engine/econ-status';
 import { currentTier, homeTier, type HomeTier } from '../../engine/home';
 import { CAR_LOAN_MAX_SHARE, type CarLoanQuote } from './street-cars';
 import { BUY_COST, MIN_DOWN } from './activities-home';
+import { pctPoss, pctPossAcc } from '../../i18n/tr-grammar';
 
 type Pair = [string, string];
 const pct = (x: number) => Math.round(x * 100);
@@ -76,7 +77,7 @@ export function mortgageRefusal(c: Ctx, priceOf: (t: HomeTier) => number): Pair 
   return income > 0
     ? [
         `No mortgage: for the cheapest ${en} (${f(price)}) the instalment would be ${f(pay)} a year, and a bank lets it take at most ${pct(MORTGAGE_MAX_SHARE)}% of the income it counts (${inEn}: ${f(Math.round(MORTGAGE_MAX_SHARE * income))}).`,
-        `Konut kredisi yok: en ucuz ${tr} (${f(price)}) için taksit yılda ${f(pay)} olurdu; banka taksitin, saydığı gelirin en fazla %${pct(MORTGAGE_MAX_SHARE)}'ı olmasına izin veriyor (${inTr}: ${f(Math.round(MORTGAGE_MAX_SHARE * income))}).`,
+        `Konut kredisi yok: en ucuz ${tr} (${f(price)}) için taksit yılda ${f(pay)} olurdu; banka taksitin, saydığı gelirin en fazla ${pctPoss(pct(MORTGAGE_MAX_SHARE))} olmasına izin veriyor (${inTr}: ${f(Math.round(MORTGAGE_MAX_SHARE * income))}).`,
       ]
     : [
         `No mortgage: a bank counts no income to pay the instalment (${inEn}). Benefits do not count for a loan.`,
@@ -96,6 +97,6 @@ export function carLoanRefusal(c: Ctx, q: CarLoanQuote, salary: number): Pair | 
   if (take + other <= 0) return [`The bank counts no income to pay it (${inEn}).`, `Bankanın taksit için sayabileceği bir gelir yok (${inTr}).`];
   return [
     `The bank will not lend: ${f(q.payment)} a year is more than ${pct(CAR_LOAN_MAX_SHARE)}% of the income it counts (${inEn}: ${f(Math.round(CAR_LOAN_MAX_SHARE * (take + other)))}).`,
-    `Banka kredi vermiyor: yılda ${f(q.payment)} taksit, saydığı gelirin %${pct(CAR_LOAN_MAX_SHARE)}'ını aşıyor (${inTr}: ${f(Math.round(CAR_LOAN_MAX_SHARE * (take + other)))}).`,
+    `Banka kredi vermiyor: yılda ${f(q.payment)} taksit, saydığı gelirin ${pctPossAcc(pct(CAR_LOAN_MAX_SHARE))} aşıyor (${inTr}: ${f(Math.round(CAR_LOAN_MAX_SHARE * (take + other)))}).`,
   ];
 }
