@@ -1,28 +1,35 @@
-import { RESTORE_LEGACY, bestJob, heirOwnFlat } from './family-invest';
+import { RESTORE_LEGACY, bestJob } from './family-invest';
 import type { Ctx, EventDef, ChoiceDef, ActivityDef } from '../content/types';
 import type { GameState, LifeRecord, Person, Player, Profile, Gender, Education } from './types';
-import { makeCtx, ageOf, heirOwnSavings, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
-import { createRng, randomSeed, type Rng } from './rng';
+import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
+import { createRng, randomSeed, stableSeed, type Rng } from './rng';
 import { getCountry } from './world';
+import { ownsJobBusiness } from './income-groups';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
-import { COMFORT_COSY, COSY_HOME_GROWTH, comfortOf, currentTier, furniture, hasGarden, homeTier, type FurnitureDef } from './home';
+import { playerHousingYear } from './housing';
+import { COMFORT_COSY, comfortOf, currentTier, furniture, hasGarden, homeTier, type FurnitureDef } from './home';
 import { keepSkin, skinTone } from './skin';
 import { keepPortrait, keepPortraits } from './portraits';
 import { ribbonFor } from './ribbons';
 import { assignGoals, checkGoals, goalChapter } from './goals';
 import { highSchoolGradLine, highSchoolStartLine, primaryStartLine } from './common-lines';
 import { degreeYears } from './degree';
-import { activityCashCategory, budgetCashParts, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear } from './cash-ledger';
+import { activityCashCategory, budgetCashParts, changeCash, closeCashYear, eventCashCategory, startCashYear, startHeirCashYear } from './cash-ledger';
 import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, HANDOVER_GIFT, HOME_GROWTH, PARENTS_HOME_AGE, PENSION_AGE, addServiceYear, homeEquity, inheritanceTax, payMortgage, safetyNet, tuitionFor, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { instalmentSplit } from './money-story';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, trueUpSupport, tuitionFor, usableOutside, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
+import { debtNudge, debtOf, debtTerms, insolventNow, lavishCutDue, repayFamily } from '../content/base/debt-cascade';
+import { econOf, payScar, trackEconYear } from './econ-status';
 import { canAdopt } from '../content/base/adoption';
 import { cityName } from './places';
 import { carryFamilyStory } from './dynasty';
+import { CLAWBACK_YEARS, settleEstate, type EstateMode, type EstateSettlement, type HomeChoice } from './estate';
+import { newMortgage, mortgagePayment, mortgagePayoff } from './economy';
 import { ensureGrandkids, type Grandkid } from '../content/base/events-elder';
 import { say, sayWith, type Pair } from '../content/base/lines';
 import { goalsReached, noteChallengeLife, ragsFounder, scoreLife } from './challenge';
@@ -34,7 +41,7 @@ import { familyLoanAsk, setupFamilyLoan } from '../content/base/family-loan';
 import { householdsYear } from '../content/base/households';
 import { capThings } from '../content/base/leisure';
 import { partnershipsYear } from '../content/base/partnership';
-import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packInKind, packNetWorth, resolveEnabledPacks } from '../content/registry';
+import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
 import { RECURRING_EVENTS, rememberEvent, repeatBlocked, repeatFactor } from './event-repeat';
@@ -604,9 +611,17 @@ function yearlyTick(c: Ctx): string | null {
   // --- work & money (see economy.ts)
   const job = h.job();
   let salary = 0;
-  if (job && p.jailYears === 0) {
+  // Economy V2 · shopkeeping round 2: the owner of their own trade's shop draws no salary from that job; the shop's books
+  // pay the household what the till can (content/base/side-business.ts). The years still count for the pension (Bağ-Kur).
+  const owner = !!job && ownsJobBusiness(p);
+  if (job && owner && p.jailYears === 0) {
+    if (!job.partTime) addServiceYear(p, age);
+    p.jobYears++;
+  } else if (job && p.jailYears === 0) {
     // round 5: seniority raises within a job, gradual raises per rung (careers.salaryFor)
     salary = salaryFor(job, p.jobLevel, country.wageFactor, p.jobYears);
+    // Economy V2: a hire after a long gap may start on less pay for a few years (econ-status.ts reentryOffer)
+    salary = Math.round(salary * payScar(p, s.year));
     p.lastSalary = salary;
     const peak = engineExt(p).peakJob;
     if (!job.partTime && (!peak || salary >= peak.salary)) engineExt(p).peakJob = { id: job.id, level: p.jobLevel, salary, ...(p.careerDistinction && { distinction: p.careerDistinction }) };
@@ -633,12 +648,25 @@ function yearlyTick(c: Ctx): string | null {
   }
   if (age >= 18) {
     const kids = h.relatives('child').filter((k) => h.ageOf(k.person) < 18).length + raisedGrandkids(s).filter((g) => ageOf(s, g) < 18).length;
-    const b = yearBudget(p, age, salary, !!h.partner(), kids);
+    // a payment break on the home loan ends with the first wage (household income V2, debt-cascade.ts)
+    if (salary && p.home.loan?.breakLeft) delete p.home.loan.breakLeft;
+    const b = yearBudget(p, age, salary, !!h.partner(), kids, { year: s.year });
     const net = safetyNet(p, age, b);
+    // household income V2: the means test waits for the year-end true-up (settleSupport) on this year's real income
+    if (b.means) econOf(p).mt = b.means;
+    else delete econOf(p).mt;
     h.money(b.pay + b.support + net - b.cost, budgetCashParts(b, net));
     const level = lifestyleOf(p);
     const lines = b.lines ? (Object.fromEntries(Object.entries(b.lines).map(([key, v]) => [key, Math.round(v)])) as unknown as BudgetLines) : undefined;
-    engineExt(p).budget = { year: s.year, age, gross: salary, pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned };
+    // econ v2 (interface): the instalment's interest and principal, read before payMortgage books it (money-story.ts)
+    const loanSplit = lines?.instalment ? instalmentSplit(p.home.loan, lines.instalment) : undefined;
+    // play test 2026-12-15 (item 5): the business's books run before the budget (shop-owner.ts shopSchedule), so what
+    // they paid home this year is already in the year's statement: it starts the record's yearly lines
+    const pre = p.cashLedger?.find((x) => x.year === s.year)?.credits;
+    const preLines: Partial<Record<YearLineKey, number>> = {};
+    if (pre?.companyDistribution) preLines.companyDistribution = pre.companyDistribution;
+    if (pre?.side) preLines.side = pre.side;
+    engineExt(p).budget = { year: s.year, age, gross: salary, ...(Object.keys(preLines).length && { extra: preLines }), pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned, ...(b.surplus !== undefined && { surplus: Math.round(b.surplus) }), ...(loanSplit && { loanSplit: { interest: loanSplit.interest, principal: loanSplit.principal } }) };
     // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
     if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
       if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
@@ -650,8 +678,10 @@ function yearlyTick(c: Ctx): string | null {
       }
     }
     warnBudget(c, b.pay + b.support + net - b.cost, !!job?.partTime);
-    // a cosy, well-kept home holds its value better (engine/home.ts comfortOf): it sells for more and the heir gets more
-    if (p.home.owned) p.home.value = Math.round(p.home.value * (1 + HOME_GROWTH + (comfortOf(p.home.furniture) >= COMFORT_COSY ? COSY_HOME_GROWTH : 0)));
+    econYear(c, b.hardship === true, b.pay + b.support + net);
+    // housing V2 (engine/housing.ts): the building wears, the upkeep paid above keeps it, the value follows the city's
+    // reference price for its age and condition (no more compounding for ever); a cosy, lived-in home wears more slowly
+    if (p.home.owned) playerHousingYear(p, s.year, b.lines?.upkeep ?? 0, comfortOf(p.home.furniture) >= COMFORT_COSY);
     // the instalment left with the budget; book it on the loan (paused in prison, like the budget)
     if (p.home.loan && p.jailYears === 0 && payMortgage(p))
       h.log(say(c, 'engine.mortgage_done', MORTGAGE_DONE), 'good');
@@ -660,6 +690,7 @@ function yearlyTick(c: Ctx): string | null {
   }
   if (age === 65 && job && !p.retired) scheduled = scheduled ?? 'base.retirement';
   if (p.money >= 0 && h.has('debt_plan')) h.unflag('debt_plan');
+  if (p.money >= 0 && h.has('debt_belt')) h.unflag('debt_belt');
 
   // --- a life-stage event pushed back a year by a death in the family (see the relatives loop below)
   const eng = engineExt(p);
@@ -752,9 +783,12 @@ function yearlyTick(c: Ctx): string | null {
       if (person.estate !== undefined) {
         const years = record ? s.year - record.deathYear : 0;
         const left = Math.max(0, person.estate) * Math.max(ESTATE_FLOOR, 1 - ESTATE_DRAWDOWN * years);
-        inheritance = Math.round(left - inheritanceTax(left, country.wageFactor));
-      } else if (lucky && rel.kind !== 'grandparent') inheritance = Math.round((ragsFounder(s) ? rng.int(200, 3000) : rng.int(2000, 40000)) * country.wageFactor);
+        // econ v2: the tax is on the whole sum the parent kept, with one allowance, not one allowance per child
+        const ways = Math.max(1, person.estateWays ?? 1);
+        inheritance = Math.round(left - inheritanceTax(left * ways, country.wageFactor) / ways);
+      } else if (lucky && rel.kind !== 'grandparent' && !(person.id === p.coParentId && s.dynasty.lives.length > 0)) inheritance = Math.round((ragsFounder(s) ? rng.int(200, 3000) : rng.int(2000, 40000)) * country.wageFactor);
       person.estate = undefined;
+      delete person.estateWays;
       if (inheritance > 0) {
         h.money(inheritance, 'inheritance');
         h.log(c.t(`You inherited ${h.fmt(inheritance)} from ${person.firstName}.`, `${abl(person.firstName)} sana ${h.fmt(inheritance)} miras kaldı.`));
@@ -885,6 +919,15 @@ export interface YearMoney {
    * a home's tier upkeep, a small business's profit, rent from let property. Positive = money in.
    */
   extra?: Partial<Record<YearLineKey, number>>;
+  /**
+   * Household income V2: the year-end true-up of the support on the year's real income (settleSupport), already in
+   * `support` and `saved`. Positive = paid on top, negative = clawed back.
+   */
+  trueUp?: number;
+  /** Household income V2: the money left above the basics this year (economy.ts Budget.surplus), for debt texts. */
+  surplus?: number;
+  /** Econ v2: the home-loan instalment split into interest and principal (they add up to lines.instalment). */
+  loanSplit?: { interest: number; principal: number };
 }
 /** Yearly happiness cost of a frugal life and gain of a lavish one. */
 export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };
@@ -905,6 +948,8 @@ export const DEBT_LETTERS_PER_LIFE = 2;
 
 /** Years between two "your savings are running out" warnings. */
 export const BUDGET_WARN_GAP = 6;
+/** V2.1 (P2): the "household cuts back to the bare minimum" line comes back after this many years at the earliest, unless the household's situation changed. */
+export const HARDSHIP_NOTE_GAP = 5;
 /** The warning comes when the savings would last fewer years than this at the current rate. */
 export const BUDGET_WARN_YEARS = 4;
 
@@ -921,14 +966,30 @@ const roundSig = (x: number, digits: number) => {
   return Math.round(x / f) * f;
 };
 
-function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
+/**
+ * Money the household gets every year outside the budget, as this year's and last year's statements booked it: what
+ * a business paid home (its till's wage and payout, a company's dividends), its profit or loss, rent and fund returns,
+ * less the investment property's costs. With no statement at all: what the business paid at its last books.
+ * Play test 2026-12-15 (item 5): the "savings shrink" warning saw only the pension of an owner whose shop paid
+ * ₺604,280 a year, and said the savings would run out in 4 years while they grew. No RNG.
+ */
+export function outsideIncome(p: Player, year: number): number {
+  // V2.1 P0: the shared usable income (economy.ts usableOutside: business payout, net rent, dividends, freelance work, with
+  // its timing rule), less the let property's loan instalment, which leaves the savings every year like a cost
+  const now = p.cashLedger?.find((x) => x.year === year);
+  const last = p.cashLedger?.find((x) => x.year === year - 1);
+  const propLoan = (now?.debits.propLoan ?? 0) || (last?.debits.propLoan ?? 0);
+  return Math.round(usableOutside(p, year).outside + propLoan);
+}
+
+export function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   const { p, h, age } = c;
   if (age < 23 || p.jailYears > 0 || p.money < 0) return; // a debt already has its own warning (watchDebt)
   const tier = currentTier(p);
   const def = homeTier(tier);
   const col = getCountry(p.countryId).costOfLiving;
   const homeExtra = def && !p.home.owned && tier !== 'parents' ? Math.max(0, col * def.rent) : def && p.home.owned ? col * def.upkeep : 0;
-  const yearNet = budgetNet - homeExtra;
+  const yearNet = budgetNet - homeExtra + outsideIncome(p, c.s.year);
   if (yearNet >= 0) return;
   // round 5: this runs before this year's rent or upkeep is taken (houseOnYear), so take it off first; the warning
   // said one year too many next to the bank balance on screen
@@ -938,13 +999,31 @@ function warnBudget(c: Ctx, budgetNet: number, partTime: boolean): void {
   if (last !== undefined && c.s.year - last < BUDGET_WARN_GAP) return;
   p.flags.budget_warned = c.s.year;
   const pensioner = p.retired || (!p.jobId && age >= PENSION_AGE);
-  const [why, whyTr, out, outTr] = partTime
+  // Economy V2: a jobless adult lives on benefits that cover part of the costs and fall after the first year(s)
+  const jobless = !p.jobId && !pensioner && !p.school;
+  const bYears = (BENEFIT[p.countryId] ?? DEFAULT_BENEFIT)[2];
+  const fell = (econOf(p).jobless ?? 0) >= bYears;
+  const instalment = mortgagePayment(p);
+  const loanYears = p.home.loan && instalment > 0 ? p.home.loan.yearsLeft : 0;
+  const [why, whyTr, out, outTr] = jobless
+    ? [
+        fell ? 'benefits cover only part of your costs, and after a long spell they are down to the lower rate' : `benefits cover only part of your costs, and they fall after ${bYears === 1 ? 'a year' : `${bYears} years`} out of work`,
+        fell ? 'sosyal destek giderlerinin ancak bir kısmını karşılıyor ve uzun işsizlikten sonra alt seviyeye indi' : `sosyal destek giderlerinin ancak bir kısmını karşılıyor ve ${bYears === 1 ? 'bir' : bYears} yıl işsiz kaldıktan sonra azalıyor`, 'A job from the listings would change that; a cheaper home would slow it.', 'İş ilanlarından bir iş bunu değiştirir; daha ucuz bir ev erimeyi yavaşlatır.']
+    : partTime
     ? ['your part-time job pays the basics, with no raises and nothing toward a pension', 'yarı zamanlı işin temel giderleri karşılıyor ama zam da emeklilik de getirmiyor', 'A full-time job from the listings would change that.', 'İş ilanlarındaki tam zamanlı bir iş bunu değiştirir.']
     : pensioner
       ? ['your pension does not cover what you spend', 'emekli maaşın harcamalarını karşılamıyor', 'A cheaper home or a smaller budget would help.', 'Daha ucuz bir ev ya da daha küçük bir bütçe işe yarar.']
       : homeExtra > 0 && -yearNet <= homeExtra * 1.5
         ? ['your home costs more than your income covers', 'evin gelirinin karşılayabileceğinden pahalı', 'A cheaper home would help.', 'Daha ucuz bir ev işe yarar.']
-        : ['you spend more than you earn', 'kazandığından fazlasını harcıyorsun', 'A better job, a cheaper home or fewer outings would help.', 'Daha iyi bir iş, daha ucuz bir ev ya da daha az gezme işe yarar.'];
+        : loanYears > 0 && instalment >= -yearNet
+          // V2.1 task 6: a home loan's instalment is the reason, and it has an end: say what it is and when it ends
+          ? [
+              `the home loan instalment (${h.fmt(instalment)} a year) takes more than your income leaves`,
+              `konut kredisi taksiti (yılda ${h.fmt(instalment)}) gelirinden artandan fazlasını alıyor`,
+              `The instalments end in ${loanYears === 1 ? 'a year' : `${loanYears} years`}; until then a smaller budget would help, or a cheaper home.`,
+              `Taksitler ${loanYears} yıl sonra bitiyor; o zamana kadar daha küçük bir bütçe ya da daha ucuz bir ev işe yarar.`,
+            ]
+          : ['you spend more than you earn', 'kazandığından fazlasını harcıyorsun', 'A better job, a cheaper home or fewer outings would help.', 'Daha iyi bir iş, daha ucuz bir ev ya da daha az gezme işe yarar.'];
   const n = Math.max(1, Math.round(years));
   const loss = roundSig(-yearNet, 2); // "about ₺200,000", not "about ₺203,484"
   h.log(
@@ -970,10 +1049,13 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   const { p, h, rng, age } = c;
   const partner = h.partner();
   const kids = h.relatives('child');
-  // money first: a letter from the bank when debt outgrows the home
+  // money first: the debt cascade (Economy V2, content/base/debt-cascade.ts): the spending question, the bank's letter,
+  // family, selling, a cheaper home, and bankruptcy only when nothing else is left
+  // V2.1 task 8: a lavish life that costs more than comes in: cutting back is the player's decision (debt-cascade.ts)
+  if (opened(p, 'base.lavish_cut') < 3 && yearsSince(p, age, 'base.lavish_cut') >= 4 && lavishCutDue(c)) return 'base.lavish_cut';
   if (age >= 23 && p.money < 0) {
-    const unsecured = -p.money - homeEquity(p.home);
-    if (unsecured > 1.5 * costOfLiving && opened(p, 'base.debt_letter') < DEBT_LETTERS_PER_LIFE && yearsSince(p, age, 'base.debt_letter') >= 6) return 'base.debt_letter';
+    const step = debtNudge(c, opened(p, 'base.debt_letter') < DEBT_LETTERS_PER_LIFE && yearsSince(p, age, 'base.debt_letter') >= 4);
+    if (step) return step;
   }
   // family steps in with a debt that keeps hanging on (at most twice a life)
   if (age >= 23 && p.money < -0.3 * costOfLiving && opened(p, 'base.family_bailout') < 2 && yearsSince(p, age, 'base.family_bailout') >= 5 && bailoutHelpers(c).length) {
@@ -1003,7 +1085,7 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   // work: an adult who has gone without a job for a while sees this week's listings
   // (round 5: the job board with salaries, not the old salary-less 'base.job_search', kept only for old saves)
   // software pilot: a full-time founder of their own small business is working, not jobless (content/base/software.ts)
-  if (!p.jobId && !p.school && !p.retired && !fullTimeFounder(p) && age >= 19 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 2 && opened(p, 'base.job_board') < 8) {
+  if (!p.jobId && !p.school && !p.retired && !fullTimeFounder(p) && !selfEmployed(p) && age >= 19 && age <= 55 && yearsSince(p, age, 'base.job_board') >= 2 && opened(p, 'base.job_board') < 8) {
     if (rng.chance(0.5)) return 'base.job_board';
   }
   // playtest round 4 (P1): a part-time job taken as a student stayed for life, with no raises and no pension, and the
@@ -1042,27 +1124,126 @@ export function watchDebt(c: Ctx): void {
   const eng = engineExt(p);
   if (eng.debtWarned) return;
   eng.debtWarned = true;
+  econStage1(c);
   // the way out depends on the life: a working player is not told to find a job (review 5 §3.7)
   const working = !!p.jobId && p.jailYears === 0;
   // round 5 (P2): a 73-year-old pensioner was told to find a job
   const retired = !working && (p.retired || c.age >= PENSION_AGE);
+  // Economy V2 (web test, Begüm Koç at 19): the warning said "debt grows with interest" for a debt the home covered,
+  // which paid none. It now states the terms the yearly budget really applies (debtInterest), and why it happened.
+  const terms = debtTerms(c, debtOf(c));
+  const cause = debtCause(c);
+  const [outEn, outTr] = retired
+    ? ['A cheaper home, selling something or help from family will get you out.', 'Daha ucuz bir ev, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.']
+    : working
+      ? ['Spending less for a while, selling something or help from family will get you out.', 'Bir süre harcamaları kısmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.']
+      : ['A job, selling something or help from family will get you out.', 'Bir iş bulmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.'];
   c.h.log(
-    retired
-      ? c.t(
-          `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. A cheaper home, selling something or help from family will get you out.`,
-          `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Daha ucuz bir ev, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
-        )
-      : working
-      ? c.t(
-          `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. Spending less for a while, selling something or help from family will get you out.`,
-          `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Bir süre harcamaları kısmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
-        )
-      : c.t(
-          `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. Debt grows with interest. A job, selling something or help from family will get you out.`,
-          `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. Borç faiziyle büyür. Bir iş bulmak, bir şeyler satmak ya da aileden yardım istemek seni kurtarır.`,
-        ),
+    c.t(
+      `Your account is in the red for the first time: you owe ${c.h.fmt(-p.money)}. ${cause ? `${cause[0]} ` : ''}${terms} ${outEn}`,
+      `Hesabın ilk kez eksiye düştü, ${c.h.fmt(-p.money)} borçlusun. ${cause ? `${cause[1]} ` : ''}${terms} ${outTr}`,
+    ),
     'bad',
   );
+}
+
+/** Stage 1 of the debt cascade: the first warning (econ-status.ts). */
+function econStage1(c: Ctx): void {
+  const e = econOf(c.p);
+  e.stage = Math.max(e.stage ?? 0, 1);
+}
+
+/**
+ * Why the account went below zero, when last year's budget says it plainly: a home's upkeep with no income (the web
+ * test: an 18-year-old heir in the family flat, no job, ₺36K a year of upkeep and property tax), or living costs above
+ * the income. Undefined when an event or a purchase did it. No RNG.
+ */
+function debtCause(c: Ctx): [string, string] | undefined {
+  const b = lastYearMoney(c.p);
+  if (!b || b.year !== c.s.year) return undefined;
+  // V2.1 P0: what a business, rent or dividends paid home this year came in too
+  const saved = b.saved + usableOutside(c.p, c.s.year).outside;
+  if (saved >= 0) return undefined;
+  const income = b.pay + b.support + usableOutside(c.p, c.s.year).outside;
+  const upkeep = b.lines?.upkeep ?? 0;
+  if (b.owned && upkeep > 0 && income < upkeep)
+    return [
+      `Your home's upkeep and property tax (${c.h.fmt(upkeep)} a year) have no income to pay them.`,
+      `Evinin bakımı ve emlak vergisi (yılda ${c.h.fmt(upkeep)}) karşılayacak bir gelir olmadan ödeniyor.`,
+    ];
+  return [`This year you spent ${c.h.fmt(-saved)} more than came in.`, `Bu yıl gelirinden ${c.h.fmt(-saved)} fazla harcadın.`];
+}
+
+/**
+ * Economy V2: the money story of the year (econ-status.ts): the counters, a household living on the floor, the
+ * fresh start after a bankruptcy, credit coming back, and family loans paid back once there are savings. No RNG.
+ */
+function econYear(c: Ctx, hardship: boolean, income: number): void {
+  const { p, h, s, age } = c;
+  const working = !!p.jobId && p.jailYears === 0;
+  const jobless = !p.jobId && age >= 23 && age < PENSION_AGE && !p.school && !p.retired && p.jailYears === 0 && !fullTimeFounder(p);
+  const e = econOf(p);
+  if (hardship && p.jailYears === 0) {
+    h.stat('happiness', -3);
+    if (e.hardshipY === undefined) {
+      e.hardshipY = s.year;
+      // play test 2026-12-15 (item 7): "₺0 a year in benefits" for a shop owner whose business pays the household; the
+      // amount is named only when there is one, and the business when there is one
+      const support = Math.round(income);
+      const biz = !!(p.ext as Record<string, unknown> | undefined)?.side;
+      // V2.1 (P2): the spell ends whenever a year closes with the account at zero or above, so a household living on the
+      // floor (the safety net tops it up to break even) heard the same line every year (engine sim: 17 years running). The
+      // line now comes when the spell starts and the household's situation is new: the first time, after a quiet
+      // HARDSHIP_NOTE_GAP years, or when what keeps it going changed (a business, benefits, nothing).
+      const kind = biz ? 'biz' : support > 0 ? 'support' : 'none';
+      const last = e.hardshipNote;
+      // benefits that fell by a quarter or more (the lower rate after a long spell) are news too
+      const fell = kind === 'support' && last?.k === 'support' && support < 0.75 * (last.a ?? support);
+      const fresh = last === undefined || last.k !== kind || fell || s.year - last.y >= HARDSHIP_NOTE_GAP;
+      if (fresh) {
+        e.hardshipNote = { y: s.year, k: kind, ...(kind === 'support' && { a: support }) };
+        // V2.1 (P2): a year the business sent money home says so ("Hane asgariye indi" read as if nothing came in)
+        const paid = Math.round(p.cashLedger?.find((x) => x.year === s.year)?.credits.companyDistribution ?? 0);
+        h.log(
+          biz
+            ? paid > 0
+              ? c.t(
+                  `The savings are gone and there is no wage. The business paid ${h.fmt(paid)} home this year, not enough for the household's costs: it cuts back to the bare minimum, the cheapest of everything, nothing extra.`,
+                  `Birikim bitti, maaş yok. İşletme bu yıl eve ${h.fmt(paid)} verdi ama hanenin giderine yetmedi: hane asgariye indi, her şeyin en ucuzu, fazlası yok.`,
+                )
+              : c.t(
+                  `The savings are gone, there is no wage and the business paid nothing home this year. The household cuts back to the bare minimum: the cheapest of everything, nothing extra.`,
+                  `Birikim bitti, maaş yok ve işletme bu yıl eve bir şey vermedi. Hane asgariye indi: her şeyin en ucuzu, fazlası yok.`,
+                )
+            : support > 0
+              ? c.t(
+                  `The savings are gone and there is no wage. The household lives on the bare minimum now: ${h.fmt(support)} a year in benefits, the cheapest of everything, nothing extra.`,
+                  `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: yılda ${h.fmt(support)} sosyal destek, her şeyin en ucuzu, fazlası yok.`,
+                )
+              : c.t(
+                  `The savings are gone and there is no wage. The household lives on the bare minimum now: the cheapest of everything, nothing extra.`,
+                  `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: her şeyin en ucuzu, fazlası yok.`,
+                ),
+          'bad',
+        );
+      }
+    }
+  }
+  const worth = p.money + homeEquity(p.home) + packNetWorth(s);
+  const r = trackEconYear(p, { year: s.year, age, working, jobless, money: p.money, worth, insolvent: insolventNow(c), col: getCountry(p.countryId).costOfLiving });
+  if (r.recovered !== undefined)
+    h.log(
+      c.t(
+        `${r.recovered} year${r.recovered === 1 ? '' : 's'} after the bankruptcy, you have savings of your own again: half a year of living costs. A fresh start, earned.`,
+        `İflastan ${r.recovered} yıl sonra yeniden kendine ait bir birikimin var: yarım yıllık yaşam gideri kadar. Hak edilmiş yeni bir başlangıç.`,
+      ),
+      'good',
+    );
+  if (r.creditBack) {
+    h.unflag('credit_blocked');
+    h.log(c.t('The bankruptcy has dropped off your record. Banks will lend to you again.', 'İflas kaydın silindi. Bankalar yeniden kredi verebilir.'), 'good');
+  }
+  repayFamily(c);
 }
 
 /** Everything the heir picker shows for one option (review item 5). See heirCards. */
@@ -1091,7 +1272,12 @@ export interface HeirCard extends HeirOption {
   stats: Person['stats'];
   /** Named as heir in the will (flag heir:<id>). */
   named: boolean;
+  /** Econ v2: the itemised settlement behind these numbers (engine/estate.ts), with the default home choice. */
+  settlement: EstateSettlement;
 }
+
+/** The cash an heir starts with after a settlement (before the packs' own hooks add or take anything). */
+export const startCash = (st: EstateSettlement): number => st.cashShare + st.own - st.clawback - st.buyoutOwn - st.familyDebt;
 
 /**
  * The part of a dead player's debt that the estate covers (playtest round 2, #21). Debts are paid from the estate
@@ -1110,19 +1296,18 @@ export function estateDebt(s: GameState): { owed: number; carried: number } {
 /** What the heir will owe if the player passes the torch now (all of the debt; see estateDebt). No RNG. */
 export const torchDebt = (s: GameState): number => Math.max(0, Math.round(-s.player.money));
 
-/** The share of the cash an heir starts with, as continueAsChild computes it (no RNG). */
-function heirShare(s: GameState, kind: HeirOption['kind']): { money: number; homeTookShare: boolean } {
-  const prev = s.player;
-  const handed = !!s.dead?.handedOver;
-  const savings = Math.max(0, prev.money);
-  const wageFactor = getCountry(prev.countryId).wageFactor;
-  const splitWays = Math.max(1, livingChildren(s).length + (kind === 'grandchild' ? 1 : 0));
-  const cash = handed ? savings * HANDOVER_GIFT : savings;
-  const tax = inheritanceTax(cash, wageFactor);
-  // money P0 (2026-12-11): let flats and land go to the heir like the home, so they count towards the heir's part too
-  const homeValue = homeEquity(prev.home) + packInKind(s);
-  const share = splitWays > 1 ? Math.max(0, (cash - tax + homeValue) / splitWays - homeValue) : cash - tax;
-  return { money: Math.round(share), homeTookShare: splitWays > 1 && homeEquity(prev.home) > 0 };
+/**
+ * Econ v2: the itemised settlement for one heir (engine/estate.ts settleEstate), the same for the heir card and for
+ * continueAsChild. After a death or a hand-over (s.dead set) it settles that end; while the player is alive it previews
+ * a hand-over (the pass-the-torch sheet). `choice` keeps or sells the family home when brothers and sisters must be
+ * paid for it. No RNG. Undefined when this person cannot carry on.
+ */
+export function estateSettlement(s: GameState, heirId: string, choice?: HomeChoice): EstateSettlement | undefined {
+  const opt = (s.dead ? heirOptions(s) : torchHeirs(s)).find((o) => o.person.id === heirId);
+  if (!opt) return undefined;
+  const mode: EstateMode = s.dead ? (s.dead.handedOver ? 'handover' : 'death') : 'handover';
+  // V2.1 (P2): before the life closes (pass the torch) the heir's job is not settled yet: preview it as it will be
+  return settleEstate(s, { person: s.dead ? opt.person : settledHeir(s, opt.person), kind: opt.kind }, livingChildren(s), mode, choice);
 }
 
 export { heirOwnSavings } from './context';
@@ -1135,13 +1320,17 @@ export function heirCards(s: GameState): HeirCard[] {
   const opts = heirOptions(s);
   const ids = new Set(heirs(s).map((q) => q.id));
   const heirlooms = s.dynasty.heirlooms.map((x) => x.name);
+  const kids = livingChildren(s);
   return opts
     .filter((o) => ids.has(o.person.id))
     .map((o) => {
       const q = o.person;
       const age = ageOf(s, q);
       const rel = s.player.relations.find((r) => r.personId === q.id);
-      const money = heirShare(s, o.kind).money + heirOwnSavings(s, q) - estateDebt(s).carried;
+      const st = settleEstate(s, { person: q, kind: o.kind }, kids, s.dead?.handedOver ? 'handover' : 'death');
+      // the cash this heir starts with: their part of the cash, their own savings, less the debt and what they pay
+      // their brothers and sisters from their own pocket (econ v2: the same numbers continueAsChild applies)
+      const money = startCash(st);
       return {
         ...o,
         age,
@@ -1149,9 +1338,11 @@ export function heirCards(s: GameState): HeirCard[] {
         student: age >= 6 && age < 18,
         closeness: rel?.closeness,
         money,
-        home: s.player.home.owned || heirOwnFlat(s, q) > 0,
-        homeValue: s.player.home.owned ? homeEquity(s.player.home) : heirOwnFlat(s, q),
-        estate: Math.max(0, Math.round(packNetWorth(s) - Math.max(0, estateDebt(s).carried - homeEquity(s.player.home)))),
+        home: st.homeTo === 'heir' || (st.homeTo === 'none' && st.ownFlat > 0),
+        homeValue: st.homeTo === 'heir' ? st.home - st.buyoutLoan - (st.loanRounding ?? 0) : st.homeTo === 'none' ? st.ownFlat : 0,
+        // before (econ v2 finding): debt above the home's equity was taken off here AND off `money`, so it counted twice
+        estate: Math.max(0, st.inKind),
+        settlement: st,
         heirlooms,
         kids: Math.max(q.childIds?.length ?? 0, q.kids ?? 0),
         stats: { ...q.stats },
@@ -1383,15 +1574,36 @@ function openEventInner(s: GameState, def: EventDef): boolean {
     body: def.title ? body : '',
     choices: def.choices.filter((ch: ChoiceDef) => !ch.hidden?.(c)).map((ch: ChoiceDef) => {
       const ok = !ch.requires || ch.requires(c);
-      return { id: ch.id, label: txt(ch.label, c) ?? ch.id, badge: ok ? ch.badge : ch.requiresLabel, disabled: !ok };
+      return { id: ch.id, label: txt(ch.label, c) ?? ch.id, badge: ok ? ch.badge : typeof ch.requiresLabel === 'function' ? ch.requiresLabel(c) : ch.requiresLabel, disabled: !ok };
     }),
     vars: { ...c.vars },
   };
   return true;
 }
 
+/**
+ * Household income V2 (hane-geliri/SOZLESME.md): the year-end true-up. The budget paid support on an estimate of the
+ * year's business, rent and dividend income (last year's); now that the year is over, the support is recomputed on what
+ * the household really received this year (cash ledger) and the difference is paid or clawed back on the support line.
+ * Called just before the year's cash statement closes (ageUp, closeLife). No RNG.
+ */
+export function settleSupport(s: GameState): number {
+  const p = s.player;
+  const d = trueUpSupport(p, s.year);
+  if (!d) return 0;
+  changeCash(s, d, 'support');
+  const b = engineExt(p).budget;
+  if (b && b.year === s.year) {
+    b.support += d;
+    if (typeof b.saved === 'number') b.saved += d;
+    b.trueUp = (b.trueUp ?? 0) + d;
+  }
+  return d;
+}
+
 export function ageUp(s: GameState): void {
   if (s.pending || s.dead) return;
+  settleSupport(s);
   closeCashYear(s);
   s.year++;
   startCashYear(s);
@@ -1564,9 +1776,12 @@ export const deadEndKey = (id: string) => `rel:dead:${id}`;
  * lz_shop, hlf_antique, lg.sue, ab_choose). */
 const BACK_OUT = new Set(['none', 'later', 'home', 'leave', 'drop', 'stay']);
 
+/** The Career progress promotion request (career-progress.ts useKey('review')): marked once a year, costs no activity. */
+export const FREE_REVIEW_KEY = 'career_practice_review';
 export function activityUsesLeft(s: GameState): number {
   const used = Object.entries(s.player.actionsThisYear)
-    .filter(([k]) => !k.startsWith('rel:'))
+    // econ v2 (interface): asking for the promotion one's reviewed work has earned is not an activity (career-progress.ts)
+    .filter(([k]) => !k.startsWith('rel:') && k !== FREE_REVIEW_KEY)
     .reduce((a, [, b]) => a + b, 0);
   return Math.max(0, activityLimit(s) - used);
 }
@@ -1884,6 +2099,7 @@ export function challengeLiveScore(s: GameState): number {
 
 /** Ends the player's life (death or hand-over) and records it in the family history. */
 function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
+  settleSupport(s);
   closeCashYear(s);
   checkGoals(s);
   const p = s.player;
@@ -1948,6 +2164,7 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
   } else {
     c.h.log(deathLine(cause, age, c.lang), 'big');
   }
+  settleHeirJobs(s);
   s.dead = record;
   s.pending = null;
   for (const f of Object.keys(p.flags)) if (f.startsWith('mr_')) (s.dynasty.echoes ??= {})[f] = { generation: s.dynasty.generation, name: p.firstName };
@@ -2041,6 +2258,48 @@ function growUpHeirs(c: Ctx): void {
   }
 }
 
+/**
+ * Play test 2026-12-15 (item 3): an adult heir whose working life was never settled (growUpHeirs runs from 22; a heir
+ * of 20–21, or a relative an older save or a script made) showed "No job yet" and their own savings as 0 on the heir
+ * card, and continueAsChild then drew a job for them (Begüm, 40: "No job yet" on the card, Head Coach a moment later).
+ * The same draw now happens when the life closes, before the card is shown, from a stable seed per person (s.rng is
+ * not touched), so the card, the savings and the life that follows agree. Same odds as the takeover's draw.
+ */
+function settleHeirJobs(s: GameState): void {
+  for (const o of heirOptions(s)) {
+    const q = o.person;
+    const d = heirJobDraw(s, q);
+    if (!d) continue;
+    q.education = d.education;
+    q.jobId = d.jobId;
+    if (d.jobId) q.jobTitle = heirJobTitle(s, q);
+  }
+}
+
+/**
+ * V2.1 (interface, P2): the job settleHeirJobs will give this heir when the life closes, without changing anything. The
+ * pass-the-torch sheet is shown before the life closes, so a 20–21-year-old heir read "No job yet" (and their own savings
+ * as nothing) there and had a job a moment later. The sheet now reads this draw: the same stable seed per person, so the
+ * preview, the hand-over and the life that follows agree; s.rng is not touched. Undefined when nothing is to be settled.
+ */
+export function heirJobDraw(s: GameState, q: Person): { education: Education; jobId: string | null } | undefined {
+  const age = ageOf(s, q);
+  if (q.jobId !== undefined || age < 20 || q.deathYear !== undefined) return undefined;
+  const r = createRng(stableSeed(`heir-job:${q.id}:${q.birthYear}`));
+  const education = q.education ?? educationForAge(age, q.stats.smarts, r.chance);
+  const pool = heirJobPool(s, education, q.stats.smarts, q.gender);
+  return { education, jobId: pool.length && r.chance(0.75) ? r.pick(pool).id : null };
+}
+
+/** The heir as they will be once the life closes (heirJobDraw applied to a copy); the person itself when nothing changes. */
+export function settledHeir(s: GameState, q: Person): Person {
+  const d = heirJobDraw(s, q);
+  if (!d) return q;
+  const v: Person = { ...q, education: d.education, jobId: d.jobId };
+  if (d.jobId) v.jobTitle = heirJobTitle(s, v);
+  return v;
+}
+
 /** An heir's (or any relative's) job title at their current age, in the story language (undefined without a job). */
 export function heirJobTitle(s: GameState, q: Person): string | undefined {
   if (!q.jobId) return q.jobId === null ? undefined : q.jobTitle;
@@ -2057,7 +2316,7 @@ function educationForAge(age: number, smarts: number, rngChance: (p: number) => 
   return 'none';
 }
 
-export function continueAsChild(s: GameState, heirId: string): void {
+export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeChoice): void {
   if (!s.dead) return;
   const prev = s.player;
   const life = s.dead;
@@ -2070,26 +2329,30 @@ export function continueAsChild(s: GameState, heirId: string): void {
   const { rng } = c;
   const kids = livingChildren(s);
   const age = ageOf(s, child);
-  const savings = Math.max(0, prev.money);
-  const debt = estateDebt(s);
   const wageFactor = getCountry(prev.countryId).wageFactor;
-  // the estate is split between all living children; the heir also gets the home (and any business, through
-  // the packs). At death the cash pays inheritance tax first. A hand-over gives each child their share of half
-  // the savings now (taxed as a gift); the parent keeps the rest, spends some of it in retirement, and leaves it
-  // at their death.
-  // The home counts towards the heir's part: with brothers and sisters, the heir gets the home and only the cash
-  // beyond it (playtest 2: an inherited home made every generation richer than the last).
-  // A grandchild heir takes a share next to the old player's children (in the place of a parent who died, or
-  // beside a living one); before, one living child meant the grandchild took everything and the parent nothing.
-  const splitWays = Math.max(1, kids.length + (opt.kind === 'grandchild' ? 1 : 0));
-  const handed = handedOver ? savings * HANDOVER_GIFT : savings;
-  const tax = inheritanceTax(handed, wageFactor);
-  // money P0 (2026-12-11): let flats and land go to the heir like the home, so they count towards the heir's part too
-  const homeValue = homeEquity(prev.home) + packInKind(s);
-  const share = splitWays > 1 ? Math.max(0, (handed - tax + homeValue) / splitWays - homeValue) : handed - tax;
-  const homeTookShare = splitWays > 1 && homeEquity(prev.home) > 0;
+  // Econ v2 (engine/estate.ts): one settlement, the same the heir card showed. The estate is split equally between the
+  // living children (a grandchild heir takes a part beside them); the heir takes the home, the business and the
+  // holdings in kind and pays their brothers and sisters for what is above their part (from the estate's cash, at a
+  // hand-over from what the parent keeps, then from their own savings, then a loan on the home, else the home is
+  // sold). A hand-over gives half of the savings now; the parent keeps the rest and leaves it at their death. Debts:
+  // at a hand-over all of them pass; at a death what the estate cannot pay dies with the parent, less recent gifts.
+  const st = settleEstate(s, { person: child, kind: opt.kind }, kids, handedOver ? 'handover' : 'death', homeChoice);
+  const splitWays = st.ways;
+  const tax = st.tax;
   const prevPerson = s.people[prev.id];
-  if (handedOver && prevPerson) prevPerson.estate = Math.round((savings * (1 - HANDOVER_GIFT)) / splitWays);
+  if (handedOver && prevPerson) {
+    prevPerson.estate = Math.round(st.kept / splitWays);
+    prevPerson.estateWays = splitWays;
+  }
+  // the brothers' and sisters' parts are theirs now: their own household starts with it (engine/households.ts)
+  for (const sib of st.siblings) {
+    const q = s.people[sib.id];
+    const got = sib.amount - sib.owed;
+    if (!q || got <= 0) continue;
+    q.inherited = (q.inherited ?? 0) + got;
+    const hh = s.households?.list.find((h) => !h.archived && h.anchorId === q.id);
+    if (hh) hh.cash += got;
+  }
 
   // fix the family's skin tones as seen from the old player before the point of view moves (engine/skin.ts)
   for (const r of prev.relations) if (s.people[r.personId]) keepSkin(s, s.people[r.personId]);
@@ -2107,17 +2370,23 @@ export function continueAsChild(s: GameState, heirId: string): void {
   delete np.childIds;
   delete np.kids;
   delete np.estate;
-  np.money = Math.round(share);
+  delete np.estateWays;
+  delete np.inherited;
+  np.money = st.cashShare;
   // a flat the family bought the heir becomes the family's home when the parents rented (engine/family-invest.ts)
-  const ownFlat = heirOwnFlat(s, child);
+  const ownFlat = st.ownFlat;
   // the heir's own savings come on top (computed before the job below, from the record the heir card read)
-  const own = heirOwnSavings(s, child);
+  const own = st.own;
   np.education = child.education ?? educationForAge(age, child.stats.smarts, rng.chance);
   np.school = age >= 6 && age < 14 ? 'primary' : age >= 14 && age < 18 ? 'highschool' : null;
   // the home comes with whatever is still owed on it
-  np.home = prev.home.owned
+  // (econ v2: unless it was sold to pay the brothers and sisters; then the heir rents a flat and keeps the furniture)
+  const sold = st.homeTo === 'sold';
+  np.home = prev.home.owned && !sold
     ? { ...prev.home, furniture: [...prev.home.furniture], loan: prev.home.loan ? { ...prev.home.loan } : undefined }
-    : ownFlat > 0
+    : sold
+      ? { name: c.t('Flat', 'Daire'), value: 0, owned: false, furniture: prev.home.furniture.filter((id) => furniture(id)?.slot !== 'garden') }
+      : ownFlat > 0
       ? { name: c.t('Flat', 'Daire'), value: ownFlat, owned: true, furniture: prev.home.furniture.filter((id) => furniture(id)?.slot !== 'garden') }
       : // a renting family's furniture still goes to the heir (garden pieces need a garden to stand in)
         { ...np.home, furniture: prev.home.furniture.filter((id) => furniture(id)?.slot !== 'garden') };
@@ -2127,6 +2396,8 @@ export function continueAsChild(s: GameState, heirId: string): void {
   if (keep.length) np.home.stored = [...new Set(keep)];
   else delete np.home.stored;
   delete np.invest;
+  // the part of the brothers' and sisters' share the heir borrowed against the home: one loan with what was owed on it
+  if (st.buyoutLoan > 0 && np.home.owned) np.home.loan = newMortgage(mortgagePayoff(np.home.loan) + st.buyoutLoan, age, prev.countryId);
   if (!np.home.loan) delete np.home.loan;
   // the job the heir already had (growUpHeirs, shown on the heir card); older saves and heirs under 22 draw one
   const known = child.jobId ? allJobs(s.enabledPacks).find((j) => j.id === child.jobId) : undefined;
@@ -2162,6 +2433,13 @@ export function continueAsChild(s: GameState, heirId: string): void {
     if (step && step.id !== bio?.id && step.id !== prev.id)
       np.relations.push({ personId: step.id, kind: step.gender === 'female' ? 'mother' : 'father', closeness: 55, sinceYear: Math.max(child.birthYear, current!.sinceYear), step: true });
     for (const k of kids) if (k.id !== child.id) np.relations.push({ personId: k.id, kind: 'sibling', closeness: rng.int(40, 85), sinceYear: k.birthYear });
+    // econ v2: a grandparent who handed the family over earlier and is still alive keeps their savings for their
+    // children; the old player cannot inherit them now, so their part comes down to the heir (before, it was lost)
+    for (const r of prev.relations) {
+      const gp = s.people[r.personId];
+      if ((r.kind === 'mother' || r.kind === 'father') && !r.step && gp && gp.deathYear === undefined && gp.estate !== undefined)
+        np.relations.push({ personId: gp.id, kind: 'grandparent', closeness: 60, sinceYear: child.birthYear, side: prev.gender === 'female' ? 'mother' : 'father' });
+    }
   } else if (opt.kind === 'nibling') {
     // a niece or nephew: their own parent (the old player's brother or sister), brothers and sisters, and the old
     // player's parents, who are their grandparents too
@@ -2220,6 +2498,9 @@ export function continueAsChild(s: GameState, heirId: string): void {
   // the family's story goes with the family: events an ancestor lived through do not start over, and what the family
   // owns and has settled (the seat, the feud, the flat, the plot) stays flagged. The pack hooks below add their own.
   carryFamilyStory(prev, np, eventsFor(s.enabledPacks), age, s.year);
+  // the settlement is on the heir before the packs' hooks run (play test 2026-12-15 item 2: the business hand-over line
+  // names the heir's own savings, which are added below); `actual` is filled in at the end
+  np.inheritance = st;
   for (const pack of enabledPacks(s.enabledPacks)) {
     const line = pack.onInherit?.(prev, np, s);
     if (line) c2.h.log(line, 'big');
@@ -2267,6 +2548,8 @@ export function continueAsChild(s: GameState, heirId: string): void {
   const oneTr = one ? (one.birthYear < child.birthYear ? (oneF ? 'ablan' : 'ağabeyin') : oneF ? 'kız kardeşin' : 'erkek kardeşin') : '';
   const sibEn = one ? `your ${oneF ? 'sister' : 'brother'} ${one.firstName}` : 'your brothers and sisters';
   const sibTr = one ? `${oneTr} ${one.firstName}` : 'kardeşlerin';
+  const fmt = (n: number) => c2.h.fmt(n);
+  const hl = s.dynasty.heirlooms.length > 0;
   if (handedOver) {
     c2.h.log(
       c2.t(
@@ -2275,28 +2558,21 @@ export function continueAsChild(s: GameState, heirId: string): void {
       ),
       'big',
     );
-    if (homeTookShare)
-      c2.h.log(
-        np.money > 0
-          ? c2.t(`${prev.firstName} shared out half of the family savings. You got the family home and ${c2.h.fmt(np.money)}.`, `${prev.firstName} aile birikiminin yarısını paylaştırdı. Sana aile evi ve ${c2.h.fmt(np.money)} düştü.`)
-          : gk
-            ? c2.t(`${pn} shared out half of the family savings between ${f ? 'her' : 'his'} children. The family home is yours.`, `${pn} aile birikiminin yarısını çocukları arasında paylaştırdı. Aile evi sana kaldı.`)
-            : one
-              ? c2.t(`${pn} gave half of the family savings to ${sibEn}. The family home is yours.`, `${pn} aile birikiminin yarısını ${oneTr} ${dat(one.firstName)} verdi. Aile evi sana kaldı.`)
-              : c2.t(`${pn} shared out half of the family savings between your brothers and sisters. The family home is yours.`, `${pn} aile birikiminin yarısını kardeşlerin arasında paylaştırdı. Aile evi sana kaldı.`),
-      );
-    else if (np.money > 0)
+    if (st.cashShare > 0)
       c2.h.log(
         splitWays > 1
-          ? gk
-            ? c2.t(`${pn} shared out half of the family savings between ${f ? 'her' : 'his'} children and you. Your part: ${c2.h.fmt(np.money)}.`, `${pn} aile birikiminin yarısını çocuklarıyla senin aranda paylaştırdı. Sana düşen: ${c2.h.fmt(np.money)}.`)
-            : one
-              ? c2.t(`${pn} split half of the family savings between you and ${sibEn}. Your part: ${c2.h.fmt(np.money)}.`, `${pn} aile birikiminin yarısını seninle ${sibTr} arasında paylaştırdı. Sana düşen: ${c2.h.fmt(np.money)}.`)
-              : c2.t(`${pn} shared out half of the family savings between the children. Your part: ${c2.h.fmt(np.money)}.`, `${pn} aile birikiminin yarısını çocuklar arasında paylaştırdı. Sana düşen: ${c2.h.fmt(np.money)}.`)
-          : c2.t(`${prev.firstName} gave you half of the family savings: ${c2.h.fmt(np.money)}.`, `${prev.firstName} aile birikiminin yarısını sana verdi: ${c2.h.fmt(np.money)}.`),
+          ? c2.t(`${pn} shared out half of the family savings between the heirs. Your part in cash: ${fmt(st.cashShare)}.`, `${pn} aile birikiminin yarısını mirasçılar arasında paylaştırdı. Sana nakit olarak düşen: ${fmt(st.cashShare)}.`)
+          : c2.t(`${prev.firstName} gave you half of the family savings: ${fmt(st.cashShare)}.`, `${prev.firstName} aile birikiminin yarısını sana verdi: ${fmt(st.cashShare)}.`),
       );
-    if (tax > 0) c2.h.log(c2.t(`The tax office took its cut of the gift: ${c2.h.fmt(tax)}.`, `Vergi dairesi bu bağıştan payını aldı: ${c2.h.fmt(tax)} intikal vergisi.`));
-    if (s.dynasty.heirlooms.length) c2.h.log(c2.t('The family heirlooms are yours to keep now.', 'Aile yadigârları artık sende.'));
+    if (tax > 0) c2.h.log(c2.t(`The tax office took its cut of the gift: ${fmt(tax)}.`, `Vergi dairesi bu bağıştan payını aldı: ${fmt(tax)} intikal vergisi.`));
+    if (st.kept > 0)
+      c2.h.log(
+        c2.t(
+          `${pn} keeps ${fmt(st.kept)} to live on. Whatever is left of it is shared between the children at ${f ? 'her' : 'his'} death.`,
+          `${pn} geçinmek için ${fmt(st.kept)} ayırdı. Ondan kalan, öldüğünde çocuklar arasında paylaşılacak.`,
+        ),
+      );
+    if (hl) c2.h.log(c2.t('The family heirlooms are yours to keep now.', 'Aile yadigârları artık sende.'));
   } else {
     c2.h.log(
       opt.kind === 'nibling'
@@ -2311,86 +2587,142 @@ export function continueAsChild(s: GameState, heirId: string): void {
       'big',
     );
     if (tax > 0 || splitWays > 1) {
-      const t = c2.h.fmt(tax);
+      const tx = fmt(tax);
       c2.h.log(
         tax > 0 && splitWays > 1
           ? gk
-            ? c2.t(`The estate was settled: ${t} in inheritance tax, and the rest split between ${pn}'s children and you.`, `Miras paylaştırıldı: ${t} veraset vergisi ödendi, kalanı ${gen_(pn)} çocuklarıyla senin aranda bölündü.`)
+            ? c2.t(`The estate was settled: ${tx} in inheritance tax, and the rest split between ${pn}'s children and you.`, `Miras paylaştırıldı: ${tx} veraset vergisi ödendi, kalanı ${gen_(pn)} çocuklarıyla senin aranda bölündü.`)
             : one
-              ? c2.t(`The estate was settled: ${t} in inheritance tax, and the rest split between you and ${sibEn}.`, `Miras paylaştırıldı: ${t} veraset vergisi ödendi, kalanı seninle ${sibTr} arasında bölündü.`)
-              : c2.t(`The estate was settled: ${t} in inheritance tax, and the rest split between ${splitWays} children.`, `Miras paylaştırıldı: ${t} veraset vergisi ödendi, kalanı ${splitWays} kardeş arasında bölündü.`)
+              ? c2.t(`The estate was settled: ${tx} in inheritance tax, and the rest split between you and ${sibEn}.`, `Miras paylaştırıldı: ${tx} veraset vergisi ödendi, kalanı seninle ${sibTr} arasında bölündü.`)
+              : c2.t(`The estate was settled: ${tx} in inheritance tax, and the rest split between ${splitWays} children.`, `Miras paylaştırıldı: ${tx} veraset vergisi ödendi, kalanı ${splitWays} kardeş arasında bölündü.`)
           : tax > 0
-            ? c2.t(`The estate was settled. The tax office took ${t} in inheritance tax.`, `Miras işlemleri bitti. Vergi dairesi ${t} veraset vergisi aldı.`)
+            ? c2.t(`The estate was settled. The tax office took ${tx} in inheritance tax.`, `Miras işlemleri bitti. Vergi dairesi ${tx} veraset vergisi aldı.`)
             : gk
-              ? c2.t(`The savings were split between ${pn}'s children and you.`, `Birikim, ${gen_(pn)} çocuklarıyla senin aranda bölündü.`)
+              ? c2.t(`The estate was split between ${pn}'s children and you.`, `Miras, ${gen_(pn)} çocuklarıyla senin aranda bölündü.`)
               : one
-                ? c2.t(`The savings were split between you and ${sibEn}.`, `Birikim, seninle ${sibTr} arasında bölündü.`)
-                : c2.t(`The savings were split between ${splitWays} children.`, `Birikim ${splitWays} kardeş arasında bölündü.`),
+                ? c2.t(`The estate was split between you and ${sibEn}.`, `Miras, seninle ${sibTr} arasında bölündü.`)
+                : c2.t(`The estate was split between ${splitWays} children.`, `Miras ${splitWays} kardeş arasında bölündü.`),
       );
     }
-    const home = prev.home.owned;
-    const hl = s.dynasty.heirlooms.length > 0;
-    if (np.money > 0)
+    const home = st.homeTo === 'heir';
+    if (st.cashShare > 0)
       c2.h.log(
         c2.t(
-          `You inherited ${c2.h.fmt(np.money)}${home ? (hl ? ', the family home and the heirlooms' : ' and the family home') : hl ? ' and the family heirlooms' : ''}.`,
-          `Sana ${c2.h.fmt(np.money)}${home ? (hl ? ', aile evi ve yadigârlar' : ' ve aile evi') : hl ? ' ve aile yadigârları' : ''} miras kaldı.`,
+          `You inherited ${fmt(st.cashShare)}${home ? (hl ? ', the family home and the heirlooms' : ' and the family home') : hl ? ' and the family heirlooms' : ''}.`,
+          `Sana ${fmt(st.cashShare)}${home ? (hl ? ', aile evi ve yadigârlar' : ' ve aile evi') : hl ? ' ve aile yadigârları' : ''} miras kaldı.`,
         ),
       );
-    else if (homeTookShare)
-      c2.h.log(
-        gk
-          ? c2.t(
-              `The family home${hl ? ' and the heirlooms' : ''} came to you; ${pn}'s children shared the savings.`,
-              `Aile evi${hl ? ' ve yadigârlar' : ''} sana kaldı; birikimi ${gen_(pn)} çocukları paylaştı.`,
-            )
-          : one
-            ? c2.t(`The family home${hl ? ' and the heirlooms' : ''} came to you; the savings went to ${sibEn}.`, `Aile evi${hl ? ' ve yadigârlar' : ''} sana kaldı; birikimi ${sibTr} aldı.`)
-            : c2.t(
-                `The family home${hl ? ' and the heirlooms' : ''} came to you; your brothers and sisters shared the savings.`,
-                `Aile evi${hl ? ' ve yadigârlar' : ''} sana kaldı; birikimi kardeşlerin paylaştı.`,
-              ),
-      );
+    else if (home)
+      c2.h.log(c2.t(`The family home${hl ? ' and the heirlooms' : ''} came to you.`, `Aile evi${hl ? ' ve yadigârlar' : ''} sana kaldı.`));
   }
-  if (own > 0) {
-    np.money += own;
-    c2.h.log(c2.t(`You also had savings of your own put by: ${c2.h.fmt(own)}.`, `Kenarda kendi birikimin de vardı: ${c2.h.fmt(own)}.`));
+  // econ v2: the brothers' and sisters' parts, by name (before, they were never shown)
+  const parts = st.siblings.filter((x) => x.amount > 0);
+  if (parts.length) {
+    const names = parts.map((x) => x.name);
+    const list = (and: string) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`);
+    c2.h.log(
+      gk
+        ? c2.t(`${pn}'s children each got a part of ${fmt(st.fairShare)}, the same as yours: ${list('and')}.`, `${gen_(pn)} çocuklarının her biri seninkiyle aynı, ${fmt(st.fairShare)} pay aldı: ${list('ve')}.`)
+        : one
+          ? c2.t(`${sibEn[0].toUpperCase()}${sibEn.slice(1)} got the same part as you: ${fmt(st.fairShare)}.`, `${capTr(sibTr)} da seninle aynı payı aldı: ${fmt(st.fairShare)}.`)
+          : c2.t(`Your brothers and sisters each got the same part as you, ${fmt(st.fairShare)}: ${list('and')}.`, `Kardeşlerinin her biri seninle aynı payı aldı, ${fmt(st.fairShare)}: ${list('ve')}.`),
+    );
   }
-  if (debt.carried > 0 && handedOver) {
-    // the old player is alive: never "died owing" (the TR line told a living mother she had died in debt)
-    np.money -= debt.carried;
+  if (st.homeTo === 'sold')
     c2.h.log(
       c2.t(
-        `${prev.firstName} handed the family over with a debt of ${c2.h.fmt(debt.carried)}. It came with everything else, and it is yours to pay now.`,
-        `${prev.firstName} bayrağı ${c2.h.fmt(debt.carried)} borçla devretti. Borç da her şeyle birlikte sana geçti; artık onu sen ödeyeceksin.`,
+        `The family home was sold so that everyone could have their part. After its loan it brought ${fmt(st.homeEquity)}.`,
+        `Herkes payını alabilsin diye aile evi satıldı. Kredisi kapandıktan sonra ${fmt(st.homeEquity)} getirdi.`,
       ),
       'big',
     );
-  } else if (debt.carried > 0) {
-    np.money -= debt.carried;
+  if (st.buyoutOwn > 0)
+    c2.h.log(
+      c2.t(
+        `To keep ${st.homeTo === 'heir' ? 'the family home' : 'what came to you'} whole, you paid ${fmt(st.buyoutOwn)} of their parts from your own savings.`,
+        `${st.homeTo === 'heir' ? 'Aile evini' : 'Sana kalanları'} bölmemek için payların ${fmt(st.buyoutOwn)} kadarını kendi birikiminden ödedin.`,
+      ),
+    );
+  if (st.buyoutLoan > 0 && np.home.loan)
+    c2.h.log(
+      c2.t(
+        `For the rest you took a loan of ${fmt(st.buyoutLoan)} on the home: ${fmt(np.home.loan.payment)} a year for ${np.home.loan.yearsLeft} years, together with anything still owed on it.`,
+        `Kalanı için eve ${fmt(st.buyoutLoan)} kredi çektin: evin eski borcuyla birlikte ${np.home.loan.yearsLeft} yıl boyunca yılda ${fmt(np.home.loan.payment)}.`,
+      ),
+      'big',
+    );
+  if (st.familyDebt > 0)
+    c2.h.log(
+      c2.t(
+        `You still owe your brothers and sisters ${fmt(st.familyDebt)} of their part. It is a family debt now, to pay back as you can.`,
+        `Kardeşlerine paylarından ${fmt(st.familyDebt)} borçlu kaldın. Bu artık bir aile borcu; gücün yettikçe ödeyeceksin.`,
+      ),
+      'big',
+    );
+  if (own !== 0) {
+    np.money += own;
+    c2.h.log(
+      own > 0
+        ? c2.t(`You also had savings of your own put by: ${fmt(own)}.`, `Kenarda kendi birikimin de vardı: ${fmt(own)}.`)
+        : c2.t(`You came to it with a debt of your own: ${fmt(-own)}.`, `Sen de kendi borcunla geldin: ${fmt(-own)}.`),
+    );
+  }
+  np.money -= st.buyoutOwn + st.familyDebt + st.clawback;
+  const owed = Math.max(0, -st.cash);
+  if (st.debt > 0 && handedOver) {
+    // the old player is alive: never "died owing" (the TR line told a living mother she had died in debt)
+    c2.h.log(
+      c2.t(
+        `${prev.firstName} handed the family over with a debt of ${fmt(st.debt)}. It came with everything else, and it is yours to pay now.`,
+        `${prev.firstName} bayrağı ${fmt(st.debt)} borçla devretti. Borç da her şeyle birlikte sana geçti; artık onu sen ödeyeceksin.`,
+      ),
+      'big',
+    );
+  } else if (owed > 0) {
     const pron = prev.gender === 'female' ? 'her' : 'him';
     c2.h.log(
-      debt.carried < debt.owed
+      st.writtenOff > 0
         ? c2.t(
-            `${prev.firstName} died owing ${c2.h.fmt(debt.owed)}. The estate covers ${c2.h.fmt(debt.carried)} of it, and that is now yours to pay; the rest died with ${pron}.`,
-            `${prev.firstName} ${c2.h.fmt(debt.owed)} borçla öldü. Bunun ${c2.h.fmt(debt.carried)} kadarını miras karşılıyor ve onu artık sen ödeyeceksin; gerisi onunla birlikte gitti.`,
+            `${prev.firstName} died owing ${fmt(owed)}. The estate covers ${fmt(owed - st.writtenOff)} of it, and that is now yours to pay; the rest died with ${pron}.`,
+            `${prev.firstName} ${fmt(owed)} borçla öldü. Bunun ${fmt(owed - st.writtenOff)} kadarını miras karşılıyor ve onu artık sen ödeyeceksin; gerisi onunla birlikte gitti.`,
           )
         : c2.t(
-            `${prev.firstName} died owing ${c2.h.fmt(debt.owed)}. The debt came with the estate, and it is yours to pay now.`,
-            `${prev.firstName} ${c2.h.fmt(debt.owed)} borçla öldü. Borç mirasla birlikte geldi; artık onu sen ödeyeceksin.`,
+            `${prev.firstName} died owing ${fmt(owed)}. The debt came with the estate, and it is yours to pay now.`,
+            `${prev.firstName} ${fmt(owed)} borçla öldü. Borç mirasla birlikte geldi; artık onu sen ödeyeceksin.`,
           ),
       'big',
     );
   }
-  if (np.home.loan)
+  if (st.clawback > 0)
+    c2.h.log(
+      c2.t(
+        `The creditors took back ${fmt(st.clawback)} of what ${pn} had given you in the last ${CLAWBACK_YEARS} years.`,
+        `Alacaklılar, ${gen_(pn)} son ${CLAWBACK_YEARS} yılda sana verdiklerinden ${fmt(st.clawback)} geri aldı.`,
+      ),
+      'big',
+    );
+  if (np.home.loan && !st.buyoutLoan)
     c2.h.log(
       c2.t(
         `The home came with its mortgage: ${c2.h.fmt(np.home.loan.balance)} still to pay, ${c2.h.fmt(np.home.loan.payment)} a year.`,
         `Ev, kredisiyle birlikte geldi: ödenecek ${c2.h.fmt(np.home.loan.balance)} kaldı, yıllık taksit ${c2.h.fmt(np.home.loan.payment)}.`,
       ),
     );
+  // a sold home leaves the heir renting a flat (the house tier and story stay with the house that was sold)
+  if (sold) np.ext = { ...(np.ext ?? {}), house: { tier: 'flat' } };
+  // econ v2: the settlement as it ended, on the new life and on the old life's record (the sims and the album read it)
+  st.actual = Math.round(np.money + homeEquity(np.home) + packNetWorth(s));
+  np.inheritance = st;
+  if (lastLife && lastLife.personId === prev.id) lastLife.settlement = st;
+  c2.h.log(
+    c2.t(
+      `The settlement in short: ${pn} left a net worth of ${fmt(st.parentNetWorth)}. Your part ${fmt(st.heirPart)}, your own savings ${fmt(own)}; you start with a net worth of ${fmt(st.actual)}.`,
+      `Kısaca devir: ${pn} ${fmt(st.parentNetWorth)} net servet bıraktı. Senin payın ${fmt(st.heirPart)}, kendi birikimin ${fmt(own)}; ${fmt(st.actual)} net servetle başlıyorsun.`,
+    ),
+  );
   assignGoals(s, c2.rng);
-  startHeirCashYear(s, own, transferredCash, debt.carried, !!handedOver);
+  // the cash that actually passed: the estate's cash (with what the pack hooks added or took) less the debt it carried
+  startHeirCashYear(s, own, transferredCash + st.debt, st.debt + st.familyDebt + st.clawback, !!handedOver, st.buyoutOwn);
   // a family matter the heir takes over (family-loan pilot): one summary of what came to them, why, and what now
   for (const pack of enabledPacks(s.enabledPacks)) {
     const id = pack.afterInherit?.(s);
@@ -2566,6 +2898,21 @@ export function quietYear(c: Ctx): void {
 
 export function playerAge(s: GameState): number {
   return s.year - s.player.birthYear;
+}
+
+/**
+ * Econ v2 (interface): the gross salary the next year will pay, exactly as the yearly tick computes it (seniority raises
+ * and a re-entry pay cut included). The Salary tile showed the rung's base pay, which a long-serving worker never saw
+ * on the Bank sheet. No RNG.
+ */
+export function nextSalaryOf(s: GameState): number {
+  const p = s.player;
+  // UI fixes (play test 2026-12-15, item 1): the owner of their own trade's shop draws no salary (yearlyTick); the
+  // Salary tile showed the rung's pay all the same
+  if (ownsJobBusiness(p)) return 0;
+  if (!p.jobId || p.jailYears > 0) return salaryOf(s);
+  const job = allJobs(s.enabledPacks).find((j) => j.id === p.jobId);
+  return job ? Math.round(salaryFor(job, p.jobLevel, getCountry(p.countryId).wageFactor, p.jobYears) * payScar(p, s.year + 1)) : 0;
 }
 
 export function salaryOf(s: GameState): number {

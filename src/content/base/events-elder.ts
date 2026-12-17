@@ -1,3 +1,4 @@
+import { forgetBuilding } from '../../engine/housing';
 import { startStory } from '../../engine/home-story';
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
@@ -6,7 +7,7 @@ import { familyFirstNames, freshFirstNames } from '../../engine/context';
 import { acc, cap, dat, gen, kin, nm, single, wage, who, wth, quietInMourning } from './util';
 import { catName } from '../../engine/pets';
 import { currentTier, homeTier, houseState } from '../../engine/home';
-import { tierPrice } from './activities-home';
+import { marketPrice } from './activities-home';
 import { him, inFlat, inTr, nearKids, trHome } from './events-flavour';
 import { nameOrOwn } from './heirloom-words';
 
@@ -138,7 +139,8 @@ const legacy = (c: Ctx, n: number) => (c.s.dynasty.legacyScore += n);
 /** Homes big enough to downsize from. */
 const BIG_HOMES = ['house', 'villa', 'farm'];
 /** What a small flat costs in this country. */
-const flatValue = (c: Ctx) => tierPrice(c, homeTier('flat')!);
+// V2.1 task 6: a flat costs what flats sell for in this city this year (the market index), like the listings
+const flatValue = (c: Ctx) => marketPrice(c, homeTier('flat')!);
 
 /** Pushes a line onto an heirloom's story, if the family still has it. */
 function storyOf(c: Ctx, defId: string, line: string) {
@@ -1520,6 +1522,7 @@ export const elderEvents: EventDef[] = [
         resolve: (c) => {
           const amt = Number(c.vars.amt);
           c.p.home.value = Number(c.vars.flat);
+          forgetBuilding(c.p.home); // housing V2: another home, its building is derived again
           c.p.home.name = c.t('Your small flat', 'Küçük dairen');
           houseState(c.p).tier = 'flat';
           startStory(c.p, c.s.year); // living homes: another home, its own story

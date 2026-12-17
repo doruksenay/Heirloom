@@ -84,6 +84,16 @@ export function packInKind(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.inKind ? p.inKind(s) : 0), 0);
 }
 
+/** The inheritance tax the packs' onInherit hooks will take from the holdings they hand over (ContentPack.inheritTax). */
+export function packInheritTax(s: GameState): number {
+  return enabled(s.enabledPacks).reduce((sum, p) => sum + Math.max(0, p.inheritTax ? p.inheritTax(s) : 0), 0);
+}
+
+/** Business and partnership debts that go to the heir with the business (ContentPack.inheritDebts). */
+export function packInheritDebts(s: GameState): number {
+  return enabled(s.enabledPacks).reduce((sum, p) => sum + Math.max(0, p.inheritDebts ? p.inheritDebts(s) : 0), 0);
+}
+
 export function packPanels(s: GameState): PackPanel[] {
   return enabled(s.enabledPacks).flatMap((p) => (p.panel ? [p.panel(s)].flat().filter((x): x is PackPanel => !!x) : []));
 }

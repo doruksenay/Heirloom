@@ -5,7 +5,7 @@ import { makeCtx } from '../src/engine/context';
 import { createRng } from '../src/engine/rng';
 import { FURNITURE, HOME_TIERS, SLOTS, STYLE_SETS, currentTier } from '../src/engine/home';
 import { PET_KINDS, addPet, alivePets, displayName, petAge, petKind, petsOf } from '../src/engine/pets';
-import { moveTo, tierPrice } from '../src/content/base/activities-home';
+import { BUY_COST, marketPrice, moveTo } from '../src/content/base/activities-home';
 import type { GameState, Profile } from '../src/engine/types';
 
 const profile: Profile = { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true } };
@@ -123,8 +123,10 @@ describe('homes', () => {
     const c = makeCtx(s);
     c.h.setJob('teacher');
     const flat = HOME_TIERS.find((t) => t.id === 'flat')!;
-    const price = tierPrice(c, flat);
-    s.player.money = price + 1000;
+    // V2.1 task 6: the price is the city's market price, and buying costs BUY_COST on top
+    const price = marketPrice(c, flat);
+    const fee = Math.round(price * BUY_COST);
+    s.player.money = price + fee + 1000;
     moveTo(c, 'flat', 'buy');
     expect(s.player.home.owned).toBe(true);
     expect(currentTier(s.player)).toBe('flat');
@@ -138,9 +140,11 @@ describe('homes', () => {
     s.player.money = Math.round(price * 0.25);
     const before = s.player.money;
     moveTo(c, 'flat', 'buy');
-    expect(s.player.money).toBe(0);
+    // a reserve stays in the bank when the bank lends it too (BUY_RESERVE); never below zero
+    const kept = s.player.money;
+    expect(kept).toBeGreaterThanOrEqual(0);
     const loan = s.player.home.loan!;
-    expect(loan.principal).toBe(price - before);
+    expect(loan.principal).toBe(price - (before - fee - kept));
     // round 7: real interest (economy.ts MORTGAGE_RATE), so the total paid is well above the amount borrowed
     expect(loan.balance).toBeGreaterThan(loan.principal);
     expect(loan.balance).toBeLessThanOrEqual(Math.round(loan.principal * 2.5));

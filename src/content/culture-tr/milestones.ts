@@ -1,11 +1,12 @@
-import type { ChoiceDef, Ctx, EventDef } from '../types';
+import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import { baglamaOnYear } from './baglama';
 import type { GameState, Player } from '../../engine/types';
-import { MAJOR_IDS, MAJOR_INFO, setMajor, type MajorId } from '../../engine/careers';
+import { MAJOR_IDS, MAJOR_INFO, VAKIF_REACH, setMajor, type MajorId } from '../../engine/careers';
 import { houseState } from '../../engine/home';
 import { PART_TIME_JOBS, atAcademy, wage, earn } from '../base/util';
 import { pickFrom, type Pair } from '../base/lines';
 import { renameHighSchool } from '../../engine/common-lines';
+import { grades } from '../base/young-kit';
 import { classYearsFor, hasPrepProgramme, yearsWord } from '../../engine/degree';
 import { closeAll, coastal, hasDad, hasMom, inTR, line, peekTr, trState, WEDDING_MAX_AGE, type Lise } from './common';
 import { muhtarOnYear } from './muhtar';
@@ -58,10 +59,21 @@ const smartsPoints = (d: number) => (d >= 0 ? 7 * d : 5 * d);
 export const LGS_FEN = 470;
 export const LGS_ANADOLU = 360;
 const LISE_BONUS: Record<Lise, number> = { fen: 60, anadolu: 25, mahalle: 0 };
-/** YKS on the ÖSYM 0–560 scale: smarts, the high school, how you studied and the day itself. One rng call. */
+/**
+ * Economy V2.1 (task 7): the school diploma counts, as the ÖSYM placement score does (OBP: 0.12 × diploma × 5, so a
+ * diploma of 100 adds 60 points and one of 50 adds 30). The game's school standing (young-kit grades, 0–100, moved by
+ * "study for school", talks with teachers and the school events) stands for the diploma grade, centred on a typical
+ * pupil (OBP_MID) so the median score stays where round 7 put it. Before, years of study showed only through smarts,
+ * whose gains taper near the top (stats.ts), so a pupil with top grades scored the same as one who never opened a book.
+ * Old saves without grades: grades default to smarts (young-kit), as everywhere else. No RNG.
+ */
+export const OBP_WEIGHT = 0.6;
+export const OBP_MID = 75;
+export const obpPoints = (c: Ctx): number => Math.round(OBP_WEIGHT * (grades(c) - OBP_MID));
+/** YKS on the ÖSYM 0–560 scale: smarts, the diploma (OBP), the high school, how you studied and the day itself. One rng call. */
 export function yksScore(c: Ctx, bonus: number): number {
   const lise = peekTr(c.p)?.lise;
-  return clamp(Math.round(280 + smartsPoints(c.p.stats.smarts - 73) + (lise ? LISE_BONUS[lise] : 0) + bonus + c.rng.int(-65, 65)), 100, 560);
+  return clamp(Math.round(280 + smartsPoints(c.p.stats.smarts - 73) + obpPoints(c) + (lise ? LISE_BONUS[lise] : 0) + bonus + c.rng.int(-65, 65)), 100, 560);
 }
 
 // ------------------------------------------------------------------ schedule
@@ -80,9 +92,17 @@ const weddingDue = (c: Ctx) =>
   !peekTr(c.p)?.wed &&
   c.p.achievements.includes('married') &&
   c.h.relatives('spouse').some((s) => c.s.year - s.rel.sinceYear <= 2);
+/**
+ * The last age a call-up comes (play test 2026-12-15 item 14: a 39-year-old shop owner got "your papers have arrived").
+ * In Türkiye the call-up comes at 20; a postponement (sevk tehiri) moves it a year, a student's deferment (tecil) runs
+ * to 29 for high school and 33 for a degree. The duty lasts to 41 on paper, but a man past his deferment age who was
+ * never called is not sent a fresh celp in the game: like an heir who takes over at 30 or older (trOnInherit), he is
+ * taken to have served.
+ */
+export const askerlikLastAge = (p: Pick<Player, 'education'>) => (p.education === 'university' ? 33 : 29);
 const askerlikDue = (c: Ctx) => {
   const st = peekTr(c.p);
-  return c.p.gender === 'male' && c.age >= 20 && c.age <= 41 && c.p.school === null && !st?.asker && (st?.tecilYear === undefined || c.s.year > st.tecilYear);
+  return c.p.gender === 'male' && c.age >= 20 && c.age <= askerlikLastAge(c.p) && c.p.school === null && !st?.asker && (st?.tecilYear === undefined || c.s.year > st.tecilYear);
 };
 const tapuDue = (c: Ctx) => {
   const moved = c.p.ext?.house ? houseState(c.p).movedYear : undefined;
@@ -134,6 +154,52 @@ export function trOnYear(c: Ctx) {
 }
 
 const vakifFee = (c: Ctx) => wage(c, 5000);
+
+/**
+ * Mezuna kalmak (Economy V2.1, task 7). Before, the retake's score took a flat +25 and the year's +3 smarts (which taper
+ * to almost nothing for a pupil already near the top, stats.ts), against +35 and +4 smarts for a dershane in the last
+ * school year: a whole year of study scored lower on average than the first try, and nothing the player did in that
+ * year counted. Now the year has its own activity: each session of "Study for the YKS" adds RETAKE_PREP_STEP points
+ * (two a year, RETAKE_PREP_MAX in all) on top of RETAKE_BONUS, so a retaker who works scores what a full year of practice
+ * tests earns (+55 in all), and one who does not still gets the old +25.
+ */
+export const RETAKE_BONUS = 25;
+export const RETAKE_PREP_STEP = 15;
+export const RETAKE_PREP_MAX = 30;
+/** In the year of the retake (mezuna kaldı, the tercih comes next year): not at school, no degree yet. */
+export const inRetakeYear = (c: Ctx) => {
+  const st = peekTr(c.p);
+  return inTR(c) && st?.retake !== undefined && c.p.school === null && c.p.education === 'highschool' && c.p.jailYears === 0;
+};
+export const yksStudy: ActivityDef = {
+  id: 'tr_yks_study',
+  onlyWhere: inTR,
+  label: (c) => c.t('Study for the YKS', "YKS'ye çalış"),
+  description: (c) => {
+    const left = Math.max(0, RETAKE_PREP_MAX - (peekTr(c.p)?.prep ?? 0));
+    return left > 0
+      ? c.t(`Practice tests for your retake: +${RETAKE_PREP_STEP} YKS points (up to +${left} more this year)`, `Mezun yılında deneme ve soru bankası: YKS'ye +${RETAKE_PREP_STEP} puan (bu yıl en fazla +${left} daha)`)
+      : c.t('You have done all the practice a year holds', 'Bu yılın hazırlığını tamamladın');
+  },
+  group: 'School',
+  minAge: 17,
+  maxAge: 30,
+  perYear: 2,
+  jailOk: false,
+  hideWhenUnavailable: true,
+  available: inRetakeYear,
+  run: (c) => {
+    const st = trState(c.p);
+    st.prep = Math.min(RETAKE_PREP_MAX, (st.prep ?? 0) + RETAKE_PREP_STEP);
+    c.h.stat('smarts', 1);
+    c.h.stat('happiness', -2);
+    return line(c, [
+      ['You did a full practice exam at the kitchen table and checked every wrong answer.', 'Mutfak masasında tam bir deneme sınavı çözdün ve her yanlışın üstünden tek tek geçtin.'],
+      ['Another soru bankası finished. You now know which page the hard questions hide on.', 'Bir soru bankası daha bitti. Zor soruların hangi sayfada saklandığını artık biliyorsun.'],
+      ['You spent the day at the library with the other mezuns, timing yourselves like athletes.', 'Günü kütüphanede öbür mezunlarla geçirdin; atlet gibi kronometreyle çözdünüz.'],
+    ]);
+  },
+};
 
 // ------------------------------------------------------------------ sünnet
 
@@ -329,13 +395,39 @@ function yksResult(c: Ctx, bonus: number, clause: Pair): string {
   return c.t(`${clause[0]} You scored ${score} in the YKS. ${v[0]}`, `${clause[1]} YKS'den ${score} puan aldın. ${v[1]}`);
 }
 
+/** The majors named in the YKS stakes line: the ones a family talks about, most selective first. */
+const STAKES: MajorId[] = ['medicine', 'law', 'engineering', 'education'];
+/**
+ * Economy V2.1 (task 7: "show the player what is missing"): before the exam, what the well-known majors take and what
+ * the school diploma (OBP) adds to the score right now, so studying for school reads as part of the exam. No RNG.
+ */
+export function yksStakes(c: Ctx): Pair {
+  const en = STAKES.map((m) => `${MAJOR_INFO[m].en} ${MAJOR_INFO[m].minScore}`).join(', ');
+  const tr = STAKES.map((m) => `${MAJOR_INFO[m].tr} ${MAJOR_INFO[m].minScore}`).join(', ');
+  // play test V2.1 (item 8): "puanına −4 ekliyor" read oddly; a negative diploma score takes points off in words
+  const n = obpPoints(c);
+  const [enObp, trObp] =
+    n > 0
+      ? [`Your school grades add ${n} points`, `Okul notların puanına ${n} puan ekliyor`]
+      : n < 0
+        ? [`Your school grades take ${-n} points off`, `Okul notların puanından ${-n} puan düşürüyor`]
+        : ['Your school grades neither add nor take off points', 'Okul notların puanına bir şey eklemiyor, puanından da düşürmüyor'];
+  return [
+    `Points a state university asks: ${en} (a private one takes ${VAKIF_REACH} less, for a fee). ${enObp} (diploma score).`,
+    `Devlet üniversitelerinin taban puanları: ${tr} (vakıf üniversiteleri ücretli olarak ${VAKIF_REACH} puan aşağısını da alır). ${trObp} (diploma puanı).`,
+  ];
+}
+
 const yks: EventDef = {
   id: 'tr.yks',
   category: 'school',
   scheduled: true,
   when: (c) => inTR(c) && c.p.school === 'highschool',
   title: (c) => c.t('The university entrance exam (YKS) is six months away.', "YKS'ye altı ay kaldı."),
-  text: (c) => c.t("Everyone has an opinion. The neighbor's son got into medicine, in case you had not heard.", 'Bütün sülalenin bir fikri var. Komşunun oğlu tıp kazanmış, haberin olsun.'),
+  text: (c) => {
+    const [en, tr] = yksStakes(c);
+    return c.t(`Everyone has an opinion. The neighbor's son got into medicine, in case you had not heard. ${en}`, `Bütün sülalenin bir fikri var. Komşunun oğlu tıp kazanmış, haberin olsun. ${tr}`);
+  },
   choices: [
     {
       id: 'dershane',
@@ -402,8 +494,8 @@ const offered = (c: Ctx): string[] =>
   (c.vars.open !== undefined ? String(c.vars.open).split(',') : [c.vars.m0, c.vars.m1, c.vars.m2].map((x) => String(x ?? ''))).filter((x) => x !== ''); // older saves: m0..m2
 /** Round 7: the private (vakıf) places a little above the score: every other major within VAKIF_REACH points. */
 const offeredPaid = (c: Ctx): string[] => String(c.vars.paid ?? c.vars.vm ?? '').split(',').filter((x) => x !== ''); // older saves: vm
-/** How far above the score a private (vakıf) university still takes you. */
-export const VAKIF_REACH = 60;
+/** How far above the score a private (vakıf) university still takes you (careers.ts, shared with the job board). */
+export { VAKIF_REACH };
 
 /** The tercih lists, from the score alone (no rng): state majors open to it, and the vakıf places above it. */
 export function tercihLists(score: number): { open: MajorId[]; paid: MajorId[] } {
@@ -544,6 +636,14 @@ function tercihNote(score: number): Pair {
     en += ` Private (vakıf) universities, for a fee: ${listEn(paid)}.`;
     tr += ` Vakıf üniversitelerinde ücretli olarak: ${listTr(paid)}.`;
   }
+  // Economy V2.1 (task 7): what every major out of reach takes, state and private, so the gap is a number
+  const shut = MAJOR_IDS.filter((m) => !open.includes(m)).sort((a, b) => MAJOR_INFO[b].minScore - MAJOR_INFO[a].minScore);
+  if (shut.length) {
+    const fmtEn = shut.map((m) => `${MAJOR_INFO[m].en} ${MAJOR_INFO[m].minScore}${paid.includes(m) ? '' : ` (private ${MAJOR_INFO[m].minScore - VAKIF_REACH})`}`).join(', ');
+    const fmtTr = shut.map((m) => `${MAJOR_INFO[m].tr} ${MAJOR_INFO[m].minScore}${paid.includes(m) ? '' : ` (vakıf ${MAJOR_INFO[m].minScore - VAKIF_REACH})`}`).join(', ');
+    en += ` Points needed for the rest: ${fmtEn}.`;
+    tr += ` Diğer bölümlerin taban puanları: ${fmtTr}.`;
+  }
   return [en, tr];
 }
 
@@ -562,7 +662,8 @@ const tercih: EventDef = {
     if (!fresh) {
       // a retake after a year of study, a YKS missed in the last year of school, or an adult going back
       c.vars.kind = retake || (st.yks !== undefined && c.age <= 22) ? 'retake' : st.yks === undefined && c.age <= 19 ? 'first' : 'adult';
-      st.yks = yksScore(c, retake ? 25 : 0);
+      st.yks = yksScore(c, retake ? RETAKE_BONUS + Math.min(RETAKE_PREP_MAX, st.prep ?? 0) : 0);
+      st.prep = undefined;
       st.yksYear = c.s.year;
       st.tries = (st.tries ?? 0) + 1;
     } else c.vars.kind = 'first';
@@ -606,10 +707,16 @@ const tercih: EventDef = {
         const st = trState(c.p);
         st.retake = c.s.year;
         c.h.stat('happiness', -3);
-        return line(c, [
-          ['You decided to sit it again: one more year of prep courses, practice tests and "this year it will happen."', 'Mezuna kalmaya karar verdin: bir yıl daha dershane, deneme sınavı ve "Bu sene olacak."'],
-          ['You chose another year of study. Your desk is now a fortress of test books.', 'Bir yıl daha hazırlanmayı seçtin. Masan artık soru bankalarından bir kale.'],
-        ]);
+        const how = c.t(
+          ` This year "Study for the YKS" (under School) adds up to +${RETAKE_PREP_MAX} points to your next score.`,
+          ` Bu yıl "YKS'ye çalış" (Okul bölümünde) bir sonraki puanına en fazla ${RETAKE_PREP_MAX} puan ekler.`,
+        );
+        return (
+          line(c, [
+            ['You decided to sit it again: one more year of prep courses, practice tests and "this year it will happen."', 'Mezuna kalmaya karar verdin: bir yıl daha dershane, deneme sınavı ve "Bu sene olacak."'],
+            ['You chose another year of study. Your desk is now a fortress of test books.', 'Bir yıl daha hazırlanmayı seçtin. Masan artık soru bankalarından bir kale.'],
+          ]) + how
+        );
       },
     },
     {
@@ -692,7 +799,7 @@ const askerlik: EventDef = {
     {
       id: 'defer',
       label: (c) => c.t('Ask for a year of postponement (sevk tehiri)', 'Bir yıl sevk tehiri iste'),
-      hidden: (c) => (peekTr(c.p)?.tecil ?? 0) >= 2 || c.age >= 38,
+      hidden: (c) => (peekTr(c.p)?.tecil ?? 0) >= 2 || c.age >= askerlikLastAge(c.p),
       resolve: (c) => {
         const st = trState(c.p);
         st.tecil = (st.tecil ?? 0) + 1;

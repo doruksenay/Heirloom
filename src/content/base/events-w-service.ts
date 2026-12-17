@@ -2,7 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import { inMourning } from '../../engine/context';
 import { peekTr } from '../culture-tr/common';
 import { Kw, befriend, hasFriend, near, newKid, nmc, opt, out, pickParent } from './young-kit';
-import { nm, wage } from './util';
+import { nm, wage, workKind } from './util';
 
 // The service-and-travel wave (ids base.sv_*). Two clusters:
 //  A. service: a volunteer armed-forces career in every country except Türkiye (one chain of flags: sv_enlisted ->
@@ -774,7 +774,8 @@ const conference: EventDef = {
   maxAge: 60,
   weight: 45,
   needs: ['employed'],
-  when: (c) => calm(c),
+  // play test V2.1 (item 9): a miner was asked to present at a conference abroad; desk and health jobs only
+  when: (c) => calm(c) && (workKind(c) === 'office' || workKind(c) === 'health'),
   title: (c) => c.t('The talk you did not prepare', 'Hazırlamadığın konuşma'),
   text: (c) =>
     c.t(

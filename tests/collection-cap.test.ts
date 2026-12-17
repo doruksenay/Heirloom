@@ -6,7 +6,7 @@ import { getCountry } from '../src/engine/world';
 import type { GameState } from '../src/engine/types';
 
 // Standard collections (records, stamps, coins, market finds) stop growing at 3× the price paid (Tur 3 economy,
-// Doruk 2026-12-15). Gold, art, watches, bags and boats keep their own formula.
+// Doruk 2026-12-15). Gold, art, watches, bags and boats have their own category model (tests/econ-v2-things.test.ts).
 
 function start(seed = 11): GameState {
   const s = newGame({ firstName: 'Ayşe', lastName: 'Yılmaz', gender: 'female', countryId: 'tr', city: 'İzmir', seed }, { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: 'tr' } });
@@ -44,13 +44,14 @@ describe('standard collection cap', () => {
     }
   });
 
-  it('leaves gold, art, watches, bags and boats as they were', () => {
+  it('does not put the 3× cap on gold, art, watches, bags and boats (their own category model values them)', () => {
     const s = start();
     for (const kind of ['gold', 'painting', 'print', 'watch', 'bag', 'sailboat', 'motorboat'] as const) {
       const a = give(s, kind, 0, 9);
       capThings(s.player, s.year);
       expect(a.capSeen).toBeUndefined();
-      expect(assetValue(a, s.year + 150)).toBe(uncapped(a, s.year + 150));
+      expect(a.held).toBeUndefined();
+      expect(a.cat).toBe(1); // Economy V2 things: tests/econ-v2-things.test.ts
     }
   });
 

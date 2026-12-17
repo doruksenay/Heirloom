@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { PendingEvent } from '../engine/types';
 import { T, badgeText } from '../i18n/ui';
+import { glueMoney } from './money';
 
 /**
  * Card view for the hard choices (the moral-dilemma events, ids "base.mr_*"): the dilemma sits on one card. With two
@@ -64,15 +65,15 @@ export function DilemmaCard({ pending, onChoose }: { pending: PendingEvent; onCh
       >
         <div class="eyebrow">{T('A hard choice')}</div>
         <h2 id="ev-title" class="dilemma-title">
-          {pending.title}
+          {glueMoney(pending.title)}
         </h2>
-        {pending.body && <p class="dilemma-body">{pending.body}</p>}
+        {pending.body && <p class="dilemma-body">{glueMoney(pending.body)}</p>}
         {two && <div class="dilemma-swipe muted">{T('Swipe the card, or tap an answer')}</div>}
       </div>
       <div class={two ? 'dilemma-actions two' : 'dilemma-actions'}>
         {pending.choices.map((ch) => (
           <button type="button" class="choice" key={ch.id} disabled={ch.disabled} onClick={() => onChoose(ch.id)}>
-            <span>{ch.label}</span>
+            <span>{glueMoney(ch.label)}</span>
             {ch.badge && <span class={`chip ${ch.disabled ? '' : ch.badge === 'Risky' || ch.badge === 'Riskli' ? 'bad' : 'accent'}`}>{badgeText(ch.badge)}</span>}
           </button>
         ))}

@@ -1,5 +1,6 @@
 import { fitnessActivities, fitnessEvents, fitnessOnYear, fitnessPanel } from './fitness';
 import { estateNetWorth, estateOnInherit, estateTiles } from './estate';
+import { sideLosingDue } from './side-business';
 import type { ContentPack, EventDef } from '../types';
 import { youngEvents } from './events-young';
 import { adultEvents } from './events-adult';
@@ -9,7 +10,7 @@ import { householdClaims, householdsOnInherit } from '../../engine/households';
 import { householdMeet } from './family-meet';
 import { bridgeSchedule, familyShopTerms } from './family-shop-bridge';
 import { partnershipCall, partnershipOffer, partnershipOut, partnershipSchedule } from './partnership';
-import { partnershipWorth, partnershipsOnInherit } from '../../engine/partnership';
+import { partnershipDebts, partnershipWorth, partnershipsOnInherit } from '../../engine/partnership';
 import { householdMemory, memorySchedule } from './family-memory';
 import { legalSchedule } from './street-legal';
 import { moreEvents } from './events-more';
@@ -21,6 +22,8 @@ import { childEvents } from './events-child';
 import { teenEvents } from './events-teen';
 import { careerEvents } from './events-careers';
 import { careerActivities, careerOnYear } from './activities-careers';
+import { careerProfileActivities, careerShopWorth } from './career-profiles';
+import { shopForkActivity, shopOwnerActivities, shopOwnerEvents, shopSchedule } from './shop-owner';
 import { petEvents } from './events-pets';
 import { heirloomEvents } from './events-heirloom';
 import { heirloomMomentEvents } from './events-heirloom-moments';
@@ -48,7 +51,7 @@ import { fixedWeight } from './quick-event';
 import { expansionEvents } from './events-expansion';
 import { growingEvents } from './events-growing';
 import { softwareDecisions, softwareReviewDue } from './software-decisions';
-import { softwareActivities, softwareAfterInherit, softwareEvents, softwareLate, softwareOnInherit, softwareOnYear, softwarePanel, softwareSchedule, startupPanel, swInKind, swNetWorthOf } from './software';
+import { softwareActivities, softwareAfterInherit, softwareEvents, softwareLate, softwareOnInherit, softwareOnYear, softwarePanel, softwareSchedule, startupPanel, swDebts, swInKind, swNetWorthOf } from './software';
 import { jobEvents } from './events-jobs';
 import { lifeEvents } from './events-life';
 import { lifestageEvents } from './events-lifestage';
@@ -165,11 +168,14 @@ export const basePack: ContentPack = {
     ...generationEvents,
     // living homes pilot: the renovation decision (opened by the activity only)
     ...homeLivingEvents,
+    // shopkeeping round 2: the career fork, the gap in the till, running the shop, the old shop (shop-owner.ts)
+    ...shopOwnerEvents,
   ],
   // the fitness activities sit right after the gym (Mind & Body list order)
-  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
-  schedule: (c, current) => partnershipSchedule(c, bridgeSchedule(c, softwareSchedule(c, memorySchedule(c, householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current))))))))),
-  lateSchedule: (c) => softwareReviewDue(c) ?? softwareLate(c) ?? siblingBusinessSchedule(c, null),
+  activities: [...baseActivities.flatMap((a) => (a.id === 'gym' ? [a, ...fitnessActivities] : [a])), ...elderActivities, ...careerActivities, ...careerProfileActivities, shopForkActivity, ...shopOwnerActivities, ...homeActivities, ...adoptionActivities, ...youngMoreActivities, ...adultMoreActivities, ...streetActivities, ...abroadActivities, ...loveNightActivities, ...softwareActivities],
+  // shopkeeping round 2: the business's books run here, before the household budget (shop-owner.ts shopSchedule)
+  schedule: (c, current) => shopSchedule(c, partnershipSchedule(c, bridgeSchedule(c, softwareSchedule(c, memorySchedule(c, householdSchedule(c, garageSchedule(c, carSchedule(c, fightSchedule(c, legalSchedule(c, current)))))))))),
+  lateSchedule: (c) => softwareReviewDue(c) ?? softwareLate(c) ?? siblingBusinessSchedule(c, null) ?? sideLosingDue(c),
   panel: (s) => [fightPanel(s), fitnessPanel(s), garagePanel(s), softwarePanel(s), startupPanel(s)],
   ribbons: fightRibbons,
   onYear: (c) => {
@@ -191,10 +197,12 @@ export const basePack: ContentPack = {
     return lines.length ? lines.join(' ') : undefined;
   },
   lifeTiles: (s) => [...homeTiles(s), ...streetTiles(s), ...estateTiles(s)],
-  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s) + householdClaims(s) + swNetWorthOf(s) + partnershipWorth(s),
+  netWorth: (s) => streetNetWorth(s) + estateNetWorth(s) + familyLoanClaims(s) + householdClaims(s) + swNetWorthOf(s) + partnershipWorth(s) + careerShopWorth(s),
   // a family loan still owed to the player goes to the heir in kind, like the home (family-loan.ts, households.ts)
   // so does the family's share of a shop shared with another family, and a buyout still owed either way (partnership.ts)
-  inKind: (s) => familyLoanClaims(s) + householdClaims(s) + swInKind(s) + Math.max(0, partnershipWorth(s)),
+  inKind: (s) => familyLoanClaims(s) + householdClaims(s) + swInKind(s) + Math.max(0, partnershipWorth(s)) + careerShopWorth(s),
+  // econ v2 (engine/estate.ts): the software business's loans and a buy-out owed to a partner family go with the business
+  inheritDebts: (s) => swDebts(s) + partnershipDebts(s),
   afterInherit: (s) => familyLoanAfterInherit(s) ?? householdAfterInherit(s) ?? softwareAfterInherit(s),
 };
 

@@ -215,7 +215,7 @@ describe('pass the torch', () => {
 
 describe('inheritance and family history (playtest 2)', () => {
   /** A 70-year-old who dies with savings, a home, two adult children and a spouse. */
-  function estate(seed: number, money = 200_000, homeValue = 50_000) {
+  function estate(seed: number, money = 200_000, homeValue = 50_000, jobless = false) {
     const s = fresh(seed, false, 'en', 'us');
     setAge(s, 70);
     s.player.money = money;
@@ -225,6 +225,9 @@ describe('inheritance and family history (playtest 2)', () => {
     const b = c.h.newPerson({ age: 38, gender: 'male', lastName: 'Yılmaz' });
     c.h.addRelation(a, 'child', 80);
     c.h.addRelation(b, 'child', 60);
+    // an heir known to be out of work (play test 2026-12-15 item 3: an unsettled job is now settled when the life
+    // closes, so "no job" has to be said)
+    if (jobless) a.jobId = null;
     s.player.deathCause = 'old age';
     finishLife(s);
     return { s, a, b };
@@ -239,14 +242,16 @@ describe('inheritance and family history (playtest 2)', () => {
     expect(s.player.home.owned).toBe(true);
     expect(s.player.log.some((l) => l.text.includes('inheritance tax') && /between you and your (sister|brother) \w+/.test(l.text))).toBe(true);
     expect(s.player.log.some((l) => l.text.startsWith('You inherited') && l.text.includes('the family home'))).toBe(true);
-    // a home worth more than the heir's part: the heir takes the home, the siblings the savings
-    const big = estate(2, 100_000, 400_000);
+    // econ v2 (2026-12-15): a home worth more than the heir's part no longer leaves the brother with only the savings.
+    // This heir has no job to borrow on and no savings to pay him with, so the home is sold and both get the same part.
+    const big = estate(2, 100_000, 400_000, true);
     const bigOwn = heirOwnSavings(big.s, big.a);
     continueAsChild(big.s, big.a.id);
-    expect(big.s.player.money).toBe(bigOwn);
-    expect(big.s.player.home.value).toBe(400_000);
-    // one brother: he is named, not "your brothers and sisters" (review 5 §3.9)
-    expect(big.s.player.log.some((l) => /the savings went to your brother \w+/.test(l.text))).toBe(true);
+    expect(big.s.player.home.owned).toBe(false);
+    expect(big.s.player.money).toBe(Math.round((100_000 - 10_500 + 400_000) / 2) + bigOwn);
+    // one brother: he is named, with his part (review 5 §3.9; econ v2)
+    expect(big.s.player.log.some((l) => /^Your brother \w+ got the same part as you/.test(l.text))).toBe(true);
+    expect(big.s.player.log.some((l) => /family home was sold/.test(l.text))).toBe(true);
     // an only child keeps everything after tax
     const s1 = fresh(3, false, 'en', 'us');
     setAge(s1, 70);

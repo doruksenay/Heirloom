@@ -15,6 +15,13 @@ const NOT_A_CLAIM = new Set([
   // the first day of a holiday ("you fell over forty times on the first day"), not a first holiday
   'first day @ act:lz_holiday',
   'ilk gün @ act:lz_holiday',
+  // an amount ("the first R$1,925 is an interest-free overdraft", debt-cascade.ts), not a first time; it surfaced when
+  // the denge-2 balance fixes moved the bot families onto a path with two years in the red
+  'first r @ base.debt_cut',
+  // the same amount in the bank's letter (debt-cascade.ts); it surfaced when the housing V2.1 rules (buying costs,
+  // market price) moved a bot family onto a path where the letter arrives twice in one life
+  'first r @ base.debt_letter',
+  'ilk r @ base.debt_letter',
 ]);
 
 describe('"first time" texts', () => {

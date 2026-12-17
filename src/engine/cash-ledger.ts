@@ -8,16 +8,24 @@ const LABELS = {
   living: ['Household bills and essentials', 'Faturalar ve temel ihtiyaçlar'], kids: ['Children’s expenses', 'Çocuk giderleri'],
   rent: ['Rent', 'Kira'], instalment: ['Home loan instalment', 'Konut kredisi taksiti'], upkeep: ['Home upkeep', 'Ev bakımı'],
   care: ['Care and medicine', 'Bakım ve ilaç'], lifestyle: ['Lifestyle spending', 'Yaşam tarzı harcamaları'],
-  wealth: ['Spending from savings', 'Birikimden yapılan harcamalar'], interest: ['Interest on debt', 'Borç faizi'],
+  wealth: ['Spending from savings', 'Birikimden yapılan harcamalar'], interest: ['Interest charged on debt', 'Borca işleyen faiz'],
   plan: ['Repayment plan savings', 'Ödeme planı tasarrufu'], home: ['Housing adjustment', 'Konut gideri farkı'],
-  side: ['Business profit', 'İşletme kârı'], rentIn: ['Rental income', 'Kira geliri'], divIn: ['Dividends', 'Temettü'],
+  side: ['Business profit or loss', 'İşletme kârı / zararı'], rentIn: ['Rental income', 'Kira geliri'], divIn: ['Dividends', 'Temettü'],
   propCost: ['Investment property upkeep', 'Yatırım mülkü giderleri'], propLoan: ['Investment property loan instalment', 'Yatırım mülkü kredi taksiti'],
   familyLoanIn: ['Family loan repayments received', 'Aileden alınan borç geri ödemesi'], familyLoanOut: ['Loan to family', 'Aileye verilen borç'],
   assetPurchase: ['Asset purchases and down payments', 'Varlık alımları ve peşinatlar'], assetSale: ['Net sale proceeds', 'Net satış geliri'],
   vehicle: ['Car running costs and repairs', 'Araç giderleri ve tamir'],
   investment: ['Investments', 'Yatırımlar'], loan: ['Borrowing and repayment', 'Borçlanma ve geri ödeme'],
-  education: ['Education', 'Eğitim'], inheritance: ['Inheritance', 'Miras'], family: ['Family transfers and gifts', 'Aile içi ödemeler ve hediyeler'],
+  education: ['Education', 'Eğitim'], inheritance: ['Inheritance', 'Miras'],
+  // econ v2 (interface): cash handed over with the family (a living parent), apart from an inheritance at a death
+  handover: ['Cash handed over with the family', 'Devirde verilen nakit'],
+  family: ['Family transfers and gifts', 'Aile içi ödemeler ve hediyeler'],
+  // econ v2 (interface): help asked of relatives (debt-cascade.ts askFamily): a loan is not a gift, and paying it back
+  familyHelpLoan: ['Borrowed from family', 'Aileden alınan borç'], familyHelpRepay: ['Paid back to family', 'Aileye geri ödenen borç'],
+  // a bank writing off part of a debt (restructuring, bankruptcy): not new borrowing
+  debtRelief: ['Debt written off by the bank', 'Bankanın sildiği borç'],
   inheritedDebt: ['Debt assumed on family transfer', 'Devirde üstlenilen borç'],
+  siblingShare: ['Paid to brothers and sisters for their share', 'Kardeşlere ödenen miras payı'],
   companySale: ['Net company or share sale', 'Net şirket veya hisse satış geliri'],
   companyCapital: ['Capital invested in company', 'Şirkete yatırılan sermaye'],
   companyDistribution: ['Company dividends and withdrawals', 'Şirketten alınan temettü ve nakit'],
@@ -27,6 +35,10 @@ const LABELS = {
   activity: ['Activities', 'Etkinlikler'], business: ['Business transactions', 'İşletme işlemleri'], other: ['Other cash movements', 'Diğer nakit hareketleri'],
 } as const;
 export type CashCategory = keyof typeof LABELS;
+/** Lines that can be money in or money out, labelled by direction: [credit, debit] as [en, tr]. */
+const SIGNED: Partial<Record<CashCategory, [[string, string], [string, string]]>> = {
+  side: [['Business profit', 'İşletme kârı'], ['Business loss', 'İşletme zararı']],
+};
 export interface CashPortion { key: CashCategory; amount: number }
 export interface CashStatement {
   countryId: string;
@@ -78,13 +90,15 @@ export function startCashYear(s: GameState): void {
 
 // The settlement already changed the personal balance. Record only cash that actually passed,
 // leaving property, outstanding mortgages and heirlooms out of both sides of this statement.
-export function startHeirCashYear(s: GameState, savings: number, cashShare: number, assumedDebt: number, handover: boolean): void {
+export function startHeirCashYear(s: GameState, savings: number, cashShare: number, assumedDebt: number, handover: boolean, siblingShare = 0): void {
   s.player.cashLedger = [];
   const period = start(s.player, s.year, savings, false);
   period.openingKind = 'heirSavings';
-  append(period, handover ? 'family' : 'inheritance', cashShare);
+  append(period, handover ? 'handover' : 'inheritance', cashShare);
   append(period, 'inheritedDebt', -assumedDebt);
-  period.closing = savings + cashShare - assumedDebt;
+  // econ v2: what the heir paid brothers and sisters from their own savings to keep the home or the business
+  append(period, 'siblingShare', -siblingShare);
+  period.closing = savings + cashShare - assumedDebt - siblingShare;
   closeCashYear(s);
 }
 
@@ -115,7 +129,9 @@ export function budgetCashParts(b: Budget, safety: number): CashPortion[] {
   return parts.filter((r) => r.amount !== 0);
 }
 
-const YEAR_EXTRAS = new Set<YearLineKey>(['home', 'side', 'rentIn', 'divIn', 'propCost', 'propLoan', 'familyLoanIn', 'familyLoanOut']);
+// play test 2026-12-15 (item 5): what a business pays the household (wage and payout from its till, a Boss company's
+// dividends) is a yearly income too; the budget sheet and its "yearly gap" did not see it
+const YEAR_EXTRAS = new Set<YearLineKey>(['home', 'side', 'rentIn', 'divIn', 'propCost', 'propLoan', 'familyLoanIn', 'familyLoanOut', 'companyDistribution']);
 
 /** One authoritative write to cash. Also supply the older annual-budget breakdown for its existing readers. */
 export function changeCash(s: GameState, delta: number, source: CashCategory | CashPortion[], p = s.player): void {
@@ -169,7 +185,9 @@ export function cashStatements(s: GameState): CashStatement[] {
       const label = LABELS[key][lang === 'tr' ? 1 : 0];
       const unlabelled = key === 'other' ? diff : 0;
       for (const amount of [(period.credits[key] ?? 0) + Math.max(0, unlabelled), (period.debits[key] ?? 0) + Math.min(0, unlabelled)]) {
-        if (amount) rows.push({ key, label, amount });
+        // econ v2 (interface): a line that can go either way says which way it went ("Business profit" / "Business loss")
+        const signed = SIGNED[key]?.[amount > 0 ? 0 : 1];
+        if (amount) rows.push({ key, label: signed ? signed[lang === 'tr' ? 1 : 0] : label, amount });
       }
     }
     return { ...(period.openingKind && { openingKind: period.openingKind }), countryId: liveYear ? s.player.countryId : period.countryId, year: period.year, opening: period.opening, closing, partial: !!period.partial, current: liveYear && !s.dead, rows };

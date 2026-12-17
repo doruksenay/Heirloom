@@ -306,7 +306,8 @@ function checkText(text: string, x: CheckCtx): void {
   if (TRIP_SRC.test(src) || /\b(you visited|visit(ed)? .* in)\b|ziyaret ettin|ziyarete gittin/iu.test(text)) mem.tripSeen = true;
   else if (!mem.tripSeen && p.countryId === mem.birthCountry && !(s.dynasty.roots && s.dynasty.roots.countryId !== p.countryId)) {
     const city = foreignCities.find((cty) => new RegExp(`(?<!\\p{L})${cty}(?!\\p{L}{2})`, 'u').test(text));
-    if (city && (TRAVEL_WORD.test(text) || new RegExp(`(in|at) ${city}\\b|${city}'(d|t)[ae]`, 'u').test(text)))
+    // an ancestor's birthplace abroad (base.gx_centenary: "… 2026 yılında Nice'te doğdu") is not a trip
+    if (city && !new RegExp(`${city}'(d|t)[ae] doğdu|born in [^.]*${city}`, 'u').test(text) && (TRAVEL_WORD.test(text) || new RegExp(`(in|at) ${city}\\b|${city}'(d|t)[ae]`, 'u').test(text)))
       push('travel-no-trip', text, `${city}, no trip yet`);
   }
   void EN_CITIES_LOC;

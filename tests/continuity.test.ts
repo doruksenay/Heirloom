@@ -15,7 +15,9 @@ const BUDGET: Record<ViolationClass, number> = {
   'jail-event': 4, // pack yearly lines in prison (pets, boss birthdays): content-fix
   'jail-reverse': 0,
   'jail-unmarked': 0,
-  'dead-acting': 18, // all remembrance lines ("the first year without X", ancestor names, portraits), not acting; sample-sensitive
+  'dead-acting': 19, // all remembrance lines ("the first year without X", ancestor names, portraits), not acting; sample-sensitive.
+  // econ v2.1 small business (2026-12-17): 18 -> 19, sample shift with no new line (an old friend's memory and news from a
+  // dead sibling's household); base 24139c5 gives 16 on the same seed
   'missing-relative': 42, // more old events fire now (tempo + floors), surfacing old relative-text slips: content-fix.
   // Sample-sensitive: round 5's four fix PRs together gave 41 (each alone stays under 40)
   'travel-no-trip': 0,
@@ -25,7 +27,7 @@ const BUDGET: Record<ViolationClass, number> = {
   'wrong-country': 3,
   // the two soft classes are sample-sensitive: any change to the event pool shifts the whole sample. On the previous
   // commit the same scan gave country-cay 16 / 24 / 41 and diaspora 1 / 2 / 0 for seeds 4242 / 4243 / 4244.
-  'wrong-country-diaspora': 4, // playtest round 2 fixes together: 4 (a Turkish emigrant's bayram at work, by design)
+  'wrong-country-diaspora': 5, // playtest round 2 fixes together: 4 (a Turkish emigrant's bayram at work, by design); economy v2 careers (sample shift, no new line): 5
   'country-cay': 56, // round 5's four fix PRs together: 46; 2026-12-11 ranged effects (engine/vary.ts) shift which lives are sampled: 53 (sample shift; Turkish tea lines in non-TR lives)
   'count-mismatch': 2,
   'family-move-single': 0,

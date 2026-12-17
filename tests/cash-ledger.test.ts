@@ -78,12 +78,15 @@ describe('bank cash reconciliation', () => {
     expect(amount(first, 'pay')).toBe(Math.round(pay));
     const firstProfit = sideBiz(s.player)!.last;
     expect(firstProfit).toBeGreaterThan(0);
-    expect(amount(first, 'side')).toBe(firstProfit);
+    // Round 2: the business keeps its own till; the household books only what was actually paid home.
+    expect(amount(first, 'side')).toBe(0);
+    expect(amount(first, 'companyDistribution')).toBe(sideBiz(s.player)!.paid ?? 0);
     const saved = reload(s);
 
     const second = advance(saved);
     expect(second).toMatchObject({ opening: first.closing, partial: false });
-    expect(amount(second, 'side')).toBe(sideBiz(saved.player)?.last);
+    expect(amount(second, 'side')).toBe(0);
+    expect(amount(second, 'companyDistribution')).toBe(sideBiz(saved.player)!.paid ?? 0);
     expect(cashStatements(saved)[1]).toEqual({ ...first, current: false });
   });
 

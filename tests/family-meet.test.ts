@@ -2,7 +2,7 @@
 // social invitation, a career chance, a romantic meeting or an old feud (base.hh_meet), by trial weights
 // (MEETING_MIX); the family's story gives the first impression, the personal tie grows on its own; an ordinary story
 // weighs less every generation. engine/family-memory.ts, content/base/family-meet.ts.
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { choose } from '../src/engine/game';
 import { checkGame } from '../src/platform/save-guard';
 import { MEETING_MIX, MEMORY_KINDS, familyMemory, firstImpression, memoryMeeting, meetingKind, romanceFits, type MeetingKind } from '../src/engine/family-memory';
@@ -10,7 +10,7 @@ import { albumMemoryLine } from '../src/content/base/family-memory';
 import { decisionLine } from '../src/content/base/households';
 import { PARTNERSHIPS } from '../src/engine/partnership';
 import type { GameState } from '../src/engine/types';
-import type { Household } from '../src/engine/households';
+import { MEMORY_RETURN, type Household } from '../src/engine/households';
 import { playMemory } from '../scripts/family-memory-demo';
 import { measure } from '../scripts/family-meet-mix';
 
@@ -19,6 +19,12 @@ const only = (k: MeetingKind) => Object.assign(MEETING_MIX, { none: 0, business:
 afterAll(() => {
   Object.assign(MEETING_MIX, MIX);
   PARTNERSHIPS.offers = true;
+  MEMORY_RETURN.gate = true;
+});
+// Economy V2.1: each kind's words and answers are checked with every story free to come back; whether and how often a
+// story comes back (weight roll, cooldowns, one a life) is tests/econ-v21-memory.test.ts
+beforeAll(() => {
+  MEMORY_RETURN.gate = false;
 });
 
 const cache = new Map<string, GameState>();
@@ -48,20 +54,28 @@ function answer(s: GameState, choice: string) {
 }
 
 describe('meetings of many kinds', () => {
-  it('the trial weights on real play: about half of the stories meet, and the meetings are of every kind but romance', { timeout: 400_000 }, () => {
-    const r = measure(20, ['tr', 'en']);
-    const rolled = Object.entries(r.rolls).filter(([k]) => k.startsWith('fit:'));
-    const total = rolled.reduce((a, [, v]) => a + v, 0);
-    expect(total).toBeGreaterThan(20);
-    const none = r.rolls['fit:none'] ?? 0;
-    // 50% "no meeting" target, loose bounds on a small sample
-    expect(none / total).toBeGreaterThan(0.3);
-    expect(none / total).toBeLessThan(0.7);
-    const fired = Object.keys(r.fired).filter((k) => r.fired[k] > 0);
-    expect(fired.length).toBeGreaterThanOrEqual(3);
-    // not every meeting is a business offer
-    const all = Object.values(r.fired).reduce((a, x) => a + x, 0);
-    expect((r.fired.business ?? 0) / all).toBeLessThan(0.6);
+  it('the trial weights on real play: the mix says which kind, the story\'s weight says whether; every kind but romance meets', { timeout: 400_000 }, () => {
+    // Economy V2.1 (2026-12-17): the "none 50" share of the mix is gone; whether a story comes back is now its weight
+    // (the parents' story 60%, GEN_WEIGHTS) and the cooldowns (engine/households.ts MEMORY_RETURN), measured over ten
+    // generations in scripts/econ-v2/memory-freq.ts. Here, on the same 30 seeds per language: no 'none' roll, the
+    // stories that could meet do meet in part only, and the meetings are of several kinds, not mostly business
+    MEMORY_RETURN.gate = true;
+    try {
+      const r = measure(30, ['tr', 'en']);
+      const rolled = Object.entries(r.rolls).filter(([k]) => k.startsWith('fit:'));
+      const total = rolled.reduce((a, [, v]) => a + v, 0);
+      expect(total).toBeGreaterThan(20);
+      expect(r.rolls['fit:none'] ?? 0).toBe(0);
+      const all = Object.values(r.fired).reduce((a, x) => a + x, 0);
+      expect(all / total).toBeGreaterThan(0.2);
+      expect(all / total).toBeLessThan(0.9);
+      const fired = Object.keys(r.fired).filter((k) => r.fired[k] > 0);
+      expect(fired.length).toBeGreaterThanOrEqual(3);
+      // not every meeting is a business offer
+      expect((r.fired.business ?? 0) / all).toBeLessThan(0.6);
+    } finally {
+      MEMORY_RETURN.gate = false;
+    }
   });
 
   for (const [kind, choices] of [

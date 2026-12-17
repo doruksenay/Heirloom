@@ -12,6 +12,8 @@ import { fmtMoney, promoteAnyway } from '../../engine/context';
 import { RANK_RULES, salaryFor } from '../../engine/careers';
 import { hasCareerPath } from '../../engine/career-paths';
 import { getCountry } from '../../engine/world';
+import { creditIncome } from '../../engine/economy';
+import { carLoanRefusal } from './credit-reasons';
 import { discOfJob } from './fight-state';
 import {
   CAR_GOOD,
@@ -104,7 +106,7 @@ const payEvent: EventDef = {
     const pick = c.p.ext?.carPick as CarPick | undefined;
     if (c.p.ext) delete c.p.ext.carPick;
     if (!pick) return;
-    const q = carLoanQuote(c.p, pick.price, salary(c));
+    const q = carLoanQuote(c.p, pick.price, salary(c), creditIncome(c.p, c.s.year));
     c.vars.tier = pick.tier;
     c.vars.price = pick.price;
     c.vars.down = q.down;
@@ -117,10 +119,13 @@ const payEvent: EventDef = {
   text: (c) => {
     if (c.vars.tier === undefined) return c.t('The salesman has gone for coffee.', 'Satıcı kahve almaya gitti.');
     const f = (k: string) => c.h.fmt(Number(c.vars[k]));
+    // V2.1 (P2): a refused loan says why (credit-reasons.ts, the same tests as carLoanQuote)
+    const q = carLoanQuote(c.p, Number(c.vars.price), salary(c), creditIncome(c.p, c.s.year));
+    const why = Number(c.vars.loanOk) === 1 ? undefined : carLoanRefusal(c, q, salary(c));
     return c.t(
       `Price ${f('price')}. Running it costs about ${f('run')} a year (insurance, tax, servicing). On a loan: ${f('down')} down, then ${f('pay')} a year for ${CAR_LOAN_TERM} years, ${f('total')} in all. A car loses value every year; a sold car pays off its loan first.`,
       `Fiyatı ${f('price')}. Yıllık gideri yaklaşık ${f('run')} (sigorta, vergi, bakım). Krediyle: ${f('down')} peşinat, sonra ${CAR_LOAN_TERM} yıl boyunca yılda ${f('pay')}; toplam ${f('total')}. Araba her yıl değer kaybeder; satarken önce kredisi kapanır.`,
-    );
+    ) + (why ? ` ${c.t(why[0], why[1])}` : '');
   },
   choices: [
     {

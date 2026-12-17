@@ -106,11 +106,14 @@ export const carOffer = (car: Car) => Math.max(0, Math.round(car.value * (0.85 +
 export const carUid = (car: Car) => car.uid ?? `${carBuilt(car)}-${car.tier}-${car.boughtYear}-${car.price}`;
 export interface CarLoanQuote { price: number; down: number; principal: number; payment: number; total: number; term: number; ok: boolean }
 /** The bank's answer for a loan on a car of this price, for a buyer with this yearly salary (0: no job, no loan). */
-export function carLoanQuote(p: Player, price: number, salary: number): CarLoanQuote {
+// V2.1 P0: `other` is the usable income beside the salary (economy.ts creditIncome), so a practice owner can borrow too
+export function carLoanQuote(p: Player, price: number, salary: number, other = 0): CarLoanQuote {
   const down = Math.round(price * CAR_LOAN_DOWN);
   const principal = price - down;
   const loan = newCarLoan(principal, p.countryId);
-  const ok = salary > 0 && p.money >= down && loan.payment <= CAR_LOAN_MAX_SHARE * salary * NET_PAY;
+  // Economy V2: no car loan while a bankruptcy is on the record (flag credit_blocked)
+  const income = salary * NET_PAY + Math.max(0, other);
+  const ok = income > 0 && !('credit_blocked' in p.flags) && p.money >= down && loan.payment <= CAR_LOAN_MAX_SHARE * income;
   return { price, down, principal, payment: loan.payment, total: down + loan.balance, term: CAR_LOAN_TERM, ok };
 }
 

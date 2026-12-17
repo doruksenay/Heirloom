@@ -12,8 +12,9 @@ import { pickIndex, say, type Pair } from '../base/lines';
 import { closeAll, hasDad, hasMom, inTR } from './common';
 import { aliveKin } from '../base/kin';
 import { inFlat } from '../base/events-flavour';
-import { milestoneEvents, trOnInherit, trOnYear, trSchedule } from './milestones';
+import { milestoneEvents, trOnInherit, trOnYear, trSchedule, yksStudy } from './milestones';
 import { muhtarActivities, muhtarEvents, muhtarRunning, muhtarSchedule } from './muhtar';
+import { homeSince, placeOf, renew, renewalBlock, renewalTerms, RENEWAL_RISKY_CONDITION, RENEWAL_WAIT, type RenewalOutcome, type RenewalResult } from '../../engine/housing';
 import { bayramLine, FERRY_IST, FERRY_IZMIR, HALISAHA, HALISAHA_HURT, kahveLine, pazarLines, sayBand, TAVLA, teaLine } from './lines';
 import { bandOf } from './common';
 import { baglamaEvents } from './baglama';
@@ -36,6 +37,49 @@ const grandkidsAged = (c: Ctx, min: number, max: number) =>
 const knowsGrandkids = (c: Ctx) => c.h.relatives('child').some((k) => (k.person.childIds ?? []).length > 0);
 /** Running a household of your own (paying the bills), not living with the parents. */
 const ownHome = (c: Ctx) => c.p.home.owned || (!!c.p.jobId && c.age >= 23);
+/** Housing V2: carries out an urban renewal with the drawn outcome and pays for the years away (engine/housing.ts renew). */
+function renewNow(c: Ctx, outcome: RenewalOutcome): RenewalResult {
+  const res = renew(c.p.home, placeOf(c.p, c.s.year), outcome, homeSince(c.p, c.s.year));
+  if (res.cost > 0) c.h.money(-res.cost, 'rent');
+  return res;
+}
+
+/** What happened, with the numbers that were applied. */
+function renewalLine(c: Ctx, r: RenewalResult): string {
+  const [cost, value] = [c.h.fmt(r.cost), c.h.fmt(c.p.home.value)];
+  switch (r.outcome) {
+    case 'on_time':
+      c.h.stat('happiness', 3);
+      return c.t(
+        `You signed the urban renewal deal. Two years of renting elsewhere cost you ${cost}, then a shiny new flat with a car park and a doorman (kapıcı) who knows everyone. It is worth about ${value}.`,
+        `Kentsel dönüşüm sözleşmesini imzaladın. İki yıl kirada oturmak ${cost} tuttu; sonra otoparklı, kapıcılı pırıl pırıl bir daireye taşındın. Yeni dairenin değeri yaklaşık ${value}.`,
+      );
+    case 'late':
+      c.h.stat('happiness', 1);
+      return c.t(
+        `You signed. The contractor was a year late, as contractors are: ${r.years} years of rent and the move cost you ${cost}. The new flat is worth about ${value}.`,
+        `İmzaladın. Müteahhit, müteahhitlerin âdeti olduğu üzere bir yıl gecikti: ${r.years} yıllık kira ve taşınma ${cost} tuttu. Yeni dairenin değeri yaklaşık ${value}.`,
+      );
+    case 'bust':
+      c.h.stat('happiness', -5);
+      return c.t(
+        `You signed. The building came down, and then the contractor went bust. A second contractor finished it ${r.years} years later, and every owner had to chip in. Rent, the move and your share cost ${cost}. The flat is worth about ${value}.`,
+        `İmzaladın. Bina yıkıldı, ardından müteahhit battı. İkinci bir müteahhit işi ${r.years} yıl sonra bitirdi; her kat sahibi para koymak zorunda kaldı. Kira, taşınma ve payın ${cost} tuttu. Dairenin değeri yaklaşık ${value}.`,
+      );
+    case 'holdout_win':
+      c.h.stat('happiness', 4);
+      return c.t(
+        `You held out against the contractor and got a bigger flat, a year later than the others. Rent and the move cost ${cost}; the flat is worth about ${value}. The neighbors now call you "the negotiator," and not kindly.`,
+        `Müteahhide direndin ve daha büyük bir daire kopardın, ama herkesten bir yıl sonra. Kira ve taşınma ${cost} tuttu; daire yaklaşık ${value} ediyor. Komşular sana artık "pazarlıkçı" diyor, pek de sevgiyle değil.`,
+      );
+    default:
+      c.h.stat('happiness', 1);
+      return c.t(
+        `You held out for a year and then signed on the same terms as everyone else. ${r.years} years of rent and the move cost ${cost}; the new flat is worth about ${value}.`,
+        `Bir yıl direndin, sonra herkesle aynı şartlarda imzaladın. ${r.years} yıllık kira ve taşınma ${cost} tuttu; yeni daire yaklaşık ${value} ediyor.`,
+      );
+  }
+}
 const family = (c: Ctx) => c.h.relatives(['mother', 'father', 'sibling', 'child', 'spouse']);
 const isIzmir = (c: Ctx) => ['İzmir', 'Izmir'].includes(c.p.city);
 const isIstanbul = (c: Ctx) => ['İstanbul', 'Istanbul'].includes(c.p.city);
@@ -1166,26 +1210,37 @@ const adult: EventDef[] = [
     maxAge: 85,
     once: true,
     weight: 200, // 15; round 12 (a bigger pool, once, needs an owned TR home): 120; playtest round 2 (busier school years): 160, (estate and economy fixes): 200
-    when: (c) => inTR(c) && c.p.home.owned,
+    // housing V2 (engine/housing.ts): only an old or worn building gets an offer, never the same building twice within
+    // RENEWAL_COOLDOWN years (its age starts again at 0), and only when the new flat is worth more than the old one
+    when: (c) => inTR(c) && c.p.home.owned && renewalBlock(c.p.home, placeOf(c.p, c.s.year), homeSince(c.p, c.s.year)) === '',
+    setup: (c) => {
+      const t = renewalTerms(c.p.home, placeOf(c.p, c.s.year), homeSince(c.p, c.s.year));
+      c.vars.now = t.now;
+      c.vars.after = t.after;
+      c.vars.rent = t.rent;
+      c.vars.away = t.rent * RENEWAL_WAIT + t.moving;
+      c.vars.slump = t.slump ? 1 : 0;
+      c.vars.age = c.s.year - (c.p.home.builtYear ?? c.s.year);
+    },
     title: (c) => c.t('A contractor (müteahhit) wants to rebuild your old building.', 'Bir müteahhit eski binanızı yıkıp yeniden yapmak istiyor.'),
-    text: (c) =>
-      c.t(
-        'Urban renewal (kentsel dönüşüm): you move out for two years and come back to a new, earthquake-safe flat. The neighbors are split.',
-        'Kentsel dönüşüm: iki yıl başka yerde oturacaksın, sonunda depreme dayanıklı yepyeni bir dairen olacak. Komşular ikiye bölündü.',
-      ),
+    text: (c) => {
+      const [now, after, away, age] = [Number(c.vars.now), Number(c.vars.after), Number(c.vars.away), Number(c.vars.age)];
+      const slump = Number(c.vars.slump)
+        ? c.t(' The market is slow, so the new flat on offer is a little smaller than the old one.', ' Piyasa durgun; bu yüzden teklif edilen yeni daire eskisinden biraz küçük.')
+        : '';
+      return c.t(
+        `Urban renewal (kentsel dönüşüm): the building is ${age} years old. Your flat is worth about ${c.h.fmt(now)}; the new, earthquake-safe one would be worth about ${c.h.fmt(after)}. You would rent elsewhere for two years, about ${c.h.fmt(away)} with the move, paid from your savings. Contractors are sometimes late, and sometimes go bust.${slump} The neighbors are split.`,
+        `Kentsel dönüşüm: bina ${age} yaşında. Dairen bugün yaklaşık ${c.h.fmt(now)} ediyor; depreme dayanıklı yenisi yaklaşık ${c.h.fmt(after)} edecek. İki yıl başka yerde kirada oturacaksın; taşınmayla birlikte yaklaşık ${c.h.fmt(away)}, cebinden. Müteahhitler bazen gecikir, bazen de batar.${slump} Komşular ikiye bölündü.`,
+      );
+    },
     choices: [
       {
         id: 'sign',
         label: (c) => c.t('Sign the deal', 'Sözleşmeyi imzala'),
         badge: 'Big change',
         resolve: (c) => {
-          c.h.money(-wage(c, 4000));
-          c.p.home.value = Math.round(c.p.home.value * 1.4);
-          c.h.stat('happiness', 3);
-          return c.t(
-            'You signed the urban renewal deal. Two years of renting elsewhere, then a shiny new flat with a car park and a doorman (kapıcı) who knows everyone.',
-            'Kentsel dönüşüm sözleşmesini imzaladın. İki yıl kirada oturdun, sonra otoparklı, kapıcılı pırıl pırıl bir daireye taşındın.',
-          );
+          const r = c.rng.next();
+          return renewalLine(c, renewNow(c, r < 0.65 ? 'on_time' : r < 0.9 ? 'late' : 'bust'));
         },
       },
       {
@@ -1193,14 +1248,13 @@ const adult: EventDef[] = [
         label: (c) => c.t('Hold out for a bigger share', 'Daha iyi pay için diren'),
         badge: 'Risky',
         resolve: (c) => {
-          if (c.rng.chance(0.5)) {
-            c.h.money(-wage(c, 4000));
-            c.p.home.value = Math.round(c.p.home.value * 1.6);
-            c.h.stat('happiness', 4);
-            return c.t('You held out against the contractor and got a bigger flat. The neighbors now call you "the negotiator," and not kindly.', 'Müteahhide direndin ve daha büyük bir daire kopardın. Komşular sana artık "pazarlıkçı" diyor, pek de sevgiyle değil.');
+          const r = c.rng.next();
+          const res = renewNow(c, r < 0.45 ? 'holdout_win' : r < 0.8 ? 'holdout_late' : 'collapse');
+          if (res.outcome === 'collapse') {
+            c.h.stat('happiness', -3);
+            return c.t('You held out against the contractor. He walked away from the whole building. It is still old, and so is the argument.', 'Müteahhide direndin. Adam bütün binadan vazgeçti. Bina hâlâ eski, kavga da öyle.');
           }
-          c.h.stat('happiness', -3);
-          return c.t('You held out against the contractor. He went bankrupt. The building is still old, and so is the argument.', 'Müteahhide direndin. Adam iflas etti. Bina hâlâ eski, kavga da öyle.');
+          return renewalLine(c, res);
         },
       },
       {
@@ -1209,6 +1263,8 @@ const adult: EventDef[] = [
         resolve: (c) => {
           c.h.money(-wage(c, 300));
           c.h.stat('happiness', 1);
+          if ((c.p.home.condition ?? 100) < RENEWAL_RISKY_CONDITION)
+            return c.t('You refused the urban renewal deal, then paid an engineer to check the building. He frowned at the columns for a long time. It is still standing, and it needs work.', 'Kentsel dönüşümü reddettin, sonra binayı bir mühendise kontrol ettirdin. Kolonlara uzun uzun kaşlarını çatarak baktı. Bina ayakta, ama elden geçmesi gerekiyor.');
           return c.t('You refused the urban renewal deal, then paid an engineer to check the building. It passed. You patted the wall like an old horse.', 'Kentsel dönüşümü reddettin, sonra binayı bir mühendise kontrol ettirdin. Testi geçti. Duvarı yaşlı bir at gibi sıvazladın.');
         },
       },
@@ -1884,7 +1940,7 @@ export const cultureTrPack: ContentPack = {
   entitlement: null,
   // round 7 (balance): running for muhtar (muhtar.ts)
   events: [...events, ...muhtarEvents, ...fixedWeight([...everydayTrEvents, ...moreTrEvents], 12)],
-  activities: [...activities, ...muhtarActivities],
+  activities: [...activities, ...muhtarActivities, yksStudy],
   ribbons,
   goals,
   schedule: (c, current) => muhtarSchedule(c, trSchedule(c, current)),

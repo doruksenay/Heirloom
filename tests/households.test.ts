@@ -7,17 +7,44 @@ import { ageUp, canPassTorch, choose, continueAsChild, newGame, openEvent, passT
 import { cashStatements, changeCash } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { findEvent, packInKind } from '../src/content/registry';
-import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, activeHouseholds, hhPerson, householdClaims, type HhEntry, type Household } from '../src/engine/households';
+import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, MEMORY_RETURN, activeHouseholds, hhPerson, householdClaims, isKinHousehold, type HhEntry, type Household } from '../src/engine/households';
 import { decisionLine, entryLine, householdLabel, originLine } from '../src/content/base/households';
 import type { GameState, Lang } from '../src/engine/types';
 import { FREE, playFamily } from './packs/_bot';
 import { SEEDS } from './packs/_baseline';
 import { playHouseholds } from '../scripts/households-demo';
+import { helperHousehold } from '../src/content/base/shop-owner';
 
 /** tests/packs/base-baseline.json as it was before households (main ba36b20). */
 // software pilot (PR 115): the free families' baseline without households, regenerated with the software pilot (its
 // 'Start a software business' activity moves the bot's picks); households hidden must still match it byte for byte
-const PRE_HOUSEHOLD_HASHES = ['d39c924fc497b566', 'f113a229a37fbea2', 'ce2184f69fc2e7f3', '5f0e85e2909268a0', '8e6781bcee15dfab', 'adcbf1be6ec9808c', '64a96f8bc516221e', 'c15baa63f3c6710d', '43a7ded4ed18f7f3', '7510da6b63375c19', '5b1fb5c26277d758', '22e13ae5bcbe5ea5', '77eebc36d156124d', 'c27a0946742774d5', '15d20ea94a98055c', '920f7604b2e42516'];
+// Economy V2 shopkeeping (2026-12-15): 12 of the 16 families changed when the small business got books, losses and
+// loans and a full-time owner stopped drawing odd-jobs benefits (the base game itself changed; households stay off here)
+// Economy V2 integration (2026-12-15, all areas merged): every family changed again (housing, debt, inheritance,
+// careers, household income, shop round 2, things). Regenerated on the merged tree and checked the way the list was
+// first made, against the game without households: the same 16 families played with householdsYear() switched off
+// altogether (a scratch run with the householdsYear(c) call in game.ts removed: no household is ever created) give
+// exactly these hashes
+// Balance fixes denge-2 (2026-12-15): 7 of the 16 families changed again (business luck draws, the push name cap, the
+// market's competition and the practice's costs); regenerated and checked the same way, against a scratch run with the
+// householdsYear(c) call in game.ts removed (no household ever created): identical hashes
+// UI fixes + balance fixes merged (2026-12-15): regenerated on the merged tree, checked the same way (scratch run
+// without householdsYear(c)): identical hashes
+// Economy V2.1 family memory (2026-12-17): unchanged. The work only touches the player-facing parts (requests, hand-over,
+// meetings); checked the same way (scratch run without householdsYear(c)): the 16 hashes below, identical
+// Economy V2.1 merged (income, loans, memory, education; 2026-12-17): regenerated on the merged tree and checked against
+// a scratch run with householdsYear(c) removed: identical hashes
+// Economy V2.1 interface (2026-12-17): 7 of 16 regenerated. Story texts changed (the business year-end card, the "bare
+// minimum" line now at most every 5 years, whole-unit amounts in texts, the bank's reasons on the listings), so the saved
+// logs differ; checked against a scratch run with householdsYear(c) removed: identical hashes
+// Economy V2.1 complete (shop, housing, lifestyle, UI merged; 2026-12-17): regenerated on the merged tree, checked
+// against a scratch run with householdsYear(c) removed: identical hashes
+// Economy V2.1 play-test fixes (fix2, 2026-12-17): 15 of 16 regenerated (the conference abroad only for desk and health
+// jobs, the shop fork's cooldown after a closed shop, the bankruptcy/flu/diploma texts); checked against a scratch run
+// with householdsYear(c) removed: identical hashes
+// V2.1 play-test fixes (opening balance in the budget, fork cooldown, conference gate; 2026-12-17): regenerated,
+// checked against a scratch run with householdsYear(c) removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', '97c4461a06f553dc', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '0ca51a60f1a8d720', '6c7f166f69c11d70', '6ad5a235bf3374be', 'e239bd9d694e0685', '4d8f6c335ca5c517', '437a3be4e9a5a329', 'f4f5532ac053216a', 'c22ad0ff9d2618e5', '7d709ec546126518', '80c8c4302ea56cd4'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
@@ -51,7 +78,8 @@ function askNow(s: GameState, choice: 'lend' | 'gift' | 'refuse'): Household {
   delete s.households!.askedY;
   if (s.player.money < 1e6) changeCash(s, 1e6, 'inheritance');
   expect(openEvent(s, findEvent('base.hh_ask')!.def)).toBe(true);
-  expect(s.pending!.choices.map((c) => c.id)).toEqual(['lend', 'gift', 'refuse']);
+  // Economy V2.1: a smaller loan is offered beside the whole request
+  expect(s.pending!.choices.map((c) => c.id)).toEqual(['lend', 'small', 'gift', 'refuse']);
   choose(s, choice);
   answer(s);
   return hh;
@@ -79,6 +107,7 @@ function founderAt63(from: number): GameState {
 
 afterEach(() => {
   HOUSEHOLDS.visible = true;
+  MEMORY_RETURN.gate = true;
 });
 
 describe('living NPC households', () => {
@@ -89,14 +118,28 @@ describe('living NPC households', () => {
       expect(s.households?.list.length ?? 0).toBeGreaterThan(0);
       expect(Object.keys(s.people).some((id) => id.startsWith('n'))).toBe(false);
       delete s.households;
-      // the standard-collection cap (content/base/leisure.ts capThings) marks owned things with capSeen/held; these
-      // hashes predate it, so its marks are left out (no event, money or rng of these lives depends on them)
+      // the standard-collection cap and the category valuation (content/base/leisure.ts capThings) mark owned things
+      // with capSeen/held and cat/cv; these hashes predate them, so their marks are left out (no event, money or rng
+      // of these lives depends on them)
       const json = JSON.stringify(s, function (this: Record<string, unknown>, k, v) {
-        return (k === 'capSeen' || k === 'held') && 'seed' in this && 'price' in this ? undefined : v;
+        return (k === 'capSeen' || k === 'held' || k === 'cat' || k === 'cv') && 'seed' in this && 'price' in this ? undefined : v;
       });
       return createHash('sha256').update(json).update(events.join(',')).digest('hex').slice(0, 16);
     });
     expect(lives).toEqual(PRE_HOUSEHOLD_HASHES);
+  });
+
+  it('with the player-facing parts off, a shop short of money is not offered a kin household\'s loan (Economy V2 integration)', () => {
+    // shop-owner.ts helperHousehold read the households even when they were hidden, so the hidden game could differ
+    // from the game without households; it now answers nothing then, as debt-cascade.ts householdOf does
+    const s = start(7);
+    toAge(s, 30, { 'base.hh_ask': 'refuse' });
+    const kin = activeHouseholds(s).find((h) => isKinHousehold(s, h))!;
+    expect(kin).toBeDefined();
+    kin.cash = 1e9;
+    expect(helperHousehold(s, 1000)?.id).toBe(kin.id);
+    HOUSEHOLDS.visible = false;
+    expect(helperHousehold(s, 1000)).toBeUndefined();
   });
 
   it('families live on their own: school, work, weddings, babies and deaths, at most five active', () => {
@@ -114,7 +157,9 @@ describe('living NPC households', () => {
   });
 
   it('a household out of the circle is brought up to date only every few years', () => {
-    const { s } = playHouseholds(5, 'lend', 'extend', 'tr', 3);
+    // fix2 (2026-12-17): seed 5's two far households were both archived by the end after the base trajectory moved
+    // (conference/shop-fork gates); seed 6 still ends with two far, active households to check
+    const { s } = playHouseholds(6, 'lend', 'extend', 'tr', 3);
     const far = s.households!.list.filter((h) => h.far && !h.archived);
     expect(far.length).toBeGreaterThan(0);
     for (const hh of far) expect(s.year - hh.lastYear).toBeLessThan(FAR_EVERY);
@@ -163,6 +208,8 @@ describe('living NPC households', () => {
   });
 
   it('a refusal and a gift each lead to their own heir decision', () => {
+    // the words and money of each card; how often an optional story comes back at all is tests/econ-v21-memory.test.ts
+    MEMORY_RETURN.gate = false;
     const r = founderAt63(11);
     const hr = askNow(r, 'refuse');
     const a = handOver(r);
@@ -191,7 +238,9 @@ describe('living NPC households', () => {
     const a = playHouseholds(13, 'lend', 'extend', 'tr', 5, { reload });
     const b = playHouseholds(13, 'lend', 'extend', 'tr', 5);
     expect(a.s.dynasty.generation).toBe(5);
-    expect(a.steps.some((x) => x.includes('base.hh_heir'))).toBe(true);
+    // Economy V2.1: a loan paid back in full no longer brings a new request at every hand-over (it was the card at 40 of
+    // 45 real hand-overs), so this family's answers are the neighbours' own requests
+    expect(a.steps.some((x) => x.includes('base.hh_ask'))).toBe(true);
     // the same family either way; the one known difference is older than households: in memory the player's stats are
     // shared with their own people record after a hand-over (continueAsChild copies the heir shallowly), a reload splits them
     const plain = (g: GameState) => {
