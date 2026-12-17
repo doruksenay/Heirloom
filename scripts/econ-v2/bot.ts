@@ -135,6 +135,8 @@ interface Life {
 export interface PlayOpts { mode: Mode; route: Route; style: Lifestyle; klass: Klass; country: string; idx: number; gens: number;
   /** Diagnostics only: called with the state at the end of each life (before the heir takes over). */
   onLifeEnd?: (s: GameState, row: GenRow) => void;
+  /** Optional: called after every adult year's accounting (scripts/econ-v2/income-trace.ts). */
+  onYear?: (s: GameState, gen: number) => void;
 }
 
 export function playDynasty(o: PlayOpts): DynastyResult {
@@ -457,6 +459,7 @@ export function playDynasty(o: PlayOpts): DynastyResult {
           counters.recYears.push(now - inEpisode);
           inEpisode = -1;
         }
+        o.onYear?.(s, g);
         if (p.jobId === target) {
           life.heldTarget = true;
           life.peak = Math.max(life.peak, p.jobLevel);
