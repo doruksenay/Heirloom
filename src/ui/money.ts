@@ -45,3 +45,15 @@ export function shownMoney(n: number, countryId = 'us', lang: Lang = 'en'): numb
     v < 10_000 ? 1 : lang !== 'tr' ? Math.pow(10, Math.floor(Math.log10(v)) - 2) : Math.round(v / 1e3) < 1000 ? 1e3 : v < 1e7 ? 1e5 : v < 1e9 ? 1e6 : v < 1e10 ? 1e8 : 1e9;
   return (Math.sign(n) * Math.round(v / step) * step) / rate;
 }
+
+/**
+ * V2.1 (P2): an amount in a sentence never breaks over two lines on a small phone ("sonuç −" at the end of one line and
+ * "₺540.000" on the next). A word joiner keeps the sign on its amount and a no-break space keeps "₺540 bin", "₺1,6 milyon"
+ * together. Display only: the saved text is not changed.
+ */
+export function glueMoney(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(/([\u2212-])(?=[₺$€£¥])/g, '$1\u2060')
+    .replace(/([₺$€£¥][\d.,]+) (bin|milyon|milyar|mn|mlr)(?![\p{L}])/gu, '$1\u00a0$2');
+}
