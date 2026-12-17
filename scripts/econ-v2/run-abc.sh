@@ -20,7 +20,8 @@
 #      POLICY_LIST (cautious,balanced,risky,financing,waiter,career,manager), SCEN_N (20), SHOP_N (20), MEM_N (100),
 #      FORCE_SCRIPTS (scenario scripts always copied from HARNESS_SRC so every tree runs the same version; default
 #      "shop2-paired.ts memory-freq.ts"; run all three trees with the same HARNESS_SRC), SAVES_FROM (a saves dir written by this script on an older tree: loaded here), HARNESS_SRC (harness to copy;
-#      default: the tree this script lives in), NICE (10).
+#      default: the tree this script lives in), NICE (10). ROUTES / STYLES / CLASSES / MODES in the caller env pass
+#      through to the matrix stage (small smoke runs); leave them unset for the full run.
 #      EXTRA: ';'-separated list of "<script path>|<args>"; the script is copied into <tree>/scripts/econ-v2/ and run as
 #      `npx vite-node scripts/econ-v2/<name> <args>`; in <args>, {out} = <outDir>/extra/<name without .ts>. A script that
 #      fails on a tree (feature missing) is logged, the run goes on.
