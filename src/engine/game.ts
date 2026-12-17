@@ -948,6 +948,8 @@ export const DEBT_LETTERS_PER_LIFE = 2;
 
 /** Years between two "your savings are running out" warnings. */
 export const BUDGET_WARN_GAP = 6;
+/** V2.1 (P2): the "household cuts back to the bare minimum" line comes back after this many years at the earliest, unless the household's situation changed. */
+export const HARDSHIP_NOTE_GAP = 5;
 /** The warning comes when the savings would last fewer years than this at the current rate. */
 export const BUDGET_WARN_YEARS = 4;
 
@@ -1177,23 +1179,42 @@ function econYear(c: Ctx, hardship: boolean, income: number): void {
       // amount is named only when there is one, and the business when there is one
       const support = Math.round(income);
       const biz = !!(p.ext as Record<string, unknown> | undefined)?.side;
-      h.log(
-        biz
-          ? c.t(
-              `The savings are gone and there is no wage: what the business pays home is all there is. The household cuts back to the bare minimum: the cheapest of everything, nothing extra.`,
-              `Birikim bitti, maaş yok: eve yalnız işletmenin verdiği giriyor. Hane asgariye indi: her şeyin en ucuzu, fazlası yok.`,
-            )
-          : support > 0
-            ? c.t(
-                `The savings are gone and there is no wage. The household lives on the bare minimum now: ${h.fmt(support)} a year in benefits, the cheapest of everything, nothing extra.`,
-                `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: yılda ${h.fmt(support)} sosyal destek, her şeyin en ucuzu, fazlası yok.`,
-              )
-            : c.t(
-                `The savings are gone and there is no wage. The household lives on the bare minimum now: the cheapest of everything, nothing extra.`,
-                `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: her şeyin en ucuzu, fazlası yok.`,
-              ),
-        'bad',
-      );
+      // V2.1 (P2): the spell ends whenever a year closes with the account at zero or above, so a household living on the
+      // floor (the safety net tops it up to break even) heard the same line every year (engine sim: 17 years running). The
+      // line now comes when the spell starts and the household's situation is new: the first time, after a quiet
+      // HARDSHIP_NOTE_GAP years, or when what keeps it going changed (a business, benefits, nothing).
+      const kind = biz ? 'biz' : support > 0 ? 'support' : 'none';
+      const last = e.hardshipNote;
+      // benefits that fell by a quarter or more (the lower rate after a long spell) are news too
+      const fell = kind === 'support' && last?.k === 'support' && support < 0.75 * (last.a ?? support);
+      const fresh = last === undefined || last.k !== kind || fell || s.year - last.y >= HARDSHIP_NOTE_GAP;
+      if (fresh) {
+        e.hardshipNote = { y: s.year, k: kind, ...(kind === 'support' && { a: support }) };
+        // V2.1 (P2): a year the business sent money home says so ("Hane asgariye indi" read as if nothing came in)
+        const paid = Math.round(p.cashLedger?.find((x) => x.year === s.year)?.credits.companyDistribution ?? 0);
+        h.log(
+          biz
+            ? paid > 0
+              ? c.t(
+                  `The savings are gone and there is no wage. The business paid ${h.fmt(paid)} home this year, not enough for the household's costs: it cuts back to the bare minimum, the cheapest of everything, nothing extra.`,
+                  `Birikim bitti, maaş yok. İşletme bu yıl eve ${h.fmt(paid)} verdi ama hanenin giderine yetmedi: hane asgariye indi, her şeyin en ucuzu, fazlası yok.`,
+                )
+              : c.t(
+                  `The savings are gone, there is no wage and the business paid nothing home this year. The household cuts back to the bare minimum: the cheapest of everything, nothing extra.`,
+                  `Birikim bitti, maaş yok ve işletme bu yıl eve bir şey vermedi. Hane asgariye indi: her şeyin en ucuzu, fazlası yok.`,
+                )
+            : support > 0
+              ? c.t(
+                  `The savings are gone and there is no wage. The household lives on the bare minimum now: ${h.fmt(support)} a year in benefits, the cheapest of everything, nothing extra.`,
+                  `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: yılda ${h.fmt(support)} sosyal destek, her şeyin en ucuzu, fazlası yok.`,
+                )
+              : c.t(
+                  `The savings are gone and there is no wage. The household lives on the bare minimum now: the cheapest of everything, nothing extra.`,
+                  `Birikim bitti, maaş yok. Hane artık asgariyle yaşıyor: her şeyin en ucuzu, fazlası yok.`,
+                ),
+          'bad',
+        );
+      }
     }
   }
   const worth = p.money + homeEquity(p.home) + packNetWorth(s);
@@ -1273,7 +1294,8 @@ export function estateSettlement(s: GameState, heirId: string, choice?: HomeChoi
   const opt = (s.dead ? heirOptions(s) : torchHeirs(s)).find((o) => o.person.id === heirId);
   if (!opt) return undefined;
   const mode: EstateMode = s.dead ? (s.dead.handedOver ? 'handover' : 'death') : 'handover';
-  return settleEstate(s, { person: opt.person, kind: opt.kind }, livingChildren(s), mode, choice);
+  // V2.1 (P2): before the life closes (pass the torch) the heir's job is not settled yet: preview it as it will be
+  return settleEstate(s, { person: s.dead ? opt.person : settledHeir(s, opt.person), kind: opt.kind }, livingChildren(s), mode, choice);
 }
 
 export { heirOwnSavings } from './context';
@@ -2234,16 +2256,36 @@ function growUpHeirs(c: Ctx): void {
 function settleHeirJobs(s: GameState): void {
   for (const o of heirOptions(s)) {
     const q = o.person;
-    const age = ageOf(s, q);
-    if (q.jobId !== undefined || age < 20 || q.deathYear !== undefined) continue;
-    const r = createRng(stableSeed(`heir-job:${q.id}:${q.birthYear}`));
-    q.education = q.education ?? educationForAge(age, q.stats.smarts, r.chance);
-    const pool = heirJobPool(s, q.education, q.stats.smarts, q.gender);
-    if (pool.length && r.chance(0.75)) {
-      q.jobId = r.pick(pool).id;
-      q.jobTitle = heirJobTitle(s, q);
-    } else q.jobId = null;
+    const d = heirJobDraw(s, q);
+    if (!d) continue;
+    q.education = d.education;
+    q.jobId = d.jobId;
+    if (d.jobId) q.jobTitle = heirJobTitle(s, q);
   }
+}
+
+/**
+ * V2.1 (interface, P2): the job settleHeirJobs will give this heir when the life closes, without changing anything. The
+ * pass-the-torch sheet is shown before the life closes, so a 20–21-year-old heir read "No job yet" (and their own savings
+ * as nothing) there and had a job a moment later. The sheet now reads this draw: the same stable seed per person, so the
+ * preview, the hand-over and the life that follows agree; s.rng is not touched. Undefined when nothing is to be settled.
+ */
+export function heirJobDraw(s: GameState, q: Person): { education: Education; jobId: string | null } | undefined {
+  const age = ageOf(s, q);
+  if (q.jobId !== undefined || age < 20 || q.deathYear !== undefined) return undefined;
+  const r = createRng(stableSeed(`heir-job:${q.id}:${q.birthYear}`));
+  const education = q.education ?? educationForAge(age, q.stats.smarts, r.chance);
+  const pool = heirJobPool(s, education, q.stats.smarts, q.gender);
+  return { education, jobId: pool.length && r.chance(0.75) ? r.pick(pool).id : null };
+}
+
+/** The heir as they will be once the life closes (heirJobDraw applied to a copy); the person itself when nothing changes. */
+export function settledHeir(s: GameState, q: Person): Person {
+  const d = heirJobDraw(s, q);
+  if (!d) return q;
+  const v: Person = { ...q, education: d.education, jobId: d.jobId };
+  if (d.jobId) v.jobTitle = heirJobTitle(s, v);
+  return v;
 }
 
 /** An heir's (or any relative's) job title at their current age, in the story language (undefined without a job). */
