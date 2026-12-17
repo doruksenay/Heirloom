@@ -65,6 +65,8 @@ export interface Person {
   look?: Appearance;
   /** How the portrait is dressed (engine/looks.ts): outfit colour, glasses, facial hair. Older saves: derived from the id. */
   presentation?: Presentation;
+  /** Character System V2 (engine/character/schema.ts): dna, lineage, aging, body, preferences, wardrobe, pinned parts. Older saves: unset, derived from the V1 fields above when first needed. */
+  character?: import('./character/schema').CharacterV2;
   /** Money this person leaves to the player when they die (a retired former player keeps part of their savings). */
   estate?: number;
   /** For a child of the player: the other parent at birth, when known (older saves do not have it). */

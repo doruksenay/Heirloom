@@ -34,6 +34,9 @@ function unemployedAdult(turkey = false, seed = 11): GameState {
   s.player.money = 200_000;
   s.player.stats.health = 100;
   s.player.stats.smarts = 90;
+  // the fixture rebuilds the life after newGame: take the portrait salt after the setup, as before Character System
+  // V2 kept the faces (and so fixed the salt) inside newGame; the referral key and ranged effects hash it
+  delete s.portraitSalt;
   return s;
 }
 
