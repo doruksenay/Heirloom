@@ -30,6 +30,8 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // householdsYear(c) call in game.ts removed (no household ever created): identical hashes
 // UI fixes + balance fixes merged (2026-12-15): regenerated on the merged tree, checked the same way (scratch run
 // without householdsYear(c)): identical hashes
+// Economy V2.1 family memory (2026-12-17): unchanged. The work only touches the player-facing parts (requests, hand-over,
+// meetings); checked the same way (scratch run without householdsYear(c)): the 16 hashes below, identical
 const PRE_HOUSEHOLD_HASHES = ['8327e464eed8f33c', 'fc84d03826d21005', '0d68eda425b42304', '0d6198ec9cbcc9f7', 'a070ed6400bade83', 'd6f937c8624c202f', '9a8ab85842934cf0', '45fc6fbb0ba94959', 'cf54bc8e77624ca6', 'fc61cd887d2760d4', '3f85d49e7dd769ec', '61ab0c305e92cd40', 'ee28d5c167c6116f', '2d03a6ae62a4861f', 'bc3bd3e6bd0e2bd5', '2b9b7cdb9f77570c'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
