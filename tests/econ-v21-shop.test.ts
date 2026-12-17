@@ -211,6 +211,17 @@ describe('4.4 a business beside a full-time job', () => {
     expect(w(makeCtx(s))).toBeGreaterThan(0);
   });
 
+  it('closing a home business offers no sale (nobody buys the owner’s evenings); a shop can still be sold', () => {
+    const s = baker();
+    const ev = sideEvents.find((e) => e.id === 'base.sb_close')!;
+    const sell = ev.choices!.find((x) => x.id === 'sell')!;
+    const hidden = sell.hidden as (c: unknown) => boolean;
+    (s.player.ext ??= {}).side = { kind: 'bakery', level: 0, since: s.year - 6, rep: 60, last: 2_000, kit: 0, cash: 400, market: 1 } as SideExt;
+    expect(hidden(makeCtx(s))).toBe(true);
+    (s.player.ext ??= {}).side = { kind: 'bakery', level: 2, since: s.year - 6, rep: 60, last: 6_000, kit: 22_500, cash: 7_500, market: 1 } as SideExt;
+    expect(hidden(makeCtx(s))).toBe(false);
+  });
+
   it('evenings and weekends cost mood at every size; the day job’s performance as before', () => {
     const run = (side: boolean) => {
       const s = baker();

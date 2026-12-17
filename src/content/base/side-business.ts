@@ -1213,6 +1213,11 @@ const CLOSE: EventDef = {
     {
       id: 'sell',
       label: (c) => saleLabel(c, Number(c.vars.price)),
+      // V2.1: a business that is only the owner's own hands has no buyer (hasGoodwill); it can be closed
+      hidden: (c) => {
+        const b = peek(c.p);
+        return !b || !hasGoodwill(b);
+      },
       resolve: (c) => {
         const b = peek(c.p);
         if (b) paySale(c, b, Number(c.vars.price));
