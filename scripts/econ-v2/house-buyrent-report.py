@@ -6,11 +6,12 @@ python3 -I scripts/econ-v2/house-buyrent-report.py LABEL=file.jsonl [LABEL=file.
 import json, sys, statistics as st
 
 def load(path):
-    rows = []
+    rows = {}  # resumed/parallel runs may append the same key twice; results are deterministic
     for l in open(path):
         if l.strip():
-            rows.append(json.loads(l))
-    return rows
+            r = json.loads(l)
+            rows[r['key']] = r
+    return list(rows.values())
 
 def pct(xs, q):
     if not xs: return 0
