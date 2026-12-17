@@ -7,7 +7,12 @@ Files
 - `bot.ts`: one dynasty (`playDynasty`), the routes, the bot policy, the per-generation row.
 - `sim.ts`: the matrix runner (sharded, resumable, one JSON line per dynasty), `check` and `one`.
 - `report.ts`: merge shards → `rows.csv`, `dynasties.csv`, `all.jsonl`, `series.json`, `tables.md`; `compare` mode.
-- `charts.py`: PNG charts from `series.json` (matplotlib).
+- `charts.py`: PNG charts from `series.json` (matplotlib); `charts.py abc` draws A/B/C medians side by side.
+- `policy.ts` (V2.1): the bot's decision policies (POLICY / POLICIES), see below.
+- `scenarios.ts` (V2.1): focused tests (payment capacity by income source, two family loans, unemployment and
+  re-employment, personal bankruptcy and recovery, business hand-over, old save loading).
+- `run-abc.sh` (V2.1): one tree's whole measurement (copies the harness onto the tree; matrix, validation, policies,
+  scenarios, extra scripts, report), resumable, with SHARDS; see its header for the stages, env and runtime.
 - Test: `tests/econ-v2-sim.test.ts` (1 route, 1 seed, 2 generations; fields, ledger and determinism; < 60 s).
 
 ## Commands
@@ -113,3 +118,28 @@ orta 8-25, ust 25-80, zengin > 80. Scale-free, so it works in every country.
 
 Money in the tables: local currency (game money × currency rate; TL for TR). Country validation also shows net worth
 in years of living costs.
+
+## V2.1 additions (2026-12-17)
+
+Policies (`POLICIES=cautious,manager,...` or `POLICY=x`; default `random` = the V2 bot, bit for bit: verified on 4
+dynasties against the V2 bot): random, cautious, balanced, risky, financing (always funds a gap, takes loans), waiter
+(waits / defers / keeps), career (studies, career course / network / mentor every year, no business), manager (buys or
+opens the shop, runs it every year by its own numbers, grows and pushes, funds gaps sensibly). A policy only answers
+decisions (and the two yearly-action policies add actions); the game seed is the same for every policy, so policies are
+paired. The policy goes into the dynasty key only when it is not random (old result files keep their keys). GAP, FORK
+and EDU_BOT still work and win over the policy.
+
+Poor class: money only by default (a year of living costs in debt, no parents covering it). `POOR=smarts` brings back
+the V2 rule (smarts capped at 35 at 18, which shut medicine and law). Results carry `poorRule`.
+
+New row fields: `policy`, `mainJob` (full-time job held most adult years), `jobsHeld`, `targetYears`,
+`bankruptRecovered`; `bankruptcies` is 0 (not null) on trees that have the econ record; `engInsolv*` and the
+`biz*` history counters are absent on trees without them (old main), so the report says "ölçülemez" instead of 0.
+Results carry `harness` (v21.1).
+
+Report: separate outcome categories with n/denominator (negative cash, negative net worth, engine insolvency, personal
+bankruptcy, recovery from it, business loss years, voluntary closure, sale, forced liquidation, heirless lineages,
+target job not reached, sim-defined heavy debt); real mode target job vs job actually worked, first generation apart
+from heirs (adult heirs bring NPC-random education); payment capacity by main income source; policy tables;
+`compare` is paired (only starts played without error in both; per generation only pairs that reached it);
+`abc <out.md> <A> <B> <C> [names]` is the three-way paired comparison (each argument a comma list of dirs).

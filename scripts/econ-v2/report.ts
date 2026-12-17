@@ -16,6 +16,7 @@ import { readdirSync, readFileSync, writeFileSync, mkdirSync, statSync } from 'n
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { CLASS_BANDS, ROUTE_TR, ROUTES, type DynastyResult, type GenRow } from './bot';
+import { POLICIES, POLICY_TR } from './policy';
 
 const JOB_ROUTES = ['doctor', 'nurse', 'police', 'engineer', 'teacher', 'lawyer', 'barista', 'mechanic', 'farmer', 'artist', 'boxer', 'athlete'];
 
@@ -41,7 +42,11 @@ export function load(dirs: string[]): DynastyResult[] {
   }
   return out;
 }
-const dkey = (d: { country: string; mode: string; route: string; style: string; klass: string; idx: number }) => `${d.country}|${d.mode}|${d.route}|${d.style}|${d.klass}|${d.idx}`;
+/** Dynasty key (as sim.ts): the policy only when it is not random, so V2 result files keep their keys. */
+const dkey = (d: { country: string; mode: string; route: string; style: string; klass: string; idx: number; policy?: string }) =>
+  `${d.country}|${d.mode}|${d.route}|${d.style}|${d.klass}|${d.idx}${d.policy && d.policy !== 'random' ? `|${d.policy}` : ''}`;
+/** The decision policy of a result (older files: random). */
+const pol = (d: { policy?: string }) => d.policy ?? 'random';
 
 // ------------------------------------------------------------------ stats
 const sorted = (xs: number[]) => [...xs].sort((a, b) => a - b);
@@ -118,8 +123,8 @@ function detailTable(title: string, rows: GenRow[]) {
     ['işsiz yıllar', (r) => r.unemployedYears, false],
     ['eksi nakitte yıllar', (r) => r.negCashYears, false],
     ['eksi net servette yıllar', (r) => r.negNWYears, false],
-    ['iflas sayısı (p.ext.econ)', (r) => r.bankruptcies, false],
-    ['iflas sonrası toparlanma (p.ext.econ)', (r) => r.bankruptcyRecoveryYears, false],
+    ['kişisel iflas sayısı (p.ext.econ)', (r) => r.bankruptcies, false],
+    ['kişisel iflas sonrası toparlanma yılı (p.ext.econ)', (r) => r.bankruptcyRecoveryYears, false],
     ['ağır borç dönemi (NW < -1 yıl gider)', (r) => r.insolvEpisodes, false],
     ['ağır borçtan toparlanma yılı', (r) => r.insolvRecoveryYears, false],
     ['yaş (bitiş)', (r) => r.ageEnd, false],
@@ -199,9 +204,9 @@ export function tables(ds: DynastyResult[]): string {
       const rec = rs.reduce((x, r) => x + r.insolvRecovered, 0);
       const ry = rs.map((r) => r.insolvRecoveryYears).filter((x): x is number => x !== null);
       const bk = rs.map((r) => r.bankruptcies).filter((x): x is number => x !== null);
-      return [`${ROUTE_TR[k.split(' ')[0] as keyof typeof ROUTE_TR]} · ${k.split(' · ')[1]}`, rs.length, share(rs.filter((r) => r.negCashYears > 0).length, rs.length), (mean(rs.map((r) => r.negCashYears)) || 0).toFixed(1), share(rs.filter((r) => r.insolvEpisodes > 0).length, rs.length), ep, share(rec, ep), ry.length ? pct(ry, 0.5).toFixed(0) : '-', bk.length ? `${bk.reduce((a, b) => a + b, 0)}` : 'yok (alan yok)', (mean(rs.map((r) => r.unemployedYears)) || 0).toFixed(1)];
+      return [`${ROUTE_TR[k.split(' ')[0] as keyof typeof ROUTE_TR]} · ${k.split(' · ')[1]}`, rs.length, share(rs.filter((r) => r.negCashYears > 0).length, rs.length), (mean(rs.map((r) => r.negCashYears)) || 0).toFixed(1), share(rs.filter((r) => r.insolvEpisodes > 0).length, rs.length), ep, share(rec, ep), ry.length ? pct(ry, 0.5).toFixed(0) : '-', bk.length ? `${bk.reduce((a, b) => a + b, 0)}` : 'ölçülemez (alan yok)', (mean(rs.map((r) => r.unemployedYears)) || 0).toFixed(1)];
     });
-    out.push(table('Borç / iflas / toparlanma (yol × yaşam tarzı)', ['grup', 'n', 'eksi nakit yaşayan', 'ort. eksi nakit yılı', 'ağır borç dönemi yaşayan', 'dönem sayısı', 'toparlanan', 'toparlanma medyan yıl', 'iflas (p.ext.econ)', 'ort. işsiz yıl'], dis, 'Ağır borç dönemi: net servet bir yıllık yaşam giderinin altına iner; toparlanma: net servet yeniden 0 veya üstü.'));
+    out.push(table('Borç / iflas / toparlanma (yol × yaşam tarzı)', ['grup', 'n', 'eksi nakit yaşayan', 'ort. eksi nakit yılı', 'ağır borç dönemi yaşayan', 'dönem sayısı', 'toparlanan', 'toparlanma medyan yıl', 'kişisel iflas (p.ext.econ)', 'ort. işsiz yıl'], dis, 'Ağır borç dönemi: net servet bir yıllık yaşam giderinin altına iner; toparlanma: net servet yeniden 0 veya üstü.'));
     // home owners vs others at gen 10 / last
     const last = D.map((d) => d.rows[d.rows.length - 1]).filter(Boolean);
     const own = last.filter((r) => r.homeEquity > 0);
@@ -212,6 +217,7 @@ export function tables(ds: DynastyResult[]): string {
     ]));
     const top = [...last].sort((a, b) => b.endNW - a.endNW).slice(0, 10);
     out.push(table('En zengin 10 aile (son nesil)', ['yol', 'tarz', 'sınıf', 'seed', 'nesil', 'net servet', 'konut öz varlığı', 'konut payı', 'nakit', 'paket', 'eşyalar'], top.map((r) => [ROUTE_TR[r.route], r.style, r.klass, r.idx, r.gen, m(loc(r, r.endNW)), m(loc(r, r.homeEquity)), share(r.homeEquity, r.endNW), m(loc(r, r.endCash)), m(loc(r, r.packNW)), m(loc(r, r.thingsValue ?? 0))])));
+    out.push(v21Tables(R, D));
     for (const route of ['doctor', 'teacher', 'barista', 'unemployed', 'smallbiz', 'property']) {
       const rs = R.filter((r) => r.route === route && r.style === 'normal');
       if (rs.length) out.push(detailTable(`Ayrıntı: ${ROUTE_TR[route as keyof typeof ROUTE_TR]} · normal (tüm nesiller, TL)`, rs));
@@ -325,7 +331,7 @@ export function gptCheck(ds: DynastyResult[]): string {
 }
 
 // ------------------------------------------------------------------ CSV and series
-const COLS: (keyof GenRow)[] = ['mode', 'route', 'style', 'klass', 'country', 'seed', 'idx', 'gen', 'famGen', 'ageStart', 'ageEnd', 'endCause', 'handedOver', 'startCash', 'endCash', 'startNW', 'endNW', 'income', 'expense', 'pay', 'support', 'interest', 'unlabelled', 'ledgerYears', 'ledgerMismatch', 'inheritance', 'inheritanceCash', 'ownSavings', 'homeOwned', 'homeValue', 'homeEquity', 'mortgage', 'bizValue', 'packNW', 'thingsValue', 'debt', 'adultYears', 'unemployedYears', 'jobYears', 'negCashYears', 'negNWYears', 'bankruptcies', 'bankruptcyRecoveryYears', 'insolvEpisodes', 'insolvRecovered', 'insolvRecoveryYears', 'classStart', 'classEnd', 'target', 'targetReached', 'peakRung', 'topRung', 'reachedTop', 'finalJob', 'education', 'col', 'rate', 'wageFactor'];
+const COLS: (keyof GenRow)[] = ['mode', 'route', 'style', 'klass', 'country', 'seed', 'idx', 'gen', 'famGen', 'ageStart', 'ageEnd', 'endCause', 'handedOver', 'startCash', 'endCash', 'startNW', 'endNW', 'income', 'expense', 'pay', 'support', 'interest', 'unlabelled', 'ledgerYears', 'ledgerMismatch', 'inheritance', 'inheritanceCash', 'ownSavings', 'homeOwned', 'homeValue', 'homeEquity', 'mortgage', 'bizValue', 'packNW', 'thingsValue', 'debt', 'adultYears', 'unemployedYears', 'jobYears', 'negCashYears', 'negNWYears', 'bankruptcies', 'bankruptcyRecoveryYears', 'insolvEpisodes', 'insolvRecovered', 'insolvRecoveryYears', 'classStart', 'classEnd', 'target', 'targetReached', 'peakRung', 'topRung', 'reachedTop', 'finalJob', 'education', 'col', 'rate', 'wageFactor', 'policy', 'mainJob', 'jobsHeld', 'targetYears', 'bankruptRecovered', 'engInsolvYears', 'engInsolvEpisodes', 'bizYears', 'bizLossYears', 'bizOpened', 'bizSold', 'bizClosed', 'bizLiquidated', 'bizFamilyLoan', 'bizGap', 'bizInherited'];
 const csvCell = (v: unknown) => (v === null || v === undefined ? '' : typeof v === 'string' && /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : String(v));
 function csv(ds: DynastyResult[]) {
   const lines = [[...COLS, 'endNW_loc', 'endCash_loc', 'startNW_loc', 'lineageEnd'].join(',')];
@@ -344,53 +350,285 @@ function series(ds: DynastyResult[]) {
   return out;
 }
 
-// ------------------------------------------------------------------ before vs after
-export function compare(before: DynastyResult[], after: DynastyResult[]): string {
-  const idx = new Map(after.map((d) => [dkey(d), d]));
-  const pairs = before.map((b) => [b, idx.get(dkey(b))] as const).filter((x): x is readonly [DynastyResult, DynastyResult] => !!x[1]);
-  const out = [`## Önce / sonra karşılaştırması (aynı tohumlar)\n\n${pairs.length} eşleşen soy (önce ${before.length}, sonra ${after.length}).`];
-  const rowsB = pairs.flatMap(([b]) => b.rows);
-  const rowsA = pairs.flatMap(([, a]) => a.rows);
-  for (const mode of [...new Set(rowsB.map((r) => r.mode))]) for (const country of [...new Set(rowsB.map((r) => r.country))]) {
-    const body = ROUTES.flatMap((route) => [1, 2, 5, 10].map((g): (string | number)[] | null => {
-      const b = rowsB.filter((r) => r.mode === mode && r.country === country && r.route === route && r.gen === g);
-      const a = rowsA.filter((r) => r.mode === mode && r.country === country && r.route === route && r.gen === g);
-      if (!b.length && !a.length) return null;
-      const mb = pct(b.map((r) => loc(r, r.endNW)), 0.5);
-      const ma = pct(a.map((r) => loc(r, r.endNW)), 0.5);
-      return [`${ROUTE_TR[route]} · n${g}`, `${b.length}/${a.length}`, m(mb), m(ma), m(ma - mb), m(pct(b.map((r) => loc(r, r.endNW)), 0.1)), m(pct(a.map((r) => loc(r, r.endNW)), 0.1)), m(pct(b.map((r) => loc(r, r.endNW)), 0.9)), m(pct(a.map((r) => loc(r, r.endNW)), 0.9)), `${share(b.filter((r) => r.endNW < 0).length, b.length)} → ${share(a.filter((r) => r.endNW < 0).length, a.length)}`, `${share(b.filter((r) => r.negCashYears > 0).length, b.length)} → ${share(a.filter((r) => r.negCashYears > 0).length, a.length)}`];
-    }).filter((x): x is (string | number)[] => !!x));
-    out.push(table(`${country.toUpperCase()} · ${mode}: bitiş net serveti önce → sonra`, ['yol · nesil', 'n önce/sonra', 'medyan önce', 'medyan sonra', 'Δ medyan', 'P10 önce', 'P10 sonra', 'P90 önce', 'P90 sonra', 'net borçlu', 'eksi nakit yaşayan'], body));
+// ------------------------------------------------------------------ V2.1: outcomes kept apart (Doruk §10)
+/** "k/n (%)": a count with its denominator, never a bare percentage. */
+const kn = (k: number, n: number) => (n ? `${k}/${n} (${Math.round((100 * k) / n)}%)` : '-');
+/** A life that had a business at some point (shop, side business, practice). */
+const hadBiz = (r: GenRow) => r.bizYears > 0 || (r.bizOpened ?? 0) > 0 || (r.bizInherited ?? 0) > 0;
+const measured = <T>(rs: GenRow[], f: (r: GenRow) => T | null | undefined) => rs.filter((r) => f(r) !== null && f(r) !== undefined);
+
+/**
+ * The outcome categories, strictly apart, each with its own denominator (Doruk §10: "karıştırma"). Personal bankruptcy
+ * (debt cascade, p.ext.econ) is never a business outcome; business closures and liquidations come from s.bizHistory.
+ * A cell is "ölçülemez" when the tree has no such record (the old main has neither).
+ */
+export function outcomeRows(rows: GenRow[], ds: DynastyResult[]): (string | number)[] {
+  const ins = measured(rows, (r) => r.engInsolvYears);
+  const bk = measured(rows, (r) => r.bankruptcies);
+  const bkLives = bk.filter((r) => (r.bankruptcies ?? 0) > 0);
+  const bizR = rows.filter(hadBiz);
+  const bizH = measured(bizR, (r) => r.bizClosed);
+  const bizYears = bizR.reduce((a, r) => a + r.bizYears, 0);
+  const lossYears = bizR.reduce((a, r) => a + r.bizLossYears, 0);
+  const tgt = rows.filter((r) => r.target);
+  const nm = (xs: GenRow[], s2: string) => (xs.length || !rows.length ? s2 : 'ölçülemez');
+  return [
+    rows.length,
+    kn(rows.filter((r) => r.negCashYears > 0).length, rows.length),
+    kn(rows.filter((r) => r.negNWYears > 0).length, rows.length),
+    kn(rows.filter((r) => r.endNW < 0).length, rows.length),
+    nm(ins, kn(ins.filter((r) => (r.engInsolvYears ?? 0) > 0).length, ins.length)),
+    nm(bk, `${kn(bkLives.length, bk.length)}; ${bk.reduce((a, r) => a + (r.bankruptcies ?? 0), 0)} kez`),
+    nm(bk, kn(bkLives.filter((r) => r.bankruptRecovered).length, bkLives.length)),
+    `${kn(bizR.filter((r) => r.bizLossYears > 0).length, bizR.length)}; ${kn(lossYears, bizYears)} yıl`,
+    nm(bizH, kn(bizH.filter((r) => (r.bizClosed ?? 0) > 0).length, bizH.length)),
+    nm(bizH, kn(bizH.filter((r) => (r.bizSold ?? 0) > 0).length, bizH.length)),
+    nm(bizH, kn(bizH.filter((r) => (r.bizLiquidated ?? 0) > 0).length, bizH.length)),
+    kn(ds.filter((d) => d.lineageEnd === 'no_heir').length, ds.length),
+    kn(tgt.filter((r) => r.targetReached === false).length, tgt.length),
+    kn(rows.filter((r) => r.insolvEpisodes > 0).length, rows.length),
+  ];
+}
+export const OUTCOME_HEAD = [
+  'n hayat', 'eksi nakit (≥1 yıl)', 'eksi net servet (≥1 yıl)', 'net borçla biten', 'ödeme güçlüğü (motor, ≥1 yıl)',
+  'kişisel iflas (hayat; kez)', 'kişisel iflastan toparlanan', 'işletme zarar yılı (hayat; yıl)', 'gönüllü kapanış', 'işletme satışı',
+  'zorunlu tasfiye', 'varissiz biten soy', 'hedef mesleğe ulaşamayan', 'ağır borç dönemi (sim tanımı)',
+];
+export const OUTCOME_NOTE =
+  'Paydalar: hayatlar (nesil satırları); ödeme güçlüğü ve kişisel iflas yalnız bu kaydı olan ağaçta (econ-status, 9111d14 ve sonrası); ' +
+  'kişisel iflastan toparlanan / kişisel iflas yaşayan hayat; işletme sütunları / işletmesi olan hayat (zarar yılı ayrıca / işletme yılı); ' +
+  'kapanış, satış, tasfiye s.bizHistory\'den (9111d14 ve sonrası); varissiz biten soy / soy; hedef mesleğe ulaşamayan / hedefi olan hayat; ' +
+  'ağır borç dönemi = net servet bir yıllık yaşam giderinin altına iner (simülasyonun kendi tanımı, motorun ödeme güçlüğü değildir). ' +
+  'Kişisel iflas bir hanenin borç iflasıdır, işletme iflası DEĞİLDİR; işletmenin sonu yalnız kapanış / satış / tasfiye sütunlarındadır.';
+
+function outcomeTable(title: string, ds: DynastyResult[], by: (d: DynastyResult) => string, label: (k: string) => string = (k) => k, order: (a: string, b: string) => number = routeOrder) {
+  const body = [...group(ds, by).entries()].sort(([a], [b]) => order(a, b)).map(([k, dd]) => [label(k), ...outcomeRows(dd.flatMap((d) => d.rows), dd)]);
+  return table(title, ['grup', ...OUTCOME_HEAD], body, OUTCOME_NOTE);
+}
+const routeLabel = (k: string) => {
+  const [r, rest] = k.split(' · ');
+  return `${ROUTE_TR[r as keyof typeof ROUTE_TR] ?? r}${rest ? ` · ${rest}` : ''}`;
+};
+
+/**
+ * Real mode: the target job vs the job actually worked, the first generation apart from the heirs. Heirs who take over
+ * as adults bring the education the game's NPC life gave them (random, not the bot's study plan), so they are apart.
+ */
+export function careerSplit(R: GenRow[]): string {
+  const real = R.filter((r) => r.mode === 'real' && r.target);
+  if (!real.length) return '';
+  const kinds: [string, (r: GenRow) => boolean][] = [
+    ['1. nesil (18 yaşından bot oynar)', (r) => r.gen === 1],
+    ['varis, devri çocukken aldı (<18)', (r) => r.gen > 1 && r.ageStart < 18],
+    ['varis, devri yetişkin aldı (≥18; eğitimi NPC hayatından)', (r) => r.gen > 1 && r.ageStart >= 18],
+  ];
+  const body: (string | number)[][] = [];
+  for (const [route, rs] of [...group(real, (r) => r.route).entries()].sort(([a], [b]) => routeOrder(a, b)))
+    for (const [kind, f] of kinds) {
+      const x = rs.filter(f);
+      if (!x.length) continue;
+      const main = [...group(x.filter((r) => r.mainJob), (r) => r.mainJob as string).entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 3);
+      const yrs = x.map((r) => r.targetYears ?? 0);
+      body.push([
+        ROUTE_TR[route as keyof typeof ROUTE_TR], kind, x.length,
+        kn(x.filter((r) => r.targetReached).length, x.length),
+        kn(x.filter((r) => r.mainJob === r.target).length, x.length),
+        (mean(yrs) || 0).toFixed(1),
+        kn(x.filter((r) => !r.mainJob).length, x.length),
+        main.map(([j, v]) => `${j} ${v.length}`).join(', ') || '-',
+      ]);
+    }
+  if (!body.length || real.every((r) => r.mainJob === undefined)) return '';
+  return table('Hedef meslek ve gerçekten çalışılan meslek (gerçek mod)', ['yol', 'kim', 'n', 'hedef işe en az bir kez girdi', 'en uzun çalıştığı iş = hedef', 'hedef işte ort. yıl', 'hiç tam zamanlı çalışmadı', 'en uzun çalışılan işler (ilk 3)'], body,
+    'Hedef işe girmek ve o işte asıl çalışmak ayrı ölçülür. "En uzun çalıştığı iş": 18 yaşından sonra yıl sonunda tam zamanlı tutulan iş, en çok yıl.');
+}
+
+/** The household's main income source over the life, from the cash ledger (salary, pension/support, business, company, rent, dividends, work). */
+const SOURCES: [string, string[]][] = [
+  ['maaş', ['pay']], ['emekli/sosyal destek', ['support']], ['küçük işletme', ['side']], ['şirket dağıtımı', ['companyDistribution']],
+  ['kira', ['rentIn']], ['temettü', ['divIn']], ['serbest iş / sanat', ['work', 'creative']],
+];
+export const mainSource = (r: GenRow): string => {
+  const c = r.cats ?? {};
+  let best = 'gelir yok';
+  let v = 0;
+  for (const [name, keys] of SOURCES) {
+    const x = keys.reduce((a, k) => a + Math.max(0, c[k] ?? 0), 0);
+    if (x > v) {
+      v = x;
+      best = name;
+    }
   }
-  // lineage and paired deltas
-  const lin = ROUTES.map((route) => {
-    const p = pairs.filter(([b]) => b.route === route);
-    const d = p.map(([b, a]) => {
-      const lb = b.rows[b.rows.length - 1];
-      const la = a.rows[a.rows.length - 1];
-      return lb && la ? la.endNW * la.rate - lb.endNW * lb.rate : NaN;
-    }).filter(Number.isFinite);
-    return [ROUTE_TR[route], p.length, (mean(p.map(([b]) => b.gens)) || 0).toFixed(1), (mean(p.map(([, a]) => a.gens)) || 0).toFixed(1), m(pct(d, 0.5)), share(d.filter((x) => x > 0).length, d.length)];
+  return best;
+};
+/**
+ * Payment capacity by income source (engine simulation, not a controlled test): among lives that had debt (negative cash
+ * at least one year), how often the engine called the household insolvent and how often it ended in personal bankruptcy,
+ * by the life's main income source. The controlled same-debt same-income test is scenarios.ts capacity.
+ */
+export function incomeSourceTable(R: GenRow[]): string {
+  const debt = R.filter((r) => r.negCashYears > 0 && r.cats);
+  if (!debt.length) return '';
+  const body = [...group(debt, mainSource).entries()].sort((a, b) => b[1].length - a[1].length).map(([k, rs]) => {
+    const ins = measured(rs, (r) => r.engInsolvYears);
+    const bk = measured(rs, (r) => r.bankruptcies);
+    return [k, rs.length, (mean(rs.map((r) => r.negCashYears)) || 0).toFixed(1), ins.length ? kn(ins.filter((r) => (r.engInsolvYears ?? 0) > 0).length, ins.length) : 'ölçülemez', ins.length ? (mean(ins.map((r) => r.engInsolvYears ?? 0)) || 0).toFixed(1) : '-', bk.length ? kn(bk.filter((r) => (r.bankruptcies ?? 0) > 0).length, bk.length) : 'ölçülemez', kn(rs.filter((r) => r.endNW < 0).length, rs.length)];
   });
-  out.push(table('Soy başına eşli fark (son nesil NW, sonra − önce)', ['yol', 'eş', 'ort. nesil önce', 'ort. nesil sonra', 'medyan Δ', 'sonra daha zengin'], lin));
-  out.push('### Hedef tablosu — ÖNCE\n\n' + targets(pairs.map(([b]) => b)));
-  out.push('### Hedef tablosu — SONRA\n\n' + targets(pairs.map(([, a]) => a)));
+  return table('Gelir kaynağına göre ödeme gücü (borçlu hayatlar)', ['ana gelir kaynağı (defter)', 'n (eksi nakit yaşamış)', 'ort. eksi nakit yılı', 'ödeme güçlüğü yaşayan', 'ort. ödeme güçlüğü yılı', 'kişisel iflas yaşayan', 'net borçla biten'], body,
+    'Motor simülasyonu: hayatın ana gelir kaynağı defterdeki en büyük gelir kalemi. Aynı borç ve aynı gelirle kontrollü karşılaştırma: scripts/econ-v2/scenarios.ts capacity.');
+}
+
+/** Tables shared by every mode (V2.1 additions to `tables`). */
+export function v21Tables(R: GenRow[], D: DynastyResult[]): string {
+  const out = [
+    outcomeTable('Ayrı sonuç kategorileri (yol)', D, (d) => d.route, routeLabel),
+    outcomeTable('Ayrı sonuç kategorileri (yol × yaşam tarzı)', D, (d) => `${d.route} · ${d.style}`, routeLabel),
+    outcomeTable('Ayrı sonuç kategorileri (yol × başlangıç sınıfı)', D, (d) => `${d.route} · ${d.klass}`, routeLabel),
+    careerSplit(R),
+    incomeSourceTable(R),
+  ];
+  return out.filter(Boolean).join('\n\n');
+}
+
+/** Policies side by side (only when the data has more than one policy): wealth and outcomes per policy, per route. */
+export function policyTables(all: DynastyResult[]): string {
+  const ps = [...new Set(all.map(pol))];
+  if (ps.length < 2) return '';
+  // the same starts for every policy: random rows (from the full matrix) only where another policy played that start
+  const start = (d: DynastyResult) => `${d.country}|${d.mode}|${d.route}|${d.style}|${d.klass}|${d.idx}`;
+  const others = new Set(all.filter((d) => pol(d) !== 'random').map(start));
+  const ds = all.filter((d) => pol(d) !== 'random' || others.has(start(d)));
+  const label = (k: string) => POLICY_TR[k as keyof typeof POLICY_TR] ?? k;
+  const order = (a: string, b: string) => POLICIES.indexOf(a as never) - POLICIES.indexOf(b as never);
+  const out: string[] = ['## Bot politikaları (ayrı ölçüm, aynı tohumlar)', 'Her politika aynı başlangıçlarda (yol, tarz, sınıf, tohum) ölçülür; rastgele politika yalnız diğerlerinin oynadığı başlangıçlarla alınır. Politika yalnız kararları değiştirir, oyun tohumu aynıdır.'];
+  for (const mode of [...new Set(ds.map((d) => d.mode))]) {
+    const D = ds.filter((d) => d.mode === mode && d.country === 'tr');
+    if (!D.length) continue;
+    const R = D.flatMap((d) => d.rows.map((r) => ({ ...r, policy: pol(d) as GenRow['policy'] })));
+    const body = [...group(R, (r) => r.policy ?? 'random').entries()].sort(([a], [b]) => order(a, b)).map(([k, rs]) => [label(k), rs.length, ...five(rs.map((r) => loc(r, r.endNW))), share(rs.filter((r) => r.endNW < 0).length, rs.length)]);
+    out.push(table(`${mode}: politika başına bitiş net serveti (TL, tüm yollar ve nesiller)`, ['politika', 'n', 'ort.', 'medyan', 'P10', 'P90', 'P99', 'net borçlu'], body));
+    out.push(outcomeTable(`${mode}: politika başına ayrı sonuç kategorileri`, D, pol, label, order).replace('| grup |', '| politika |'));
+    const pr = [...group(R, (r) => `${r.route} · ${r.policy ?? 'random'}`).entries()].sort(([a], [b]) => ROUTES.indexOf(a.split(' · ')[0] as never) - ROUTES.indexOf(b.split(' · ')[0] as never) || order(sub(a), sub(b))).map(([k, rs]) => [`${ROUTE_TR[k.split(' · ')[0] as keyof typeof ROUTE_TR]} · ${label(sub(k))}`, rs.length, ...five(rs.map((r) => loc(r, r.endNW))), share(rs.filter((r) => r.endNW < 0).length, rs.length)]);
+    out.push(table(`${mode}: yol × politika, bitiş net serveti (TL)`, ['yol · politika', 'n', 'ort.', 'medyan', 'P10', 'P90', 'P99', 'net borçlu'], pr));
+    out.push(outcomeTable(`${mode}: yol × politika, ayrı sonuç kategorileri`, D, (d) => `${d.route} · ${pol(d)}`, (k) => `${ROUTE_TR[k.split(' · ')[0] as keyof typeof ROUTE_TR]} · ${label(sub(k))}`, (a, b) => ROUTES.indexOf(a.split(' · ')[0] as never) - ROUTES.indexOf(b.split(' · ')[0] as never) || order(sub(a), sub(b))));
+  }
+  return out.join('\n\n');
+}
+
+// ------------------------------------------------------------------ before vs after (paired) and A/B/C
+const ok = (d: DynastyResult | undefined): d is DynastyResult => !!d && !d.lineageEnd.startsWith('error') && d.rows.length > 0;
+/** Keys present, without an error, in every version: the paired set. */
+function paired(versions: DynastyResult[][]): DynastyResult[][] {
+  const maps = versions.map((v) => new Map(v.filter(ok).map((d) => [dkey(d), d])));
+  const keys = [...maps[0].keys()].filter((k) => maps.every((mm) => mm.has(k)));
+  return keys.map((k) => maps.map((mm) => mm.get(k)!));
+}
+
+/**
+ * Before vs after, PAIRED: only dynasties played without an error in both versions, and per generation only the pairs
+ * where both versions reached that generation. Medians of each side and the median of the per-pair difference.
+ */
+export function compare(before: DynastyResult[], after: DynastyResult[], names: [string, string] = ['önce', 'sonra']): string {
+  return compareN([before, after], names);
+}
+
+/** Two or three versions (A/B/C), paired on the same starts. */
+export function compareN(versions: DynastyResult[][], names: string[]): string {
+  const P = paired(versions);
+  const V = names.length;
+  const out = [
+    `## ${names.join(' / ')} karşılaştırması (aynı tohumlar, eşleştirilmiş)`,
+    `${P.length} eşleşen soy (${names.map((n, i) => `${n} ${versions[i].length}, hatasız ${versions[i].filter(ok).length}`).join('; ')}). Yalnız her sürümde hatasız oynanan başlangıçlar; ` +
+      'nesil satırları yalnız o nesle her sürümde ulaşılan çiftlerde karşılaştırılır. Eşleşmeyen sonuçlar ayrıca aşağıdaki "tüm koşular" tablosunda.',
+  ];
+  const mid = (xs: number[]) => m(pct(xs, 0.5));
+  const pols = [...new Set(P.map((p) => pol(p[0])))].sort((a, b) => POLICIES.indexOf(a as never) - POLICIES.indexOf(b as never));
+  for (const policy of pols)
+  for (const mode of [...new Set(P.map((p) => p[0].mode))])
+    for (const country of [...new Set(P.map((p) => p[0].country))]) {
+      const body: (string | number)[][] = [];
+      for (const route of ROUTES)
+        for (const g of [1, 2, 5, 10]) {
+          const pp = P.filter((p) => pol(p[0]) === policy && p[0].mode === mode && p[0].country === country && p[0].route === route && p.every((d) => d.rows.length >= g));
+          if (!pp.length) continue;
+          const cols = names.map((_, i) => pp.map((p) => loc(p[i].rows[g - 1], p[i].rows[g - 1].endNW)));
+          const row: (string | number)[] = [`${ROUTE_TR[route]} · n${g}`, pp.length];
+          for (let i = 0; i < V; i++) row.push(`${mid(cols[i])} [${m(pct(cols[i], 0.1))} … ${m(pct(cols[i], 0.9))}]`);
+          for (let i = 1; i < V; i++) {
+            const d = cols[i].map((x, j) => x - cols[i - 1][j]);
+            row.push(`${m(pct(d, 0.5))}; ${kn(d.filter((x) => x > 0).length, d.length)} ↑`);
+          }
+          row.push(names.map((_, i) => share(pp.filter((p) => p[i].rows[g - 1].endNW < 0).length, pp.length)).join(' → '));
+          body.push(row);
+        }
+      const head = ['yol · nesil', 'n eş', ...names.map((n) => `${n} medyan [P10 … P90]`), ...names.slice(1).map((n, i) => `eş farkı ${n} − ${names[i]} (medyan; artan)`), 'net borçlu'];
+      if (body.length) out.push(table(`${country.toUpperCase()} · ${mode}${pols.length > 1 ? ` · politika ${POLICY_TR[policy as keyof typeof POLICY_TR] ?? policy}` : ''}: bitiş net serveti (TL), eşleştirilmiş`, head, body));
+    }
+  // full five-number tables per version on the paired set
+  for (let i = 0; i < V; i++) {
+    const R = P.map((p) => p[i]).flatMap((d) => d.rows).filter((r) => r.country === 'tr');
+    out.push(nwTable(`${names[i]}: yol × mod, tüm nesiller (TR, eşleştirilmiş küme${pols.length > 1 ? ', politikalar birlikte' : ''})`, R, (r) => `${r.route} · ${r.mode}`, routeLabel));
+  }
+  // lineage
+  const lin = ROUTES.map((route) => {
+    const pp = P.filter((p) => p[0].route === route);
+    const row: (string | number)[] = [ROUTE_TR[route], pp.length, ...names.map((_, i) => (mean(pp.map((p) => p[i].gens)) || 0).toFixed(1)), ...names.map((_, i) => kn(pp.filter((p) => p[i].lineageEnd === 'no_heir').length, pp.length))];
+    for (let i = 1; i < V; i++) {
+      const d = pp.map((p) => {
+        const a = p[i].rows[p[i].rows.length - 1];
+        const b = p[i - 1].rows[p[i - 1].rows.length - 1];
+        return loc(a, a.endNW) - loc(b, b.endNW);
+      });
+      row.push(`${m(pct(d, 0.5))}; ${kn(d.filter((x) => x > 0).length, d.length)} ↑`);
+    }
+    return row;
+  }).filter((r) => (r[1] as number) > 0);
+  out.push(table('Soy: ortalama nesil, varissiz biten, son nesil NW eş farkı', ['yol', 'eş', ...names.map((n) => `ort. nesil ${n}`), ...names.map((n) => `varissiz ${n}`), ...names.slice(1).map((n, i) => `son nesil Δ ${n} − ${names[i]}`)], lin));
+  // outcomes per version (paired set), then on all runs
+  for (const [title, sets] of [['eşleştirilmiş küme', names.map((_, i) => P.map((p) => p[i]))], ['tüm koşular (eşleşmeyenler dahil)', versions]] as const) {
+    const body: (string | number)[][] = [];
+    for (const mode of [...new Set(versions.flat().map((d) => d.mode))])
+      for (let i = 0; i < V; i++) {
+        for (const policy of pols) {
+          const D = sets[i].filter((d) => d.mode === mode && d.country === 'tr' && pol(d) === policy);
+          if (D.length) body.push([`${mode} · ${pols.length > 1 ? `${POLICY_TR[policy as keyof typeof POLICY_TR] ?? policy} · ` : ''}${names[i]}`, ...outcomeRows(D.flatMap((d) => d.rows), D)]);
+        }
+      }
+    out.push(table(`Ayrı sonuç kategorileri, sürüm başına (TR, ${title})`, ['mod · sürüm', ...OUTCOME_HEAD], body, OUTCOME_NOTE));
+  }
+  for (let i = 0; i < V; i++) out.push(`### Hedef tablosu — ${names[i]} (eşleştirilmiş)\n\n` + targets(P.map((p) => p[i])));
   return out.join('\n\n');
 }
 
 // ------------------------------------------------------------------ CLI
 const [a0, ...rest] = process.argv.slice(2);
 if (a0 === 'compare') {
-  const [outFile, b, a] = rest;
-  writeFileSync(outFile, `# Ekonomi V2 — önce / sonra\n\n${compare(load([b]), load([a]))}\n`);
+  // compare <out.md> <before> <after> [nameBefore nameAfter]
+  const [outFile, b, a, nb = 'önce', na = 'sonra'] = rest;
+  writeFileSync(outFile, `# Ekonomi — ${nb} / ${na}\n\n${compare(load([b]), load([a]), [nb, na])}\n`);
+  console.log(`wrote ${outFile}`);
+} else if (a0 === 'abc') {
+  // abc <out.md> <A> <B> <C> [names=A,B,C]   (each a shard dir or all.jsonl[.gz]; a comma list of dirs is merged)
+  const [outFile, A, B, C, names = 'A,B,C'] = rest;
+  const vs = [A, B, C].filter(Boolean).map((x) => load(x.split(',')));
+  writeFileSync(outFile, `# Ekonomi — üç sürüm (${names})\n\n${compareN(vs, names.split(',').slice(0, vs.length))}\n`);
   console.log(`wrote ${outFile}`);
 } else if (a0) {
   const ds = load(rest);
   mkdirSync(a0, { recursive: true });
   writeFileSync(join(a0, 'all.jsonl'), ds.map((d) => JSON.stringify(d)).join('\n') + '\n');
   writeFileSync(join(a0, 'rows.csv'), csv(ds));
-  writeFileSync(join(a0, 'dynasties.csv'), ['country,mode,route,style,klass,idx,seed,gens,lineageEnd,ms', ...ds.map((d) => [d.country, d.mode, d.route, d.style, d.klass, d.idx, d.seed, d.gens, d.lineageEnd, d.ms].join(','))].join('\n') + '\n');
-  writeFileSync(join(a0, 'series.json'), JSON.stringify(series(ds)));
-  writeFileSync(join(a0, 'tables.md'), `# Ekonomi V2 matris simülasyonu — tablolar\n\n${tables(ds)}\n\n${gptCheck(ds)}\n\n${targets(ds)}\n`);
-  console.log(`${ds.length} dynasties, ${ds.reduce((x, d) => x + d.rows.length, 0)} lives -> ${a0}`);
+  writeFileSync(join(a0, 'dynasties.csv'), ['country,mode,route,style,klass,idx,seed,policy,gens,lineageEnd,ms', ...ds.map((d) => [d.country, d.mode, d.route, d.style, d.klass, d.idx, d.seed, pol(d), d.gens, d.lineageEnd, d.ms].join(','))].join('\n') + '\n');
+  const ps = [...new Set(ds.map(pol))].sort((a, b) => POLICIES.indexOf(a as never) - POLICIES.indexOf(b as never));
+  const main = ps.includes('random') ? 'random' : ps[0];
+  // series.json: the main policy (random when present); series-<policy>.json for the others (charts.py reads any)
+  writeFileSync(join(a0, 'series.json'), JSON.stringify(series(ds.filter((d) => pol(d) === main))));
+  for (const p of ps) if (p !== main) writeFileSync(join(a0, `series-${p}.json`), JSON.stringify(series(ds.filter((d) => pol(d) === p))));
+  const sections = ps.map((p) => {
+    const dp = ds.filter((d) => pol(d) === p);
+    const head = ps.length > 1 ? `# Politika: ${POLICY_TR[p as keyof typeof POLICY_TR] ?? p} (${p})\n\n` : '';
+    return `${head}${tables(dp)}\n\n${gptCheck(dp)}\n\n${targets(dp)}`;
+  });
+  writeFileSync(join(a0, 'tables.md'), `# Ekonomi matris simülasyonu — tablolar\n\n${policyTables(ds)}\n\n${sections.join('\n\n')}\n`);
+  console.log(`${ds.length} dynasties, ${ds.reduce((x, d) => x + d.rows.length, 0)} lives, policies ${ps.join(',')} -> ${a0}`);
 }

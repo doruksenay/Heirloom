@@ -1,10 +1,13 @@
 """Economy V2 matrix sim charts: 10-generation net worth trajectories (TL), small multiples per route.
 
     python3 -I scripts/econ-v2/charts.py <series.json> <out_dir> [country=tr]
+    python3 -I scripts/econ-v2/charts.py abc <out_dir> <A/series.json> <B/series.json> [<C/series.json>] [names=A,B,C]
 
 Writes, per mode (controlled / real):
   servet-yolu-<mode>.png      median and P10-P90 band per route, normal lifestyle
   servet-tarz-<mode>.png      median per route by lifestyle (frugal / normal / lavish)
+abc mode (V2.1, three versions on the same seeds, TR, normal lifestyle):
+  surum-<mode>.png            median per route and generation, one line per version (A / B / C)
 """
 import json
 import os
@@ -103,5 +106,34 @@ def main():
     print(f"charts -> {out}")
 
 
+def abc():
+    out = sys.argv[2]
+    files = [a for a in sys.argv[3:] if a.endswith(".json")]
+    rest = [a for a in sys.argv[3:] if not a.endswith(".json")]
+    names = (rest[0].split(",") if rest else ["A", "B", "C"])[: len(files)]
+    data = [json.load(open(f, encoding="utf-8")) for f in files]
+    os.makedirs(out, exist_ok=True)
+    cols = [BLUE, ORANGE, AQUA]
+    modes = sorted({k.split("|")[1] for d in data for k in d if k.startswith("tr|")})
+    for mode in modes:
+        fig, axes = grid()
+        for ax, route in zip(axes, ROUTES):
+            setup_axes(ax, TR[route])
+            for d, name, col in zip(data, names, cols):
+                pts = d.get(f"tr|{mode}|{route}|normal", [])
+                if pts:
+                    ax.plot([p["gen"] for p in pts], [p["p50"] for p in pts], color=col, linewidth=2, label=name)
+        for ax in axes[len(ROUTES):]:
+            ax.axis("off")
+        h, lab = axes[0].get_legend_handles_labels()
+        axes[len(ROUTES)].legend(h, lab, loc="center", frameon=False, fontsize=9, title="sürüm (medyan)")
+        fig.suptitle(f"TR · {MODE_TR.get(mode, mode)} · normal yaşam: sürümlere göre medyan bitiş net serveti (TL, simetrik log ölçek)", fontsize=12, color=TEXT, x=0.01, ha="left")
+        fig.supxlabel("nesil", fontsize=9, color=TEXT2)
+        fig.tight_layout(rect=(0, 0, 1, 0.97))
+        fig.savefig(os.path.join(out, f"surum-{mode}.png"), dpi=110)
+        plt.close(fig)
+    print(f"charts -> {out}")
+
+
 if __name__ == "__main__":
-    main()
+    abc() if len(sys.argv) > 1 and sys.argv[1] == "abc" else main()

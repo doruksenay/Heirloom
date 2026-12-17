@@ -7,12 +7,15 @@
  *   npx vite-node scripts/econ-v2/sim.ts one <route> [mode] [style] [class] [country] [idx]   one dynasty, printed
  *
  * Env knobs (comma lists): SEEDS (count, default 20), ROUTES, STYLES, CLASSES, MODES, COUNTRIES (default tr),
- * GENS (default 10), SHARD=i/n (plays every n-th dynasty of the matrix order).
+ * GENS (default 10), SHARD=i/n (plays every n-th dynasty of the matrix order), POLICIES (decision policies, default
+ * random = the V2 bot; scripts/econ-v2/policy.ts), POOR=smarts (the V2 poor class: smarts capped at 35 at 18).
+ * POLICY=<one> is accepted as a one-item POLICIES.
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CLASSES, MODES, playDynasty, ROUTES, STYLES, type DynastyResult, type Klass, type Mode, type Route } from './bot';
 import type { Lifestyle } from '../../src/engine/economy';
+import { POLICIES, type Policy } from './policy';
 
 const list = <T extends string>(env: string | undefined, all: readonly T[]): T[] => (env ? (env.split(',') as T[]).filter((x) => all.includes(x)) : [...all]);
 
@@ -24,16 +27,20 @@ export function matrix() {
   const countries = (process.env.COUNTRIES ?? 'tr').split(',');
   const seeds = Number(process.env.SEEDS ?? 20);
   const gens = Number(process.env.GENS ?? 10);
-  const jobs: { mode: Mode; route: Route; style: Lifestyle; klass: Klass; country: string; idx: number; gens: number }[] = [];
+  const policies = list(process.env.POLICIES ?? process.env.POLICY ?? 'random', POLICIES);
+  if (!policies.length) throw new Error(`POLICIES: none known (${POLICIES.join(', ')})`);
+  const jobs: { mode: Mode; route: Route; style: Lifestyle; klass: Klass; country: string; idx: number; gens: number; policy: Policy }[] = [];
   // seed index outermost (after the country): a run cut short still covers the whole design with fewer seeds
   for (const country of countries)
     for (let idx = 0; idx < seeds; idx++)
       for (const mode of modes)
-        for (const route of routes) for (const style of styles) for (const klass of classes) jobs.push({ mode, route, style, klass, country, idx, gens });
+        for (const route of routes) for (const style of styles) for (const klass of classes) for (const policy of policies) jobs.push({ mode, route, style, klass, country, idx, gens, policy });
   return jobs;
 }
 
-const key = (d: { mode: string; route: string; style: string; klass: string; country: string; idx: number }) => `${d.country}|${d.mode}|${d.route}|${d.style}|${d.klass}|${d.idx}`;
+/** Dynasty key; the policy is added only when it is not random (so V2 result files keep their keys). */
+const key = (d: { mode: string; route: string; style: string; klass: string; country: string; idx: number; policy?: string }) =>
+  `${d.country}|${d.mode}|${d.route}|${d.style}|${d.klass}|${d.idx}${d.policy && d.policy !== 'random' ? `|${d.policy}` : ''}`;
 
 const [cmd = 'run', ...args] = process.argv.slice(2);
 if (cmd === 'run') {
@@ -60,7 +67,7 @@ if (cmd === 'run') {
     try {
       d = playDynasty(j);
     } catch (e) {
-      d = { ...j, seed: -1, gens: 0, lineageEnd: `error:${String((e as Error).message).slice(0, 120)}`, ms: 0, rows: [] };
+      d = { ...j, ...(j.policy === 'random' && { policy: undefined }), seed: -1, gens: 0, lineageEnd: `error:${String((e as Error).message).slice(0, 120)}`, ms: 0, rows: [] };
     }
     appendFileSync(file, JSON.stringify(d) + '\n');
     n++;
@@ -89,6 +96,6 @@ if (cmd === 'run') {
   console.log(`${d.rows.length} gens, end ${d.lineageEnd}, ${d.ms} ms`);
   for (const r of d.rows)
     console.log(
-      `gen ${r.gen} age ${r.ageStart}-${r.ageEnd} ${r.endCause} job=${r.finalJob} reached=${r.targetReached} peak=${r.peakRung}/${r.topRung} cash ${r.startCash}->${r.endCash} NW ${r.startNW}->${r.endNW} inh ${r.inheritance} home ${r.homeValue} inc ${r.income} exp ${r.expense} unemp ${r.unemployedYears} negC ${r.negCashYears} ${r.classStart}->${r.classEnd} mism ${r.ledgerMismatch} other ${r.unlabelled}`,
+      `gen ${r.gen} age ${r.ageStart}-${r.ageEnd} ${r.endCause} job=${r.finalJob} main=${r.mainJob} bk=${r.bankruptcies}/${r.bankruptRecovered} reached=${r.targetReached} peak=${r.peakRung}/${r.topRung} cash ${r.startCash}->${r.endCash} NW ${r.startNW}->${r.endNW} inh ${r.inheritance} home ${r.homeValue} inc ${r.income} exp ${r.expense} unemp ${r.unemployedYears} negC ${r.negCashYears} ${r.classStart}->${r.classEnd} mism ${r.ledgerMismatch} other ${r.unlabelled}`,
     );
 }
