@@ -25,6 +25,9 @@ def stats(xs):
     return f"{len(xs)} | {m(pct(xs,.5))} | {m(st.mean(xs))} | {m(pct(xs,.1))} | {m(pct(xs,.9))} | {m(pct(xs,.99))}"
 
 AGES = [30, 35, 45, 55]
+import os
+FEE = 0.03
+FEE_LABELS = set(os.environ.get('FEE_LABELS', '').split(','))
 HZ = {30: 5, 35: 10, 45: 20, 55: 30}
 STR = ['rent', 'm25', 'm30', 'm35', 'cash']
 STR_TR = {'rent': 'hep kira', 'm25': 'kredi 25', 'm30': 'kredi 30', 'm35': 'kredi 35', 'cash': 'peşin (birikince)'}
@@ -50,13 +53,14 @@ def main():
                 if xs: print(f"| {HZ[age]} ({age}) | {STR_TR[sname]} | {stats(xs)} |")
         print()
     print("## Eşleştirilmiş fark: strateji − hep kira (aynı meslek, aynı tohum), Mn TL\n")
-    print("| sürüm | yıl | strateji | çift n | medyan fark | ortalama | P10 | P90 | kiradan iyi % | ev sahibi % |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
+    print("Satışta: ev bugün %5 satış masrafıyla satılsaydı (tasfiye değeri) aynı karşılaştırma.\n")
+    print("| sürüm | yıl | strateji | çift n | medyan fark | ortalama | P10 | P90 | kiradan iyi % | ev sahibi % | satışta medyan fark | satışta kiradan iyi % |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for lab, rows in sets:
         base = {(r['job'], r['seed'], r['city'], r['tier'], r['style']): r for r in rows if r['strat'] == 'rent'}
         for age in AGES:
             for sname in STR[1:]:
-                d = []; own = 0
+                d = []; own = 0; dl = []
                 for r in rows:
                     if r['strat'] != sname: continue
                     b = base.get((r['job'], r['seed'], r['city'], r['tier'], r['style']))
@@ -64,9 +68,11 @@ def main():
                     s1, s0 = snap(r, age), snap(b, age)
                     if not s1 or not s0: continue
                     d.append(s1['nw'] - s0['nw']); own += s1['owned']
+                    dl.append((s1['nw'] - 0.05 * s1['value']) - (s0['nw'] - 0.05 * s0['value']))
                 if d:
                     win = sum(1 for x in d if x > 0) / len(d)
-                    print(f"| {lab} | {HZ[age]} | {STR_TR[sname]} | {len(d)} | {m(pct(d,.5))} | {m(st.mean(d))} | {m(pct(d,.1))} | {m(pct(d,.9))} | {100*win:.1f} | {100*own/len(d):.0f} |")
+                    winl = sum(1 for x in dl if x > 0) / len(dl)
+                    print(f"| {lab} | {HZ[age]} | {STR_TR[sname]} | {len(d)} | {m(pct(d,.5))} | {m(st.mean(d))} | {m(pct(d,.1))} | {m(pct(d,.9))} | {100*win:.1f} | {100*own/len(d):.0f} | {m(pct(dl,.5))} | {100*winl:.1f} |")
     print()
     print("## Kredili ev sahibi: nakdi eksi olan (yaş anında), kiracıyla karşılaştırma\n")
     print("| sürüm | yıl | grup | n | nakit < 0 % | nakit medyan (Mn) | eksi nakit yılı ort. |")
@@ -99,8 +105,8 @@ def main():
     print("Kira tasarrufu = kiracının temel giderleri (kira + faturalar + çocuk) − stratejinin temel giderleri: ödenmeyen kira, eşin konut payı dahil. Faiz, bakım+vergi: stratejinin ödediği (eksi yazıldı). "
           "Değer farkı = bugünkü değer − alış fiyatı (alım masrafı hariç). Yaşam tarzı / servet harcaması farkı = kiracının bu kalemlere fazladan harcadığı "
           "(ev sahibinin taksit yüzünden daha az harcaması; NW'ye + yazar). Kalan: borç faizi, sosyal destek, olaylar.\n")
-    print("| sürüm | yıl | strateji | çift n | kira tasarrufu | kredi faizi | bakım+vergi | değer farkı | yaşam tarzı farkı | servet harcaması farkı | NW farkı |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    print("| sürüm | yıl | strateji | çift n | kira tasarrufu | kredi faizi | bakım+vergi | değer farkı | alım masrafı | yaşam tarzı farkı | servet harcaması farkı | kalan | NW farkı |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     for lab, rows in sets:
         base = {(r['job'], r['seed'], r['city'], r['tier'], r['style']): r for r in rows if r['strat'] == 'rent'}
         for age in AGES:
@@ -113,9 +119,12 @@ def main():
                     s1, s0 = snap(r, age), snap(b, age)
                     if not s1 or not s0: continue
                     vc = (s1['value'] - s1['bought']) if (s1['owned'] and s1['bought']) else 0
-                    acc.append(((s0['basics'] - s1['basics']) if 'basics' in s0 else (s0['rent'] - s1['rent']), -s1['interestLoan'], -s1['upkeep'], vc, s0['lifestyle'] - s1['lifestyle'], s0['wealth'] - s1['wealth'], s1['nw'] - s0['nw']))
+                    fee = -FEE * s1['bought'] if (lab in FEE_LABELS and s1['bought']) else 0
+                    parts = [(s0['basics'] - s1['basics']) if 'basics' in s0 else (s0['rent'] - s1['rent']), -s1['interestLoan'], -s1['upkeep'], vc, fee, s0['lifestyle'] - s1['lifestyle'], s0['wealth'] - s1['wealth']]
+                    nw = s1['nw'] - s0['nw']
+                    acc.append(parts + [nw - sum(parts), nw])
                 if acc:
-                    mm = [st.mean(a[i] for a in acc) for i in range(7)]
+                    mm = [st.mean(a[i] for a in acc) for i in range(9)]
                     print(f"| {lab} | {HZ[age]} | {STR_TR[sname]} | {len(acc)} | " + " | ".join(m(x) for x in mm) + " |")
     print()
     print("## Meslek bazında 10 ve 30 yıl: kredi 25 − hep kira, medyan fark (Mn) / kiradan iyi %\n")
