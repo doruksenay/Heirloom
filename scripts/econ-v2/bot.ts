@@ -183,6 +183,8 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       if (ev === 'base.job_search') return pick('none');
       if (ev === 'base.after_highschool') return o.mode === 'real' && needsUni ? pick('uni') : pick('work');
       if (ev === 'tr.yks') return o.mode === 'real' && needsUni ? pick('dershane', 'self') : pick('relax', 'self');
+      // V2.1 (task 7): a pupil aiming at a degree job spends the LGS year on test books (before: a random answer)
+      if (ev === 'tr.lgs' && o.mode === 'real' && needsUni && !EDU_OLD) return pick('grind');
       if (ev === 'tr.tercih') {
         if (!(o.mode === 'real' && needsUni)) return pick('work');
         if (targetMajor) return pick(`m_${targetMajor}`, `v_${targetMajor}`, 'retake', ...ids.filter((x) => x.startsWith('m_')), 'work');
@@ -345,6 +347,17 @@ export function playDynasty(o: PlayOpts): DynastyResult {
       if (!target) return;
       // school: a goal-minded student studies when the job needs a degree
       if (p.school && needsUni) run('school_study');
+      // V2.1 (task 7, scripts/econ-v2/edu-paths.ts): and reads at the library twice a year, as the UI families do (before:
+      // "study for school" only, so the bot reached 17 with ~8 points less smarts than a reading pupil), and in a retake
+      // year (mezuna kalma) does the year's YKS practice
+      if (needsUni && !EDU_OLD && (p.school === 'primary' || p.school === 'highschool')) {
+        run('library');
+        run('library');
+      }
+      if (needsUni && !EDU_OLD && !p.school) {
+        run('tr_yks_study');
+        run('tr_yks_study');
+      }
       if (o.route === 'athlete') {
         if (a >= 12 && a <= 22 && p.jobId !== 'athlete') run(p.stats.health < 75 ? 'fit_hard' : 'gym');
         if (a >= 16 && a <= 22 && p.jobId !== 'athlete') run('career_trials');
@@ -527,6 +540,9 @@ export function playDynasty(o: PlayOpts): DynastyResult {
 /** Optional: GAP=fund answers base.sb_gap by financing it (default: a seeded random pick, as before). */
 const GAP = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.GAP;
 const FORK = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.FORK;
+/** Optional: EDU_BOT=old plays school years as before V2.1 task 7 (no library, random LGS answer, no retake study), to
+ * measure the bot's share of the change apart from the rules' share (scripts/econ-v2/edu-matrix.ts). */
+const EDU_OLD = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.EDU_BOT === 'old';
 const DEBUG = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.SIM_DEBUG;
 const closeness = (s: GameState, id: string) => s.player.relations.find((r) => r.personId === id)?.closeness ?? 0;
 
