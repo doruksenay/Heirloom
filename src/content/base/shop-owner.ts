@@ -327,6 +327,24 @@ const bankable = (c: Ctx, b: SideExt) => {
   const ordinary = yearPnlOf(c, b, 1).result;
   return ordinary - (b.loan?.pay ?? 0) >= annuity(gapOf(c), BIZ_LOAN.rate, BIZ_LOAN.years);
 };
+/**
+ * V2.1 (P2): why the bank offers no business loan for the gap (bankable's tests, in the same order), in plain words with
+ * the bank's numbers ("an ordinary year cannot carry the instalment"). Undefined when the loan is offered. No RNG.
+ */
+export function bankRefusal(c: Ctx, b: SideExt): [string, string] | undefined {
+  if (bankable(c, b)) return undefined;
+  const f = c.h.fmt;
+  if ((b.overdue ?? 0) > 0) return ['No bank lends to a business with overdue bills.', 'Vadesi geçmiş borcu olan işletmeye banka kredi vermiyor.'];
+  if (c.p.money <= -colOf(c)) return [`No bank lends to the business while your own account is ${f(-c.p.money)} in the red.`, `Kendi hesabın ${f(-c.p.money)} eksideyken banka işletmeye kredi vermiyor.`];
+  if ((b.loan?.left ?? 0) >= 3 * tierOf(b).fitOut * unit(c, b)) return [`No bank adds to a business loan of ${f(b.loan!.left)} already.`, `İşletmenin zaten ${f(b.loan!.left)} kredi borcu var; banka üstüne kredi vermiyor.`];
+  const ordinary = yearPnlOf(c, b, 1).result;
+  const pay = annuity(gapOf(c), BIZ_LOAN.rate, BIZ_LOAN.years);
+  const old = b.loan?.pay ?? 0;
+  return [
+    `No bank loan: an ordinary year (${signed(c, ordinary)}${old ? `, less the ${f(old)} instalment it already pays` : ''}) cannot carry a new instalment of ${f(pay)} a year.`,
+    `Banka kredisi yok: olağan bir yıl (${signed(c, ordinary)}${old ? `, ödenen ${f(old)} taksit düşülünce` : ''}) yılda ${f(pay)} yeni taksiti kaldıramıyor.`,
+  ];
+}
 const putIn = (b: SideExt, key: keyof NonNullable<SideExt['inflow']>, amount: number) => {
   const f = (b.inflow ??= {});
   f[key] = Math.round((f[key] ?? 0) + amount);
@@ -348,15 +366,20 @@ export const gapEvent: EventDef = {
     const b = sideBiz(c.p)!;
     const gap = openGap(b);
     const overdue = (b.overdue ?? 0) > 0;
+    // V2.1 (P2): when the bank says no, the card says why
+    const noLoan = (c: Ctx, b: SideExt) => {
+      const why = bankRefusal(c, b);
+      return why ? ` ${c.t(why[0], why[1])}` : '';
+    };
     return overdue
       ? c.t(
           `${c.h.fmt(gap)} of bills are overdue. The penalty runs at ${Math.round(100 * 0.25)}% a year and the suppliers deliver less. If next year's books cannot pay them either, the creditors will close the business and whatever it cannot pay becomes your own debt.`,
           `${c.h.fmt(gap)} borcun vadesi geçti. Gecikme faizi yıllık %${Math.round(100 * 0.25)} işliyor, tedarikçiler malı kısıyor. Gelecek yılın hesabı da bunu ödeyemezse alacaklılar işletmeyi kapattırır; işletmenin ödeyemediği kısım senin kendi borcun olur.`,
-        )
+        ) + noLoan(c, b)
       : c.t(
           `The year's books left ${c.h.fmt(gap)} of bills unpaid. They are due at next year's books. The till holds ${c.h.fmt(tillOf(b))}. Nothing will be taken from your own account unless you choose it.`,
           `Bu yılın hesabı ${c.h.fmt(gap)} tutarında ödenmemiş fatura bıraktı. Vadesi gelecek yılın hesabında. Kasada ${c.h.fmt(tillOf(b))} var. Sen seçmedikçe kendi hesabından para çekilmez.`,
-        );
+        ) + noLoan(c, b);
   },
   choices: [
     {
