@@ -6,7 +6,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { JOB_BOARD_EVENT } from '../../content/base/job-board';
 import { JobBoard } from './JobBoard';
 import { DilemmaCard, isDilemma } from '../EventCards';
-import { fmtShort, shownMoney } from '../money';
+import { fmtShort, glueMoney, shownMoney } from '../money';
 import { getCountry } from '../../engine/world';
 import { cityName } from '../../engine/places';
 import { packTiles } from '../../content/registry';
@@ -22,7 +22,7 @@ import { resultFor, todayKey } from '../../engine/daily';
 import { CHALLENGE_GENERATIONS, challengeGen, challengeTotal } from '../../engine/challenge';
 import { challengeLiveScore, lastYearMoney, setLifestyle } from '../../engine/game';
 import { LIFESTYLES, RICH_CUSHION, RICH_SPEND, WEALTH_CUSHION, WEALTH_SPEND, lifestyleOf, type Lifestyle } from '../../engine/economy';
-import { businessStatus, payTile, supportLabel } from '../life-money';
+import { businessStatus, payTile, preparingForExam, supportLabel } from '../life-money';
 import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { SceneArt } from '../scenes/SceneArt';
@@ -110,6 +110,9 @@ export function Life({ app }: { app: AppApi }) {
                 : age >= 18 && ownBiz
                   ? // play test 2026-12-15 (item 6): an heir who runs the family's business is not out of work
                     ownBiz
+                : preparingForExam(p)
+                  ? // play test V2.1 (item 7): a graduate sitting the YKS again is not out of work
+                    T('Preparing for the YKS')
                 : age >= 18
                   ? // friend playtest (2026-12-11): a graduate without a job still has the degree
                     p.education === 'university'
@@ -286,14 +289,16 @@ export function Life({ app }: { app: AppApi }) {
               <DilemmaCard pending={pending} onChoose={(id) => app.act((g) => (trackChoice(g, id), choose(g, id)))} />
             ) : (
               <>
+              {/* play test V2.1 (item 5): the event sheet's choices broke "(sana −" / "₺900.240)" over two lines; the
+                  title, text and choices keep a sign on its amount here as on the dilemma cards (money.ts glueMoney) */}
               <h2 id="ev-title" class="event-title">
-                {pending.title}
+                {glueMoney(pending.title)}
               </h2>
-              {pending.body && <p style={{ margin: 0, lineHeight: 1.5, color: 'var(--text-soft)', fontSize: 'calc(16px * var(--fs, 1))' }}>{pending.body}</p>}
+              {pending.body && <p style={{ margin: 0, lineHeight: 1.5, color: 'var(--text-soft)', fontSize: 'calc(16px * var(--fs, 1))' }}>{glueMoney(pending.body)}</p>}
               <div class="list" style={{ gap: '10px' }}>
                 {pending.choices.map((ch) => (
                   <button type="button" class="choice" key={ch.id} disabled={ch.disabled} onClick={() => app.act((g) => (trackChoice(g, ch.id), choose(g, ch.id)))}>
-                    <span>{ch.label}</span>
+                    <span>{glueMoney(ch.label)}</span>
                     {ch.badge && <span class={`chip ${ch.disabled ? '' : ch.badge === 'Risky' || ch.badge === 'Riskli' ? 'bad' : 'accent'}`}>{badgeText(ch.badge)}</span>}
                   </button>
                 ))}

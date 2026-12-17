@@ -1,7 +1,7 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person, Relation } from '../../engine/types';
 import { HOME_LTV, MORTGAGE_BREAK_YEARS, SAVINGS_CUSHION, debtInterest, lifestyleOf, homeEquity, lastSurplus, mortgageBreakPayment, onFloor, unsecuredDebt, usableIncome, usableOutside, type DebtInterest } from '../../engine/economy';
-import { CREDIT_BLOCK_YEARS, econOf, isInsolvent, reachStage, stageYear, type FamilyHelp } from '../../engine/econ-status';
+import { CREDIT_BLOCK_YEARS, INSOLVENT_INCOME_YEARS, econOf, isInsolvent, reachStage, stageYear, type FamilyHelp } from '../../engine/econ-status';
 import { currentTier, furniture as furnitureItem, homeTier, type HomeTier } from '../../engine/home';
 import { getCountry } from '../../engine/world';
 import { carLoanPayoff, carOf, carOffer, clearCar } from './street-cars';
@@ -670,6 +670,30 @@ export function fileBankruptcy(c: Ctx): { sold: number; written: number } {
   return { sold, written };
 }
 
+/**
+ * Why the lawyer comes, in the terms of the rule that brought the card (econ-status isInsolvent): no income, interest
+ * above half the income, or a debt beyond INSOLVENT_INCOME_YEARS years of income. Play test V2.1 (item 2): the card said
+ * "the income does not even cover the interest" to a foreman with ₺507,200 net pay and ₺39,960 interest.
+ */
+export function bankruptWhy(c: Ctx): [string, string] {
+  const income = yearIncome(c);
+  const d = debtOf(c);
+  const debt = Math.max(d.unsecured, 0);
+  if (income < 0.1 * col(c)) return ['there is nothing left to sell, and no income to pay it from', 'satacak bir şey kalmadı ve borcu ödeyecek bir gelirin yok'];
+  if (d.interest > 0.5 * income)
+    return [
+      `there is nothing left to sell, and the interest alone (${c.h.fmt(d.interest)} a year) takes more than half of your income`,
+      `satacak bir şey kalmadı ve yalnız faizi (yılda ${c.h.fmt(d.interest)}) gelirinin yarısından fazlasını götürüyor`,
+    ];
+  const times = Math.floor(debt / income);
+  if (times >= INSOLVENT_INCOME_YEARS)
+    return [
+      `more than ${times} times your yearly income of ${c.h.fmt(income)}, and there is nothing left to sell`,
+      `bu, yılda ${c.h.fmt(income)} olan gelirinin ${times} katından fazla ve satacak bir şey kalmadı`,
+    ];
+  return ['there is nothing left to sell, and for years the income has not kept up with the debt', 'satacak bir şey kalmadı ve gelirin yıllardır borca yetişemiyor'];
+}
+
 const BANKRUPT: EventDef = {
   id: 'base.debt_bankrupt',
   category: 'money',
@@ -678,8 +702,8 @@ const BANKRUPT: EventDef = {
   title: (c) => c.t('A lawyer mentions bankruptcy', 'Bir avukat iflası anıyor'),
   text: (c) =>
     c.t(
-      `You owe ${owes(c)}, there is nothing left to sell, and the income does not even cover the interest. A lawyer explains the way out: what you still own is sold, the bank debt is written off, and no bank will lend to you for ${CREDIT_BLOCK_YEARS} years.`,
-      `${owes(c)} borcun var, satacak bir şey kalmadı ve gelirin faizi bile karşılamıyor. Bir avukat çıkış yolunu anlatıyor: elinde kalan ne varsa satılır, banka borcu silinir ve ${CREDIT_BLOCK_YEARS} yıl boyunca hiçbir banka sana kredi vermez.`,
+      `You owe ${owes(c)}, ${bankruptWhy(c)[0]}. A lawyer explains the way out: what you still own is sold, the bank debt is written off, and no bank will lend to you for ${CREDIT_BLOCK_YEARS} years.`,
+      `${owes(c)} borcun var; ${bankruptWhy(c)[1]}. Bir avukat çıkış yolunu anlatıyor: elinde kalan ne varsa satılır, banka borcu silinir ve ${CREDIT_BLOCK_YEARS} yıl boyunca hiçbir banka sana kredi vermez.`,
     ),
   setup: (c) => reachStage(c.p, 7, c.s.year),
   choices: [

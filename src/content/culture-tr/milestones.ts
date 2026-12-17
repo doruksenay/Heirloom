@@ -397,7 +397,6 @@ function yksResult(c: Ctx, bonus: number, clause: Pair): string {
 
 /** The majors named in the YKS stakes line: the ones a family talks about, most selective first. */
 const STAKES: MajorId[] = ['medicine', 'law', 'engineering', 'education'];
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
 /**
  * Economy V2.1 (task 7: "show the player what is missing"): before the exam, what the well-known majors take and what
  * the school diploma (OBP) adds to the score right now, so studying for school reads as part of the exam. No RNG.
@@ -405,10 +404,17 @@ const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
 export function yksStakes(c: Ctx): Pair {
   const en = STAKES.map((m) => `${MAJOR_INFO[m].en} ${MAJOR_INFO[m].minScore}`).join(', ');
   const tr = STAKES.map((m) => `${MAJOR_INFO[m].tr} ${MAJOR_INFO[m].minScore}`).join(', ');
-  const obp = signed(obpPoints(c));
+  // play test V2.1 (item 8): "puanına −4 ekliyor" read oddly; a negative diploma score takes points off in words
+  const n = obpPoints(c);
+  const [enObp, trObp] =
+    n > 0
+      ? [`Your school grades add ${n} points`, `Okul notların puanına ${n} puan ekliyor`]
+      : n < 0
+        ? [`Your school grades take ${-n} points off`, `Okul notların puanından ${-n} puan düşürüyor`]
+        : ['Your school grades neither add nor take off points', 'Okul notların puanına bir şey eklemiyor, puanından da düşürmüyor'];
   return [
-    `Points a state university asks: ${en} (a private one takes ${VAKIF_REACH} less, for a fee). Your school grades add ${obp} (diploma score).`,
-    `Devlet üniversitelerinin taban puanları: ${tr} (vakıf üniversiteleri ücretli olarak ${VAKIF_REACH} puan aşağısını da alır). Okul notların puanına ${obp} ekliyor (diploma puanı).`,
+    `Points a state university asks: ${en} (a private one takes ${VAKIF_REACH} less, for a fee). ${enObp} (diploma score).`,
+    `Devlet üniversitelerinin taban puanları: ${tr} (vakıf üniversiteleri ücretli olarak ${VAKIF_REACH} puan aşağısını da alır). ${trObp} (diploma puanı).`,
   ];
 }
 

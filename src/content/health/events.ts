@@ -502,10 +502,10 @@ const CARE: QuickEvent[] = [
   {
     id: 'hl.sick_day', category: 'health', ages: [18, 70], cooldown: 6, when: (c) => employed(c) && hasAny(c.p),
     title: ['Call in sick?', 'Rapor mu alsan?'],
-    text: ['You feel terrible. There is a meeting at ten that you are supposed to lead.', 'Berbat hissediyorsun. Saat onda yönetmen gereken bir toplantı var.'],
+    text: ['You feel terrible, and today of all days they are counting on you at work.', 'Berbat hissediyorsun; üstelik bugün işte herkes sana güveniyor.'],
     options: [
-      { id: 'stay', label: ['Stay in bed', 'Yatakta kal'], stats: { health: 3 }, result: ['The meeting happened without you. It was fine. It is always fine.', 'Toplantı sensiz yapıldı. Sorun olmadı. Hiç olmaz zaten.'] },
-      { id: 'go', label: ['Go in anyway', 'Yine de git'], stats: { health: -3, happiness: -1 }, result: ['You led the meeting and gave half the office your cold.', 'Toplantıyı yönettin ve ofisin yarısına soğuk algınlığını bulaştırdın.'] },
+      { id: 'stay', label: ['Stay in bed', 'Yatakta kal'], stats: { health: 3 }, result: ['The day went on without you. It was fine. It is always fine.', 'Gün sensiz de geçti. Sorun olmadı. Hiç olmaz zaten.'] },
+      { id: 'go', label: ['Go in anyway', 'Yine de git'], stats: { health: -3, happiness: -1 }, result: ['You got through the day and gave half your workplace your cold.', 'Günü çıkardın ve iş yerinin yarısına soğuk algınlığını bulaştırdın.'] },
     ],
   },
   {

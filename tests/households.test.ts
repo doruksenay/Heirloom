@@ -39,7 +39,10 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // logs differ; checked against a scratch run with householdsYear(c) removed: identical hashes
 // Economy V2.1 complete (shop, housing, lifestyle, UI merged; 2026-12-17): regenerated on the merged tree, checked
 // against a scratch run with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['dbead3ea89e4f5d0', 'ae98febc6a26ed5f', 'e6a0f3afe8778550', '1193b6ec63d89c15', '403b60e79436e39a', 'f6da9eb7373dacfd', '48f3a5460e9fd8fe', '1502f586830168b8', '93c438d3e4823409', 'f66507af83d1f5ac', '7210ffffc7e67f53', '3881a4d776576319', '09d018d4acbcb9aa', 'bc1720c1daad3464', 'b7c9daee9d4225ae', '76017ec0e54563f2'];
+// Economy V2.1 play-test fixes (fix2, 2026-12-17): 15 of 16 regenerated (the conference abroad only for desk and health
+// jobs, the shop fork's cooldown after a closed shop, the bankruptcy/flu/diploma texts); checked against a scratch run
+// with householdsYear(c) removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', '97c4461a06f553dc', 'ced2400ed706f43c', 'babb60e77785356e', '001c9c912674bc4c', 'f62fb917e995847e', '2c3f5682525680bc', '93c438d3e4823409', '1832cef0cc20b1a4', '0b10402355bc9746', '437a3be4e9a5a329', 'c5a4125d6c2a79c9', 'c22ad0ff9d2618e5', '7d709ec546126518', '80c8c4302ea56cd4'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
@@ -152,7 +155,9 @@ describe('living NPC households', () => {
   });
 
   it('a household out of the circle is brought up to date only every few years', () => {
-    const { s } = playHouseholds(5, 'lend', 'extend', 'tr', 3);
+    // fix2 (2026-12-17): seed 5's two far households were both archived by the end after the base trajectory moved
+    // (conference/shop-fork gates); seed 6 still ends with two far, active households to check
+    const { s } = playHouseholds(6, 'lend', 'extend', 'tr', 3);
     const far = s.households!.list.filter((h) => h.far && !h.archived);
     expect(far.length).toBeGreaterThan(0);
     for (const hh of far) expect(s.year - hh.lastYear).toBeLessThan(FAR_EVERY);

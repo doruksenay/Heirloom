@@ -6,6 +6,7 @@ import { bizDebts, bizNameOf, bizPlace, sideBiz, yearPnlOf } from '../content/ba
 import { makeCtx } from '../engine/context';
 import { T } from '../i18n/ui';
 import { fmtShort } from './money';
+import { peekTr } from '../content/culture-tr/common';
 
 // The Life screen's money words (play test 2026-12-15), kept apart from the screen so the tests can read them.
 
@@ -95,4 +96,12 @@ export function businessYear(s: GameState): { year: number; name: string; share:
     { key: 'bad', label: T('A bad year (half the customers)'), amount: Math.round(bad), tone: bad < 0 ? 'bad' : undefined },
   ];
   return { year: k.y, name: bizNameOf(lang, b), share: b.share ?? 1, done, estimate };
+}
+
+/**
+ * Play test V2.1 (item 7): a graduate who stays a year to sit the YKS again (mezuna kalmak, culture-tr milestones.ts
+ * inRetakeYear) was shown as "Unemployed" on the Life screen. Not at school, no degree yet, no job, a retake on file.
+ */
+export function preparingForExam(p: Pick<Player, 'countryId' | 'school' | 'education' | 'jobId' | 'jailYears' | 'ext'>): boolean {
+  return p.countryId === 'tr' && peekTr(p as Player)?.retake !== undefined && p.school === null && p.education === 'highschool' && !p.jobId && p.jailYears === 0;
 }

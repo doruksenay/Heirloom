@@ -46,6 +46,7 @@ export const TR: Record<string, string> = {
   Student: 'Öğrenci',
   Unemployed: 'İşsiz',
   'University graduate · unemployed': 'Üniversite mezunu · işsiz',
+  'Preparing for the YKS': "YKS'ye hazırlanıyor",
   Baby: 'Bebek',
   Child: 'Çocuk',
   Teen: 'Genç',

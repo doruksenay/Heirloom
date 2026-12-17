@@ -322,16 +322,20 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 /* folded: bank, salary and heirlooms share one row with the Details button */
 .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex: 1 1 0; min-width: 0; }
 .life .ledger[data-n='3'] .ledger-item:nth-child(3) { flex: 0 0 auto; }
-@media (max-width: 380px) { .ledger-more .k { display: none; } .ledger-more { justify-content: center; } }
+/* play test V2.1 (item 4): at 384–414 px "Detaylar" kept its label and the amounts were cut ("−₺402 …"); up to 440 px
+   the Details tile shows only "+2" */
+@media (max-width: 440px) { .ledger-more .k { display: none; } .ledger-more { justify-content: center; } }
 /* V2.1 (P2): on a 320–380 px phone the folded row cut "₺800 bin", "İşletme / yıl" and "Salary next year". Each tile now takes
    the width its content needs (flex-basis auto), a label may wrap to a second line, and an amount is never cut: when even
-   that does not fit, the last tile goes to a second row instead. */
-@media (max-width: 380px) {
+   that does not fit, the last tile goes to a second row instead. Play test V2.1 (item 4): the same at every width (the
+   app is at most 480 px wide), since 384–414 px still cut "−₺402 bin"; scripts/econ-v21/tile-widths.cjs measures 320–480. */
+.life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex: 1 1 auto; min-width: min-content; }
+.life .ledger[data-n='3'] .ledger-item:nth-child(3) { flex: 0 1 auto; }
+.life .ledger-item .k { white-space: normal; line-height: 1.15; }
+.life .ledger-item .v { overflow: visible; text-overflow: clip; }
+@media (max-width: 440px) {
   .life .ledger { gap: 5px; }
-  .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex: 1 1 auto; min-width: min-content; padding-left: 8px; padding-right: 8px; }
-  .life .ledger[data-n='3'] .ledger-item:nth-child(3) { flex: 0 1 auto; }
-  .life .ledger-item .k { white-space: normal; line-height: 1.15; }
-  .life .ledger-item .v { overflow: visible; text-overflow: clip; }
+  .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { padding-left: 8px; padding-right: 8px; }
   .ledger-more { padding-left: 7px; padding-right: 7px; }
 }
 @media (max-height: 720px) {

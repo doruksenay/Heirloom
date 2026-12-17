@@ -18,6 +18,7 @@ import {
   famPayFor,
   bizKindOf,
   bizNameOf,
+  canRestart,
   closeOut,
   payCloseOut,
   ownerEquity,
@@ -35,6 +36,7 @@ import {
   type BizKindId,
   type SideExt,
 } from './side-business';
+import { pctPoss } from '../../i18n/tr-grammar';
 
 /**
  * Economy V2 · shopkeeping round 2 (Doruk, 2026-12-15, brief §2 and §4). What a shopkeeper decides:
@@ -196,6 +198,8 @@ const forkChoice = (mode: 'open' | 'buy' | 'partner'): ChoiceDef => ({
     if (!f) return true;
     // a title-only owner (older save) takes over the shop it already runs on paper: buying it
     if (f.titleOnly && mode !== 'buy') return true;
+    // no new shop in the year one closed, nor within RESTART_YEARS of a sale (side-business.ts canRestart)
+    if (!canRestart(c)) return true;
     const old = sideBiz(c.p);
     // one business at a time: another business must be sold or closed first (the home bakery grows into the shop)
     return !!old && !(mode === 'open' && growsInto(old, f.own));
@@ -257,10 +261,15 @@ export const shopChoice: EventDef = {
             `On paper you are ${c.h.jobTitle()}, but the payroll still pays you a wage. You can take the shop over for real (and its risks), or stay on the payroll.`,
             `Kâğıt üstünde ${c.h.jobTitle()} oldun ama bordro hâlâ maaşını ödüyor. Dükkânı gerçekten devralabilir (riskleriyle birlikte) ya da maaşlı kalabilirsin.`,
           )
-        : c.t(
-            `Years at the counter, and people ask for you by name. You could open your own place, buy one that already has its regulars, join one as a partner, or stay on a wage.`,
-            `Yıllardır tezgâhtasın, müşteriler seni adınla soruyor. Kendi yerini açabilir, müdavimi hazır bir dükkânı satın alabilir, bir dükkâna ortak olabilir ya da maaşlı kalabilirsin.`,
-          ),
+        : pastOwn(c)
+          ? c.t(
+              `${pastOwnLine(pastOwn(c)!)[0]} Since then you are back at the counter, and people ask for you by name again. You could try once more (open, buy or join one as a partner), or stay on a wage.`,
+              `${pastOwnLine(pastOwn(c)!)[1]} O günden beri yine tezgâhtasın, müşteriler seni yine adınla soruyor. Bir kez daha deneyebilir (açabilir, satın alabilir ya da ortak olabilir) ya da maaşlı kalabilirsin.`,
+            )
+          : c.t(
+              `Years at the counter, and people ask for you by name. You could open your own place, buy one that already has its regulars, join one as a partner, or stay on a wage.`,
+              `Yıllardır tezgâhtasın, müşteriler seni adınla soruyor. Kendi yerini açabilir, müdavimi hazır bir dükkânı satın alabilir, bir dükkâna ortak olabilir ya da maaşlı kalabilirsin.`,
+            ),
       c.t(
         'An owner draws no salary: the till pays what it can after rent, staff and suppliers. A bad year eats the reserve; a hole in the till has to be financed.',
         'Dükkân sahibi maaş almaz: kasa kira, personel ve tedarikçiden sonra ne kalırsa onu öder. Kötü yıl yedeği yer; kasadaki açığın finansmanı bulunmalı.',
@@ -278,7 +287,9 @@ export const shopChoice: EventDef = {
       resolve: (c) => {
         const f = ownerFork(c);
         if (f) extOf(c.p).shopAsk = { job: f.job.id, y: c.s.year };
-        return c.t('A wage on the first of the month. You slept well, and wondered now and then.', 'Ayın biri maaş. Rahat uyudun, arada bir de "ya açsaydım" diye düşündün.');
+        return pastOwn(c)
+          ? c.t('A wage on the first of the month. You slept well; the old books still came back to you now and then.', 'Ayın biri maaş. Rahat uyudun; eski dükkânın defterleri yine de arada bir aklına geldi.')
+          : c.t('A wage on the first of the month. You slept well, and wondered now and then.', 'Ayın biri maaş. Rahat uyudun, arada bir de "ya açsaydım" diye düşündün.');
       },
     },
     forkChoice('open'),
@@ -287,10 +298,33 @@ export const shopChoice: EventDef = {
   ],
 };
 
-/** The fork comes once by itself when it opens (and again ten years after a "stay"); the activity is always there. */
+/**
+ * The player's own last business that ended (closed, liquidated or sold), from the family's history; undefined when
+ * they never had one (older saves without bizHistory: undefined). No RNG.
+ */
+export function pastOwn(c: Ctx): BizHistoryEntry | undefined {
+  return [...(c.s.bizHistory ?? [])].reverse().find((e) => e.byId === c.p.id && (e.how === 'closed' || e.how === 'liquidated' || e.how === 'sold'));
+}
+function pastOwnLine(e: BizHistoryEntry): [string, string] {
+  if (e.how === 'liquidated') return [`You had a business of your own once; the creditors closed it in ${e.y}.`, `Bir zamanlar kendi işin vardı; ${e.y} yılında alacaklılar kapattırdı.`];
+  if (e.how === 'sold') return [`You had a business of your own once and sold it in ${e.y}.`, `Bir zamanlar kendi işin vardı; ${e.y} yılında sattın.`];
+  return [`You had a business of your own once and closed it in ${e.y}.`, `Bir zamanlar kendi işin vardı; ${e.y} yılında kapattın.`];
+}
+/**
+ * The fork does not come by itself for this many years after the player's own business ended (play test V2.1 item 3:
+ * "A bakery of your own?" arrived in the very year the creditors closed the player's bakery).
+ */
+export const FORK_COOLDOWN = 5;
+
+/**
+ * The fork comes once by itself when it opens (and again ten years after a "stay"), never within FORK_COOLDOWN years of
+ * the player's own business ending; the activity is always there.
+ */
 export function shopChoiceDue(c: Ctx): boolean {
   const f = ownerFork(c);
   if (!f) return false;
+  const shut = c.p.ext?.sideShut as number | undefined;
+  if (shut !== undefined && c.s.year - shut < FORK_COOLDOWN) return false;
   const ask = extOf(c.p).shopAsk;
   return !ask || ask.job !== f.job.id || c.s.year - ask.y >= 10;
 }
@@ -517,7 +551,7 @@ export const gapEvent: EventDef = {
         if (!b) return '';
         const amt = gapOf(c) + reserveOf(c, b);
         const pct = partnerShareFor(c, b, amt);
-        return c.t(`Take in a partner: ${c.h.fmt(amt)} for ${Math.round(pct * 100 * (b.share ?? 1))}% of the business (your share ${Math.round((b.share ?? 1) * 100)}% → ${Math.round((b.share ?? 1) * (1 - pct) * 100)}%)`, `Ortak al: ${c.h.fmt(amt)} karşılığında işletmenin %${Math.round(pct * 100 * (b.share ?? 1))}'i (payın %${Math.round((b.share ?? 1) * 100)} → %${Math.round((b.share ?? 1) * (1 - pct) * 100)})`);
+        return c.t(`Take in a partner: ${c.h.fmt(amt)} for ${Math.round(pct * 100 * (b.share ?? 1))}% of the business (your share ${Math.round((b.share ?? 1) * 100)}% → ${Math.round((b.share ?? 1) * (1 - pct) * 100)}%)`, `Ortak al: ${c.h.fmt(amt)} karşılığında işletmenin ${pctPoss(Math.round(pct * 100 * (b.share ?? 1)))} (payın %${Math.round((b.share ?? 1) * 100)} → %${Math.round((b.share ?? 1) * (1 - pct) * 100)})`);
       },
       hidden: (c) => {
         const b = sideBiz(c.p);
@@ -580,7 +614,7 @@ const priceChoice = (lvl: PriceLevel, en: string, tr: string): ChoiceDef => ({
   hidden: (c) => (sideBiz(c.p)?.price ?? 'list') === lvl,
   resolve: (c) => {
     sideBiz(c.p)!.price = lvl;
-    return c.t(`New prices on the board: ${Math.round(PRICES[lvl] * 100)}% of the list.`, `Tabelada yeni fiyatlar: listenin %${Math.round(PRICES[lvl] * 100)}'i.`);
+    return c.t(`New prices on the board: ${Math.round(PRICES[lvl] * 100)}% of the list.`, `Tabelada yeni fiyatlar: listenin ${pctPoss(Math.round(PRICES[lvl] * 100))}.`);
   },
 });
 const payoutChoice = (pol: Payout, en: string, tr: string): ChoiceDef => ({

@@ -70,7 +70,8 @@ describe('V2.1 education: the diploma (OBP) in the YKS', () => {
       expect(openEvent(s, yksEv)).toBe(true);
       const body = s.pending!.body;
       expect(body).toMatch(lang === 'tr' ? /Tıp 480, Hukuk 440/ : /Medicine 480, Law 440/);
-      expect(body).toContain('+12');
+      // play test V2.1 (item 8): the diploma score in words ("12 puan ekliyor", "add 12 points"), no signed number
+      expect(body).toMatch(lang === 'tr' ? /puanına 12 puan ekliyor/ : /add 12 points/);
       expect(yksStakes(makeCtx(s))[lang === 'tr' ? 1 : 0]).toContain(String(VAKIF_REACH));
     }
   });
