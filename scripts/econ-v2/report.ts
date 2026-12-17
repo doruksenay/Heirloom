@@ -562,7 +562,7 @@ export function compareN(versions: DynastyResult[][], names: string[]): string {
           body.push(row);
         }
       const head = ['yol · nesil', 'n eş', ...names.map((n) => `${n} medyan [P10 … P90]`), ...names.slice(1).map((n, i) => `eş farkı ${n} − ${names[i]} (medyan; artan)`), 'net borçlu'];
-      if (body.length) out.push(table(`${country.toUpperCase()} · ${mode}${pols.length > 1 ? ` · politika ${POLICY_TR[policy as keyof typeof POLICY_TR] ?? policy}` : ''}: bitiş net serveti (TL), eşleştirilmiş`, head, body));
+      if (body.length) out.push(table(`${country.toUpperCase()} · ${mode}${pols.length > 1 ? ` · politika ${POLICY_TR[policy as keyof typeof POLICY_TR] ?? policy}` : ''}: bitiş net serveti (${country === 'tr' ? 'TL' : 'yerel para'}), eşleştirilmiş`, head, body));
     }
   // full five-number tables per version on the paired set
   for (let i = 0; i < V; i++) {

@@ -17,7 +17,7 @@
 #
 # Env: STAGES (default "check matrix val policy scen extra report"), SHARDS (parallel processes per stage, default 3),
 #      SEEDS (20), GENS (10), POLICY_SEEDS (10), POLICY_ROUTES (doctor,teacher,barista,mechanic,smallbiz,jobbiz,unemployed),
-#      POLICY_LIST (cautious,balanced,risky,financing,waiter,career,manager), SCEN_N (20), SHOP_N (50), MEM_N (200),
+#      POLICY_LIST (cautious,balanced,risky,financing,waiter,career,manager), SCEN_N (20), SHOP_N (20), MEM_N (100),
 #      FORCE_SCRIPTS (scenario scripts always copied from HARNESS_SRC so every tree runs the same version; default
 #      "shop2-paired.ts memory-freq.ts"; run all three trees with the same HARNESS_SRC), SAVES_FROM (a saves dir written by this script on an older tree: loaded here), HARNESS_SRC (harness to copy;
 #      default: the tree this script lives in), NICE (10).
@@ -30,10 +30,11 @@
 #   npx vite-node scripts/econ-v2/report.ts abc ABC.md A/tr,A/val,A/pol B/tr,B/val,B/pol C/tr,C/val,C/pol A,B,C
 #   npx vite-node scripts/econ-v2/report.ts compare AB.md A/tr B/tr A B          (paired before/after, two versions)
 #
-# Expected runtime on the shared 4-core box with SHARDS=3 (measured V2 numbers; nice 10, other agents running):
-#   matrix ~1 h 40 min, val ~17 min, policy ~1 h (3,360 dynasties), scen ~25 min, report ~3 min: ~3.5 h per tree.
-#   Old main (A) is ~20% faster per dynasty (fewer systems). The three trees can run one after another overnight, or
-#   side by side with SHARDS=1 each (same wall time, less contention).
+# Expected runtime on the shared 4-core box with SHARDS=3, nice 10, other agents running (matrix and val: the V2 full
+# runs; policy: scaled from them; scen: scaled from the 2026-12-17 smoke runs at load ~24):
+#   matrix (6,120 dynasties) ~1 h 40 min, val (2,040) ~17 min, policy (2,940) ~50 min, scen ~30 min (shop2-paired
+#   SHOP_N=20 and memory-freq MEM_N=100 are the long ones, side by side), report ~3 min: about 3 h 20 min per tree.
+#   The three trees one after another: ~10 h (overnight); side by side with SHARDS=1 each: about the same wall time.
 set -euo pipefail
 
 if [[ $# -lt 2 ]]; then
@@ -52,8 +53,8 @@ POLICY_SEEDS=${POLICY_SEEDS:-10}
 POLICY_ROUTES=${POLICY_ROUTES:-doctor,teacher,barista,mechanic,smallbiz,jobbiz,unemployed}
 POLICY_LIST=${POLICY_LIST:-cautious,balanced,risky,financing,waiter,career,manager}
 SCEN_N=${SCEN_N:-20}
-SHOP_N=${SHOP_N:-50}
-MEM_N=${MEM_N:-200}
+SHOP_N=${SHOP_N:-20}
+MEM_N=${MEM_N:-100}
 NICE=${NICE:-10}
 VN="nice -n $NICE npx vite-node"
 has() { [[ " $STAGES " == *" $1 "* ]]; }
@@ -71,7 +72,7 @@ cd "$TREE"
 {
   echo "tree: $TREE"
   echo "commit: $(git rev-parse HEAD 2>/dev/null || echo '?')"
-  echo "harness: $SRC @ $(git -C "$SRC" rev-parse HEAD 2>/dev/null || echo '?') ($(grep -o "HARNESS = '[^']*'" scripts/econ-v2/bot.ts))"
+  echo "harness: $SRC @ $(git -C "$SRC" rev-parse HEAD 2>/dev/null || echo '?') (uncommitted harness files: $(git -C "$SRC" status --porcelain scripts/econ-v2 2>/dev/null | wc -l)) ($(grep -o "HARNESS = '[^']*'" scripts/econ-v2/bot.ts))"
   echo "started: $(date -u +%FT%TZ)"
   echo "env: SEEDS=$SEEDS GENS=$GENS SHARDS=$SHARDS POLICY_SEEDS=$POLICY_SEEDS POLICY_ROUTES=$POLICY_ROUTES POLICY_LIST=$POLICY_LIST SCEN_N=$SCEN_N POOR=${POOR:-money}"
 } >> "$OUT/meta.txt"
@@ -115,12 +116,14 @@ if has scen; then
   wait $b || log "scen: unemp failed"
   wait $c || log "scen: bankrupt failed"
   ( $VN scripts/econ-v2/scenarios.ts saves make "$OUT/saves" 6 && if [[ -n "${SAVES_FROM:-}" ]]; then $VN scripts/econ-v2/scenarios.ts saves load "$SAVES_FROM" "$S"; fi ) >> "$OUT/scen.log" 2>&1 || log "scen: saves failed"
+  # shop paired test and family memory side by side (the two longest scenario scripts)
   if [[ -f scripts/econ-v2/shop2-paired.ts ]]; then
-    $VN scripts/econ-v2/shop2-paired.ts "$SHOP_N" "$S/shop" "$(git rev-parse --short HEAD)" >> "$OUT/scen.log" 2>&1 || log "scen: shop2-paired failed on this tree"
+    ( $VN scripts/econ-v2/shop2-paired.ts "$SHOP_N" "$S/shop" "$(git rev-parse --short HEAD)" >> "$OUT/scen.log" 2>&1 || log "scen: shop2-paired failed on this tree" ) &
   fi
   if [[ -f scripts/econ-v2/memory-freq.ts ]]; then
-    N=$MEM_N GENS=$GENS POLICY=generous,random,cautious OUT="$S/memory-freq.json" $VN scripts/econ-v2/memory-freq.ts > "$S/memory-freq.txt" 2>> "$OUT/scen.log" || log "scen: memory-freq failed on this tree"
+    ( N=$MEM_N GENS=$GENS POLICY=generous,random,cautious OUT="$S/memory-freq.json" $VN scripts/econ-v2/memory-freq.ts > "$S/memory-freq.txt" 2>> "$OUT/scen.log" || log "scen: memory-freq failed on this tree" ) &
   fi
+  wait
   log "scen: done"
 fi
 
