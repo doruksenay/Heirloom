@@ -4,6 +4,7 @@
 // Engine: src/engine/partnership.ts. Events: src/content/base/partnership.ts. Demo: scripts/partnership-demo.ts.
 import { afterAll, describe, expect, it } from 'vitest';
 import { FAMILY_SHOP_BRIDGE } from '../src/engine/family-memory';
+import { MEMORY_RETURN } from '../src/engine/households';
 import { packInKind } from '../src/content/registry';
 import {
   BUYOUT_YEARS,
@@ -50,8 +51,14 @@ const unbalanced = (pt: Partnership) => pt.book.filter((e) => !balances(e)).map(
 // (tests/family-shop-bridge.test.ts), so here the bridge is off and the offers come as they did. Set when the file
 // loads: some stories are played while the tests are collected.
 FAMILY_SHOP_BRIDGE.on = false;
+// Economy V2.1 (family memory): the fixed seeds below (58, 79) reach the shop through the founder's refusal and the
+// heir's hand-over card about it; that optional card now comes back by its weight (engine/households.ts MEMORY_RETURN),
+// and on seed 79 it does not, so the heir's life (and the offer) goes another way. These stories check the shop's
+// books, not how often an old story returns (tests/econ-v21-memory.test.ts), so every story may return here.
+MEMORY_RETURN.gate = false;
 afterAll(() => {
   FAMILY_SHOP_BRIDGE.on = true;
+  MEMORY_RETURN.gate = true;
 });
 
 describe('the kanıt samples, rebuilt and checked', () => {
