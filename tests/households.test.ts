@@ -42,7 +42,9 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // Economy V2.1 play-test fixes (fix2, 2026-12-17): 15 of 16 regenerated (the conference abroad only for desk and health
 // jobs, the shop fork's cooldown after a closed shop, the bankruptcy/flu/diploma texts); checked against a scratch run
 // with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', '97c4461a06f553dc', 'ced2400ed706f43c', 'babb60e77785356e', '001c9c912674bc4c', 'f62fb917e995847e', '2c3f5682525680bc', '93c438d3e4823409', '1832cef0cc20b1a4', '0b10402355bc9746', '437a3be4e9a5a329', 'c5a4125d6c2a79c9', 'c22ad0ff9d2618e5', '7d709ec546126518', '80c8c4302ea56cd4'];
+// V2.1 play-test fixes (opening balance in the budget, fork cooldown, conference gate; 2026-12-17): regenerated,
+// checked against a scratch run with householdsYear(c) removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', '97c4461a06f553dc', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '0ca51a60f1a8d720', '6c7f166f69c11d70', '6ad5a235bf3374be', 'e239bd9d694e0685', '4d8f6c335ca5c517', '437a3be4e9a5a329', 'f4f5532ac053216a', 'c22ad0ff9d2618e5', '7d709ec546126518', '80c8c4302ea56cd4'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
