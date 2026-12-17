@@ -34,7 +34,9 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // meetings); checked the same way (scratch run without householdsYear(c)): the 16 hashes below, identical
 // Economy V2.1 merged (income, loans, memory, education; 2026-12-17): regenerated on the merged tree and checked against
 // a scratch run with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['829bf656614aac72', '5813cbc296c8fca9', 'a9cce367e1d34baf', '47f4536f1ba5f100', '7a742f2bea8501be', 'd058e6324c5e26de', '0635627bdf5f2bbb', '2fb7468a4f4db6a0', '0c91ad98458e59fd', '82629eaf962002d3', 'a2d6239104e8e95d', '55ebc6a88fdaa15a', '742887851d8adee9', 'ff8dea70e17aa5e4', 'b7c9daee9d4225ae', 'bae0424fe031c4aa'];
+// Economy V2.1 housing (task 6, 2026-12-17): 5 of the 16 families changed (an owner saves the whole home's rent, market
+// purchase price, buying costs and a reserve); checked against a scratch run with householdsYear(c) removed: identical
+const PRE_HOUSEHOLD_HASHES = ['829bf656614aac72', 'ae98febc6a26ed5f', 'a9cce367e1d34baf', '47f4536f1ba5f100', '403b60e79436e39a', '8172fa9aa95ef078', '0635627bdf5f2bbb', 'a4684a7cd167cfe1', '0c91ad98458e59fd', '82629eaf962002d3', '7210ffffc7e67f53', '55ebc6a88fdaa15a', '742887851d8adee9', 'ff8dea70e17aa5e4', 'b7c9daee9d4225ae', 'bae0424fe031c4aa'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>

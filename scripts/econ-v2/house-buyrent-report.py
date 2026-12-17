@@ -93,6 +93,30 @@ def main():
                 gain = st.mean(s['value'] - s['bought'] for s in own) if own else 0
                 mean = lambda k: st.mean(s[k] for s in ss)
                 print(f"| {lab} | {HZ[age]} | {STR_TR[sname]} | {len(ss)} | {m(mean('rent'))} | {m(mean('interestLoan'))} | {m(mean('principal'))} | {m(mean('upkeep'))} | {m(mean('debtInt'))} | {m(mean('lifestyle'))} | {m(mean('wealth'))} | {m(gain)} (n {len(own)}) | |")
+
+    print()
+    print("## Eşleştirilmiş ayrıştırma: strateji − hep kira, çift başına ortalama (Mn TL; + ev sahibinin lehine)\n")
+    print("Kira tasarrufu = kiracının temel giderleri (kira + faturalar + çocuk) − stratejinin temel giderleri: ödenmeyen kira, eşin konut payı dahil. Faiz, bakım+vergi: stratejinin ödediği (eksi yazıldı). "
+          "Değer farkı = bugünkü değer − alış fiyatı (alım masrafı hariç). Yaşam tarzı / servet harcaması farkı = kiracının bu kalemlere fazladan harcadığı "
+          "(ev sahibinin taksit yüzünden daha az harcaması; NW'ye + yazar). Kalan: borç faizi, sosyal destek, olaylar.\n")
+    print("| sürüm | yıl | strateji | çift n | kira tasarrufu | kredi faizi | bakım+vergi | değer farkı | yaşam tarzı farkı | servet harcaması farkı | NW farkı |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    for lab, rows in sets:
+        base = {(r['job'], r['seed'], r['city'], r['tier'], r['style']): r for r in rows if r['strat'] == 'rent'}
+        for age in AGES:
+            for sname in STR[1:]:
+                acc = []
+                for r in rows:
+                    if r['strat'] != sname: continue
+                    b = base.get((r['job'], r['seed'], r['city'], r['tier'], r['style']))
+                    if not b: continue
+                    s1, s0 = snap(r, age), snap(b, age)
+                    if not s1 or not s0: continue
+                    vc = (s1['value'] - s1['bought']) if (s1['owned'] and s1['bought']) else 0
+                    acc.append(((s0['basics'] - s1['basics']) if 'basics' in s0 else (s0['rent'] - s1['rent']), -s1['interestLoan'], -s1['upkeep'], vc, s0['lifestyle'] - s1['lifestyle'], s0['wealth'] - s1['wealth'], s1['nw'] - s0['nw']))
+                if acc:
+                    mm = [st.mean(a[i] for a in acc) for i in range(7)]
+                    print(f"| {lab} | {HZ[age]} | {STR_TR[sname]} | {len(acc)} | " + " | ".join(m(x) for x in mm) + " |")
     print()
     print("## Meslek bazında 10 ve 30 yıl: kredi 25 − hep kira, medyan fark (Mn) / kiradan iyi %\n")
     jobs = sorted({r['job'] for _, rows in sets for r in rows})

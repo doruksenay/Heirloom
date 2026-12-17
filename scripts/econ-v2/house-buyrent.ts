@@ -45,6 +45,20 @@ const STYLES = list('STYLES', ['normal']) as Lifestyle[];
 const START_TL = Number(process.env.START_TL ?? 650000);
 const [SH_I, SH_N] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const OUT = process.argv[2];
+const YEARSHIFT = process.env.YEARSHIFT === '1';
+
+/** Moves a new game `off` years later: every year-valued field (…year / …Year, and the flags' year stamps). */
+function shiftYears(s: GameState, off: number): void {
+  if (!off) return;
+  const walk = (o: unknown, flags: boolean): void => {
+    if (!o || typeof o !== 'object') return;
+    for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+      if (typeof v === 'number' && v > 1900 && v < 2300 && (flags || /year$/i.test(k))) (o as Record<string, number>)[k] = v + off;
+      else if (v && typeof v === 'object') walk(v, k === 'flags');
+    }
+  };
+  walk(s, false);
+}
 
 function hash(str: string): number {
   let h = 0x811c9dc5;
@@ -60,7 +74,7 @@ const free: Profile = { entitlements: [], settings: { themeId: 'evening', adultC
 export interface Snap {
   age: number; cash: number; equity: number; value: number; payoff: number; owned: boolean; nw: number;
   /** cumulative since 25 (TL): */
-  rent: number; interestLoan: number; principal: number; upkeep: number; debtInt: number; lifestyle: number; wealth: number; pay: number; support: number;
+  rent: number; basics: number; interestLoan: number; principal: number; upkeep: number; debtInt: number; lifestyle: number; wealth: number; pay: number; support: number;
   /** home value change while owned (TL, cumulative), purchase cost and sale proceeds */
   bought: number; boughtAge: number | null; cond: number | null; bAge: number | null; negCashYears: number; jobless: number; partner: boolean; kids: number;
 }
@@ -70,6 +84,9 @@ export function playLife(job: string, strat: Strat, idx: number, city: string, t
   const t0 = Date.now();
   const seed = hash(`house|${job}|${idx}`);
   const s: GameState = newGame({ firstName: 'Ada', lastName: 'Deniz', gender: seed % 2 ? 'female' : 'male', countryId: 'tr', city, seed }, free);
+  // YEARSHIFT=1: each seed is born in another year (0-24 years later), so the strategies meet every phase of the
+  // housing market (its national cycle is 16-24 years) instead of the one calendar every new game starts in
+  if (YEARSHIFT) shiftYears(s, (idx * 5) % 25);
   const bot: Rng = createRng(hash(`bot|${seed}`));
   const TL = getCountry('tr').currency.rate;
   const ctx = () => makeCtx(s);
@@ -114,7 +131,7 @@ export function playLife(job: string, strat: Strat, idx: number, city: string, t
     if (c.h.relatives('child').length < 2) run('baby');
   };
   const snaps: Snap[] = [];
-  const cum = { rent: 0, interestLoan: 0, principal: 0, upkeep: 0, debtInt: 0, lifestyle: 0, wealth: 0, pay: 0, support: 0, negCash: 0, jobless: 0 };
+  const cum = { rent: 0, basics: 0, interestLoan: 0, principal: 0, upkeep: 0, debtInt: 0, lifestyle: 0, wealth: 0, pay: 0, support: 0, negCash: 0, jobless: 0 };
   let bought = 0;
   let boughtAge: number | null = null;
   const wantBuy = (a: number) => strat !== 'rent' && !s.player.home.owned && (strat === 'cash' ? true : a >= Number(strat.slice(1)));
@@ -150,6 +167,7 @@ export function playLife(job: string, strat: Strat, idx: number, city: string, t
       if (b && b.year === s.year) {
         const l = b.lines ?? {};
         cum.rent += (l.rent ?? 0) * TL;
+        cum.basics += ((l.rent ?? 0) + (l.living ?? 0) + (l.kids ?? 0)) * TL;
         cum.upkeep += (l.upkeep ?? 0) * TL;
         cum.debtInt += (l.interest ?? 0) * TL;
         cum.lifestyle += (l.lifestyle ?? 0) * TL;
@@ -181,7 +199,7 @@ export function playLife(job: string, strat: Strat, idx: number, city: string, t
         payoff: Math.round(mortgagePayoff(p.home.loan) * TL),
         owned: p.home.owned,
         nw: Math.round((p.money + homeEquity(p.home)) * TL),
-        rent: Math.round(cum.rent), interestLoan: Math.round(cum.interestLoan), principal: Math.round(cum.principal), upkeep: Math.round(cum.upkeep),
+        rent: Math.round(cum.rent), basics: Math.round(cum.basics), interestLoan: Math.round(cum.interestLoan), principal: Math.round(cum.principal), upkeep: Math.round(cum.upkeep),
         debtInt: Math.round(cum.debtInt), lifestyle: Math.round(cum.lifestyle), wealth: Math.round(cum.wealth), pay: Math.round(cum.pay), support: Math.round(cum.support),
         bought: Math.round(bought), boughtAge, cond: home.condition ?? null, bAge: home.builtYear !== undefined ? s.year - home.builtYear : null,
         negCashYears: cum.negCash, jobless: cum.jobless, partner: !!c.h.partner(), kids: c.h.relatives('child').length,
