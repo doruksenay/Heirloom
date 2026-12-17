@@ -1,5 +1,5 @@
 import { ageOf } from './context';
-import { HOUSEHOLDS, aliveIn, hhPerson, isKinHousehold, livingMembers, type DecisionKind, type HhDecision, type Household } from './households';
+import { GEN_WEIGHTS, HOUSEHOLDS, MEMORY_RETURN, aliveIn, familyCooled, hhPerson, isKinHousehold, kindCooled, livingMembers, resurfaces, returnedThisLife, type DecisionKind, type HhDecision, type Household } from './households';
 import { stableSeed } from './rng';
 import type { GameState, Person, RelationKind } from './types';
 
@@ -40,14 +40,17 @@ const cools = (d: HhDecision) => COOLS.includes(d.kind) || (d.kind === 'meet' &&
  * album opened again gives the same answer). Not a balance setting until a simulation has been seen.
  */
 export type MeetingKind = 'business' | 'reminder' | 'social' | 'career' | 'romance' | 'feud';
-export const MEETING_MIX: Record<MeetingKind | 'none', number> = { none: 50, business: 15, reminder: 10, social: 10, career: 5, romance: 5, feud: 5 };
+// Economy V2.1 task 5 (2026-12-17): whether a story comes back at all is now its weight (GEN_WEIGHTS: the parents'
+// story 60%, the grandparents' 30%…, an important one always) plus the cooldowns (engine/households.ts MEMORY_RETURN),
+// so 'none' is 0 here and the mix only says which kind. With MEMORY_RETURN.gate off, a 'none' share rolls as before.
+export const MEETING_MIX: Record<MeetingKind | 'none', number> = { none: 0, business: 15, reminder: 10, social: 10, career: 5, romance: 5, feud: 5 };
 
 /**
  * How much an ordinary story still weighs, by how many generations ago it happened (Doruk, decision 5): the one who
  * lived it 100%, their children 60%, grandchildren 30%, great-grandchildren 10%, after that nothing. An important story
  * (an unpaid debt, a debt written off, a shop shared) keeps its full weight: it is family history.
  */
-export const GEN_WEIGHTS: readonly number[] = [1, 0.6, 0.3, 0.1, 0];
+export { GEN_WEIGHTS };
 
 /** The first impression a family's story gives of one of its people (decision 4), before any personal tie. */
 export const FIRST_IMPRESSION = { base: 40, grateful: 15, grudge: -15, unpaid: -10, neutral: 0 } as const;
@@ -267,12 +270,50 @@ export function handoverYear(s: GameState): number | undefined {
   return last && isNum(last.birthYear) && isNum(last.age) ? last.birthYear + last.age : undefined;
 }
 
-/** The child of the person the old decision was about: verified through the household's own parent records. */
+/**
+ * The oldest a child of the story's person can be to bring it back (Economy V2.1: was 55; the children of someone
+ * helped a generation ago are mostly 50–70 when the heir is grown, so the story could almost never come back).
+ */
+export const CHILD_MAX_AGE = 70;
+/** The oldest the person of an old story can be and still come in person. */
+export const SELF_MAX_AGE = 75;
+
+/** The oldest grandchild who brings a story back (the child's age window, CHILD_MAX_AGE, is for children). */
+export const GRANDCHILD_MAX_AGE = 60;
+
+/** The meeting's person is the one the old story was about, not their child. */
+export const isSelf = (m: FamilyMemory, kidId: string) => !!m.source?.withId && m.source.withId === kidId;
+
+/** How the meeting's person is tied to the one the story was about: in person, their child or their grandchild. */
+export function counterpartTie(_s: GameState, hh: Household, m: FamilyMemory, kidId: string): 'self' | 'child' | 'grandchild' {
+  const w = m.source?.withId;
+  if (!w || w === kidId) return w ? 'self' : 'child';
+  if (hh.parentsOf[kidId]?.includes(w)) return 'child';
+  return (hh.parentsOf[kidId] ?? []).some((pp) => hh.parentsOf[pp]?.includes(w)) ? 'grandchild' : 'child';
+}
+
+/**
+ * The child of the person the old decision was about: verified through the household's own parent records; with no
+ * grown child, the person themself (Economy V2.1).
+ */
 export function memoryCounterpart(s: GameState, hh: Household, src: MemorySource): Person | undefined {
   if (!src.withId) return undefined;
   const kin = new Set(s.player.relations.filter((r) => KIN.includes(r.kind)).map((r) => r.personId));
-  const kids = livingMembers(s, hh).filter((q) => hh.parentsOf[q.id]?.includes(src.withId!) && q.id !== s.player.id && !kin.has(q.id) && ageOf(s, q) >= 22 && ageOf(s, q) <= 55);
-  if (!kids.length) return undefined;
+  const kids = livingMembers(s, hh).filter((q) => hh.parentsOf[q.id]?.includes(src.withId!) && q.id !== s.player.id && !kin.has(q.id) && ageOf(s, q) >= 22 && ageOf(s, q) <= CHILD_MAX_AGE);
+  if (!kids.length) {
+    // Economy V2.1 task 5: a grown grandchild carries the story when no child of the right age is left
+    const grand = livingMembers(s, hh).filter(
+      (q) => (hh.parentsOf[q.id] ?? []).some((pp) => hh.parentsOf[pp]?.includes(src.withId!)) && q.id !== s.player.id && !kin.has(q.id) && ageOf(s, q) >= 22 && ageOf(s, q) <= GRANDCHILD_MAX_AGE,
+    );
+    if (grand.length) {
+      const me = ageOf(s, s.player);
+      return [...grand].sort((a, z) => Math.abs(ageOf(s, a) - me) - Math.abs(ageOf(s, z) - me) || a.birthYear - z.birthYear || (a.id < z.id ? -1 : 1))[0];
+    }
+    // Economy V2.1 task 5: no grown child of theirs, but the one the story was about is still there: they come
+    // themselves (the one who was helped thanks you, the one who was turned down remembers). Verified by id, nobody new.
+    const self = src.withId !== s.player.id && !kin.has(src.withId) && hh.memberIds.includes(src.withId) && aliveIn(s, hh, src.withId) ? hhPerson(s, src.withId) : undefined;
+    return self && ageOf(s, self) >= 25 && ageOf(s, self) <= SELF_MAX_AGE ? self : undefined;
+  }
   const me = ageOf(s, s.player);
   return [...kids].sort((a, z) => Math.abs(ageOf(s, a) - me) - Math.abs(ageOf(s, z) - me) || a.birthYear - z.birthYear || (a.id < z.id ? -1 : 1))[0];
 }
@@ -343,8 +384,13 @@ export function memoryMeeting(s: GameState): MemoryMeeting | undefined {
   if (ho === undefined || s.year - ho < MEMORY_AFTER_HANDOVER) return undefined;
   const lastY = lastAnswerY(s);
   if (lastY !== undefined && s.year - lastY < MEMORY_GAP) return undefined;
+  const gate = MEMORY_RETURN.gate;
+  const gen = s.dynasty.generation;
+  // one optional old story a life (a hand-over card about one counts)
+  if (gate && returnedThisLife(s)) return undefined;
   for (const hh of b.list) {
     if (hh.archived || hh.far || hh.heirDue !== undefined || isKinHousehold(s, hh)) continue;
+    if (gate && familyCooled(s, hh.id, gen)) continue;
     // a shop with this household (open, sold or closed, or an offer answered) is the story now: no meeting about the
     // older one (integration Tur 3: the neighbour's offer and then a meeting came from the same person)
     if ((s.partnerships ?? []).some((p) => p.hhId === hh.id) || hh.decisions.some((d) => typeof d.kind === 'string' && d.kind.startsWith('pt'))) continue;
@@ -363,8 +409,11 @@ export function memoryMeeting(s: GameState): MemoryMeeting | undefined {
     const kid = memoryCounterpart(s, hh, memory.source);
     if (!kid || !aliveIn(s, hh, kid.id)) continue;
     const m = familyMemory(s, hh, kid.id);
+    // a story comes back as strongly as the family still carries it (one stable roll per story and generation)
+    if (gate && !resurfaces(s, hh.id, memory.source.y, gen, 'meet', m.weight)) continue;
     const kind = meetingKind(s, hh, m, kid);
     if (kind === 'none') continue;
+    if (gate && (kindCooled(s, kind, gen) || familyCooled(s, hh.id, gen, kind))) continue;
     return { hh, memory: m, kid, kind };
   }
   return undefined;

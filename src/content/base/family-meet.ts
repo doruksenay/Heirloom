@@ -3,7 +3,7 @@ import type { Lang } from '../../engine/types';
 import { ageOf } from '../../engine/context';
 import { localizeEn } from '../../i18n/dialect';
 import { dat, gen, wth } from '../../i18n/tr-grammar';
-import { familyMemory, memoryMeeting, type MeetingKind } from '../../engine/family-memory';
+import { counterpartTie, familyMemory, isSelf, memoryMeeting, type MeetingKind } from '../../engine/family-memory';
 import { memorySentence, met, meetHh, meetKid } from './family-memory';
 
 /**
@@ -17,12 +17,28 @@ import { memorySentence, met, meetHh, meetKid } from './family-memory';
 const kindOf = (c: Ctx) => String(c.vars.mk ?? '') as MeetingKind;
 const is = (k: MeetingKind) => (c: Ctx) => kindOf(c) !== k;
 
-function parentWord(c: Ctx): string {
+/**
+ * The elder of the story in the words of the one who comes: their parent, or (Economy V2.1) their grandparent.
+ * `my`: "My father" / "Babam"; `was`: "my father's" / "babamındı"; `their`: "His father" / "Babası".
+ */
+export function elderWords(c: Ctx, female: boolean, grand: boolean, kidFemale: boolean): { my: string; was: string; their: string } {
+  if (grand)
+    return female
+      ? { my: c.t('My grandmother', 'Ninem'), was: c.t("my grandmother's", 'ninemindi'), their: c.t(`${kidFemale ? 'Her' : 'His'} grandmother`, 'Ninesi') }
+      : { my: c.t('My grandfather', 'Dedem'), was: c.t("my grandfather's", 'dedemindi'), their: c.t(`${kidFemale ? 'Her' : 'His'} grandfather`, 'Dedesi') };
+  return female
+    ? { my: c.t('My mother', 'Annem'), was: c.t("my mother's", 'annemindi'), their: c.t(`${kidFemale ? 'Her' : 'His'} mother`, 'Annesi') }
+    : { my: c.t('My father', 'Babam'), was: c.t("my father's", 'babamındı'), their: c.t(`${kidFemale ? 'Her' : 'His'} father`, 'Babası') };
+}
+
+function elderOf(c: Ctx) {
   const hh = meetHh(c);
   const kid = meetKid(c);
-  const src = hh && kid ? familyMemory(c.s, hh, kid.id).source : undefined;
+  const m = hh && kid ? familyMemory(c.s, hh, kid.id) : undefined;
+  const src = m?.source;
   const q = src?.withId ? c.s.people[src.withId] ?? c.s.households?.people[src.withId] : undefined;
-  return q?.gender === 'female' ? c.t('My mother', 'Annem') : c.t('My father', 'Babam');
+  const grand = !!(hh && kid && m && counterpartTie(c.s, hh, m, kid.id) === 'grandchild');
+  return elderWords(c, q?.gender === 'female', grand, kid?.gender === 'female');
 }
 
 function meetText(c: Ctx): string {
@@ -33,29 +49,48 @@ function meetText(c: Ctx): string {
   if (!m.source) return '';
   const k0 = kid.firstName;
   const a = ageOf(c.s, kid);
-  const p = parentWord(c);
+  const elder = elderOf(c);
+  const p = elder.my;
+  const grand = counterpartTie(c.s, hh, m, kid.id) === 'grandchild';
   // who they are, at first mention: "Can's son Uğur" (the verified child of the one the old story was about)
   const pn = m.source.withName ?? '';
   const kf = kid.gender === 'female';
-  const k = pn ? c.t(`${pn}'s ${kf ? 'daughter' : 'son'} ${k0}`, `${gen(pn)} ${kf ? 'kızı' : 'oğlu'} ${k0}`) : k0;
-  const theirParent = p === 'Annem' || p === 'My mother' ? c.t(`${kf ? 'Her' : 'His'} mother`, 'Annesi') : c.t(`${kf ? 'Her' : 'His'} father`, 'Babası');
+  // Economy V2.1: the one the story was about may come in person (no grown child): first person, no "Can's son"
+  const self = isSelf(m, kid.id);
+  const k =
+    pn && !self
+      ? grand
+        ? c.t(`${pn}'s grand${kf ? 'daughter' : 'son'} ${k0}`, `${gen(pn)} torunu ${k0}`)
+        : c.t(`${pn}'s ${kf ? 'daughter' : 'son'} ${k0}`, `${gen(pn)} ${kf ? 'kızı' : 'oğlu'} ${k0}`)
+      : k0;
+  const theirParent = elder.their;
   const old = m.faded ? ' ' + c.t('It is an old story now; few still talk about it.', 'Artık eski bir hikâye; pek konuşan kalmadı.') : '';
   const tone = m.inherited;
   let now: string;
   switch (kindOf(c)) {
     case 'reminder':
-      now =
-        tone === 'unpaid'
-          ? c.t(`${k} (${a}) stopped you in the street. "That debt was ${p.toLowerCase()}'s and it was never paid. I do not want it forgotten."`, `${k} (${a}) seni yolda durdurdu. “O borç ${p === 'Annem' ? 'annemindi' : 'babamındı'} ve hiç ödenmedi. Unutulsun istemiyorum.”`)
+      now = self
+        ? tone === 'unpaid'
+          ? c.t(`${k} (${a}) stopped you in the street. "That debt was mine and it was never paid. I have not forgotten it."`, `${k} (${a}) seni yolda durdurdu. “O borç benimdi ve hiç ödenmedi. Unutmadım.”`)
+          : tone === 'grudge'
+            ? c.t(`${k} (${a}) stopped you in the street. "I never forgot that year. I had to say it once; now I have."`, `${k} (${a}) seni yolda durdurdu. “O yılı hiç unutmadım. Bir kez söylemem gerekiyordu, şimdi söyledim.”`)
+            : c.t(`${k} (${a}) stopped you in the street. "Your family stood by me that year. I never forgot it, and I wanted to thank you."`, `${k} (${a}) seni yolda durdurdu. “O yıl ailen yanımda durmuştu. Hiç unutmadım; sana teşekkür etmek istedim.”`)
+        : tone === 'unpaid'
+          ? c.t(`${k} (${a}) stopped you in the street. "That debt was ${elder.was} and it was never paid. I do not want it forgotten."`, `${k} (${a}) seni yolda durdurdu. “O borç ${elder.was} ve hiç ödenmedi. Unutulsun istemiyorum.”`)
           : tone === 'grudge'
             ? c.t(`${k} (${a}) stopped you in the street. "${p} never forgot that year. I had to say it once; now I have."`, `${k} (${a}) seni yolda durdurdu. “${p} o yılı hiç unutmadı. Bir kez söylemem gerekiyordu, şimdi söyledim.”`)
             : c.t(`${k} (${a}) stopped you in the street. "${p} told that story every year. We owed your family a thank-you, and I wanted to say it."`, `${k} (${a}) seni yolda durdurdu. “${p} o hikâyeyi her yıl anlatırdı. Ailene bir teşekkür borçluyduk, ben söylemek istedim.”`);
       break;
     case 'social':
-      now = c.t(
-        `${k} (${a}) has invited you to dinner with the ${hh.name} family. "${p} always said our families should sit at one table again."`,
-        `${k} (${a}) seni ${hh.name} ailesinin akşam yemeğine çağırdı. “${p} hep, iki aile yeniden aynı sofraya otursun derdi.”`,
-      );
+      now = self
+        ? c.t(
+            `${k} (${a}) has invited you to dinner with the ${hh.name} family. "I have always said our families should sit at one table again."`,
+            `${k} (${a}) seni ${hh.name} ailesinin akşam yemeğine çağırdı. “Hep, iki aile yeniden aynı sofraya otursun derim.”`,
+          )
+        : c.t(
+            `${k} (${a}) has invited you to dinner with the ${hh.name} family. "${p} always said our families should sit at one table again."`,
+            `${k} (${a}) seni ${hh.name} ailesinin akşam yemeğine çağırdı. “${p} hep, iki aile yeniden aynı sofraya otursun derdi.”`,
+          );
       break;
     case 'career':
       now = c.t(
@@ -73,7 +108,9 @@ function meetText(c: Ctx): string {
       now =
         tone === 'unpaid'
           ? c.t(`Word reached ${k} (${a}) that your family still talks about the old debt. At a wedding, ${k0} would not shake your hand.`, `Ailenin eski borcu hâlâ konuştuğu ${dat(k)} (${a}) ulaşmış. Bir düğünde ${k0} elini sıkmadı.`)
-          : c.t(`At a wedding, ${k} (${a}) turned away from you. "${theirParent} never forgot that year," someone whispered.`, `Bir düğünde ${k} (${a}) sana sırtını döndü. “${theirParent} o yılı hiç unutmadı,” diye fısıldadı biri.`);
+          : self
+            ? c.t(`At a wedding, ${k} (${a}) turned away from you. "${k0} never forgot that year," someone whispered.`, `Bir düğünde ${k} (${a}) sana sırtını döndü. “${k0} o yılı hiç unutmadı,” diye fısıldadı biri.`)
+            : c.t(`At a wedding, ${k} (${a}) turned away from you. "${theirParent} never forgot that year," someone whispered.`, `Bir düğünde ${k} (${a}) sana sırtını döndü. “${theirParent} o yılı hiç unutmadı,” diye fısıldadı biri.`);
       break;
     default:
       return '';

@@ -8,6 +8,7 @@ import { cashStatements } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { findEvent } from '../src/content/registry';
 import { fmtMoney } from '../src/engine/context';
+import { MEMORY_RETURN } from '../src/engine/households';
 import { GEN_WEIGHTS, MEETING_MIX, familyMemory, memoryMeeting, memoryRoot, rootIndex } from '../src/engine/family-memory';
 import { FAMILY_SHOP_BRIDGE, TERMS_YEARS, bridgedOffer } from '../src/engine/family-shop-bridge';
 import { offerAnswered, offerPreview, openPartnership, partnerOffer, partnershipsOf, ptOfferId } from '../src/engine/partnership';
@@ -43,10 +44,13 @@ const atMeet = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' 
 const MIX = { ...MEETING_MIX };
 beforeAll(() => {
   FAMILY_SHOP_BRIDGE.on = true;
+  // Economy V2.1: whether a story comes back at all is tests/econ-v21-memory.test.ts; here every story may return
+  MEMORY_RETURN.gate = false;
   // the written terms come from the business kind of meeting; the mix has its own tests (family-meet.test.ts)
   Object.assign(MEETING_MIX, { none: 0, business: 100, reminder: 0, social: 0, career: 0, romance: 0, feud: 0 });
 });
 afterAll(() => {
+  MEMORY_RETURN.gate = true;
   FAMILY_SHOP_BRIDGE.on = true;
   Object.assign(MEETING_MIX, MIX);
 });

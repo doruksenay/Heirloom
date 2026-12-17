@@ -7,7 +7,7 @@ import { ageUp, canPassTorch, choose, continueAsChild, newGame, openEvent, passT
 import { cashStatements, changeCash } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { findEvent, packInKind } from '../src/content/registry';
-import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, activeHouseholds, hhPerson, householdClaims, isKinHousehold, type HhEntry, type Household } from '../src/engine/households';
+import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, MEMORY_RETURN, activeHouseholds, hhPerson, householdClaims, isKinHousehold, type HhEntry, type Household } from '../src/engine/households';
 import { decisionLine, entryLine, householdLabel, originLine } from '../src/content/base/households';
 import type { GameState, Lang } from '../src/engine/types';
 import { FREE, playFamily } from './packs/_bot';
@@ -30,8 +30,9 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // householdsYear(c) call in game.ts removed (no household ever created): identical hashes
 // UI fixes + balance fixes merged (2026-12-15): regenerated on the merged tree, checked the same way (scratch run
 // without householdsYear(c)): identical hashes
-// V2.1 P0 (usable household income): 7 of 16 regenerated; verified identical to a scratch run with householdsYear removed
-const PRE_HOUSEHOLD_HASHES = ['8327e464eed8f33c', 'fc84d03826d21005', '172a948dc927c1be', '0d6198ec9cbcc9f7', 'a070ed6400bade83', 'd6f937c8624c202f', '9a8ab85842934cf0', '45fc6fbb0ba94959', '6e3e2870c757648c', 'fc61cd887d2760d4', '3f85d49e7dd769ec', '82e19d5c6a204960', 'f61bffd335df7301', '4699374123827a0b', 'b071a4c868b95199', '2b9b7cdb9f77570c'];
+// Economy V2.1 family memory (2026-12-17): unchanged. The work only touches the player-facing parts (requests, hand-over,
+// meetings); checked the same way (scratch run without householdsYear(c)): the 16 hashes below, identical
+const PRE_HOUSEHOLD_HASHES = ['8327e464eed8f33c', 'fc84d03826d21005', '0d68eda425b42304', '0d6198ec9cbcc9f7', 'a070ed6400bade83', 'd6f937c8624c202f', '9a8ab85842934cf0', '45fc6fbb0ba94959', 'cf54bc8e77624ca6', 'fc61cd887d2760d4', '3f85d49e7dd769ec', '61ab0c305e92cd40', 'ee28d5c167c6116f', '2d03a6ae62a4861f', 'bc3bd3e6bd0e2bd5', '2b9b7cdb9f77570c'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
@@ -65,7 +66,8 @@ function askNow(s: GameState, choice: 'lend' | 'gift' | 'refuse'): Household {
   delete s.households!.askedY;
   if (s.player.money < 1e6) changeCash(s, 1e6, 'inheritance');
   expect(openEvent(s, findEvent('base.hh_ask')!.def)).toBe(true);
-  expect(s.pending!.choices.map((c) => c.id)).toEqual(['lend', 'gift', 'refuse']);
+  // Economy V2.1: a smaller loan is offered beside the whole request
+  expect(s.pending!.choices.map((c) => c.id)).toEqual(['lend', 'small', 'gift', 'refuse']);
   choose(s, choice);
   answer(s);
   return hh;
@@ -93,6 +95,7 @@ function founderAt63(from: number): GameState {
 
 afterEach(() => {
   HOUSEHOLDS.visible = true;
+  MEMORY_RETURN.gate = true;
 });
 
 describe('living NPC households', () => {
@@ -191,6 +194,8 @@ describe('living NPC households', () => {
   });
 
   it('a refusal and a gift each lead to their own heir decision', () => {
+    // the words and money of each card; how often an optional story comes back at all is tests/econ-v21-memory.test.ts
+    MEMORY_RETURN.gate = false;
     const r = founderAt63(11);
     const hr = askNow(r, 'refuse');
     const a = handOver(r);
@@ -219,7 +224,9 @@ describe('living NPC households', () => {
     const a = playHouseholds(13, 'lend', 'extend', 'tr', 5, { reload });
     const b = playHouseholds(13, 'lend', 'extend', 'tr', 5);
     expect(a.s.dynasty.generation).toBe(5);
-    expect(a.steps.some((x) => x.includes('base.hh_heir'))).toBe(true);
+    // Economy V2.1: a loan paid back in full no longer brings a new request at every hand-over (it was the card at 40 of
+    // 45 real hand-overs), so this family's answers are the neighbours' own requests
+    expect(a.steps.some((x) => x.includes('base.hh_ask'))).toBe(true);
     // the same family either way; the one known difference is older than households: in memory the player's stats are
     // shared with their own people record after a hand-over (continueAsChild copies the heir shallowly), a reload splits them
     const plain = (g: GameState) => {

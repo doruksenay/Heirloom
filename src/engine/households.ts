@@ -667,7 +667,42 @@ export function askingHousehold(s: GameState): Household | undefined {
   return activeHouseholds(s).find((hh) => hh.need !== undefined && livingMembers(s, hh).length > 0 && hh.claim?.state !== 'open');
 }
 
-export const askAmount = (s: GameState) => Math.round((getCountry(s.player.countryId).costOfLiving * ASK_COL) / 100) * 100;
+/**
+ * What a household asks for (Economy V2.1 task 5; before: a flat ASK_COL × cost of living, ₺240,000 in Türkiye for every
+ * family, every time). Read from the household's own book and the player's:
+ *  - the need: the debt in its till (cash below zero) plus a quarter of its own year's living costs as a cushion
+ *    (the country's cost of living × the household's size: two pensioners need less than a family of five);
+ *  - what it can carry: never more than it could pay back in the usual instalments (1/INSTALMENT_SHARE years) out of a
+ *    fifth of its take-home income;
+ *  - closeness: a family close to the player's asks for more of the gap, a distant one for part of it (ASK_BOND_MIN at
+ *    bond 0 up to the whole gap at bond 100);
+ *  - history: a household that left an earlier loan to the player's family unpaid (written off, or lost) asks for half;
+ *  - the player: nobody asks for more than ASK_CASH_SHARE of what the player visibly has in the bank (a small floor,
+ *    ASK_FLOOR_COL, when the player has little).
+ * Without a household (older callers) it is the old flat amount. Rounded to 1% of the cost of living (₺3,000 in TR).
+ */
+export function askAmount(s: GameState, hh?: Household): number {
+  const col = getCountry(s.player.countryId).costOfLiving;
+  const unit = Math.max(1, Math.round(col / 100));
+  if (!hh) return Math.round((col * ASK_COL) / 100) * 100;
+  const living = livingMembers(s, hh);
+  const need = Math.max(0, -hh.cash) + 0.25 * yearCost(s, s.year, living);
+  const income = yearIncome(s, s.year, living);
+  const carry = Math.max(ASK_FLOOR_COL * col, (income * ASK_INCOME_SHARE) / INSTALMENT_SHARE);
+  const bond = Math.max(0, Math.min(100, hh.bond ?? 50));
+  let amt = Math.min(need, carry) * (ASK_BOND_MIN + ((1 - ASK_BOND_MIN) * bond) / 100);
+  if (hh.decisions.some((d) => d.kind === 'forgive') || hh.log.some((e) => e.k === 'lost')) amt *= 0.5;
+  amt = Math.min(amt, Math.max(ASK_FLOOR_COL * col, Math.max(0, s.player.money) * ASK_CASH_SHARE));
+  return Math.max(unit, Math.round(Math.max(ASK_FLOOR_COL * col, amt) / unit) * unit);
+}
+/** A household asks for no more than it can pay back from this share of its take-home income. */
+export const ASK_INCOME_SHARE = 0.2;
+/** A household with a bond of 0 asks for this share of its gap; at 100, for all of it. */
+export const ASK_BOND_MIN = 0.6;
+/** Nobody asks for more than this share of the cash the player has. */
+export const ASK_CASH_SHARE = 0.6;
+/** The smallest request, in years of the cost of living (Türkiye ₺15,000). */
+export const ASK_FLOOR_COL = 0.05;
 
 export function decide(s: GameState, hh: Household, d: Omit<HhDecision, 'y' | 'gen' | 'byId' | 'byName'>): HhDecision {
   const full: HhDecision = { y: s.year, gen: s.dynasty.generation, byId: s.player.id, byName: s.player.firstName, ...d };
@@ -687,18 +722,106 @@ export function householdClaims(s: GameState): number {
 }
 
 /**
+ * How an old story comes back (Economy V2.1 task 5, Doruk 2026-12-17: "optional family-history events must not come at
+ * every hand-over"). Real play before (GPT, 5 families × 9 hand-overs): an "old matter" card at 40 of 45 hand-overs, 34
+ * of them the same ₺240,000 loan request. The cause: every answer to the card was itself a decision of the old player, so
+ * the next heir was asked about it again, and a loan paid back in full always ended in a new request.
+ *
+ * Now, with nothing stored (all read from the households' decisions, so old saves need no migration):
+ *  - a real open loan the heir inherits is always the hand-over question (never gated, never dropped; the rest stay in
+ *    the album with what they owe);
+ *  - an optional story at the hand-over is only an unfinished one the old player started in their own life (a request
+ *    they turned down, a gift); an answer to an earlier card or meeting closes a story, it does not start a new one, and
+ *    a loan paid back in full is a finished story (it may come back later as a meeting: thanks, an offer, a dinner);
+ *  - it comes back only as strongly as the family still carries it (GEN_WEIGHTS: the old player's own story 60% for
+ *    the heir, 30% a generation later…; an important one always), one stable roll per story and generation;
+ *  - cooldowns: one optional return a life; the same family once a generation (FAMILY_GAP_GENS), the same family with
+ *    the same kind of return once in FAMILY_KIND_GAP_GENS; the same kind (a favour returned, a refusal remembered, a
+ *    dinner, a feud…) from any family once in KIND_GAP_GENS generations.
+ * The rate this gives is measured, not set (scripts/econ-v2/memory-freq.ts).
+ */
+export const MEMORY_RETURN = { gate: true };
+/** How much an ordinary story still weighs, by generations since it happened (Doruk 2026-12-14, decision 5). */
+export const GEN_WEIGHTS: readonly number[] = [1, 0.6, 0.3, 0.1, 0];
+/**
+ * The same household brings an optional old story back at most once a generation (FAMILY_GAP_GENS), and the same
+ * kind of story from the same household (Doruk: "aynı aile + aynı olay türü") at most once in FAMILY_KIND_GAP_GENS.
+ * Measured (memory-freq.ts, 2026-12-17): a 2-generation gap for any kind put the rate at 22–33%, below the brief's
+ * band for lending players, because a dynasty usually has a single story family (the neighbours it keeps).
+ */
+export const FAMILY_GAP_GENS = 1;
+export const FAMILY_KIND_GAP_GENS = 3;
+/** The same kind of return comes at most once in this many generations (any family). */
+export const KIND_GAP_GENS = 2;
+
+/** The kind of return an answer belongs to (undefined: not an optional return, e.g. an open loan settled). */
+export function returnKindOf(d: HhDecision | undefined): string | undefined {
+  if (!d || typeof d.kind !== 'string') return undefined;
+  switch (d.kind) {
+    case 'accept':
+    case 'decline':
+      return 'favour';
+    case 'amends':
+    case 'distance':
+      return 'refused';
+    case 'lend2':
+    case 'refuse2':
+      return 'loan';
+    case 'terms':
+    case 'talk':
+    case 'pass':
+      return 'business';
+    case 'meet': {
+      const k = (d.opt ?? '').split(':')[0];
+      return k ? k : 'meet';
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Every optional return the family has had: generation, household and kind, read from the decisions. */
+export function returnHistory(s: GameState): { gen: number; hhId: string; kind: string; byId: string }[] {
+  const out: { gen: number; hhId: string; kind: string; byId: string }[] = [];
+  for (const hh of s.households?.list ?? [])
+    for (const d of hh.decisions) {
+      const kind = returnKindOf(d);
+      if (kind && typeof d.gen === 'number') out.push({ gen: d.gen, hhId: hh.id, kind, byId: d.byId });
+    }
+  return out;
+}
+
+/** The current player has had an optional return in this life already. */
+export const returnedThisLife = (s: GameState, playerId: string = s.player.id) => returnHistory(s).some((r) => r.byId === playerId);
+/** The household brought a story back too recently for generation `gen`. */
+export const familyCooled = (s: GameState, hhId: string, gen: number, kind?: string) =>
+  returnHistory(s).some((r) => r.hhId === hhId && (gen - r.gen < FAMILY_GAP_GENS || (kind !== undefined && r.kind === kind && gen - r.gen < FAMILY_KIND_GAP_GENS)));
+/** That kind of return came too recently for generation `gen`. */
+export const kindCooled = (s: GameState, kind: string, gen: number) => returnHistory(s).some((r) => r.kind === kind && gen - r.gen < KIND_GAP_GENS);
+
+/** One stable roll per story, generation and slot: whether a story of weight `w` comes back. */
+export function resurfaces(s: GameState, hhId: string, storyY: number, gen: number, slot: string, w: number): boolean {
+  if (w >= 1) return true;
+  if (w <= 0) return false;
+  return (stableSeed(`${s.households?.salt ?? 0}:${hhId}:${storyY}:g${gen}:${slot}`) % 10_000) / 10_000 < w;
+}
+
+/**
  * Base pack onInherit: an open claim passes to the heir (in kind, like the family-loan claim), the bond cools a
- * little but stays, and a household the old player decided something about waits for the heir's own decision.
+ * little but stays, and at most one household waits for the heir's own decision: an open loan first (always), else an
+ * unfinished story of the old player's own life that still comes back (MEMORY_RETURN above).
  */
 export function householdsOnInherit(prev: Player, next: Player, s: GameState): void {
   const b = s.households;
   if (!b || !HOUSEHOLDS.visible) return;
+  const nextGen = s.dynasty.generation + 1;
   const due: { hh: Household; i: number; rank: number }[] = [];
   for (const hh of b.list) {
     if (hh.archived) continue;
-    if (hh.claim?.state === 'open' && hh.claim.lenderId === prev.id) {
-      hh.claim.inheritedFrom = hh.claim.inheritedFrom ?? prev.id;
-      hh.claim.lenderId = next.id;
+    const wasOpen = hh.claim?.state === 'open' && hh.claim.lenderId === prev.id;
+    if (wasOpen) {
+      hh.claim!.inheritedFrom = hh.claim!.inheritedFrom ?? prev.id;
+      hh.claim!.lenderId = next.id;
     }
     hh.bond = Math.round(hh.bond * 0.85);
     delete hh.heirDue;
@@ -706,13 +829,41 @@ export function householdsOnInherit(prev: Player, next: Player, s: GameState): v
     const d = hh.decisions[last];
     // the household of the old player, the heir's own parents, grandparents or aunts is family, not a matter to take
     // over (sample seed 21: the founder's in-laws are the heir's grandparents; the grandmother came as a stranger)
-    if (!d || d.byId !== prev.id || isKinHousehold(s, hh, next)) continue;
-    // a meeting about an older story (terms, talk, pass) is no question for the next heir
-    if (d.kind === 'terms' || d.kind === 'talk' || d.kind === 'pass') continue;
-    // a shared shop is not an old matter: the share itself passes to the heir (engine/partnership.ts)
-    if (d.kind.startsWith('pt')) continue;
-    const open = hh.claim?.state === 'open' && hh.claim.lenderId === next.id;
-    due.push({ hh, i: last, rank: open ? 0 : d.kind === 'refused' || d.kind === 'refuse2' ? 1 : d.kind === 'gift' ? 2 : 3 });
+    if (!d || isKinHousehold(s, hh, next)) continue;
+    if (wasOpen) {
+      // a real debt the heir now holds: always asked, whoever decided last (the decision that opened the loan)
+      let i = last;
+      for (let k = last; k >= 0; k--) {
+        const x = hh.decisions[k];
+        if ((x.kind === 'lent' || x.kind === 'lend2') && x.y === hh.claim!.y) {
+          i = k;
+          break;
+        }
+      }
+      due.push({ hh, i, rank: 0 });
+      continue;
+    }
+    if (!MEMORY_RETURN.gate) {
+      if (d.byId !== prev.id) continue;
+      // a meeting about an older story (terms, talk, pass) is no question for the next heir
+      if (d.kind === 'terms' || d.kind === 'talk' || d.kind === 'pass') continue;
+      // a shared shop is not an old matter: the share itself passes to the heir (engine/partnership.ts)
+      if (d.kind.startsWith('pt')) continue;
+      due.push({ hh, i: last, rank: d.kind === 'refused' || d.kind === 'refuse2' ? 1 : d.kind === 'gift' ? 2 : 3 });
+      continue;
+    }
+    // an optional story: the latest story the old player started in their own life, still unfinished
+    const i = hh.decisions.map((x, k) => ({ x, k })).reverse().find(({ x }) => x.from === undefined && (x.kind === 'refused' || x.kind === 'gift' || x.kind === 'lent'))?.k;
+    if (i === undefined) continue;
+    const root = hh.decisions[i];
+    if (root.byId !== prev.id || (root.kind !== 'refused' && root.kind !== 'gift')) continue;
+    // already answered (a later card or meeting about it), or a shop with them is the story now
+    if (hh.decisions.some((x, k) => k > i && (x.from === i || x.kind.startsWith('pt')))) continue;
+    if ((s.partnerships ?? []).some((p) => p.hhId === hh.id)) continue;
+    const rk = root.kind === 'gift' ? 'favour' : 'refused';
+    if (familyCooled(s, hh.id, nextGen, rk) || kindCooled(s, rk, nextGen)) continue;
+    if (!resurfaces(s, hh.id, root.y, nextGen, 'handover', GEN_WEIGHTS[1])) continue;
+    due.push({ hh, i, rank: root.kind === 'refused' ? 1 : 2 });
   }
   // one meaningful decision on the heir's screen (task 04-AILELER): an open loan first, then a refusal, then a gift;
   // the latest of equals. The other stories stay in the album and can come back later as a memory (family-memory.ts).
@@ -736,5 +887,16 @@ export function isKinHousehold(s: GameState, hh: Household, p: Player = s.player
 /** The household whose old decision the heir is now asked about, when its child (or head) is there to ask. */
 export function heirDueHousehold(s: GameState): Household | undefined {
   if (!HOUSEHOLDS.visible || s.daily || s.dead || ageOf(s, s.player) < 18) return undefined;
-  return (s.households?.list ?? []).find((hh) => hh.heirDue !== undefined && !hh.archived && livingMembers(s, hh).some((q) => ageOf(s, q) >= 18));
+  return (s.households?.list ?? []).find((hh) => hh.heirDue !== undefined && !hh.archived && !settledLoanDue(hh) && livingMembers(s, hh).some((q) => ageOf(s, q) >= 18));
+}
+
+/**
+ * Economy V2.1: the hand-over question was about a loan that is no longer open (paid off before the household's child
+ * could come, or an older save waiting with a paid-off loan): nothing is left to decide, and asking for a new loan
+ * instead was the repeated story. With MEMORY_RETURN.gate off it is asked as before.
+ */
+function settledLoanDue(hh: Household): boolean {
+  if (!MEMORY_RETURN.gate) return false;
+  const d = hh.decisions[hh.heirDue ?? -1];
+  return !!d && (d.kind === 'lent' || d.kind === 'lend2') && hh.claim?.state !== 'open';
 }
