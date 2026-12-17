@@ -5,6 +5,8 @@ import { ageOf, fmtMoney } from '../../engine/context';
 import { BASE_JOBS, titleFor } from '../../engine/careers';
 import { allJobs } from '../registry';
 import { getCountry } from '../../engine/world';
+import { stableSeed } from '../../engine/rng';
+import { familyMemory } from '../../engine/family-memory';
 import { heirJobTitle } from '../../engine/game';
 import { localizeEn } from '../../i18n/dialect';
 import { abl, da, dat, gen, wth } from '../../i18n/tr-grammar';
@@ -215,6 +217,72 @@ const askHh = (c: Ctx) => (c.vars.hh ? c.s.households?.list.find((h) => h.id ===
 const headOf = (c: Ctx, hh: Household) => hhPerson(c.s, hh.headId);
 const adultLife = (c: Ctx) => c.age >= 21 && !c.s.daily && !c.s.dead && c.p.jailYears === 0;
 
+/** Why the household is short this time, from its own book (the latest hard line of the last three years). */
+type AskWhy = 'jobless' | 'death' | 'birth' | 'roof' | 'health' | 'rent' | 'business';
+function askWhy(s: GameState, hh: Household): AskWhy {
+  const recent = [...hh.log].reverse().find((e) => s.year - e.y <= 3 && (e.k === 'jobless' || e.k === 'death' || e.k === 'birth'));
+  if (recent) return recent.k as AskWhy;
+  const pool: AskWhy[] = ['roof', 'health', 'rent', 'business'];
+  return pool[stableSeed(`${s.households?.salt ?? 0}:${hh.id}:${s.year}:why`) % pool.length];
+}
+
+function whyLine(c: Ctx, why: AskWhy): string {
+  switch (why) {
+    case 'jobless':
+      return c.t('"I lost my job and the savings are gone.', '“İşimi kaybettim, birikim de bitti.');
+    case 'death':
+      return c.t('"After the funeral, the debts came one by one.', '“Cenazeden sonra borçlar birer birer çıktı.');
+    case 'birth':
+      return c.t('"With the baby, the money does not stretch any more.', '“Bebekle birlikte para artık yetmiyor.');
+    case 'roof':
+      return c.t('"The roof gave in this winter and the repair put us in debt.', '“Bu kış çatı çöktü; tamiri bizi borca soktu.');
+    case 'health':
+      return c.t('"The hospital bills have piled up.', '“Hastane masrafları üst üste bindi.');
+    case 'rent':
+      return c.t('"The rent went up and we fell behind.', '“Kira arttı, geride kaldık.');
+    default:
+      return c.t('"The little business did not work out and left us in debt.', '“Küçük işimiz tutmadı, bizi borçlu bıraktı.');
+  }
+}
+
+/** What the family remembers of earlier help, said by the one who asks (one sentence, or nothing). */
+function pastLine(c: Ctx, hh: Household): string {
+  const m = familyMemory(c.s, hh, undefined, { anyGen: true });
+  if (!m.source) return '';
+  switch (m.outcome) {
+    case 'repaid':
+      return c.t('Your family helped us once and we paid back every penny; I hope that counts for something.', 'Ailen bize bir kez yardım etmişti, kuruşu kuruşuna ödemiştik; umarım bunun bir anlamı vardır.');
+    case 'gift':
+      return c.t('Your family helped us once and never asked for anything back; I am ashamed to come again.', 'Ailen bize bir kez karşılıksız yardım etmişti; yeniden gelmeye utanıyorum.');
+    case 'forgiven':
+      return c.t('We know your family once wrote off what we owed, so we ask for less this time.', 'Ailenin bir zamanlar borcumuzu sildiğini biliyoruz; bu yüzden bu kez daha azını istiyoruz.');
+    case 'refused':
+      return c.t('Your family said no to us once; I hope times have changed.', 'Ailen bize bir kez hayır demişti; umarım zaman değişmiştir.');
+    default:
+      return '';
+  }
+}
+
+/** The part of the request that is a small loan (a third, rounded like the request itself). */
+const smallOf = (c: Ctx, amt: number) => {
+  const unit = Math.max(1, Math.round(getCountry(c.p.countryId).costOfLiving / 100));
+  return Math.max(unit, Math.round(amt / 3 / unit) * unit);
+};
+
+/**
+ * The plain warning when a request is a large share of the player's money (Economy V2.1 task 5): from a third of the
+ * cash, the share in words; from two thirds, what is left after it; more than the cash, said too.
+ */
+export function shareWarning(c: Ctx, amt: number): string {
+  const cash = c.p.money;
+  if (cash <= 0) return c.t('You have no cash of your own to give.', 'Verebileceğin kendi nakdin yok.');
+  if (amt > cash) return c.t(`That is more than all the cash you have (${c.h.fmt(cash)}).`, `Bu, bankadaki bütün paran olan ${c.h.fmt(cash)} tutarından fazla.`);
+  const pct = Math.round((amt / cash) * 100);
+  if (pct >= 67) return c.t(`Careful: that is ${pct}% of your cash; ${c.h.fmt(cash - amt)} would be left.`, `Dikkat: bu, nakdinin %${pct}'i; geriye ${c.h.fmt(cash - amt)} kalır.`);
+  if (pct >= 33) return c.t(`That is ${pct}% of your cash.`, `Bu, nakdinin %${pct}'i.`);
+  return '';
+}
+
 export const householdAsk: EventDef = {
   id: 'base.hh_ask',
   category: 'family',
@@ -225,8 +293,9 @@ export const householdAsk: EventDef = {
   setup: (c) => {
     const hh = askingHousehold(c.s);
     c.vars.hh = hh?.id ?? '';
-    c.vars.amt = askAmount(c.s);
+    c.vars.amt = askAmount(c.s, hh);
     c.vars.who = hh ? headOf(c, hh)?.id ?? '' : '';
+    c.vars.why = hh ? askWhy(c.s, hh) : 'roof';
   },
   title: (c) => {
     const hh = askHh(c);
@@ -238,15 +307,16 @@ export const householdAsk: EventDef = {
     if (!hh || !q) return '';
     const amt = Number(c.vars.amt);
     const inst = Math.ceil(amt * INSTALMENT_SHARE);
+    const past = pastLine(c, hh);
     return [
       `${personRef(c, hh, q)} ${c.t('knocks on your door.', 'kapını çalıyor.')}`,
-      c.t(
-        `"It has been a hard year, we are in debt. Could you lend us ${c.h.fmt(amt)}? We will pay you back ${c.h.fmt(inst)} a year."`,
-        `“Zor bir yıl geçirdik, borca girdik. Bize ${c.h.fmt(amt)} borç verebilir misin? Yılda ${c.h.fmt(inst)} geri öderiz.”`,
-      ),
+      `${whyLine(c, String(c.vars.why) as AskWhy)} ${c.t(`Could you lend us ${c.h.fmt(amt)}? We will pay you back ${c.h.fmt(inst)} a year.`, `Bize ${c.h.fmt(amt)} borç verebilir misin? Yılda ${c.h.fmt(inst)} geri öderiz.`)}${past ? ' ' + past : ''}${c.t('"', '”')}`,
       c.t(`In the bank: ${c.h.fmt(c.p.money)}.`, `Bankada: ${c.h.fmt(c.p.money)}.`),
+      shareWarning(c, amt),
       c.t('Whatever you decide, the families will remember it.', 'Ne karar verirsen ver, iki aile bunu hatırlayacak.'),
-    ].join(' ');
+    ]
+      .filter(Boolean)
+      .join(' ');
   },
   choices: [
     {
@@ -254,17 +324,15 @@ export const householdAsk: EventDef = {
       label: (c) => c.t(`Lend ${c.h.fmt(Number(c.vars.amt))}`, `${c.h.fmt(Number(c.vars.amt))} borç ver`),
       requires: (c) => c.p.money >= Number(c.vars.amt),
       requiresLabel: 'Not enough money',
-      resolve: (c) => {
-        const hh = askHh(c);
-        const q = hh && hhPerson(c.s, String(c.vars.who));
-        if (!hh || !q || hh.askedY === c.s.year) return '';
-        const amt = Number(c.vars.amt);
-        c.h.money(-amt, 'familyLoanOut');
-        hh.cash += amt;
-        openClaim(c.s, hh, amt);
-        answered(c, hh, 'lent', amt, q, 8);
-        return c.t(`You lent ${q.firstName} ${c.h.fmt(amt)}. "We won't forget this," ${q.firstName} said.`, `${dat(q.firstName)} ${c.h.fmt(amt)} borç verdin. “Bunu unutmayacağız,” dedi ${q.firstName}.`);
-      },
+      resolve: (c) => lendNow(c, Number(c.vars.amt)),
+      tone: 'neutral',
+    },
+    {
+      id: 'small',
+      label: (c) => c.t(`Lend a smaller sum: ${c.h.fmt(smallOf(c, Number(c.vars.amt)))}`, `Daha azını borç ver: ${c.h.fmt(smallOf(c, Number(c.vars.amt)))}`),
+      requires: (c) => c.p.money >= smallOf(c, Number(c.vars.amt)),
+      requiresLabel: 'Not enough money',
+      resolve: (c) => lendNow(c, smallOf(c, Number(c.vars.amt))),
       tone: 'neutral',
     },
     {
@@ -299,6 +367,25 @@ export const householdAsk: EventDef = {
   ],
 };
 
+/** A loan of `amt` to the asking household (the whole request or the smaller sum): one claim, the ledger, the book. */
+function lendNow(c: Ctx, amt: number): string {
+  const hh = askHh(c);
+  const q = hh && hhPerson(c.s, String(c.vars.who));
+  if (!hh || !q || hh.askedY === c.s.year) return '';
+  const full = amt >= Number(c.vars.amt);
+  c.h.money(-amt, 'familyLoanOut');
+  hh.cash += amt;
+  openClaim(c.s, hh, amt);
+  answered(c, hh, 'lent', amt, q, full ? 8 : 4);
+  const inst = Math.ceil(amt * INSTALMENT_SHARE);
+  return full
+    ? c.t(`You lent ${q.firstName} ${c.h.fmt(amt)}. "We won't forget this," ${q.firstName} said.`, `${dat(q.firstName)} ${c.h.fmt(amt)} borç verdin. “Bunu unutmayacağız,” dedi ${q.firstName}.`)
+    : c.t(
+        `You lent ${q.firstName} ${c.h.fmt(amt)}, less than they asked; they will pay back ${c.h.fmt(inst)} a year. "It helps," ${q.firstName} said.`,
+        `${dat(q.firstName)} istediğinden az, ${c.h.fmt(amt)} borç verdin; yılda ${c.h.fmt(inst)} geri ödeyecekler. “Bu da işimizi görür,” dedi ${q.firstName}.`,
+      );
+}
+
 /** "Your father Batuhan" / "Baban Batuhan", "Deniz of the Ünal family" / "Ünal ailesinden Deniz": a person at the door. */
 export function personRef(c: Ctx, hh: Household, q: Person): string {
   const rel = c.p.relations.find((r) => r.personId === q.id);
@@ -330,6 +417,8 @@ function heirState(c: Ctx, hh: Household): HeirState {
   return 'settled';
 }
 
+const heirAsk = (c: Ctx) => Number(c.vars.amt) || askAmount(c.s, heirHh(c));
+const heirGift = (c: Ctx) => Number(c.vars.gift) || Math.round(heirAsk(c) / 2);
 const heirHh = (c: Ctx) => (c.vars.hh ? c.s.households?.list.find((h) => h.id === c.vars.hh) : undefined);
 const heirKid = (c: Ctx) => (c.vars.kid ? hhPerson(c.s, String(c.vars.kid)) : undefined);
 const heirIs = (st: HeirState) => (c: Ctx) => {
@@ -387,7 +476,7 @@ function heirText(c: Ctx): string {
     .filter(Boolean)
     .join(' ');
   const st = heirState(c, hh);
-  const amt = askAmount(c.s);
+  const amt = Number(c.vars.amt) || askAmount(c.s, hh);
   const ask =
     st === 'open' && cl
       ? c.t(`"We will keep paying, ${c.h.fmt(cl.instalment)} a year when we can. What do you want to do?"`, `“Ödemeye devam edeceğiz, elimize geçtikçe yılda ${c.h.fmt(cl.instalment)}. Sen ne istersin?”`)
@@ -398,7 +487,8 @@ function heirText(c: Ctx): string {
           : ageOf(c.s, kid) < 45
             ? c.t(`"Your family trusted mine once. Could you lend me ${c.h.fmt(amt)} to get started on my own?"`, `“Ailen bir zamanlar bizimkine güvendi. Kendi işimi kurmam için bana ${c.h.fmt(amt)} borç verebilir misin?”`)
             : c.t(`"Your family trusted mine once. The roof is falling in: could you lend me ${c.h.fmt(amt)}?"`, `“Ailen bir zamanlar bizimkine güvendi. Evin çatısı çöküyor; bana ${c.h.fmt(amt)} borç verebilir misin?”`);
-  return [origin, since, now, ask].filter(Boolean).join(' ');
+  const warn = st === 'settled' ? shareWarning(c, amt) : st === 'refused' ? shareWarning(c, heirGift(c)) : '';
+  return [origin, since, now, ask, warn].filter(Boolean).join(' ');
 }
 
 function heirAnswered(c: Ctx, hh: Household, kid: Person, kind: DecisionKind, amt: number | undefined, bond: number): void {
@@ -434,6 +524,10 @@ export const householdHeir: EventDef = {
     c.vars.hh = hh?.id ?? '';
     const o = hh?.decisions[hh.heirDue ?? -1];
     c.vars.kid = hh ? householdChild(c.s, hh, o?.withId)?.id ?? '' : '';
+    // Economy V2.1: the amounts come from the household's own need (askAmount), fixed for the card; making amends gives
+    // half of what was once turned down
+    c.vars.amt = hh ? askAmount(c.s, hh) : heirAsk(c);
+    c.vars.gift = Math.round((o && (o.kind === 'refused' || o.kind === 'refuse2') && (o.amt ?? 0) > 0 ? o.amt! : Number(c.vars.amt)) / 2);
   },
   title: (c) => {
     const hh = heirHh(c);
@@ -494,14 +588,14 @@ export const householdHeir: EventDef = {
     },
     {
       id: 'amends',
-      label: (c) => c.t(`Give ${c.h.fmt(Math.round(askAmount(c.s) / 2))}`, `${c.h.fmt(Math.round(askAmount(c.s) / 2))} destek ol`),
+      label: (c) => c.t(`Give ${c.h.fmt(heirGift(c))}`, `${c.h.fmt(heirGift(c))} destek ol`),
       hidden: heirIs('refused'),
-      requires: (c) => c.p.money >= Math.round(askAmount(c.s) / 2),
+      requires: (c) => c.p.money >= heirGift(c),
       requiresLabel: 'Not enough money',
       resolve: (c) => {
         const g = guard(c);
         if (!g) return '';
-        const gift = Math.round(askAmount(c.s) / 2);
+        const gift = heirGift(c);
         c.h.money(-gift, 'family');
         g.hh.cash += gift;
         heirAnswered(c, g.hh, g.kid, 'amends', gift, 15);
@@ -550,14 +644,14 @@ export const householdHeir: EventDef = {
     },
     {
       id: 'lend2',
-      label: (c) => c.t(`Lend ${c.h.fmt(askAmount(c.s))}`, `${c.h.fmt(askAmount(c.s))} borç ver`),
+      label: (c) => c.t(`Lend ${c.h.fmt(heirAsk(c))}`, `${c.h.fmt(heirAsk(c))} borç ver`),
       hidden: heirIs('settled'),
-      requires: (c) => c.p.money >= askAmount(c.s),
+      requires: (c) => c.p.money >= heirAsk(c),
       requiresLabel: 'Not enough money',
       resolve: (c) => {
         const g = guard(c);
         if (!g) return '';
-        const amt = askAmount(c.s);
+        const amt = heirAsk(c);
         c.h.money(-amt, 'familyLoanOut');
         g.hh.cash += amt;
         openClaim(c.s, g.hh, amt);
@@ -573,7 +667,7 @@ export const householdHeir: EventDef = {
       resolve: (c) => {
         const g = guard(c);
         if (!g) return '';
-        heirAnswered(c, g.hh, g.kid, 'refuse2', askAmount(c.s), -8);
+        heirAnswered(c, g.hh, g.kid, 'refuse2', heirAsk(c), -8);
         return c.t(`You told ${g.kid.firstName} no. The old trust between the families did not carry over.`, `${dat(g.kid.firstName)} hayır dedin. Aileler arasındaki eski güven sana geçmedi.`);
       },
     },

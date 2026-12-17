@@ -7,7 +7,7 @@ import { ageUp, canPassTorch, choose, continueAsChild, newGame, openEvent, passT
 import { cashStatements, changeCash } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { findEvent, packInKind } from '../src/content/registry';
-import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, activeHouseholds, hhPerson, householdClaims, isKinHousehold, type HhEntry, type Household } from '../src/engine/households';
+import { FAR_EVERY, HOUSEHOLDS, MAX_ACTIVE, MEMORY_RETURN, activeHouseholds, hhPerson, householdClaims, isKinHousehold, type HhEntry, type Household } from '../src/engine/households';
 import { decisionLine, entryLine, householdLabel, originLine } from '../src/content/base/households';
 import type { GameState, Lang } from '../src/engine/types';
 import { FREE, playFamily } from './packs/_bot';
@@ -64,7 +64,8 @@ function askNow(s: GameState, choice: 'lend' | 'gift' | 'refuse'): Household {
   delete s.households!.askedY;
   if (s.player.money < 1e6) changeCash(s, 1e6, 'inheritance');
   expect(openEvent(s, findEvent('base.hh_ask')!.def)).toBe(true);
-  expect(s.pending!.choices.map((c) => c.id)).toEqual(['lend', 'gift', 'refuse']);
+  // Economy V2.1: a smaller loan is offered beside the whole request
+  expect(s.pending!.choices.map((c) => c.id)).toEqual(['lend', 'small', 'gift', 'refuse']);
   choose(s, choice);
   answer(s);
   return hh;
@@ -92,6 +93,7 @@ function founderAt63(from: number): GameState {
 
 afterEach(() => {
   HOUSEHOLDS.visible = true;
+  MEMORY_RETURN.gate = true;
 });
 
 describe('living NPC households', () => {
@@ -190,6 +192,8 @@ describe('living NPC households', () => {
   });
 
   it('a refusal and a gift each lead to their own heir decision', () => {
+    // the words and money of each card; how often an optional story comes back at all is tests/econ-v21-memory.test.ts
+    MEMORY_RETURN.gate = false;
     const r = founderAt63(11);
     const hr = askNow(r, 'refuse');
     const a = handOver(r);
@@ -218,7 +222,9 @@ describe('living NPC households', () => {
     const a = playHouseholds(13, 'lend', 'extend', 'tr', 5, { reload });
     const b = playHouseholds(13, 'lend', 'extend', 'tr', 5);
     expect(a.s.dynasty.generation).toBe(5);
-    expect(a.steps.some((x) => x.includes('base.hh_heir'))).toBe(true);
+    // Economy V2.1: a loan paid back in full no longer brings a new request at every hand-over (it was the card at 40 of
+    // 45 real hand-overs), so this family's answers are the neighbours' own requests
+    expect(a.steps.some((x) => x.includes('base.hh_ask'))).toBe(true);
     // the same family either way; the one known difference is older than households: in memory the player's stats are
     // shared with their own people record after a hand-over (continueAsChild copies the heir shallowly), a reload splits them
     const plain = (g: GameState) => {

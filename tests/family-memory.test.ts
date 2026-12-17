@@ -11,7 +11,7 @@ import { fmtMoney } from '../src/engine/context';
 import { DEFAULT_YEARS, FAMILY_SHOP_BRIDGE, MEETING_MIX, familyMemory, memoryForPerson, memoryMeeting } from '../src/engine/family-memory';
 import { albumMemoryLine, memorySentence } from '../src/content/base/family-memory';
 import { decisionLine } from '../src/content/base/households';
-import { householdsOnInherit, type Household } from '../src/engine/households';
+import { MEMORY_RETURN, householdsOnInherit, type Household } from '../src/engine/households';
 import type { GameState } from '../src/engine/types';
 import { PARTNERSHIPS } from '../src/engine/partnership';
 import { playMemory } from '../scripts/family-memory-demo';
@@ -52,8 +52,12 @@ describe('families remember each other', () => {
     Object.assign(MEETING_MIX, BUSINESS_ONLY);
     // and the written terms stay words, as on that branch (the bridge has its own tests)
     FAMILY_SHOP_BRIDGE.on = false;
+    // Economy V2.1: these stories check what a return says and moves; whether and how often a story comes back at all
+    // (weight roll, cooldowns, one a life) is tests/econ-v21-memory.test.ts
+    MEMORY_RETURN.gate = false;
   });
   afterAll(() => {
+    MEMORY_RETURN.gate = true;
     PARTNERSHIPS.offers = true;
     Object.assign(MEETING_MIX, MIX);
     FAMILY_SHOP_BRIDGE.on = true;
