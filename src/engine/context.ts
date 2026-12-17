@@ -16,7 +16,7 @@ import { giftsToHeir } from './family-invest';
 import { heirRung } from './npc-plans';
 import {
   IN_WORK_TOP, MEANS_TAPER, NET_PAY, OWNER_DISCOUNT, PARENTS_HOME_AGE, PARTNER_SHARE,
-  RICH_CUSHION, RICH_SPEND, WEALTH_CUSHION, WEALTH_SPEND, lifestyleOf, lifestyleSpend,
+  RICH_CUSHION, RICH_SPEND, WEALTH_CUSHION, WEALTH_SPEND, lavishExtra, lifestyleOf, lifestyleSpend,
 } from './economy';
 
 export const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
@@ -63,7 +63,10 @@ export function heirOwnSavings(s: GameState, q: Person): number {
     const rentSaved = ownFlat ? Math.min(cost, cost * (1 - OWNER_DISCOUNT) * (partnered && y >= 28 ? 1 / PARTNER_SHARE : 1)) : 0;
     if (ownFlat) cost -= rentSaved;
     const support = Math.max(0, MEANS_TAPER * (IN_WORK_TOP * cost - pay));
-    cost += lifestyleSpend({ money: saved, ext: { engine: { lifestyle: style } } }, pay + support - cost - rentSaved, col);
+    const basic = adults * (1 + (y >= 28 && y < 52 ? kids : 0) * 0.22);
+    const hh = { money: saved, ext: { engine: { lifestyle: style } } };
+    // V2.1 task 8: a lavish heir carries the lavish extras too (economy.ts lavishExtra, from 23 as in yearBudget)
+    cost += lifestyleSpend(hh, pay + support - cost - rentSaved, col) + (y >= 23 ? lavishExtra(hh, basic, col) : 0);
     const creep = WEALTH_SPEND * Math.max(0, saved - WEALTH_CUSHION * col) + RICH_SPEND * Math.max(0, saved - RICH_CUSHION * col);
     saved += pay + support - cost - creep;
   }

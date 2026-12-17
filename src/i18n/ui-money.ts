@@ -43,4 +43,6 @@ export const TR_MONEY: Record<string, string> = {
   'at most: less if less is left after the basics next year': 'en fazla: gelecek yıl temel giderlerden sonra daha az kalırsa daha az',
   'While you are in debt, every lifestyle spends less than half of what is left, and the rest pays the debt down.':
     'Borçluyken her yaşam tarzında artanın yarısından azı harcanır, kalanı borcu kapatır.',
+  'While you are in debt, a lavish lifestyle does not cut back by itself: the difference is borrowed, with interest. Normal and frugal spend less than half of what is left.':
+    'Borçluyken gösterişli yaşam kendiliğinden kısılmaz: aradaki fark faiziyle borç olarak yazılır. Normal ve tutumlu tarz artanın yarısından azını harcar.',
 };

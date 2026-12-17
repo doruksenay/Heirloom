@@ -11,6 +11,22 @@ export const ADOPT_MAX_AGE = 55;
 
 const adoptedCount = (c: Ctx) => Object.keys(c.p.flags).filter((f) => f.startsWith('adopted:')).length;
 
+/**
+ * V2.1 task 8 (Doruk 2026-12-17 §8: heirless dynasties of the long-term jobless rose from 12% to 29%). Adoption asked for
+ * the fee in cash, so a household in debt could never adopt: in the V2.1 base sim 16% of jobless lives adopted against
+ * ~40% of working ones. An older child is placed through the state: the agency charges what the household can pay, up
+ * to the fee, never into debt; a baby (a private agency) still needs the whole fee in the bank.
+ */
+export const ADOPT_FEE_BABY = 6000;
+export const ADOPT_FEE_OLDER = 2500;
+/** A household in debt: the agency's yes is this much less likely (0.85 → 0.70). */
+export const ADOPT_DEBT_ODDS = 0.15;
+export function adoptFee(c: Ctx, older: boolean): number {
+  return older ? Math.min(wage(c, ADOPT_FEE_OLDER), Math.max(0, c.p.money)) : wage(c, ADOPT_FEE_BABY);
+}
+/** The adoption question's choice: a baby with the fee in the bank, otherwise an older child (always open to canAdopt). */
+export const adoptsOlder = (c: Ctx) => c.p.money < wage(c, ADOPT_FEE_BABY);
+
 /** Whether the agency would see the player now: an adult, free, without a crowd of small children already. */
 export function canAdopt(c: Ctx): boolean {
   if (c.age < 25 || c.age > ADOPT_MAX_AGE || c.p.jailYears > 0) return false;
@@ -26,9 +42,10 @@ export function canAdopt(c: Ctx): boolean {
  * Returns the log line.
  */
 export function adoptChild(c: Ctx, older: boolean): string {
-  const fee = wage(c, older ? 2500 : 6000);
+  const fee = adoptFee(c, older);
   c.h.flag('adopt_try');
-  const odds = (c.p.criminalRecord > 0 ? 0.35 : 0.85) + (c.h.partner() ? 0.05 : 0);
+  // V2.1 task 8: a household in debt is looked at harder in the home study (ADOPT_DEBT_ODDS), never turned away for it
+  const odds = (c.p.criminalRecord > 0 ? 0.35 : 0.85) + (c.h.partner() ? 0.05 : 0) - (c.p.money < 0 ? ADOPT_DEBT_ODDS : 0);
   if (!c.rng.chance(odds)) {
     c.h.money(-Math.round(fee / 4));
     c.h.stat('happiness', -5);
@@ -98,7 +115,7 @@ export const adoptionEvents: EventDef[] = [
         id: 'baby',
         label: (c) => c.t('Adopt a baby', 'Bir bebek evlat edin'),
         badge: 'Costs more',
-        requires: (c) => c.p.money >= wage(c, 6000),
+        requires: (c) => c.p.money >= wage(c, ADOPT_FEE_BABY),
         requiresLabel: 'Not enough money',
         resolve: (c) => adoptChild(c, false),
         tone: adoptTone,
@@ -106,8 +123,7 @@ export const adoptionEvents: EventDef[] = [
       {
         id: 'older',
         label: (c) => c.t('Adopt an older child', 'Daha büyük bir çocuğu evlat edin'),
-        requires: (c) => c.p.money >= wage(c, 2500),
-        requiresLabel: 'Not enough money',
+        // V2.1 task 8: through the state, the fee as far as the savings go (adoptFee)
         resolve: (c) => adoptChild(c, true),
         tone: adoptTone,
       },

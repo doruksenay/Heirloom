@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person, Relation } from '../../engine/types';
-import { HOME_LTV, MORTGAGE_BREAK_YEARS, debtInterest, homeEquity, lastSurplus, mortgageBreakPayment, onFloor, unsecuredDebt, usableIncome, usableOutside, type DebtInterest } from '../../engine/economy';
+import { HOME_LTV, MORTGAGE_BREAK_YEARS, SAVINGS_CUSHION, debtInterest, lifestyleOf, homeEquity, lastSurplus, mortgageBreakPayment, onFloor, unsecuredDebt, usableIncome, usableOutside, type DebtInterest } from '../../engine/economy';
 import { CREDIT_BLOCK_YEARS, econOf, isInsolvent, reachStage, stageYear, type FamilyHelp } from '../../engine/econ-status';
 import { currentTier, furniture as furnitureItem, homeTier, type HomeTier } from '../../engine/home';
 import { getCountry } from '../../engine/world';
@@ -373,6 +373,21 @@ const CUT: EventDef = {
     ),
   setup: (c) => reachStage(c.p, 2, c.s.year),
   choices: [
+    {
+      // V2.1 task 8: a lavish household can also come down one step
+      id: 'normal',
+      label: (c) => c.t('Give up the lavish lifestyle', 'Gösterişli yaşamdan vazgeç'),
+      hidden: (c) => lifestyleOf(c.p) !== 'lavish',
+      resolve: (c) => {
+        ((c.p.ext ??= {}).engine ??= {} as Record<string, unknown>);
+        (c.p.ext.engine as { lifestyle?: string }).lifestyle = 'normal';
+        c.h.stat('happiness', -2);
+        return c.t(
+          'Back to a normal budget: the restaurant twice a month, not twice a week. You can change it again on the Bank sheet.',
+          'Normal bütçeye döndün: restoran haftada iki değil, ayda iki. Banka ekranından istediğin zaman değiştirebilirsin.',
+        );
+      },
+    },
     {
       id: 'frugal',
       label: (c) => c.t('Switch to a frugal budget', 'Tutumlu bütçeye geç'),
@@ -751,4 +766,81 @@ const BREAK: EventDef = {
   ],
 };
 
-export const debtEvents: EventDef[] = [CUT, LETTER, FAMILY, SELL, HOME, BANKRUPT, BREAK];
+// ---------------------------------------------------------------- living beyond the means (V2.1 task 8)
+
+/** This year's budget record (game.ts engineExt(p).budget), read loosely: debt-cascade does not import game.ts. */
+const yearMoney = (c: Ctx): { year: number; saved: number; lifestyle?: number } | undefined => {
+  const b = (c.p.ext?.engine as { budget?: { year: number; saved: number; lifestyle?: number } } | undefined)?.budget;
+  return b && b.year === c.s.year ? b : undefined;
+};
+
+/**
+ * V2.1 task 8 (Doruk 2026-12-17 §8): a lavish household no longer cuts back by itself (economy.ts LAVISH_STANDARD); the
+ * cut is the player's decision. The question comes when a lavish year cost more than came in and the savings are below
+ * a year of living costs (or gone). game.ts lifeNudge spaces it (every 4 years at most, 3 times a life). No RNG.
+ */
+export function lavishCutDue(c: Ctx): boolean {
+  if (c.age < 23 || c.p.jailYears > 0 || lifestyleOf(c.p) !== 'lavish') return false;
+  const b = yearMoney(c);
+  return !!b && b.saved < 0 && c.p.money < SAVINGS_CUSHION * col(c);
+}
+
+const LAVISH_CUT: EventDef = {
+  id: 'base.lavish_cut',
+  category: 'money',
+  scheduled: true,
+  when: (c) => lifestyleOf(c.p) === 'lavish',
+  title: (c) => c.t('Living beyond your means', 'Gelirinin üstünde yaşıyorsun'),
+  text: (c) => {
+    const b = yearMoney(c);
+    const over = c.h.fmt(Math.max(0, -(b?.saved ?? 0)));
+    const style = c.h.fmt(Math.round(b?.lifestyle ?? 0));
+    const where =
+      c.p.money >= 0
+        ? c.t(`${c.h.fmt(c.p.money)} of savings is left.`, `Geriye ${c.h.fmt(c.p.money)} birikim kaldı.`)
+        : c.t(`The savings are gone and you owe ${owes(c)}. ${debtTerms(c)}`, `Birikim bitti, ${owes(c)} borçlusun. ${debtTerms(c)}`);
+    return c.t(
+      `This year you spent ${over} more than came in; the lavish lifestyle alone cost ${style}. ${where} A lavish life does not shrink with the income: until you change it, the difference comes out of savings, then out of the bank.`,
+      `Bu yıl kazandığından ${over} fazla harcadın; yalnız gösterişli yaşam ${style} tuttu. ${where} Gösterişli yaşam gelirle birlikte küçülmez: sen değiştirene kadar fark önce birikimden, sonra bankadan çıkar.`,
+    );
+  },
+  choices: [
+    {
+      id: 'normal',
+      label: (c) => c.t('Cut back to a normal lifestyle', 'Normal yaşam tarzına dön'),
+      resolve: (c) => {
+        ((c.p.ext ??= {}).engine ??= {} as Record<string, unknown>);
+        (c.p.ext.engine as { lifestyle?: string }).lifestyle = 'normal';
+        c.h.stat('happiness', -2);
+        return c.t(
+          'Fewer dinners out, the old phone for another year. It stung for a month. You can change it again on the Bank sheet.',
+          'Daha az dışarıda yemek, bir yıl daha eski telefon. Bir ay kadar acıttı. Banka ekranından istediğin zaman yeniden değiştirebilirsin.',
+        );
+      },
+    },
+    {
+      id: 'frugal',
+      label: (c) => c.t('Go frugal until you are back on your feet', 'Toparlanana kadar tutumlu yaşa'),
+      resolve: (c) => {
+        ((c.p.ext ??= {}).engine ??= {} as Record<string, unknown>);
+        (c.p.ext.engine as { lifestyle?: string }).lifestyle = 'frugal';
+        c.h.stat('happiness', -4);
+        return c.t(
+          'The car went back, the subscriptions went, and the market replaced the restaurant. You can change it again on the Bank sheet.',
+          'Araba gitti, abonelikler gitti, restoranın yerini pazar aldı. Banka ekranından istediğin zaman yeniden değiştirebilirsin.',
+        );
+      },
+    },
+    {
+      id: 'keep',
+      label: (c) => c.t('Keep living well', 'Böyle yaşamaya devam et'),
+      badge: 'Risky',
+      resolve: (c) =>
+        c.p.money >= 0
+          ? c.t('You booked the holiday anyway. The savings will have to stretch.', 'Tatili yine de ayırttın. Birikim yetmek zorunda.')
+          : c.t('You booked the holiday anyway. The bank will add its share on top.', 'Tatili yine de ayırttın. Banka da üstüne kendi payını ekleyecek.'),
+    },
+  ],
+};
+
+export const debtEvents: EventDef[] = [CUT, LETTER, FAMILY, SELL, HOME, BANKRUPT, BREAK, LAVISH_CUT];
