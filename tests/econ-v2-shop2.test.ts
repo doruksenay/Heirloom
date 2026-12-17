@@ -8,7 +8,7 @@ import { BASE_JOBS, titleFor } from '../src/engine/careers';
 import { cashStatements, type CashCategory } from '../src/engine/cash-ledger';
 import { findEvent } from '../src/content/registry';
 import { businessWorth } from '../src/content/base/estate';
-import { bizCard, bizDebts, closeOut, LUCK, luckOf, SHOP_SIM, ownerEquity, sideBiz, sideOnYear, tillOf, type SideExt } from '../src/content/base/side-business';
+import { bizCard, bizDebts, closeOut, famOwed, LUCK, luckOf, SHOP_SIM, ownerEquity, sideBiz, sideOnYear, tillOf, type SideExt } from '../src/content/base/side-business';
 import { forkCost, gapEvent, helperHousehold, manageEvent, migrateCareerShop, ownerFork, shopChoice } from '../src/content/base/shop-owner';
 import { checkGame } from '../src/platform/save-guard';
 import type { GameState, Lang } from '../src/engine/types';
@@ -405,7 +405,7 @@ describe('§4 distress: distinct states, no money from nowhere', () => {
     doActivity(s, 'sb_gap');
     choose(s, 'family_loan');
     expect(total()).toBe(t0);
-    expect(sideBiz(s.player)!.famLoan!.left).toBeGreaterThan(0);
+    expect(famOwed(sideBiz(s.player)!)).toBeGreaterThan(0); // V2.1: the loans are a list (famLoans)
     expect(s.bizHistory!.some((e) => e.how === 'familyLoan' && e.who === hh.name)).toBe(true);
     void b;
   });

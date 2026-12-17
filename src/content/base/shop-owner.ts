@@ -6,11 +6,16 @@ import { yearsAtLevel } from '../../engine/context';
 import { titleFor, type JobDef } from '../../engine/careers';
 import { BIZ_LOAN, DEFER_FEE, PRICES, annuity, demandIndex, yearPnl, type Payout, type PriceLevel } from '../../engine/business';
 import { OWNER_JOBS, type OwnerJob } from '../../engine/income-groups';
-import { COMFORT_COL, HOUSEHOLDS, REPAY_CUSHION, activeHouseholds, isKinHousehold, type Household } from '../../engine/households';
+import { COMFORT_COL, HOUSEHOLDS, REPAY_CUSHION, activeHouseholds, bandOf, isKinHousehold, type Household } from '../../engine/households';
 import {
   SHOP,
   addLoan,
+  addFamLoan,
   bizDebts,
+  FAM_LOAN_YEARS,
+  famLoansOf,
+  famOwed,
+  famPayFor,
   bizKindOf,
   bizNameOf,
   closeOut,
@@ -424,7 +429,17 @@ export const gapEvent: EventDef = {
       label: (c) => {
         const hh = helperHousehold(c.s, gapOf(c));
         const g = gapOf(c);
-        return hh ? c.t(`Ask the ${hh.name} family for a loan of ${c.h.fmt(g)} (back over 4 years, ${c.h.fmt(Math.ceil(g / 4))} a year, before any payout)`, `${hh.name} ailesinden ${c.h.fmt(g)} borç iste (4 yılda, yılda ${c.h.fmt(Math.ceil(g / 4))}, her ödemeden önce)`) : '';
+        if (!hh) return '';
+        // V2.1 P0-2: the same family again adds to its loan (the instalment is spread over the years again); another
+        // family's loan is a loan of its own and the earlier ones stay
+        const b = sideBiz(c.p);
+        const had = b ? famLoansOf(b).find((f) => f.hhId === hh.id)?.left ?? 0 : 0;
+        if (had > 0)
+          return c.t(
+            `Ask the ${hh.name} family for another ${c.h.fmt(g)} (added to the ${c.h.fmt(had)} you already owe them: ${c.h.fmt(had + g)} back over ${FAM_LOAN_YEARS} years, ${c.h.fmt(famPayFor(had + g))} a year, before any payout)`,
+            `${hh.name} ailesinden ${c.h.fmt(g)} daha borç iste (onlara zaten borçlu olduğun ${c.h.fmt(had)} ile birlikte ${c.h.fmt(had + g)}; ${FAM_LOAN_YEARS} yılda, yılda ${c.h.fmt(famPayFor(had + g))}, her ödemeden önce)`,
+          );
+        return c.t(`Ask the ${hh.name} family for a loan of ${c.h.fmt(g)} (back over ${FAM_LOAN_YEARS} years, ${c.h.fmt(famPayFor(g))} a year, before any payout)`, `${hh.name} ailesinden ${c.h.fmt(g)} borç iste (${FAM_LOAN_YEARS} yılda, yılda ${c.h.fmt(famPayFor(g))}, her ödemeden önce)`);
       },
       hidden: (c) => !helperHousehold(c.s, gapOf(c)),
       resolve: (c) => {
@@ -432,11 +447,21 @@ export const gapEvent: EventDef = {
         const g = openGap(b);
         const hh = helperHousehold(c.s, g)!;
         hh.cash = Math.round(hh.cash - g);
+        hh.band = bandOf(hh.cash, getCountry(c.p.countryId).costOfLiving);
         putIn(b, 'family', g);
-        const f = b.famLoan;
-        b.famLoan = { hhId: hh.id, name: hh.name, left: Math.round((f?.hhId === hh.id ? f.left : 0) + g), pay: Math.ceil(((f?.hhId === hh.id ? f.left : 0) + g) / 4) };
+        const f = addFamLoan(b, hh, g);
         remember(c, b, 'familyLoan', g, hh.name);
-        return c.t(`The ${hh.name} family lent ${c.h.fmt(g)}. It is written down: ${c.h.fmt(b.famLoan.pay)} a year, before you take anything out.`, `${hh.name} ailesi ${c.h.fmt(g)} borç verdi. Yazıya döküldü: her yıl, sen bir şey almadan önce ${c.h.fmt(b.famLoan.pay)}.`);
+        const all = famLoansOf(b);
+        const others = all.filter((x) => x !== f);
+        const also = others.length
+          ? c.t(
+              ` Still owed to other families: ${others.map((x) => `${x.name} ${c.h.fmt(x.left)}`).join(', ')}; all family loans together ${c.h.fmt(famOwed(b))}.`,
+              ` Diğer ailelere borç sürüyor: ${others.map((x) => `${x.name} ${c.h.fmt(x.left)}`).join(', ')}; aile borçlarının toplamı ${c.h.fmt(famOwed(b))}.`,
+            )
+          : '';
+        return f.left > g
+          ? c.t(`The ${hh.name} family lent another ${c.h.fmt(g)}: you now owe them ${c.h.fmt(f.left)}. It is written down: ${c.h.fmt(f.pay)} a year, before you take anything out.${also}`, `${hh.name} ailesi ${c.h.fmt(g)} daha borç verdi: onlara borcun artık ${c.h.fmt(f.left)}. Yazıya döküldü: her yıl, sen bir şey almadan önce ${c.h.fmt(f.pay)}.${also}`)
+          : c.t(`The ${hh.name} family lent ${c.h.fmt(g)}. It is written down: ${c.h.fmt(f.pay)} a year, before you take anything out.${also}`, `${hh.name} ailesi ${c.h.fmt(g)} borç verdi. Yazıya döküldü: her yıl, sen bir şey almadan önce ${c.h.fmt(f.pay)}.${also}`);
       },
     },
     {

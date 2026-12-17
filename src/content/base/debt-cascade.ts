@@ -267,10 +267,13 @@ export function repayFamily(c: Ctx): void {
     if (!h.owed || h.owed <= 0) continue;
     const spare = c.p.money - FAMILY_REPAY_CUSHION * cl;
     if (spare <= 0) return;
-    const pay = Math.round(Math.min(h.owed, spare, Math.max(0.15 * cl, 0.25 * h.owed)));
-    if (pay <= 0) continue;
-    c.h.money(-pay, 'familyHelpRepay');
-    h.owed -= pay;
+    // V2.1 P0-3: the account moves in whole coins (changeCash rounds), so the debt is counted in whole coins too: what
+    // leaves the account is what comes off the debt and what the relative's household gets, never more than is owed
+    const owed = Math.round(h.owed);
+    const pay = Math.min(owed, Math.round(Math.min(owed, spare, Math.max(0.15 * cl, 0.25 * owed))));
+    if (pay <= 0 && owed > 0) continue;
+    if (pay > 0) c.h.money(-pay, 'familyHelpRepay');
+    h.owed = owed - pay;
     const hh = householdOf(c, id);
     if (hh) hh.cash += pay;
     if (h.owed <= 0) {

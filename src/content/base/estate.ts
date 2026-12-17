@@ -1,6 +1,6 @@
 import type { GameState, Player } from '../../engine/types';
 import { fmtMoneyShort, makeCtx } from '../../engine/context';
-import { bizDebts, bizNameOf, ownerEquity, remember, sideBiz, tillOf, type SideExt } from './side-business';
+import { bizDebts, bizNameOf, famLoansOf, ownerEquity, remember, settleFamLoansFor, sideBiz, tillOf, type SideExt } from './side-business';
 import { MAX_ASSETS, assetValue, assets } from './leisure';
 
 // What a life owns besides money and the home (playtest round 2, P2 #10 and #11): the small business and the things
@@ -70,11 +70,13 @@ export function estateOnInherit(prev: Player, next: Player, s: GameState): strin
       // Play test 2026-12-15 (item 4): the regulars drift off with the first year's books (sideOnYear, `newBoss`), not
       // on the day of the hand-over: the estate was valued at the old name, so the hand-over line, the estate table and
       // the Bank sheet showed three different net worths when the name dropped in between.
-      next.ext.side = { ...b, pushed: undefined, loan: b.loan ? { ...b.loan } : undefined, famLoan: b.famLoan ? { ...b.famLoan } : undefined, partner: b.partner ? { ...b.partner } : undefined, inflow: b.inflow ? { ...b.inflow } : undefined, since: b.since, newBoss: HEIR_REP_DROP };
+      next.ext.side = { ...b, pushed: undefined, loan: b.loan ? { ...b.loan } : undefined, famLoan: undefined, famLoans: famLoansOf(b).length ? famLoansOf(b).map((x) => ({ ...x })) : undefined, partner: b.partner ? { ...b.partner } : undefined, inflow: b.inflow ? { ...b.inflow } : undefined, since: b.since, newBoss: HEIR_REP_DROP };
       const f = (n: number) => fmtMoneyShort(n, next.countryId, s.lang);
       const till = tillOf(b);
       const debts = bizDebts(b);
       const share = Math.round((b.share ?? 1) * 100);
+      // V2.1 P0-2: every family loan, by family (before: only the last family's loan was kept)
+      const fams = famLoansOf(b);
       const yearsLeft = b.loan?.pay ? Math.ceil(b.loan.left / b.loan.pay) : 0;
       // play test 2026-12-15 (item 2): the heir's own savings (the settlement's `own`, continueAsChild adds them after
       // this hook); before, the line showed the inherited cash in hand here as "your own savings"
@@ -83,8 +85,8 @@ export function estateOnInherit(prev: Player, next: Player, s: GameState): strin
       // the hand-over, line by line (brief §4): the till, the share, the debts, the instalments, the heir's own money
       lines.push(
         tr
-          ? `Devir: kasa ${f(till)}, payın %${share}${b.partner ? ` (kalanı ortak ${b.partner.name})` : ''}, işletme borcu ${f(debts)}${b.loan?.left ? ` (ekipman kredisi ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} taksit kaldı, yılda ${f(b.loan.pay)}` : ''})` : ''}${b.famLoan ? `, ${b.famLoan.name} ailesine ${f(b.famLoan.left)}` : ''}; ${own < 0 ? `kendi borcun ayrı: ${f(-own)}` : `kendi birikimin ayrı: ${f(own)}`}.`
-          : `Hand-over: till ${f(till)}, your share ${share}%${b.partner ? ` (partner ${b.partner.name} holds the rest)` : ''}, business debts ${f(debts)}${b.loan?.left ? ` (equipment loan ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} instalments of ${f(b.loan.pay)} left` : ''})` : ''}${b.famLoan ? `, ${f(b.famLoan.left)} owed to the ${b.famLoan.name} family` : ''}; ${own < 0 ? `your own debt stays apart: ${f(-own)}` : `your own savings stay apart: ${f(own)}`}.`,
+          ? `Devir: kasa ${f(till)}, payın %${share}${b.partner ? ` (kalanı ortak ${b.partner.name})` : ''}, işletme borcu ${f(debts)}${b.loan?.left ? ` (ekipman kredisi ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} taksit kaldı, yılda ${f(b.loan.pay)}` : ''})` : ''}${fams.map((x) => `, ${x.name} ailesine ${f(x.left)}`).join('')}; ${own < 0 ? `kendi borcun ayrı: ${f(-own)}` : `kendi birikimin ayrı: ${f(own)}`}.`
+          : `Hand-over: till ${f(till)}, your share ${share}%${b.partner ? ` (partner ${b.partner.name} holds the rest)` : ''}, business debts ${f(debts)}${b.loan?.left ? ` (equipment loan ${f(b.loan.left)}${yearsLeft ? `, ${yearsLeft} instalments of ${f(b.loan.pay)} left` : ''})` : ''}${fams.map((x) => `, ${f(x.left)} owed to the ${x.name} family`).join('')}; ${own < 0 ? `your own debt stays apart: ${f(-own)}` : `your own savings stay apart: ${f(own)}`}.`,
       );
       const keep = s.player;
       s.player = next;
@@ -98,6 +100,8 @@ export function estateOnInherit(prev: Player, next: Player, s: GameState): strin
       // price pays the equipment loan first (Economy V2), and a loan bigger than the price is the estate's debt
       const price = saleValueFor(s, prev);
       next.money += price;
+      // V2.1 P0-2: the price is net of every family loan (ownerEquity); the lending families get what they are owed
+      settleFamLoansFor(s, b as SideExt);
       lines.push(
         price >= 0
           ? tr ? `Aile işi satıldı; parası (${fmtMoneyShort(price, next.countryId, s.lang)}) senin adına kenara kondu.` : `The family business was sold, and the money (${fmtMoneyShort(price, next.countryId, s.lang)}) was put aside for you.`
