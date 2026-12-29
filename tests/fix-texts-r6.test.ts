@@ -5,6 +5,12 @@ import { makeCtx } from '../src/engine/context';
 import { PACKS } from '../src/content/registry';
 import type { Ctx, EventDef, Txt } from '../src/content/types';
 import type { GameState, Lang, Profile } from '../src/engine/types';
+import { choose } from '../src/engine/game';
+import { MEETING_MIX, type MeetingKind } from '../src/engine/family-memory';
+import { MEMORY_RETURN } from '../src/engine/households';
+import { PARTNERSHIPS } from '../src/engine/partnership';
+import { albumMemoryLine } from '../src/content/base/family-memory';
+import { playMemory } from '../scripts/family-memory-demo';
 
 const PACK_IDS = ['pack.homestead', 'pack.care', 'pack.abroad', 'pack.lineage'];
 const profile = (language: Lang, entitlements = PACK_IDS): Profile => ({ entitlements, settings: { themeId: 'evening', adultContent: false, sound: false, language } });
@@ -57,5 +63,41 @@ describe('#40 the ill animal is one the player keeps', () => {
   it('the caterpillars go to the neighbour’s hens when there are none at home', () => {
     expect(card(night('tr', 'home_plot'), 'hs.pests', 40)).toContain('komşunun tavuklarına');
     expect(card(night('tr', 'home_plot', 'home_hens'), 'hs.pests', 40)).not.toContain('komşunun');
+  });
+});
+
+describe('#41 lines that read wrong', () => {
+  it('the talk at school and the first winter', () => {
+    const tr = card(life('tr'), 'ab.heritage_talk', 40);
+    expect(tr).not.toContain('Susan');
+    expect(tr).toContain('Bütün sınıf sessizce dinledi');
+    expect(card(life('tr'), 'ab.first_winter', 40)).toContain('Her hafta mutlaka dışarı çık');
+  });
+
+  /** The heir answers a meeting of this kind about the story the founder left with a refusal. */
+  function answered(kind: MeetingKind, choice: string, lang: Lang) {
+    const mix = { ...MEETING_MIX };
+    Object.assign(MEETING_MIX, { none: 0, business: 0, reminder: 0, social: 0, career: 0, romance: 0, feud: 0, [kind]: 100 });
+    PARTNERSHIPS.offers = false;
+    MEMORY_RETURN.gate = false;
+    try {
+      const { s } = playMemory(54, 'refuse', 'refuse', 'talk', lang, { stopAt: 'base.hh_meet' });
+      const hh = s.households!.list.find((h) => h.id === s.pending!.vars.hh)!;
+      choose(s, choice);
+      return { s, line: albumMemoryLine(s, hh, lang)! };
+    } finally {
+      Object.assign(MEETING_MIX, mix);
+      PARTNERSHIPS.offers = true;
+      MEMORY_RETURN.gate = true;
+    }
+  }
+  it('a meeting that mended the story is told once in the album', { timeout: 120_000 }, () => {
+    for (const lang of ['tr', 'en'] as const)
+      for (const [kind, choice] of [['reminder', 'talk'], ['feud', 'amends']] as [MeetingKind, string][]) {
+        const { s, line } = answered(kind, choice, lang);
+        expect(line.split(String(s.year)), line).toHaveLength(2);
+        expect(line).not.toMatch(/onardı|mended by/);
+        if (kind === 'reminder') expect(line).toMatch(lang === 'tr' ? /konuşup arayı düzeltti\.$/ : /and put things right\.$/);
+      }
   });
 });

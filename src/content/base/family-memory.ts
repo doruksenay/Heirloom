@@ -80,17 +80,22 @@ export function memorySentence(s: GameState, hh: Household, m: FamilyMemory, lan
   }
 }
 
-/** "Mended in 2090 by Hilal" style note, or a short state word (album). */
-export function memoryState(s: GameState, m: FamilyMemory, lang: Lang): string {
+/** What the old story left in the family, in a word or two. */
+function inheritedWord(s: GameState, m: FamilyMemory, lang: Lang): string {
   const t = (en: string, tr: string) => tt(lang, s.player.countryId, en, tr);
-  const tone =
-    m.inherited === 'grudge'
+  return m.inherited === 'grudge'
       ? t('an old hurt', 'eski bir kırgınlık')
       : m.inherited === 'grateful'
         ? t('gratitude', 'minnet')
         : m.inherited === 'unpaid'
           ? t('an unpaid debt', 'ödenmemiş bir borç')
           : t('nothing known', 'bilinen bir şey yok');
+}
+
+/** "Mended in 2090 by Hilal" style note, or a short state word (album). */
+export function memoryState(s: GameState, m: FamilyMemory, lang: Lang): string {
+  const t = (en: string, tr: string) => tt(lang, s.player.countryId, en, tr);
+  const tone = inheritedWord(s, m, lang);
   if (m.repaired && m.last) return t(`${tone}, mended by ${m.last.byName} in ${m.last.y}`, `${tone}; ${m.last.y} yılında ${m.last.byName} onardı`);
   return tone;
 }
@@ -106,6 +111,16 @@ export function albumMemoryLine(s: GameState, hh: Household, lang: Lang): string
   const mt = m.meeting;
   const by = mt?.byName ?? '';
   const w = mt?.withName ?? '';
+  // the meeting itself mended it (the reminder that turned into a talk, the dinner): one event, so one sentence, and the
+  // tone stands without its own "mended by … in …"
+  const mending = m.repaired && m.last && mt?.kind === 'meet' && m.last.kind === 'meet' && m.last.y === mt.y && m.last.byName === mt.byName;
+  if (mending) {
+    const how =
+      mt.opt === 'reminder:talk'
+        ? t(`In ${mt.y} ${by} talked it over with ${w} and put things right.`, `${mt.y} yılında ${by}, ${wth(w)} konuşup arayı düzeltti.`)
+        : meetAlbumWords(lang, s.player.countryId, mt.y, by, w, mt.opt ?? '') + (mt.opt?.startsWith('feud') ? '' : ' ' + t('That thawed the old chill.', 'Aradaki soğukluk da böylece geçti.'));
+    return `${memorySentence(s, hh, m, lang)} ${t('What it left:', 'Ailede kalan:')} ${inheritedWord(s, m, lang)}. ${how}`;
+  }
   const meet =
     mt && !(mt.kind === 'talk' && m.repaired && m.last?.y === mt.y)
       ? ' ' +
