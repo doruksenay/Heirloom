@@ -38,7 +38,7 @@ export function Tip({
       </div>
       <div class="grow" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <div style={{ lineHeight: 1.45 }}>{children}</div>
-        <div class="row" style={{ gap: '8px' }}>
+        <div class="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
           {action && (
             <button
               type="button"

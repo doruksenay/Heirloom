@@ -408,7 +408,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
       {statements.length > 1 && (
         <label class="row between" style={{ gap: '10px' }}>
           <span class="item-sub">{T('Statement year')}</span>
-          <select aria-label={T('Choose statement year')} value={selectedYear ?? statements[0].year} onChange={(event) => setSelectedYear(Number(event.currentTarget.value))}>
+          <select class="pick" aria-label={T('Choose statement year')} value={selectedYear ?? statements[0].year} onChange={(event) => setSelectedYear(Number(event.currentTarget.value))}>
             {statements.map((entry) => (
               <option key={entry.year} value={entry.year}>
                 {entry.year} · {getCountry(entry.countryId).currency.code}{entry.partial ? ` · ${T('Partial')}` : ''}

@@ -248,3 +248,20 @@ describe('#48 families in the album', () => {
     expect(TR['Show fewer people']).toBeTruthy();
   });
 });
+
+describe('#49 big text on a small phone', () => {
+  it('names and jobs wrap instead of being cut, at the largest text size and on a 320 px phone', () => {
+    expect(css).toMatch(/html\[data-text='xlarge'\] \.life-name, html\[data-text='xlarge'\] \.life-meta \{ white-space: normal;/);
+    expect(css).toMatch(/@media \(max-width: 339px\) \{ \.life-name, \.life-meta \{ white-space: normal;/);
+  });
+  it('a tile is as wide as its longest word, and the "5/5 this year" badge drops to a second line when it does not fit', () => {
+    expect(css).toMatch(/\.tiles \{ display: flex; flex-wrap: wrap;/);
+    expect(css).toMatch(/\.tile \{ flex: 1 1 28%; min-width: min-content;/);
+    expect(css).not.toMatch(/\.tile \.k \{[^}]*overflow-wrap: anywhere/);
+    expect(css).toMatch(/\.section-head \{ display: flex; flex-wrap: wrap;/);
+  });
+  it('every dropdown takes the theme’s colours', () => {
+    for (const f of uiFiles()) for (const m of read(f).matchAll(/<select\b[\s\S]{0,40}/g)) expect(m[0], f).toMatch(/class="pick"|id="(country|city)"/); // those two sit in a .field
+    expect(css).toMatch(/\.pick \{[^}]*background: var\(--surface-2\); color: var\(--text\)/);
+  });
+});
