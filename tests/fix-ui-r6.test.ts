@@ -265,3 +265,15 @@ describe('#49 big text on a small phone', () => {
     expect(css).toMatch(/\.pick \{[^}]*background: var\(--surface-2\); color: var\(--text\)/);
   });
 });
+
+describe('#50 ş, ğ and İ in the display face', () => {
+  it('the Fredoka themes take the letters Fredoka lacks from the heaviest Nunito, and only those letters', async () => {
+    const { THEMES } = await import('../src/themes/registry');
+    const fredoka = THEMES.filter((t) => t.tokens['--font-display'].includes('Fredoka'));
+    expect(fredoka.map((t) => t.id)).toEqual(['evening', 'daylight', 'bloom']);
+    for (const t of fredoka) expect(t.tokens['--font-display']).toMatch(/^'Fredoka', 'Fredoka TR', 'Nunito'/);
+    const face = read('src/ui/fonts/bloom.css').match(/@font-face \{[\s\S]*?\}/)![0];
+    expect(face).toContain('nunito-latin-ext-900-normal.woff2');
+    expect(face).toContain('unicode-range: U+011E-011F, U+0130, U+015E-015F;');
+  });
+});

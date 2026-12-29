@@ -14,3 +14,15 @@
 @import '@fontsource/nunito/latin-ext-700.css';
 @import '@fontsource/nunito/latin-800.css';
 @import '@fontsource/nunito/latin-ext-800.css';
+
+/* Fredoka has no ş, Ş, ğ, Ğ or İ, so in "Yaşlan" or "İzmir" the browser drew them from Nunito at the heading's own weight,
+   which is much thinner than Fredoka's (playtest round 6, #50). This face is Nunito's heaviest cut for those five letters
+   only; the Fredoka themes list it right after Fredoka. */
+@font-face {
+  font-family: 'Fredoka TR';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500 900;
+  src: url('@fontsource/nunito/files/nunito-latin-ext-900-normal.woff2') format('woff2');
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
+}
