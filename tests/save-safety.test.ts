@@ -1,6 +1,6 @@
 // Playtest round 4 (P0): a save with a missing part opened a blank white screen, and "Start a new family" on the
 // summary deleted the whole family with one tap. These tests cover the checks, the backup and the rescue path.
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { ageUp, choose, continueAsChild, heirOptions, newGame } from '../src/engine/game';
 import { createRng } from '../src/engine/rng';
 import type { GameState, Profile } from '../src/engine/types';
@@ -14,12 +14,14 @@ vi.stubGlobal('localStorage', {
   removeItem: (k: string) => void mem.delete(k),
 });
 const storage = await import('../src/platform/storage');
+const tabs = await import('../src/platform/tab-lock');
 
 const profile: Profile = { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true } };
 const game = (seed = 4): GameState => newGame({ firstName: 'Ada', lastName: 'Stone', gender: 'female', countryId: 'us', city: 'Denver', seed }, profile);
 const KEY = 'heirloom.save.v1';
 const BACKUP = 'heirloom.save.v1.backup';
 const BROKEN = 'heirloom.save.v1.broken';
+const KEPT = 'heirloom.save.v1.kept';
 const without = (g: GameState, path: string) => {
   const copy = JSON.parse(JSON.stringify(g));
   const keys = path.split('.');
@@ -241,6 +243,126 @@ describe('backup and rescue', () => {
     storage.saveGame(null);
     expect(mem.get(BACKUP)).toBeUndefined();
     expect(storage.loadBackup()).toBeNull();
+  });
+});
+
+describe('a new family from the rescue screen keeps the old backup (round 5, #1)', () => {
+  const named = (lastName: string, seed: number) => newGame({ firstName: 'Ada', lastName, gender: 'female', countryId: 'us', city: 'Denver', seed }, profile);
+  const names = () => storage.keptFamilies().map((k) => k.game.dynasty.familyName);
+  /** A family with a good backup whose save breaks, met by the rescue screen. */
+  const breakSave = (g: GameState) => {
+    storage.saveGame(g);
+    const backup = mem.get(BACKUP)!;
+    mem.set(KEY, '{"version":1');
+    expect(storage.loadFamily().broken?.backup?.dynasty.familyName).toBe(g.dynasty.familyName);
+    return backup;
+  };
+  const quota = (blocked: (k: string) => boolean) =>
+    vi.spyOn(localStorage, 'setItem').mockImplementation((k, v) => {
+      if (blocked(k)) throw new DOMException('full', 'QuotaExceededError');
+      mem.set(k, String(v));
+    });
+  beforeEach(() => {
+    storage.saveGame(null); // the module remembers the last backup
+    mem.clear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    tabs.resetTabLock();
+  });
+
+  it('the playtest case: the new family saves, and the old backup is still there to go back to', () => {
+    const good = breakSave(named('Stone', 21));
+    storage.setBrokenAside();
+    const reed = named('Reed', 22);
+    storage.saveGame(reed);
+    ageUp(reed);
+    storage.saveGame(reed);
+    expect(JSON.parse(mem.get(BACKUP)!).dynasty.familyName).toBe('Reed');
+    expect(JSON.parse(mem.get(KEPT) ?? '[]')).toEqual([JSON.parse(good)]);
+    expect(names()).toEqual(['Stone']);
+  });
+
+  it('a second rescue adds to the kept families, and ending or loading a family leaves them alone', () => {
+    breakSave(named('Stone', 21));
+    storage.setBrokenAside();
+    breakSave(named('Reed', 22));
+    storage.setBrokenAside();
+    storage.setBrokenAside(); // nothing left to keep: changes nothing
+    expect(names()).toEqual(['Stone', 'Reed']);
+    storage.saveGame(named('Hill', 23)); // a family file loaded in Settings goes through saveGame too
+    storage.saveGame(null);
+    expect(names()).toEqual(['Stone', 'Reed']);
+  });
+
+  it('going back to a kept family makes it the save and the backup again, and takes only it off the list', () => {
+    breakSave(named('Stone', 21));
+    storage.setBrokenAside();
+    breakSave(named('Reed', 22));
+    storage.setBrokenAside();
+    storage.saveGame(named('Hill', 23));
+    const stone = storage.keptFamilies()[0];
+    storage.saveGame(stone.game);
+    storage.dropKept(stone);
+    expect(storage.loadFamily().game?.dynasty.familyName).toBe('Stone');
+    expect(JSON.parse(mem.get(BACKUP)!).dynasty.familyName).toBe('Stone');
+    expect(names()).toEqual(['Reed']);
+  });
+
+  it('the same family restored in the same session gets its backup back', () => {
+    const g = named('Stone', 21);
+    storage.saveGame(g);
+    storage.setBrokenAside(); // from the error card: the save opened, but a screen kept failing
+    storage.saveGame(g);
+    expect(JSON.parse(mem.get(BACKUP)!).dynasty.familyName).toBe('Stone');
+  });
+
+  it('full storage: a kept family stays listed until the restored one is really stored', () => {
+    breakSave(named('Stone', 21));
+    storage.setBrokenAside();
+    const stone = storage.keptFamilies()[0];
+    quota((k) => k === KEY);
+    storage.saveGame(stone.game);
+    storage.dropKept(stone);
+    expect(names()).toEqual(['Stone']);
+  });
+
+  it('full storage: no room for a second copy still moves the backup; no room at all leaves it and the new family saves', () => {
+    const good = breakSave(named('Stone', 21));
+    let spy = quota((k) => k === KEPT && mem.has(BACKUP));
+    storage.setBrokenAside();
+    expect(names()).toEqual(['Stone']);
+    expect(mem.has(BACKUP)).toBe(false);
+    spy.mockRestore();
+
+    mem.clear();
+    mem.set(BACKUP, good);
+    spy = quota((k) => k === KEPT);
+    expect(() => storage.setBrokenAside()).not.toThrow();
+    expect(mem.get(BACKUP)).toBe(good);
+    storage.saveGame(named('Reed', 22));
+    expect(storage.loadFamily().game?.dynasty.familyName).toBe('Reed');
+  });
+
+  it('a tab that lost the saves to a newer tab neither moves nor drops anything', () => {
+    breakSave(named('Stone', 21));
+    storage.setBrokenAside();
+    const stone = storage.keptFamilies()[0];
+    const good = breakSave(named('Reed', 22));
+    tabs.claimTab(null);
+    mem.set('heirloom.tab.v1', 'another tab');
+    storage.setBrokenAside();
+    storage.dropKept(stone);
+    expect(mem.get(BACKUP)).toBe(good);
+    expect(names()).toEqual(['Stone']);
+  });
+
+  it('the app: loading a file from the rescue screen keeps the backup too, and Settings asks before a kept family replaces one', () => {
+    const app = readFileSync('src/ui/app-state.ts', 'utf8');
+    expect(app).toMatch(/if \(rescue\) setBrokenAside\(\);[^\n]*\n\s*track\('family_import'[^\n]*\n\s*saveGame\(g\);/);
+    const ui = readFileSync('src/ui/screens/Backup.tsx', 'utf8');
+    expect(ui).toContain('g ? setAsked(k) : restore(k)');
+    expect(ui).toContain('yes={T(\'Yes, go back\')}');
   });
 });
 

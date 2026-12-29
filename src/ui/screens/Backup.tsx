@@ -9,6 +9,8 @@ import { ConfirmEnd } from '../ConfirmEnd';
 import { track } from '../../platform/analytics';
 import { withExport } from '../../platform/web-alpha';
 import { WEB_PUBLIC } from '../../platform/channel';
+import { keptFamilies, type KeptFamily } from '../../platform/storage';
+import type { GameState } from '../../engine/types';
 
 const col = { display: 'flex', flexDirection: 'column', gap: '10px' } as const;
 
@@ -130,6 +132,9 @@ const whyNot = (r: Extract<ReadFamilyFile, { ok: false }>) =>
       ? T('That family file comes from a newer version of Heirloom. Update the game, then try again.')
       : T('That family file is damaged and cannot be opened.');
 
+const familyLine = (g: GameState) =>
+  T('{name} family, generation {gen}: {player}, {year}.', { name: g.dynasty.familyName, gen: g.dynasty.generation, player: `${g.player.firstName} ${g.player.lastName}`, year: String(g.year) });
+
 /** Loads a family from a file, with the same confirm as starting over. Used by Settings and by the Rescue screen. */
 export function FamilyImport({ app, replaces }: { app: AppApi; replaces: boolean }) {
   const [found, setFound] = useState<Extract<ReadFamilyFile, { ok: true }> | null>(null);
@@ -140,7 +145,7 @@ export function FamilyImport({ app, replaces }: { app: AppApi; replaces: boolean
     setFound(null);
     app.toast(T('The {name} family is back.', { name: found.summary.familyName }));
   };
-  const what = found ? T('{name} family, generation {gen}: {player}, {year}.', { name: found.summary.familyName, gen: found.summary.generation, player: found.summary.player, year: String(found.summary.year) }) : '';
+  const what = found ? familyLine(found.game) : '';
   return (
     <>
       {picker.input}
@@ -185,6 +190,49 @@ export async function saveFamilyFile(app: AppApi, surface: string): Promise<bool
   return ok;
 }
 
+/** What starting a new family from the rescue screen or an error card does to the old one. */
+export const abandonText = (backup: boolean) =>
+  [
+    T('The damaged save stays kept aside on this device, but you will not be able to play it.'),
+    ...(backup ? [T('Its last backup is kept too: you can go back to it in Settings → Family file.')] : []),
+  ].join(' ');
+
+/** Families whose save could not be opened when the player started another one: each one's backup, to go back to. */
+function KeptFamilies({ app }: { app: AppApi }) {
+  const [kept] = useState(keptFamilies);
+  const [asked, setAsked] = useState<KeptFamily | null>(null);
+  const g = app.family;
+  if (!kept.length) return null;
+  const restore = (k: KeptFamily) => {
+    app.restoreKept(k);
+    app.toast(T('The {name} family is back.', { name: k.game.dynasty.familyName }));
+  };
+  return (
+    <>
+      <div class="item-sub">{T('The backup of a family whose save could not be opened is kept here:')}</div>
+      {kept.map((k) =>
+        asked === k ? (
+          <ConfirmEnd
+            key={k.raw}
+            title={T('Go back to this family?')}
+            body={`${familyLine(k.game)} ${T('It takes the place of the family on this phone.')} ${T('To keep that one, save it to a file first.')}`}
+            yes={T('Yes, go back')}
+            onYes={() => restore(k)}
+            onNo={() => setAsked(null)}
+          />
+        ) : (
+          <div key={k.raw} style={col}>
+            <div class="item-sub">{familyLine(k.game)}</div>
+            <button type="button" class="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => (g ? setAsked(k) : restore(k))}>
+              {T('Go back to the {name} family', { name: k.game.dynasty.familyName })}
+            </button>
+          </div>
+        ),
+      )}
+    </>
+  );
+}
+
 /** Settings > Family file: save the family to a file, or load one. */
 export function FamilyBackup({ app }: { app: AppApi }) {
   const g = app.family;
@@ -206,6 +254,7 @@ export function FamilyBackup({ app }: { app: AppApi }) {
         </button>
       )}
       <FamilyImport app={app} replaces={!!g} />
+      <KeptFamilies app={app} />
     </section>
   );
 }
