@@ -150,6 +150,8 @@ export interface SiblingBusiness {
   /** When the lender's heir took the claim over at a hand-over or a death: the first lender's id and the year. */
   inheritedFrom?: string;
   inheritedYear?: number;
+  /** The last overdue talk this lender had about it (sibling-business.ts siblingRepayment). Older saves lack it. */
+  talk?: { by: string; year: number; n: number; how: 'asked' | 'waited' };
 }
 
 export interface NpcPlan {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageUp, choose, doActivity, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { cashStatements } from '../src/engine/cash-ledger';
-import { allJobs, packPanels } from '../src/content/registry';
+import { activitiesFor, allJobs, packPanels } from '../src/content/registry';
 import { hireChance } from '../src/content/base/job-board';
 import { racePower } from '../src/content/base/fitness';
 import { baselineKond, conditioning, fitnessYearStep, injuryRisk, memberUsd, peekFitness, sessionGain } from '../src/content/base/fitness-state';
@@ -212,5 +212,35 @@ describe('fitness: older saves and both languages', () => {
     expect(peekFitness(fit.player)!.won).toBe(wage(makeCtx(fit), 400));
     const rows = cashStatements(fit)[0].rows.filter((r) => r.key === 'activity');
     expect(rows.reduce((a, r) => a + r.amount, 0)).toBe(wage(makeCtx(fit), 400) - wage(makeCtx(fit), 30));
+  });
+});
+
+describe('fitness: serious illness (playtest round 5, #12)', () => {
+  const act = (s: GameState, id: string) => activitiesFor(s.enabledPacks).find((a) => a.id === id)!;
+  const ill = (id: string, level: number): GameState => {
+    const s = at(60, 7, 'tr', 'tr');
+    s.player.ext = { ...s.player.ext, health: { conds: [{ id, level, since: s.year }] } };
+    return s;
+  };
+
+  it('pneumonia at level 2 closes the hard session and the race, and says why', () => {
+    const s = ill('pneumonia', 2);
+    for (const id of ['fit_hard', 'fit_race']) {
+      const a = act(s, id);
+      expect(a.available?.(makeCtx(s)), id).toBe(false);
+      expect(a.lockReason?.(makeCtx(s)), id).toBe('Zatürre: önce iyileşmen gerekir');
+      doActivity(s, id);
+      expect(s.pending, id).toBeNull();
+    }
+    doActivity(s, 'fit_home');
+    expect(act(s, 'fit_rest').available!(makeCtx(s))).toBe(true); // resting is what an ill body needs
+  });
+
+  it('a mild illness and a chronic condition close nothing', () => {
+    for (const [id, level] of [['pneumonia', 1], ['hypertension', 3]] as const) {
+      const s = ill(id, level);
+      expect(act(s, 'fit_hard').available?.(makeCtx(s)) ?? true, id).toBe(true);
+      expect(act(s, 'fit_race').available?.(makeCtx(s)) ?? true, id).toBe(true);
+    }
   });
 });

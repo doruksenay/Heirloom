@@ -50,6 +50,8 @@ export const single = (c: Ctx) => !c.h.partner();
 
 /** Nobody hires through listings, headhunters or tips past this age. */
 export const MAX_HIRE_AGE = 62;
+/** Has a job or can still be hired: after that the rows about a job are about nothing (playtest round 5, #13). */
+export const canHaveJob = (c: Ctx) => !!c.p.jobId || (!c.p.retired && c.age <= MAX_HIRE_AGE);
 export { PART_TIME_JOBS };
 
 /** Below this age (or while at university) part-time jobs still come up in offers; later only through the job board. */

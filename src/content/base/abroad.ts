@@ -415,6 +415,7 @@ export const abroadEvents: EventDef[] = [
     category: 'family',
     // opened the year after the move (relocate puts it in the engine's next-year slot)
     scheduled: true,
+    noRewind: true,
     // a second move in one life is not "the first weeks, everything is new" again (Doruk, 2026-12-10)
     title: (c) =>
       (c.p.eventCount?.['base.ab_first_weeks'] ?? 0) > 1

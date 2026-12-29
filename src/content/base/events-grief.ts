@@ -78,6 +78,7 @@ export const griefEvents: EventDef[] = [
     id: 'base.grief_parent_adult',
     category: 'family',
     scheduled: true,
+    noRewind: true,
     setup: (c) => {
       c.vars.pid = lostId(c, ['mother', 'father']) ?? '';
       // the second parent's house never gives back what the first one did (the "first drawing" was found twice in one
@@ -185,6 +186,7 @@ export const griefEvents: EventDef[] = [
     id: 'base.grief_child',
     category: 'family',
     scheduled: true,
+    noRewind: true,
     setup: (c) => {
       c.vars.pid = lostId(c, ['child']) ?? '';
       const k = lost(c);
@@ -253,6 +255,7 @@ export const griefEvents: EventDef[] = [
     id: 'base.grief_orphan',
     category: 'family',
     scheduled: true,
+    noRewind: true,
     setup: (c) => {
       c.vars.pid = lostId(c, ['child']) ?? '';
       const all = leftBehind(c, lost(c));
@@ -346,6 +349,7 @@ export const griefEvents: EventDef[] = [
     id: 'base.grief_spouse',
     category: 'love',
     scheduled: true,
+    noRewind: true,
     setup: (c) => {
       const id = lostId(c, ['spouse', 'partner']) ?? '';
       c.vars.pid = id;

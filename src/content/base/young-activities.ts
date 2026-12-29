@@ -2,6 +2,7 @@ import type { ActivityDef, Ctx } from '../types';
 import { say, type Pair } from './lines';
 import { wage } from './util';
 import { inTr } from './events-flavour';
+import { locks, needFriend } from '../locks';
 
 // Round 4: everyday activities for children, teens and young adults (outside school).
 // Every repeatable line goes through `say`, so a line does not come back until most of its pool has been seen.
@@ -173,6 +174,7 @@ export const youngActivities: ActivityDef[] = [
     maxAge: 19,
     jailOk: false,
     available: (c) => c.h.relatives('friend').length > 0,
+    lockReason: locks(needFriend),
     run: (c) => {
       c.h.stat('happiness', 4);
       c.h.relatives('friend').forEach((r) => c.h.closeness(r.person.id, 3));

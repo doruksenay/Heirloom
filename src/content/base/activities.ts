@@ -3,7 +3,7 @@ import type { ActivityDef } from '../types';
 import type { Ctx } from '../types';
 import type { Person } from '../../engine/types';
 import { cityName, isCoastal } from '../../engine/places';
-import { MAX_HIRE_AGE, PART_TIME_JOBS, abl, acc, atAcademy, cap, dat, gen, kin, loc, single, wage, wth, earn } from './util';
+import { MAX_HIRE_AGE, canHaveJob, PART_TIME_JOBS, abl, acc, atAcademy, cap, dat, gen, kin, loc, single, wage, wth, earn } from './util';
 import { workKey, workPool } from './work-lines';
 import { JOB_BOARD_EVENT } from './job-board';
 import { addPerformance } from '../../engine/context';
@@ -17,6 +17,7 @@ import { gymBeat } from './progress-beats';
 import { gymOpen, gymSession, payMembership } from './fitness';
 import { isMember, memberUsd } from './fitness-state';
 import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-scheduled';
+import { locks, needJob, needSingle, when } from '../locks';
 
 // Every repeatable line here must fit every age (and place) it can fire at: lines are split into
 // life-stage buckets, and `say` (lines.ts) keeps a line from coming back until most of its bucket
@@ -39,25 +40,26 @@ const him = (p: Person) => (p.gender === 'female' ? 'her' : 'him');
 
 // ------------------------------------------------------------------ gym
 
-const GYM_TEEN: Pair[] = [
+/** Every line happens in the gym itself (playtest round 5, #18: skateboards, swimming galas and street basketball). */
+export const GYM_TEEN: Pair[] = [
   ['You tried to do a pull-up in the school gym. You did half of one. Half counts.', 'Okulun spor salonunda barfiks çekmeye çalıştın. Yarım tane çektin. Yarım da sayılır.'],
-  ['You joined the after-school basketball crowd. You passed exactly once and it was beautiful.', 'Okul çıkışı basket oynayanlara katıldın. Tam bir kez pas verdin ve çok güzeldi.'],
-  ['You ran laps of the schoolyard until the caretaker nearly locked you in.', 'Okul bahçesinde o kadar tur attın ki hademe neredeyse seni içeride bırakıp kapıyı kilitliyordu.'],
-  ['You watched three workout videos and did one. The first one. Halfway.', 'Üç antrenman videosu izledin, birini yaptın. İlkini. Yarısına kadar.'],
-  ['You did sit-ups every night this month. You have one stomach muscle now. It is shy.', 'Bu ay her gece mekik çektin. Artık bir tane karın kasın var. Biraz utangaç.'],
-  ['You raced a friend up the stadium steps. Afterwards you both lay on the grass, wheezing and happy.', 'Bir arkadaşınla stadyum merdivenlerinde yarıştın. Sonra ikiniz de hırıl hırıl ama mutlu, çimlere serildiniz.'],
-  ['The PE teacher said you have "potential". You will live on that for a week.', 'Beden eğitimi öğretmeni sende "potansiyel" olduğunu söyledi. Bir hafta bununla yaşarsın.'],
-  ['You finally learned to skip rope properly. Your shins have stopped filing complaints.', 'Sonunda ip atlamayı düzgünce öğrendin. Kaval kemiklerin şikâyet etmeyi bıraktı.'],
-  ['You went for a run with headphones on and forgot to come back for an hour.', 'Kulaklıkla koşuya çıktın, dönmeyi bir saat unuttun.'],
+  ['You joined a group class. You were half a beat behind all the way and nobody minded.', 'Toplu bir derse katıldın. Baştan sona yarım ritim geriden geldin, kimse de aldırmadı.'],
+  ['You stayed on the treadmill until the staff started switching off the lights.', 'Görevliler ışıkları söndürmeye başlayana kadar koşu bandında kaldın.'],
+  ['You watched three people use the machine before you dared to try it. You still sat on it backwards.', 'Aleti denemeden önce kullanan üç kişiyi izledin. Yine de ters oturdun.'],
+  ['You did sit-ups on the gym mat until the song ended. You have one stomach muscle now. It is shy.', 'Şarkı bitene kadar salonun minderinde mekik çektin. Artık bir tane karın kasın var. Biraz utangaç.'],
+  ['You raced a friend on the rowing machines. Afterwards you both lay on the mats, wheezing and happy.', 'Bir arkadaşınla kürek aletlerinde yarıştın. Sonra ikiniz de hırıl hırıl ama mutlu, minderlere serildiniz.'],
+  ['The trainer at the gym said you have "potential". You will live on that for a week.', 'Salondaki antrenör sende "potansiyel" olduğunu söyledi. Bir hafta bununla yaşarsın.'],
+  ['You finally learned to skip rope properly in a corner of the gym. Your shins have stopped filing complaints.', 'Salonun bir köşesinde, sonunda ip atlamayı düzgünce öğrendin. Kaval kemiklerin şikâyet etmeyi bıraktı.'],
+  ['You got on the exercise bike with headphones on and forgot to get off for an hour.', 'Kulaklıkla kondisyon bisikletine bindin, inmeyi bir saat unuttun.'],
   ['You and a friend made a workout plan. Step one was buying matching headbands. Done.', 'Bir arkadaşınla antrenman programı yaptınız. Birinci adım: aynı saç bantlarını almak. Tamamlandı.'],
-  ['You joined the school football team as a substitute. You came on for four minutes and touched the ball once. Gloriously.', 'Okul futbol takımına yedek olarak girdin. Dört dakika oynadın ve topa bir kez dokundun. Muhteşem bir şekilde.'],
-  ['You ran the school cross-country race and finished in the middle. Exactly the middle. You call it balance.', 'Okulun kros yarışını koştun ve tam ortalarda bitirdin. Tam ortada. Buna denge diyorsun.'],
-  ['You learned a trick on a skateboard and fell off it eleven times first. The twelfth time was perfect.', 'Kaykayla bir numara öğrendin; önce on bir kez düştün. On ikinci tam oldu.'],
-  ['You tried a dance class. You were terrible on Monday and only bad by Friday. Progress.', 'Bir dans kursuna gittin. Pazartesi berbattın, cumaya kadar sadece kötü oldun. İlerleme.'],
-  ['You swam in the school gala and did not come last. Your family cheered as if you had won.', 'Okulun yüzme yarışında son olmadın. Ailen kazanmışsın gibi tezahürat yaptı.'],
-  ['You did push-ups in your bedroom every night and checked the mirror every morning. Nothing yet. Soon.', 'Her gece odanda şınav çektin, her sabah aynaya baktın. Henüz bir şey yok. Yakında.'],
-  ['A friend talked you into a morning run. You both talked so much that you mostly walked.', 'Bir arkadaşın seni sabah koşusuna ikna etti. O kadar çok konuştunuz ki çoğunlukla yürüdünüz.'],
-  ['You played basketball until the streetlights came on and your shadow got very tall.', 'Sokak lambaları yanana ve gölgen upuzun olana kadar basket oynadın.'],
+  ['You tried the bench press with just the bar. It went up four times. Gloriously.', 'Göğüs presini boş barla denedin. Dört kez kaldırdın. Muhteşem bir şekilde.'],
+  ['You took the fitness test at the gym and came out in the middle. Exactly the middle. You call it balance.', 'Salonda kondisyon testine girdin ve tam ortalarda çıktın. Tam ortada. Buna denge diyorsun.'],
+  ['You tried to jump onto the big box at the gym and missed it eleven times. The twelfth time was perfect.', 'Salondaki büyük kutunun üstüne sıçramayı on bir kez beceremedin. On ikinci tam oldu.'],
+  ['You tried the step class. You were terrible on Monday and only bad by Friday. Progress.', 'Step dersine girdin. Pazartesi berbattın, cumaya kadar sadece kötü oldun. İlerleme.'],
+  ['You held a plank for a whole minute. Your friend counted, very slowly, and cheered as if you had won.', 'Tam bir dakika plank yaptın. Arkadaşın çok yavaş saydı ve kazanmışsın gibi tezahürat yaptı.'],
+  ['You lifted the small dumbbells and checked the mirror after every set. Nothing yet. Soon.', 'Küçük dambılları kaldırdın, her setten sonra aynaya baktın. Henüz bir şey yok. Yakında.'],
+  ['A friend talked you into going to the gym together. You both talked so much that you mostly stood around.', 'Bir arkadaşın seni birlikte salona gitmeye ikna etti. O kadar çok konuştunuz ki çoğunlukla ayakta durdunuz.'],
+  ['You lifted until the playlist ran out and your arms turned to jelly.', 'Çalma listen bitene ve kolların jöleye dönene kadar ağırlık kaldırdın.'],
 ];
 
 const GYM_ADULT: Pair[] = [
@@ -1096,6 +1098,7 @@ export const baseActivities: ActivityDef[] = [
     group: 'Love',
     minAge: 16,
     available: (c) => single(c) && c.p.jailYears === 0,
+    lockReason: locks(needSingle),
     run: () => ({ event: 'base.date_match' }),
   },
   {
@@ -1126,7 +1129,7 @@ export const baseActivities: ActivityDef[] = [
     minAge: 18,
     available: (c) => c.h.relatives('partner').length > 0 && c.s.year - c.h.relatives('partner')[0].rel.sinceYear >= 1,
     // playtest round 3 (Y7): say why, instead of "Not right now"
-    lockReason: (c) => (c.h.relatives('partner').length ? c.t('Too soon: together under a year', 'Henüz çok erken: bir yıldan az oldu') : c.t('No partner', 'Sevgilin yok')),
+    lockReason: (c) => (c.h.relatives('spouse').length ? c.t('You are married', 'Evlisin') : c.h.relatives('partner').length ? c.t('Too soon: together under a year', 'Henüz çok erken: bir yıldan az oldu') : c.t('No partner', 'Sevgilin yok')),
     run: () => ({ event: 'base.proposal' }),
   },
   {
@@ -1175,6 +1178,7 @@ export const baseActivities: ActivityDef[] = [
     group: 'Family',
     minAge: 8,
     available: (c) => c.h.relatives(['mother', 'father']).length > 0,
+    hideWhenUnavailable: true,
     run: (c) => {
       const ps = c.h.relatives(['mother', 'father']);
       ps.forEach((r) => c.h.closeness(r.person.id, 6));
@@ -1271,6 +1275,8 @@ export const baseActivities: ActivityDef[] = [
     // two looks a year: a rejection can be followed by a second application (round 4 job board)
     perYear: 2,
     available: (c) => c.p.jailYears === 0 && !c.p.retired && c.p.school !== 'primary',
+    onlyWhere: (c) => !c.p.retired,
+    lockReason: locks(when((c) => c.p.school === 'primary', 'Finish school first', 'Önce okulunu bitir')),
     run: () => ({ event: JOB_BOARD_EVENT }),
   },
   {
@@ -1281,6 +1287,8 @@ export const baseActivities: ActivityDef[] = [
     group: 'Career',
     minAge: 16,
     available: (c) => !!c.p.jobId,
+    onlyWhere: canHaveJob,
+    lockReason: locks(needJob),
     run: (c) => {
       c.h.stat('health', -2);
       // round 5: hard work lifts job performance, which drives the yearly promotion odds (careers.promotionOdds)
@@ -1317,7 +1325,14 @@ export const baseActivities: ActivityDef[] = [
     maxAge: 45,
     // round 7: no full-time degree alongside a full-time job (a footballer, a surgeon, a police officer): quit first
     available: (c) => c.p.education === 'highschool' && c.p.school === null && c.p.jailYears === 0 && !atAcademy(c) && (!c.p.jobId || PART_TIME_JOBS.has(c.p.jobId)) && !waitingForYks(c),
-    lockReason: (c) => (waitingForYks(c) ? c.t('You sit the YKS again next year', "YKS'ye seneye yeniden gireceksin") : c.t('Not right now', 'Şu an olmaz')),
+    onlyWhere: (c) => c.p.education !== 'university',
+    lockReason: locks(
+      (c) => waitingForYks(c) && c.t('You sit the YKS again next year', "YKS'ye seneye yeniden gireceksin"),
+      when((c) => c.p.school === 'university', 'You are already at university', 'Zaten üniversitedesin'),
+      when((c) => atAcademy(c), 'Finish the police school first', 'Önce polis okulunu bitir'),
+      when((c) => c.p.education !== 'highschool', 'Needs a high school diploma', 'Lise diploması gerekir'),
+      when((c) => !!c.p.jobId, 'Quit your full-time job first', 'Önce tam zamanlı işinden ayrıl'),
+    ),
     run: (c) => {
       // in Türkiye university goes through the YKS and the tercih (culture-tr/milestones.ts)
       if (c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr')) return { event: 'tr.tercih' };
@@ -1339,6 +1354,7 @@ export const baseActivities: ActivityDef[] = [
     available: (c) => !!c.p.jobId,
     // playtest round 3 (Y7): say why, instead of "Not right now"
     lockReason: (c) => c.t('No job', 'İşin yok'),
+    onlyWhere: canHaveJob,
     run: (c) => {
       const title = c.h.jobTitle();
       c.h.setJob(null);
@@ -1354,6 +1370,8 @@ export const baseActivities: ActivityDef[] = [
     group: 'Career',
     minAge: 60,
     available: (c) => !!c.p.jobId,
+    onlyWhere: canHaveJob,
+    lockReason: locks(needJob),
     run: (c) => {
       const title = c.h.jobTitle();
       c.p.retired = true;

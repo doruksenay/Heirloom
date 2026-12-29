@@ -44,7 +44,21 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // with householdsYear(c) removed: identical hashes
 // V2.1 play-test fixes (opening balance in the budget, fork cooldown, conference gate; 2026-12-17): regenerated,
 // checked against a scratch run with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', '97c4461a06f553dc', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '0ca51a60f1a8d720', '6c7f166f69c11d70', '6ad5a235bf3374be', 'e239bd9d694e0685', '4d8f6c335ca5c517', '437a3be4e9a5a329', 'f4f5532ac053216a', 'c22ad0ff9d2618e5', '7d709ec546126518', '80c8c4302ea56cd4'];
+// Play test round 5, money (2026-12-29): 6 of 16 regenerated. The saves keep new bookkeeping only (the contribution line
+// in the log at 26, the ledger key homeShare and the budget's parentsHome mark, the budget's carRun / carLoan lines);
+// with those undone the old 16 hashes come back. Checked against a scratch run with householdsYear(c) removed: identical
+// Playtest round 5, #17 (2026-12-29): 5 of 16 regenerated ("Take a trip" is locked without the price of the nearest one, so
+// a broke bot no longer opens the card and its city draw is gone); checked against a scratch run with householdsYear(c)
+// removed: identical hashes
+// Play test round 5, single texts (2026-12-29): 2 of 16 regenerated (seeds 1371 and 1482: log text only, with the old
+// strings put back they give the old hashes); checked against a scratch run with householdsYear(c) removed: identical hashes
+// Play test round 5 merged (2026-12-29): regenerated on the merged tree, checked against a scratch run with
+// householdsYear(c) removed: identical hashes
+// Play test round 5, dynasty and family (2026-12-29): 15 of 16 regenerated. Text only: the mortgage line at a hand-over,
+// the wake-up call's repeat titles, and the family's memory of which variant it read last (dynasty.lineMemory: the
+// wake-up call, the parents' cover); with those undone the old 16 hashes come back, and the events are the same.
+// Checked against a scratch run with householdsYear(c) removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['dc2894222c78c0c2', 'a1beb9fa18276bcc', '59c5beeb79cf8326', '4a2431f64a70464d', '82397c519e49c814', '508a9f8aabac03b4', '73dc3a09dabc535d', '31f8f38ec5604ae7', '225726176b7fda03', '7323ff3fdfefb2a5', '271760c7c7920b13', 'ecfe72961637b314', '251de7b6bbf2119e', '2fd62a26ee86f89d', 'd3ec892ba260a419', '2056eaa616abdcd2'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>

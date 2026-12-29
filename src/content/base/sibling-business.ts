@@ -2,7 +2,8 @@ import type { Ctx, EventDef } from '../types';
 import type { Person, SiblingBusiness } from '../../engine/types';
 import { stableSeed } from '../../engine/rng';
 import { getCountry } from '../../engine/world';
-import { dat, gen } from '../../i18n/tr-grammar';
+import { abl, dat, gen, wth } from '../../i18n/tr-grammar';
+import { rotateIndex, rotateWith, type Pair } from './lines';
 
 const principal = (c: Ctx) => getCountry(c.p.countryId).costOfLiving;
 const asked = (q: Person) => 'sibling_shop_asked:' + q.id;
@@ -157,6 +158,18 @@ export function siblingBusinessOnYear(c: Ctx): void {
   }
 }
 
+/**
+ * A borrower who dies takes the debt along: the claim is worth nothing from that day (familyLoanClaims counts the living
+ * only), so the log says so once, under the news of the death. No money moves (playtest round 5, #10).
+ */
+export function claimClosedByDeath(c: Ctx, q: Person): void {
+  const b = q.siblingBusiness;
+  if (!b || b.lenderId !== c.p.id || b.remaining <= 0) return;
+  const owed = c.h.fmt(b.remaining);
+  c.h.log(c.t(q.firstName + ' still owed you ' + owed + ' for the shop. The debt closed with the death; that money is not coming back.',
+    gen(q.firstName) + ' sana hâlâ ' + owed + ' dükkân borcu vardı. Borç ölümüyle kapandı; o para artık geri gelmeyecek.'), 'bad');
+}
+
 function reviewable(c: Ctx, q: Person): boolean {
   const b = q.siblingBusiness;
   return activeLife(c) && !!b && b.lenderId === c.p.id && b.remaining > 0 && c.s.year >= b.reviewAfter &&
@@ -164,18 +177,83 @@ function reviewable(c: Ctx, q: Person): boolean {
 }
 const reviewTarget = (c: Ctx) => borrowers(c).find(({ person }) => reviewable(c, person))?.person;
 
+// Playtest round 5 (#11): the overdue talk came back every three years word for word. A later talk remembers the one
+// before (SiblingBusiness.talk), and what is said turns over without an RNG call (lines.ts rotateIndex).
+type Overdue = { N: string; a: string; y: number };
+const TITLES: Pair[] = [
+  ['The unpaid shop loan', 'Ödenmeyen dükkân borcu'],
+  ['The shop loan, again', 'Yine dükkân borcu'],
+  ['The loan between the two of you', 'Aranızdaki borç'],
+  ['Another instalment that never came', 'Bir taksit daha gelmedi'],
+];
+const OWES = ({ N, a }: Overdue): Pair => [`${N} still owes you ${a}.`, `${gen(N)} sana hâlâ ${a} borcu var.`];
+const AFTER_WAIT: ((o: Overdue) => Pair)[] = [
+  ({ N, a, y }) => [`In ${y} you gave ${N} three years. They are up, and ${a} is still owed.`, `${y} yılında ${dat(N)} üç yıl süre vermiştin. Süre doldu; sana hâlâ ${a} borcu var.`],
+  ({ N, a }) => [`You and ${N} had agreed to come back to the loan. The time has come, and ${a} is still unpaid.`, `${wth(N)} borcu yeniden konuşmak üzere anlaşmıştınız. Vakti geldi; ${a} hâlâ ödenmedi.`],
+  ({ N, a }) => [`The three years you gave ${N} went by without settling it. ${a} is left.`, `${dat(N)} tanıdığın üç yıl geçti ama borç kapanmadı. Geriye ${a} kaldı.`],
+];
+const AFTER_ASKING: ((o: Overdue) => Pair)[] = [
+  ({ N, a, y }) => [`You asked ${N} for this money in ${y} too. ${a} is still unpaid.`, `Bu parayı ${abl(N)} ${y} yılında da istemiştin. ${a} hâlâ ödenmedi.`],
+  ({ N, a, y }) => [`The talk you had in ${y} did not settle it. ${N} still owes you ${a}.`, `${y} yılındaki konuşmanız bu işi çözmedi. ${gen(N)} sana hâlâ ${a} borcu var.`],
+  ({ N, a }) => [`This is not the first time you have brought it up. ${a} of the shop loan is still open, and ${N} knows it.`, `Bu konuyu ilk açışın değil. Dükkân borcunun ${a} kadarı hâlâ duruyor ve ${N} bunu biliyor.`],
+];
+const SHOP_CLOSED: Pair[] = [
+  ['The shop has closed.', 'Dükkân kapandı.'],
+  ['The shop is gone; only the debt is left.', 'Dükkân artık yok; geriye borcu kaldı.'],
+  ['There is no shop left to pay it from.', 'Bunu ödeyecek bir dükkân da kalmadı.'],
+];
+const SHOP_REFUSED: Pair[] = [
+  ['The shop is taking orders, but no instalment came.', 'Dükkân sipariş alıyor ama taksit gelmedi.'],
+  ['There is work in the shop, but the instalment never arrived.', 'Dükkânda iş var ama taksit bir türlü gelmedi.'],
+  ['There is money in the till, and none of it is coming your way.', 'Kasada para var ama sana gelen yok.'],
+];
+const SHOP_SHORT: Pair[] = [
+  ['The takings have barely covered the rent.', 'Hasılat kirayı ancak karşıladı.'],
+  ['The shop is open, but little is left at the end of the month.', 'Dükkân açık ama ay sonunda elde pek bir şey kalmıyor.'],
+  ['It was a slow year; the till covered the bills and nothing else.', 'Durgun bir yıldı; kasa ancak faturalara yetti.'],
+];
+const REFUSED: ((o: Overdue) => Pair)[] = [
+  ({ N }) => [`${N} refused to pay. The whole unpaid balance is still on your books.`, `${N} parayı vermeyi reddetti. Kalan alacağın olduğu gibi duruyor.`],
+  ({ N }) => [`"Not this year," said ${N}, and changed the subject. Nothing was paid.`, `${N} "Bu yıl olmaz" deyip konuyu değiştirdi. Hiçbir şey ödenmedi.`],
+  ({ N }) => [`${N} heard you out and paid nothing. What you are owed has not changed.`, `${N} seni sonuna kadar dinledi, başını iki yana salladı ve bir şey ödemedi. Alacağın aynı.`],
+];
+const EMPTY: ((o: Overdue) => Pair)[] = [
+  ({ N }) => [`${N} showed you the empty accounts. The debt is still owed.`, `${N} sana hesapları gösterdi. Taksiti karşılayacak para yok. Borç duruyor.`],
+  ({ N }) => [`You went through the numbers with ${N}. No instalment can come out of them this year. The debt stands.`, `${wth(N)} hesapların üzerinden geçtiniz. Bu yıl buradan taksit çıkmaz. Borç duruyor.`],
+  ({ N }) => [`${N} wants to pay and has nothing to pay with. The debt waits for a better year.`, `${N} ödemek istiyor ama ödeyecek parası yok. Borç daha iyi bir yılı bekliyor.`],
+];
+const WAIT: ((o: Overdue) => Pair)[] = [
+  ({ N, a, y }) => [`You and ${N} agreed to revisit the ${a} in ${y}.`, `${N} ile ${a} tutarındaki borcu ${y} yılında yeniden konuşmak üzere anlaştınız.`],
+  ({ N, a, y }) => [`You gave ${N} until ${y} for the ${a}. The rest of the evening was easier for you both.`, `${dat(N)} ${a} için ${y} yılına kadar süre verdin. Akşamın kalanı ikiniz için de daha rahat geçti.`],
+  ({ N, a, y }) => [`You told ${N} that the ${a} can wait until ${y}. You wrote the year down.`, `${dat(N)} ${a} için ${y} yılına kadar bekleyeceğini söyledin. Yılı da bir kenara yazdın.`],
+];
+
+/** How many overdue talks this lender has had with the borrower, and how the last one ended. */
+const lastTalk = (c: Ctx, b: SiblingBusiness) => (b.talk?.by === c.p.id ? b.talk : undefined);
+const noteTalk = (c: Ctx, b: SiblingBusiness, how: 'asked' | 'waited') => {
+  b.talk = { by: c.p.id, year: c.s.year, n: (lastTalk(c, b)?.n ?? 0) + 1, how };
+};
+
 export const siblingRepayment: EventDef = {
-  id: 'base.sibling_repayment', category: 'family', scheduled: true,
+  id: 'base.sibling_repayment', category: 'family', scheduled: true, noRewind: true,
   when: (c) => !!reviewTarget(c),
-  setup: (c) => { c.vars.pid = reviewTarget(c)?.id ?? ''; },
-  title: (c) => c.t('The unpaid shop loan', 'Ödenmeyen dükkân borcu'),
+  setup: (c) => {
+    const b = reviewTarget(c)?.siblingBusiness;
+    c.vars.pid = reviewTarget(c)?.id ?? '';
+    if (!b) return;
+    const last = lastTalk(c, b);
+    c.vars.t = last ? 1 + ((last.n - 1) % (TITLES.length - 1)) : 0;
+    if (last) c.vars.o = rotateIndex(c, `sib.repay.${last.how}`, AFTER_WAIT.length);
+    c.vars.w = rotateIndex(c, `sib.repay.${b.state === 'failed' ? 'closed' : b.lastOutcome}`, SHOP_CLOSED.length);
+  },
+  title: (c) => c.t(...TITLES[Number(c.vars.t ?? 0)]),
   text: (c) => {
     const q = target(c), b = q?.siblingBusiness;
     if (!q || !b) return '';
-    const situation = b.state === 'failed' ? c.t('The shop has closed.', 'Dükkân kapandı.')
-      : b.lastOutcome === 'refused' ? c.t('The shop is taking orders, but no instalment came.', 'Dükkân sipariş alıyor ama taksit gelmedi.')
-      : c.t('The takings have barely covered the rent.', 'Hasılat kirayı ancak karşıladı.');
-    return c.t(q.firstName + ' still owes you ' + c.h.fmt(b.remaining) + '. ', gen(q.firstName) + ' sana hâlâ ' + c.h.fmt(b.remaining) + ' borcu var. ') + situation;
+    const last = lastTalk(c, b);
+    const open = last ? (last.how === 'waited' ? AFTER_WAIT : AFTER_ASKING)[Number(c.vars.o ?? 0)] : OWES;
+    const situation = (b.state === 'failed' ? SHOP_CLOSED : b.lastOutcome === 'refused' ? SHOP_REFUSED : SHOP_SHORT)[Number(c.vars.w ?? 0)];
+    return `${c.t(...open({ N: q.firstName, a: c.h.fmt(b.remaining), y: last?.year ?? c.s.year }))} ${c.t(...situation)}`;
   },
   choices: [{
     id: 'confront', label: (c) => c.t('Ask for the overdue instalment', 'Geciken taksiti iste'),
@@ -184,16 +262,15 @@ export const siblingRepayment: EventDef = {
       if (!q || !reviewable(c, q)) return '';
       const b = q.siblingBusiness!;
       b.reviewAfter = c.s.year + 3;
+      noteTalk(c, b, 'asked');
       const willing = b.disposition === 'steadfast' || borrowers(c).some(({ person, rel }) => person.id === q.id && rel.closeness >= 65);
       c.h.closeness(q.id, -5);
       if (willing) {
         const paid = collect(c, b);
         if (paid) return receipt(c, q, paid);
       }
-      return availableCash(b) ? c.t(q.firstName + ' refused to pay. The whole unpaid balance is still on your books.',
-        q.firstName + ' parayı vermeyi reddetti. Kalan alacağın olduğu gibi duruyor.')
-        : c.t(q.firstName + ' showed you the empty accounts. The debt is still owed.',
-          q.firstName + ' sana hesapları gösterdi. Taksiti karşılayacak para yok. Borç duruyor.');
+      const o = { N: q.firstName, a: c.h.fmt(b.remaining), y: c.s.year };
+      return availableCash(b) ? rotateWith(c, 'sib.repay.no', REFUSED, o) : rotateWith(c, 'sib.repay.empty', EMPTY, o);
     },
   }, {
     id: 'wait', label: (c) => c.t('Give them three years', 'Üç yıl süre ver'),
@@ -202,9 +279,9 @@ export const siblingRepayment: EventDef = {
       if (!q || !reviewable(c, q)) return '';
       const b = q.siblingBusiness!;
       b.pauseUntil = b.reviewAfter = c.s.year + 3;
+      noteTalk(c, b, 'waited');
       c.h.closeness(q.id, 2);
-      return c.t('You and ' + q.firstName + ' agreed to revisit the ' + c.h.fmt(b.remaining) + ' in ' + b.reviewAfter + '.',
-        q.firstName + ' ile ' + c.h.fmt(b.remaining) + ' tutarındaki borcu ' + b.reviewAfter + ' yılında yeniden konuşmak üzere anlaştınız.');
+      return rotateWith(c, 'sib.repay.wait', WAIT, { N: q.firstName, a: c.h.fmt(b.remaining), y: b.reviewAfter });
     },
   }],
 };

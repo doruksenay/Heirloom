@@ -11,6 +11,7 @@ import { lemonadeBeat } from './progress-beats';
 import { BIZ_KINDS, LEAN, LOYALTY_MAX, LOYALTY_STEP, OVERDUE, SPOTS, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
 import { OWNER_JOBS, ownsJobBusiness as ownsJobBiz } from '../../engine/income-groups';
 import { bandOf } from '../../engine/households';
+import { because, locks, when } from '../locks';
 
 // A small business of your own (content plan batch 8, free): a market stall, an online craft shop, tutoring, home
 // baking, a repair bench or a plant nursery. One at a time, run beside a job or instead of one. It earns a profit
@@ -156,6 +157,10 @@ const isSmall = (k: string): k is SideKind => k in SIDE;
 const peek = (p: Player) => p.ext?.side as SideExt | undefined;
 export const sideBiz = peek;
 const hasBiz = (c: Ctx) => !!peek(c.p);
+const needBiz = when((c) => !hasBiz(c), 'Start your own business first', 'Önce kendi işini kur');
+/** Runs a business or can still start one (sb_start's last age): later the rows about it are about nothing. */
+const canHaveBiz = (c: Ctx) => hasBiz(c) || c.age <= START_MAX_AGE;
+const START_MAX_AGE = 80;
 const out = (c: Ctx) => c.p.jailYears === 0;
 /** The business's name at its size: a small business by its kind, a trade shop by its trade (lower case). */
 export function bizNameOf(lang: 'en' | 'tr' | string, b: Pick<SideExt, 'kind' | 'level' | 'job'>): string {
@@ -1270,6 +1275,7 @@ const LOSING: EventDef = {
   id: 'base.sb_losing',
   category: 'business',
   scheduled: true,
+  noRewind: true,
   // asked before the year's books (lateSchedule) and opened after them: only when this year lost money too, so one bad
   // year alone does not ask, and a year that turned round does not ask about a loss that is no longer there
   when: (c) => (peek(c.p)?.last ?? 0) < 0,
@@ -1376,8 +1382,11 @@ export const sideActivities: ActivityDef[] = [
     maxAge: 80,
     jailOk: false,
     available: (c) => !hasBiz(c) && canRestart(c) && c.p.money >= wage(c, 300),
-    // playtest round 3 (Y7): say why, instead of "Not right now"
-    lockReason: (c) => (hasBiz(c) ? c.t('You already run one', 'Zaten bir işin var') : !canRestart(c) ? inYears(c, RESTART_YEARS - (c.s.year - (c.p.ext?.sideSold as number))) : c.t('Not enough money', 'Para yetmiyor')),
+    // playtest round 3 (Y7): say why, instead of "Not right now". Shut this year without a sale: again next year
+    lockReason: locks(
+      when((c) => hasBiz(c), 'You already run one', 'Zaten bir işin var'),
+      (c) => !canRestart(c) && inYears(c, RESTART_YEARS - (c.s.year - ((c.p.ext?.sideSold as number | undefined) ?? -Infinity))),
+    ),
     run: () => ({ event: 'base.sb_start' }),
   },
   {
@@ -1388,6 +1397,8 @@ export const sideActivities: ActivityDef[] = [
     minAge: 16,
     jailOk: false,
     available: (c) => hasBiz(c) && peek(c.p)!.pushed !== c.s.year,
+    onlyWhere: canHaveBiz,
+    lockReason: locks(needBiz, because('Done for this year', 'Bu yıl yapıldı')),
     run: (c) => {
       const b = peek(c.p)!;
       b.pushed = c.s.year;
@@ -1422,6 +1433,17 @@ export const sideActivities: ActivityDef[] = [
       const till = Math.max(0, (b.cash ?? 0) - reserveOf(c, b));
       return c.p.money + till >= Math.min(growCost(c, b), growCash(c, b));
     },
+    onlyWhere: canHaveBiz,
+    lockReason: locks(
+      needBiz,
+      when((c) => peek(c.p)!.level >= 3, 'As big as it gets', 'Olabileceği kadar büyük'),
+      when((c) => openGap(peek(c.p)!) > 0 || (peek(c.p)!.overdue ?? 0) > 0, 'Pay the unpaid bills first', 'Önce ödenmemiş faturaları kapat'),
+      (c) => {
+        const b = peek(c.p)!;
+        const need = SHOP.growRep[Math.min(2, b.level)];
+        return b.rep < need && c.t(`Needs Reputation ${need} (now ${Math.round(b.rep)})`, `İtibar ${need} gerekir (şu an ${Math.round(b.rep)})`);
+      },
+    ),
     run: (c) => {
       const b = peek(c.p)!;
       const cost = growCost(c, b);
@@ -1469,6 +1491,8 @@ export const sideActivities: ActivityDef[] = [
     minAge: 16,
     jailOk: false,
     available: hasBiz,
+    onlyWhere: canHaveBiz,
+    lockReason: locks(needBiz),
     run: () => ({ event: 'base.sb_close' }),
   },
 ];

@@ -3,11 +3,12 @@ import type { AppApi } from '../app-state';
 import { trackActivity } from '../playlog';
 import { activitiesFor, packPanels } from '../../content/registry';
 import { educationPanel } from '../../content/base/job-board';
-import { activityLimit, activityUsesLeft, allowedInJail, deadEndKey, doActivity, grantBonusActions, hasPlus, playerAge } from '../../engine/game';
+import { activityLimit, activityUsesLeft, deadEndKey, doActivity, grantBonusActions, hasPlus } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
 import { AD_REWARDS } from '../../platform/ads';
 import { makeCtx } from '../../engine/context';
 import type { ActivityGroup, PackPanel } from '../../content/types';
+import { activityRow, type ActivityRow } from '../activity-rows';
 import { Icon } from '../icons';
 import { T } from '../../i18n/ui';
 import { Tip } from '../Tip';
@@ -23,13 +24,10 @@ let lastGroup: ActivityGroup | null = null;
 
 export function Activities({ app }: { app: AppApi }) {
   const s = app.game!;
-  const age = playerAge(s);
   const left = activityUsesLeft(s);
   // availability is evaluated on a throwaway copy so checks never mutate the save
   const probe = makeCtx(JSON.parse(JSON.stringify(s)));
-  const acts = activitiesFor(s.enabledPacks).filter(
-    (a) => age >= a.minAge && (a.maxAge === undefined || age <= a.maxAge) && !(a.hideWhenUnavailable && a.available && !a.available(probe)) && !(a.onlyWhere && !a.onlyWhere(probe)),
-  );
+  const acts = activitiesFor(s.enabledPacks).flatMap((a) => activityRow(a, probe) ?? []);
 
   const txt = (x: Txt | undefined) => (typeof x === 'function' ? x(probe) : (x ?? ''));
 
@@ -107,14 +105,11 @@ export function Activities({ app }: { app: AppApi }) {
         groups={GROUPS.map((g) => ({
           group: g,
           rows: acts
-            .filter((a) => a.group === g)
-            .map((a) => {
+            .filter((r) => r.a.group === g)
+            .map((r) => {
+              const a = r.a;
               const usedUp = (s.player.actionsThisYear[a.id] ?? 0) >= (a.perYear ?? 1) || !!s.player.actionsThisYear[deadEndKey(a.id)];
-              const jailed = s.player.jailYears > 0 && !allowedInJail(a);
-              const ok = (!a.available || a.available(probe)) && !jailed;
-              // playtest round 2 (#9): say why something is greyed out
-              const why = ok ? undefined : jailed ? T('Not in prison') : a.lockReason ? a.lockReason(probe) : moneyGap(a, probe) ? T('Not enough money') : T('Not right now');
-              return { a, usedUp, ok, why };
+              return { ...r, usedUp };
             }),
         })).filter((x) => x.rows.length > 0)}
         render={({ a, usedUp, ok, why }) => (
@@ -147,19 +142,6 @@ export function Activities({ app }: { app: AppApi }) {
       )}
     </div>
   );
-}
-
-/** Whether money is all that keeps an activity locked: `available` is pure, so ask it again with deep pockets. */
-function moneyGap(a: Row['a'], probe: Parameters<NonNullable<Row['a']['available']>>[0]): boolean {
-  if (!a.available) return false;
-  const p = probe.p;
-  const was = p.money;
-  try {
-    p.money = Number.MAX_SAFE_INTEGER / 4;
-    return a.available(probe);
-  } finally {
-    p.money = was;
-  }
 }
 
 function CareerProgressPanel({ app }: { app: AppApi }) {
@@ -232,7 +214,7 @@ function CareerProgressPanel({ app }: { app: AppApi }) {
   );
 }
 
-type Row = { a: ReturnType<typeof activitiesFor>[number]; usedUp: boolean; ok: boolean; why?: string };
+type Row = ActivityRow & { usedUp: boolean };
 
 /**
  * One activity group at a time, picked from a row of chips, so a long list never becomes a wall.

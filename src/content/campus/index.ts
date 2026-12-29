@@ -4,7 +4,7 @@ import type { JobDef } from '../../engine/careers';
 import { majorChoices } from '../base/events-careers-majors';
 import { isCareerUpgrade, majorOf, titleFor } from '../../engine/careers';
 import { allJobs } from '../registry';
-import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage, earn } from '../base/util';
+import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage, earn, canHaveJob } from '../base/util';
 import { isCoastal } from '../../engine/places';
 import { pickFrom, say, sayWith, type Pair } from '../base/lines';
 import { grandmaAlive, motherAlive } from '../shared/family-on-air';
@@ -32,11 +32,14 @@ import {
   type Club,
   type Honors,
   type Major,
+  campusAhead,
+  needUni,
 } from './state';
 import { campusMoreAEvents } from './events-more-a';
 import { campusMoreBEvents } from './events-more-b';
 import { campusMoreEvents } from './events-more';
 import { fixedWeight } from '../base/quick-event';
+import { because, locks, needDegree, when } from '../locks';
 
 // "Campus" expansion: majors, GPA, clubs, internships, Erasmus, honors and grad school.
 export const CAMPUS_ENTITLEMENT = 'pack.campus';
@@ -1144,6 +1147,8 @@ const activities: ActivityDef[] = [
     group: 'Campus',
     minAge: 16,
     available: (c) => enrolled(c) && !peekCampus(c.p)?.major && !majorOf(c.p),
+    onlyWhere: campusAhead,
+    lockReason: locks(needUni, because('You have chosen your major', 'Bölümünü zaten seçtin')),
     run: () => ({ event: 'campus.choose_major' }),
   },
   {
@@ -1154,6 +1159,8 @@ const activities: ActivityDef[] = [
     minAge: 16,
     perYear: 2,
     available: enrolled,
+    onlyWhere: campusAhead,
+    lockReason: locks(needUni),
     run: (c) => {
       bumpGpa(c, 0.12 + c.p.stats.smarts / 1000 + c.rng.next() * 0.08);
       c.h.stat('smarts', c.rng.int(1, 2));
@@ -1168,6 +1175,8 @@ const activities: ActivityDef[] = [
     minAge: 16,
     perYear: 2,
     available: enrolled,
+    onlyWhere: campusAhead,
+    lockReason: locks(needUni),
     run: (c) => {
       c.h.stat('happiness', c.rng.int(4, 7));
       if (c.rng.chance(0.2)) {
@@ -1196,6 +1205,8 @@ const activities: ActivityDef[] = [
     group: 'Campus',
     minAge: 16,
     available: enrolled,
+    onlyWhere: campusAhead,
+    lockReason: locks(needUni),
     run: (c) => {
       c.h.stat('health', -c.rng.int(4, 6));
       c.h.stat('happiness', -2);
@@ -1214,6 +1225,8 @@ const activities: ActivityDef[] = [
     group: 'Campus',
     minAge: 16,
     available: (c) => enrolled(c) && (peekCampus(c.p)?.clubs.length ?? 0) < 5,
+    onlyWhere: campusAhead,
+    lockReason: locks(needUni, because('Five clubs are enough', 'Beş kulüp yeter')),
     run: () => ({ event: 'campus.join_club' }),
   },
   {
@@ -1224,6 +1237,8 @@ const activities: ActivityDef[] = [
     minAge: 17,
     perYear: 2,
     available: (c) => (atUni(c) || inGrad(c)) && free(c),
+    onlyWhere: (c) => campusAhead(c) || inGrad(c),
+    lockReason: locks(needUni),
     run: (c) => {
       const st = cs(c);
       st.parties++;
@@ -1246,6 +1261,8 @@ const activities: ActivityDef[] = [
     group: 'Campus',
     minAge: 16,
     available: enrolled,
+    onlyWhere: campusAhead,
+    lockReason: locks(needUni),
     run: (c) => {
       const pay = wage(c, 2500);
       c.h.money(pay);
@@ -1261,6 +1278,13 @@ const activities: ActivityDef[] = [
     group: 'Campus',
     minAge: 17,
     available: (c) => enrolled(c) && !!peekCampus(c.p)?.major && c.p.schoolYears >= 1 && (peekCampus(c.p)?.internships ?? 0) < 3,
+    onlyWhere: campusAhead,
+    lockReason: locks(
+      needUni,
+      when((c) => (peekCampus(c.p)?.internships ?? 0) >= 3, 'You have done three internships', 'Zaten üç staj yaptın'),
+      when((c) => c.p.schoolYears < 1, 'Not in your first year', 'İlk yılında olmaz'),
+      because('Declare your major first', 'Önce bölümünü seç'),
+    ),
     run: (c) => {
       const st = cs(c);
       if (c.rng.chance(0.3 + st.gpa / 10 + c.p.stats.smarts / 400 + (st.clubs.includes('startup') ? 0.05 : 0))) return { event: 'campus.internship' };
@@ -1277,6 +1301,8 @@ const activities: ActivityDef[] = [
     group: 'Campus',
     minAge: 17,
     available: (c) => enrolled(c) && !peekCampus(c.p)?.abroad && c.p.schoolYears >= 1,
+    onlyWhere: campusAhead,
+    lockReason: locks(needUni, when((c) => !!peekCampus(c.p)?.abroad, 'You have done your semester abroad', 'Yurt dışı dönemini zaten yaptın'), because('Not in your first year', 'İlk yılında olmaz')),
     run: (c) => {
       if (c.rng.chance(0.35 + cs(c).gpa / 8)) return { event: 'campus.abroad' };
       return c.t(
@@ -1293,6 +1319,8 @@ const activities: ActivityDef[] = [
     minAge: 20,
     perYear: 2,
     available: (c) => inGrad(c) && free(c),
+    onlyWhere: (c) => campusAhead(c) || inGrad(c),
+    lockReason: because('Needs a master\'s or a PhD', 'Yüksek lisans ya da doktora gerekir'),
     run: (c) => {
       const st = cs(c);
       c.h.stat('smarts', c.rng.int(1, 3));
@@ -1326,15 +1354,26 @@ const activities: ActivityDef[] = [
     maxAge: 45,
     // greyed out when no stand could beat the job you have (playtest 3 §2.10), instead of a wasted visit
     available: (c) => free(c) && !c.p.retired && c.p.education === 'university' && !!peekCampus(c.p)?.gradYear && fairGap(c) === 'open',
+    onlyWhere: (c) => !c.p.retired,
+    lockReason: locks(
+      needDegree,
+      when((c) => !peekCampus(c.p)?.gradYear, "You are not on your school's guest list", 'Okulunun davetli listesinde yoksun'),
+      (c) => {
+        const gap = fairGap(c);
+        return gap === 'top' ? c.t('Your job is better', 'Senin işin daha iyi') : gap === 'seen' ? c.t('Nothing new', 'Yeni bir şey yok') : c.t('No openings', 'Açık pozisyon yok');
+      },
+    ),
     run: () => ({ event: 'campus.career_fair' }),
   },
   {
     id: 'campus_publish',
     label: (c) => c.t('Publish a paper', 'Makale yayımla'),
-    description: (c) => c.t('Academics only: better promotion odds', 'Akademisyenlere özel: terfi şansı'),
+    description: (c) => c.t('Better promotion odds', 'Daha yüksek terfi şansı'),
     group: 'Career',
     minAge: 20,
     available: (c) => isAcademic(c) && free(c),
+    onlyWhere: canHaveJob,
+    lockReason: because('Academics only', 'Akademisyen olman gerekir'),
     run: (c) => {
       const st = cs(c);
       if (c.rng.chance(0.3)) {

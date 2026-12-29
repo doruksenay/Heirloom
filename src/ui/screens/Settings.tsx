@@ -251,7 +251,7 @@ export function Settings({ app }: { app: AppApi }) {
 
       <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="item-title">{T('Start over')}</div>
-        <div class="item-sub">{T('Ends the current family. Purchases and themes stay.')}</div>
+        <div class="item-sub">{WEB_PUBLIC ? T('Ends the current family. Your settings and theme stay.') : T('Ends the current family. Purchases and themes stay.')}</div>
         {confirmNew ? (
           <ConfirmEnd
             title={app.mode === 'daily' ? T('Give up this challenge life?') : T('Start a new family?')}

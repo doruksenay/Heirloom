@@ -133,7 +133,7 @@ export function HeirFirstYear({ app }: { app: AppApi }) {
       <button type="button" class="btn small ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? T('Hide what you inherited') : T('Show what you inherited')}
       </button>
-      {open && <EstateBreakdown st={st} countryId={s.player.countryId} lang={app.lang} />}
+      {open && <EstateBreakdown st={st} loan={s.player.home.loan} countryId={s.player.countryId} lang={app.lang} />}
     </div>
   );
 }

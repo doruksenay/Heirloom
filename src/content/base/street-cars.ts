@@ -5,8 +5,10 @@ import { rotate, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { getCountry } from '../../engine/world';
 import { addPerformance, fmtMoney } from '../../engine/context';
-import { annuity, mortgagePayoff, mortgageRate, NET_PAY } from '../../engine/economy';
+import { annuity, bookYearLine, mortgagePayoff, mortgageRate, NET_PAY } from '../../engine/economy';
+import { loanAmounts } from '../../engine/money-story';
 import type { Mortgage } from '../../engine/types';
+import { locks, when } from '../locks';
 
 // Cars (round 4): a driving test, buying a car by budget, selling it, and the car's life: the first car, breakdowns,
 // a small accident, a road trip, a teenager who wants the keys. The car lives in p.ext.car (one car at a time) and
@@ -186,6 +188,7 @@ export const carActivities: ActivityDef[] = [
     minAge: 17,
     maxAge: 85,
     available: (c) => free(c) && !hasLicence(c),
+    onlyWhere: (c) => !hasLicence(c),
     run: (c) => {
       c.h.money(-wage(c, 150));
       if (c.rng.chance(0.5 + c.p.stats.smarts / 300)) {
@@ -204,6 +207,7 @@ export const carActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => free(c) && hasLicence(c) && !hasCar(c) && c.p.money >= Math.round(priceOf(c, 0) * CAR_LOAN_DOWN),
+    lockReason: locks(when((c) => hasCar(c), 'You already have a car', 'Zaten araban var'), when((c) => !hasLicence(c), 'Needs a driving licence', 'Önce ehliyet al')),
     run: () => ({ event: 'base.car_shop' }),
   },
   {
@@ -213,6 +217,7 @@ export const carActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => free(c) && hasCar(c),
+    lockReason: locks(when((c) => !hasCar(c), 'No car', 'Araban yok')),
     run: (c) => {
       const car = carOf(c.p)!;
       c.h.stat('happiness', c.rng.int(2, 5));
@@ -257,6 +262,7 @@ export const carActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => free(c) && hasCar(c),
+    lockReason: locks(when((c) => !hasCar(c), 'No car', 'Araban yok')),
     run: () => ({ event: 'base.car_sell_offer' }),
   },
 ];
@@ -703,12 +709,19 @@ export const CLASSIC_KEEP = 0.4;
 export function payCarYear(c: Ctx, car: Car): void {
   if (c.age >= 18 && c.p.jailYears === 0) {
     const run = carRunningCost(c.p, car);
-    if (run > 0) c.h.money(-run, 'vehicle');
+    if (run > 0) {
+      c.h.money(-run, 'vehicle');
+      // the yearly budget's own lines: repairs and a loan paid off on a sale share the statement's categories, not these
+      bookYearLine(c.p, c.s.year, 'carRun', -run);
+    }
   }
   const loan = car.loan;
   if (!loan) return;
   const due = Math.min(loan.payment, loan.balance);
-  if (due > 0) c.h.money(-due, 'loan');
+  if (due > 0) {
+    c.h.money(-due, 'loan');
+    bookYearLine(c.p, c.s.year, 'carLoan', -due);
+  }
   loan.balance = Math.max(0, loan.balance - due);
   loan.yearsLeft = Math.max(0, loan.yearsLeft - 1);
   if (loan.balance > 0 && loan.yearsLeft > 0) return;
@@ -749,8 +762,8 @@ export function carOnInherit(prev: Player, next: Player, s: GameState): string |
   const name = tr ? t.tr.replace(/ bir /, ' ').replace(/^bir /, '') : t.en.replace(/^an? /, '');
   const loanLine = car.loan
     ? tr
-      ? ` Kredisi de seninle: ${fmt(car.loan.balance)} kaldı, yıllık taksit ${fmt(car.loan.payment)}.`
-      : ` Its loan came too: ${fmt(car.loan.balance)} still to pay, ${fmt(car.loan.payment)} a year.`
+      ? ` Kredisi de seninle: ${loanAmounts(car.loan, fmt)[1]}. Yıllık taksit ${fmt(car.loan.payment)}.`
+      : ` Its loan came too: ${loanAmounts(car.loan, fmt)[0]}. The instalment is ${fmt(car.loan.payment)} a year.`
     : '';
   const kind = car.tier === SPORTS_TIER ? (tr ? 'klasik spor arabası' : 'classic sports car') : tr ? 'klasik arabası' : 'classic car';
   if (car.classic) return (tr ? `${gen(prev.firstName)} ${kind} artık senin. Anahtarı eline alırken ellerin titredi.` : `${prev.firstName}'s ${kind} is yours now. Your hands shook a little as you took the keys.`) + loanLine;

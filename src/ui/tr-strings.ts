@@ -149,7 +149,7 @@ export const TR_UI4: Record<string, string> = {
   '{n} year to go': '{n} yıl kaldı',
   '{n} years to go': '{n} yıl kaldı',
   'Paid off': 'Ödenen',
-  'Left to pay': 'Kalan borç',
+  'To clear it today': 'Bugün kapatma',
   'Yearly payment': 'Yıllık taksit',
   'Bonus: a short ad gives you 2 more activities this year.': 'Bonus: kısa bir reklam izlersen bu yıl 2 aktivite hakkı daha kazanırsın.',
   Watch: 'İzle',

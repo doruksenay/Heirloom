@@ -653,6 +653,7 @@ const tercih: EventDef = {
   id: 'tr.tercih',
   category: 'milestone',
   scheduled: true,
+  noRewind: true,
   // round 7: not from the police school (PMYO), which is full-time study of its own
   when: (c) => inTR(c) && c.p.school === null && c.p.education === 'highschool' && c.p.jailYears === 0 && !atAcademy(c),
   setup: (c) => {
@@ -842,6 +843,7 @@ const kina: EventDef = {
   id: 'tr.kina',
   category: 'love',
   scheduled: true,
+  noRewind: true,
   when: (c) => inTR(c) && c.p.gender === 'female' && c.h.relatives('spouse').length > 0,
   setup: weddingSetup,
   title: (c) => c.t('Tonight is your henna night (kına gecesi).', 'Bu gece kına gecen.'),
@@ -897,6 +899,7 @@ const dugun: EventDef = {
   id: 'tr.dugun_salonu',
   category: 'love',
   scheduled: true,
+  noRewind: true,
   when: (c) => inTR(c) && c.h.relatives('spouse').length > 0,
   setup: weddingSetup,
   title: (c) => c.t('The nikâh is done. Now for the wedding party (düğün).', 'Nikâh tamam, sıra düğünde.'),
@@ -956,6 +959,7 @@ const tapu: EventDef = {
   id: 'tr.tapu',
   category: 'money',
   scheduled: true,
+  noRewind: true,
   when: (c) => inTR(c) && c.p.home.owned,
   title: (c) => c.t('Title deed day (tapu) at the land registry.', 'Tapu dairesinde imza günü.'),
   text: (c) => c.t('Your name, in ink, on an official paper saying this home is yours.', 'Adın, mürekkeple, "bu ev senin" diyen resmî bir kâğıdın üstünde.'),

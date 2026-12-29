@@ -5,6 +5,7 @@ import { wage } from '../base/util';
 import { pickIndex, type Pair } from '../base/lines';
 import { fameLevel, fameState, gainFans, pathOrLast, peekFame } from './state';
 import { compact, free } from './util';
+import { because, locks, when } from '../locks';
 
 // Round 6 (item 1): Fame goals for the middle and the end of a life, and what it takes to reach them:
 // a comeback after fifty (an activity) and a lifetime achievement award (a scheduled moment late in life).
@@ -52,6 +53,11 @@ export const fameLaterActivities: ActivityDef[] = [
       const f = peekFame(c.p);
       return free(c) && !!f && f.peakFame >= 25 && !c.p.achievements.includes('comeback50') && fameLevel(f.fans) <= f.peakFame - 10;
     },
+    lockReason: locks(
+      when((c) => (peekFame(c.p)?.peakFame ?? 0) < 25, 'You were never famous enough', 'Geri dönecek kadar ünlü olmadın'),
+      when((c) => c.p.achievements.includes('comeback50'), 'You already made your comeback', 'Zaten geri döndün'),
+      because('You are still famous', 'Hâlâ ünlüsün'),
+    ),
     run: (c) => {
       const f = fameState(c.p);
       const cost = wage(c, 4000);

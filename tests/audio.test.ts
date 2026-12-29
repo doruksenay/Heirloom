@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { ageUp, choose, continueAsChild, doActivity, heirs, newGame } from '../src/engine/game';
@@ -135,5 +135,65 @@ describe('audio levels', () => {
     const after = Object.entries(rms).map(([id, db]) => db + (TRIM_DB[id as keyof typeof TRIM_DB] ?? 0));
     expect(Math.max(...after) - Math.min(...after)).toBeLessThan(0.5);
     expect(-25.5 + (TRIM_DB.days ?? 0)).toBeLessThan(-26 + (TRIM_DB.home ?? 0) - 2);
+  });
+});
+
+describe('music that is still loading (playtest round 5, #5)', () => {
+  /** A fresh manager on a fake Web Audio, with the music file held back until release(). */
+  async function slowMusic() {
+    let started = 0;
+    let release = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    const param = () => ({ value: 0, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} });
+    class FakeContext {
+      state = 'running';
+      currentTime = 0;
+      destination = {};
+      createGain = () => ({ gain: param(), connect: (to: unknown) => to });
+      createBufferSource = () => ({ connect: (to: unknown) => to, start: () => void started++, stop() {} });
+      decodeAudioData = (_: ArrayBuffer, ok: (b: unknown) => void) => ok({});
+    }
+    vi.stubGlobal('window', { AudioContext: FakeContext });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('music')) await held;
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(1) };
+    });
+    vi.resetModules();
+    const { audio } = await import('../src/audio/manager');
+    const prefs = { sfx: true, music: true, sfxVolume: 1, musicVolume: 1 };
+    audio.setPrefs(prefs);
+    audio.unlock();
+    audio.playMusic('home');
+    const finish = async () => {
+      release();
+      await new Promise((r) => setTimeout(r, 5));
+      return started;
+    };
+    return { audio, prefs, finish };
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('starts once loaded, when nothing changed meanwhile', async () => {
+    const { finish } = await slowMusic();
+    expect(await finish()).toBe(1);
+  });
+
+  it('switched off while loading: it never starts', async () => {
+    const { audio, prefs, finish } = await slowMusic();
+    audio.setPrefs({ ...prefs, music: false });
+    expect(await finish()).toBe(0);
+  });
+
+  it('silence wanted while loading: it never starts', async () => {
+    const { audio, finish } = await slowMusic();
+    audio.playMusic(null);
+    expect(await finish()).toBe(0);
+  });
+
+  it('switched off and on again while loading: it starts once', async () => {
+    const { audio, prefs, finish } = await slowMusic();
+    audio.setPrefs({ ...prefs, music: false });
+    audio.setPrefs(prefs);
+    expect(await finish()).toBe(1);
   });
 });

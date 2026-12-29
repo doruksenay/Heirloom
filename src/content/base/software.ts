@@ -1041,6 +1041,7 @@ const heirEvent: EventDef = {
   id: HEIR,
   category: 'money',
   scheduled: true, // afterInherit, or softwareLate when another matter took the hand-over
+  noRewind: true,
   when: (c) => heirDue(c.p),
   setup: (c) => {
     const sw = swOf(c.p);

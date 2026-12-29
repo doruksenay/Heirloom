@@ -9,6 +9,12 @@ const enrolled = (c: Ctx) => atUni(c) && free(c);
 /** Lives in a dorm or a rented room, not in a home of their own. */
 const dorm = (c: Ctx) => enrolled(c) && !c.p.home.owned;
 const firstYear = (c: Ctx) => enrolled(c) && !inGrad(c) && c.p.schoolYears <= 1;
+/**
+ * Playtest round 5 (#19): orientation belongs to the first class year ("1/4" on the Life screen). `schoolYears` counts
+ * the years behind, so it is 0 in the year of enrolment and already 1 at the next birthday; a prep year moves the
+ * first class year to 1. The yearly draw never runs in the year of enrolment itself (the enrolment card has that year).
+ */
+const firstClassYear = (c: Ctx) => firstYear(c) && c.p.schoolYears <= (c.p.prepYear ? 1 : 0);
 const gpaNow = (c: Ctx) => peekCampus(c.p)?.gpa ?? 0;
 
 /** A classmate of roughly the player's age. */
@@ -844,7 +850,7 @@ export const campusMoreAEvents: EventDef[] = [
     id: 'campus.a_orientation',
     once: true,
     weight: 60,
-    when: firstYear,
+    when: firstClassYear,
     title: (c) => c.t('Orientation week: you know nobody.', 'Oryantasyon haftası: kimseyi tanımıyorsun.'),
     text: (c) => c.t('Everyone else arrived in pairs with matching suitcases and calm faces.', 'Herkes ikişer üçer gelmiş, valizler takım, yüzler sakin.'),
     setup: (c) => {

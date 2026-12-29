@@ -1,6 +1,6 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { fixedWeight, quickEvent, type QuickEvent } from '../base/quick-event';
-import { rotate, rotateWith, type Pair } from '../base/lines';
+import { rotate, rotateIndex, rotateWith, type Pair } from '../base/lines';
 import { IGNORED_GREW, REMEDY_NOTHING } from '../base/repeat-lines';
 import * as TL from './treat-lines';
 import { affords, payFor, wage } from '../base/util';
@@ -259,6 +259,7 @@ const core: EventDef[] = [
   {
     id: 'hl.diagnosis',
     category: 'health',
+    noRewind: true,
     // not a scheduled slot (those belong to life stages, court dates and nudges): while a new condition waits for its
     // name, this all but wins the year's random draw
     weight: () => 3000,
@@ -284,7 +285,7 @@ const core: EventDef[] = [
             : c.t('The doctor has a name for it.', 'Doktor buna bir isim koydu.'),
     text: (c) =>
       !condOf(c)
-        ? c.t('The tests came back. Whatever it was, it has already gone.', 'Tahliller geldi. Her neyse, çoktan geçip gitmiş.')
+        ? c.t('Whatever it was, it has already gone.', 'Her neyse, çoktan geçip gitmiş.')
         : isMind(c)
         ? c.t(`What you have been feeling has a name: ${nameOf(c)}. It is common, it is real, and it can get better.`, `Hissettiğin şeyin bir adı var: ${nameOf(c)}. Yaygın, gerçek ve iyileşebilir.`)
         : condOf(c)?.kind === 'chronic'
@@ -628,26 +629,40 @@ const WAKE_IGNORE: Pair[] = [
   ['You were too busy this year. Your body is keeping count.', 'Bu yıl çok meşguldün. Vücudun hesabı tutuyor.'],
 ];
 
+/** The warning comes back every few years of a neglected life: a new picture each time, and a repeat reads as one. */
+const WAKE_TEXT: Pair[] = [
+  ['You are tired all the time, stairs have become hard work, and your doctor said "seriously" three times.', 'Sürekli yorgunsun, merdiven çıkmak zor gelmeye başladı ve doktorun üç kez "ciddiyim" dedi.'],
+  ['A short walk leaves you breathless, you wake up tired, and your doctor no longer smiles at your results.', 'Kısa bir yürüyüşte nefesin kesiliyor, sabahları yorgun kalkıyorsun ve doktorun sonuçlarına artık gülümseyerek bakmıyor.'],
+  ['You fell asleep in the waiting room, and the doctor added that to the list. The list is getting long.', 'Bekleme odasında uyuyakaldın; doktor bunu da listeye ekledi. Liste uzuyor.'],
+  ['Getting dressed now takes a pause in the middle. The doctor wants to talk about it, sitting down.', 'Giyinirken bile durup soluklanman gerekiyor. Doktorun bunu oturup konuşmak istiyor.'],
+];
+const WAKE_AGAIN: Pair[] = [
+  ['Your body is warning you again.', 'Vücudun yine alarm veriyor.'],
+  ['The same warning, louder this time.', 'Aynı uyarı, bu sefer daha yüksek sesle.'],
+  ['The warning signs are back.', 'Uyarı işaretleri geri döndü.'],
+  ['Your body is asking for help once more.', 'Vücudun yeniden yardım istiyor.'],
+];
+
 const WAKEUP: EventDef = {
   id: 'hl.wakeup',
   category: 'health',
   scheduled: true,
   inJail: true,
+  setup: (c) => {
+    c.vars.v = rotateIndex(c, 'hl.wakeup.text', WAKE_TEXT.length);
+    // counted after setup: this is the second call or a later one
+    if ((c.p.eventCount?.['hl.wakeup'] ?? 0) > 0) c.vars.again = rotateIndex(c, 'hl.wakeup.again', WAKE_AGAIN.length);
+  },
   title: (c) =>
-    (c.p.eventCount?.['hl.wakeup'] ?? 0) > 1 // counted before the title is drawn
-      ? c.t('Your body is warning you again.', 'Vücudun yine alarm veriyor.')
+    c.vars.again !== undefined
+      ? c.t(...WAKE_AGAIN[Number(c.vars.again)])
       : c.t('Your body is sending you a warning.', 'Vücudun sana bir uyarı gönderiyor.'),
   text: (c) => {
     const x = chronicBehind(c);
     const why = x
       ? c.t(` Most of it is ${condName(c, x.id)}, left untreated.`, ` Bunun çoğu, tedavi edilmeyen ${condName(c, x.id)} yüzünden.`)
       : '';
-    return (
-      c.t(
-        'You are tired all the time, stairs have become hard work, and your doctor said "seriously" three times.',
-        'Sürekli yorgunsun, merdiven çıkmak zor gelmeye başladı ve doktorun üç kez "ciddiyim" dedi.',
-      ) + why
-    );
+    return c.t(...WAKE_TEXT[Number(c.vars.v ?? 0)]) + why;
   },
   choices: [
     {

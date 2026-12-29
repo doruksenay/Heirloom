@@ -1948,6 +1948,7 @@ export const elderEvents: EventDef[] = [
   {
     id: 'base.elder_old_friend',
     category: 'random',
+    noRewind: true,
     minAge: 65,
     cooldown: 10,
     weight: 4,

@@ -140,7 +140,11 @@ export interface EventDef {
    * outside. `'only'`: only inside (prison life).
    */
   inJail?: boolean | 'only';
-  /** The mantel clock cannot wind this moment away (a story's pivotal question, e.g. the family-loan pilot). */
+  /**
+   * The mantel clock cannot wind this moment away: a story's pivotal question (the family-loan pilot), or a card about
+   * something already on the books when it opens (a death, a wedding, a diagnosis, a loss), which the clock would leave
+   * booked. Every scheduled card needs a decision (tests/fix-dynasty-r5.test.ts).
+   */
   noRewind?: boolean;
 }
 
@@ -157,10 +161,15 @@ export interface ActivityDef {
   available?: (c: Ctx) => boolean;
   /** Hide the activity (instead of greying it out) while `available` is false, e.g. prison-only activities. */
   hideWhenUnavailable?: boolean;
-  /** Why it is greyed out, shown under it (playtest round 2, #9). Default: "Not enough money" when that is the gap. */
+  /**
+   * Why it is greyed out, shown under it (playtest round 2, #9). Every activity that can be locked for anything but
+   * money needs one (round 5, #13: tests/fix-activities-r5.test.ts); the helpers are in content/locks.ts. Unset or
+   * empty: "Not enough money" when that is the gap.
+   */
   lockReason?: (c: Ctx) => string;
   /** Where the activity exists at all (Türkiye's tea house): elsewhere it is left off the list, not greyed out
-   * (playtest round 3, Y7: a prisoner in the US saw "Play tavla · Not in prison"). */
+   * (playtest round 3, Y7: a prisoner in the US saw "Play tavla · Not in prison"). The same for a life it no longer
+   * fits (round 5, #13: the Campus tab at 70). Must be true whenever `available` is. */
   onlyWhere?: (c: Ctx) => boolean;
   /**
    * Whether the activity can be done in prison. When set, it decides; when unset, the old

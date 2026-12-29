@@ -4,7 +4,7 @@ import type { RibbonDef } from '../../engine/ribbons';
 import { promoteAnyway } from '../../engine/context';
 import { cityName } from '../../engine/places';
 import { acc, atAcademy, cap, dat, gen, kin, loc, wage } from './util';
-import { didBefore, markDone, say, type Pair } from './lines';
+import { didBefore, markDone, rotate, say, type Pair } from './lines';
 import { demote, inCareer } from './activities-careers';
 import { compact } from './fame-state';
 import { healthOf } from '../health/state';
@@ -653,6 +653,7 @@ const card: EventDef = {
   id: 'base.job_fx_card',
   category: 'work',
   scheduled: true,
+  noRewind: true,
   when: (c) => isFighter(c) && c.p.stats.health >= 20,
   setup: (c) => {
     const st = f(c);
@@ -864,6 +865,7 @@ const round: EventDef = {
   id: 'base.job_fx_round',
   category: 'work',
   scheduled: true,
+  noRewind: true,
   when: (c) => !!f(c).bout && f(c).bout!.round > 0,
   title: (c) => {
     const b = f(c).bout!;
@@ -1913,6 +1915,14 @@ const GYM_LINES: Pair[] = [
   ['You wrapped your hands perfectly without help. The rest of the session went just as smoothly.', 'Ellerini yardım almadan mükemmel sardın. Antrenmanın geri kalanı da aynı rahatlıkla geçti.'],
 ];
 
+/** A camp that ends in an injury: true of any discipline and any injury. Turned without an RNG call (lines.ts rotate). */
+const CAMP_HURT: Pair[] = [
+  ['A sparring partner caught you clean in week three. You finished camp hurt and told nobody.', 'Üçüncü haftada sparing partnerinden sert bir darbe aldın. Kampı sakat bitirdin ve kimseye söylemedin.'],
+  ['You trained through the pain in the last week of camp. The pain won, and you went home hurt.', 'Kampın son haftasında ağrıya rağmen çalıştın. Ağrı kazandı; eve sakat döndün.'],
+  ['One round too many at the end of a long day, and something gave. You spent the rest of camp on ice packs.', 'Uzun bir günün sonunda bir raunt fazla yaptın ve sakatlandın. Kampın kalanını buz torbalarıyla geçirdin.'],
+  ['You slipped on a wet mat in week two and hurt yourself. "I am fine," you told your coach, who did not believe it.', 'İkinci haftada ıslak minderde kayıp sakatlandın. Hocana "İyiyim" dedin; inanmadı.'],
+];
+
 const CAMP_LINES: Pair[] = [
   ['Six weeks of two-a-days. You can do a hundred push-ups and can no longer climb stairs.', 'Altı hafta günde iki idman. Yüz şınav çekebiliyorsun ama artık merdiven çıkamıyorsun.'],
   ['Hard sparring every Tuesday and Friday. You know every one of your teammates by the shape of their fists.', 'Her salı ve cuma sert sparing. Takım arkadaşlarının hepsini yumruklarının şeklinden tanıyorsun.'],
@@ -1931,7 +1941,7 @@ const activities: ActivityDef[] = [
     group: 'Mind & Body',
     minAge: 8,
     available: (c) => free(c) && !isFighter(c) && c.p.stats.health >= 25 && (c.age < 18 || c.p.money >= wage(c, 300)),
-    lockReason: (c) => (c.p.stats.health < 25 ? c.t('Needs Health 25+', 'Sağlık 25+ gerekir') : c.t('Not enough money', 'Para yetmiyor')),
+    lockReason: (c) => (isFighter(c) ? c.t('You train for your fights already', 'Zaten maçların için çalışıyorsun') : c.p.stats.health < 25 ? c.t('Needs Health 25+', 'Sağlık 25+ gerekir') : c.t('Not enough money', 'Para yetmiyor')),
     run: (c) => {
       const st = f(c);
       if (!st.disc) return { event: 'base.fx_pick' };
@@ -2011,7 +2021,7 @@ const activities: ActivityDef[] = [
         c.h.stat('health', -6);
         st.edge = (st.edge ?? 0) - 2;
         if (r.injured === 'tear') injure(c, disc(c) === 'kickboxing' ? 'sprained_ankle' : 'broken_arm');
-        return c.t('A sparring partner caught you with a knee in week three. You finished camp hurt and told nobody.', 'Üçüncü haftada bir sparing partneri sana diz geçirdi. Kampı sakat bitirdin ve kimseye söylemedin.');
+        return rotate(c, 'fx_camp.hurt', CAMP_HURT);
       }
       grow(c, st, c.age < 33 ? c.rng.int(1, 2) : 1);
       c.h.stat('health', 1);

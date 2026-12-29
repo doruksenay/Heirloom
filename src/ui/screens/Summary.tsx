@@ -239,7 +239,7 @@ export function Summary({ app }: { app: AppApi }) {
           ))}
         </div>
         {/* econ v2: the settlement for the chosen heir, before the choice is final (engine/estate.ts) */}
-        {chosen && settlement && <EstateBreakdown st={settlement} countryId={s.player.countryId} lang={app.lang} />}
+        {chosen && settlement && <EstateBreakdown st={settlement} loan={s.player.home.loan} countryId={s.player.countryId} lang={app.lang} />}
         {chosen && settlement && settlement.canSell && settlement.canKeep && (
           <div class="banner">
             {T('The family home is worth more than {name}\'s part. Keep it and pay the brothers and sisters, or sell it and share the money.', { name: chosen.person.firstName })}

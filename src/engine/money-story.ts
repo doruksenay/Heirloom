@@ -29,12 +29,29 @@ export function instalmentSplit(loan: Mortgage | undefined, total = loan ? Math.
   return { total: t, interest, principal: t - interest };
 }
 
+/**
+ * What is owed on a loan, in the same words everywhere it changes hands (playtest round 5, #9: the hand-over showed one
+ * amount and the heir's log another): what clearing it today takes, and what is paid if every instalment runs its
+ * course. [English, Turkish]; one amount when the two are the same.
+ */
+export function loanAmounts(loan: Mortgage, fmt: (n: number) => string): [string, string] {
+  const today = mortgagePayoff(loan);
+  if (today === loan.balance) return [`${fmt(today)} still to pay`, `ödenecek ${fmt(today)}`];
+  return [`${fmt(today)} to clear today, ${fmt(loan.balance)} in yearly payments`, `bugün kapatma ${fmt(today)}, taksitlerle toplam ${fmt(loan.balance)}`];
+}
+
 /** A cash-statement row as the Bank sheet shows it. */
 export interface SummaryRow {
   key: CashCategory;
   label: string;
   amount: number;
 }
+
+/**
+ * Money that really came in. A repayment plan's saving is booked as a credit (it is taken off costs charged in full),
+ * but it is spending that did not happen: it belongs with the costs, as a discount (play test round 5, item 7).
+ */
+export const cameIn = (r: { key: string; amount: number }) => r.amount > 0 && r.key !== 'plan';
 
 /** The plain-language year: what came in, what went out, the change, and the two rows that moved the money most. */
 export interface YearSummary {
@@ -53,11 +70,11 @@ export interface YearSummary {
  * it went up, the two largest incoming ones. Ties keep the ledger's order.
  */
 export function yearSummary(rows: SummaryRow[]): YearSummary {
-  const totalIn = rows.filter((r) => r.amount > 0).reduce((a, r) => a + r.amount, 0);
-  const totalOut = rows.filter((r) => r.amount < 0).reduce((a, r) => a - r.amount, 0);
+  const totalIn = rows.filter(cameIn).reduce((a, r) => a + r.amount, 0);
+  const totalOut = rows.filter((r) => !cameIn(r)).reduce((a, r) => a - r.amount, 0);
   const change = totalIn - totalOut;
   const direction = change < 0 ? 'down' : change > 0 ? 'up' : 'flat';
-  const side = direction === 'down' ? rows.filter((r) => r.amount < 0) : direction === 'up' ? rows.filter((r) => r.amount > 0) : [];
+  const side = direction === 'down' ? rows.filter((r) => r.amount < 0) : direction === 'up' ? rows.filter(cameIn) : [];
   const reasons = side
     .map((r, i) => ({ r, i }))
     .sort((a, b) => Math.abs(b.r.amount) - Math.abs(a.r.amount) || a.i - b.i)

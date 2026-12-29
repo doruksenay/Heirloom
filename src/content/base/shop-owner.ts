@@ -394,6 +394,7 @@ export const gapEvent: EventDef = {
   id: 'base.sb_gap',
   category: 'business',
   scheduled: true,
+  noRewind: true,
   when: (c) => gapOf(c) > 0,
   setup: (c) => {
     extOf(c.p).sbAskedY = c.s.year;

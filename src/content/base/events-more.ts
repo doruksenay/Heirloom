@@ -882,6 +882,7 @@ export const moreEvents: EventDef[] = [
   {
     id: 'base.grief_parent',
     category: 'family',
+    noRewind: true,
     minAge: 3,
     maxAge: 25,
     // the year of the loss and the one after, this is the story: the random-event pool weighs well over a

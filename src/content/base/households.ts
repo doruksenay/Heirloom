@@ -9,6 +9,7 @@ import { stableSeed } from '../../engine/rng';
 import { familyMemory } from '../../engine/family-memory';
 import { heirJobTitle } from '../../engine/game';
 import { localizeEn } from '../../i18n/dialect';
+import { rotateIndex, type Pair } from './lines';
 import { abl, da, dat, gen, pctPoss, wth } from '../../i18n/tr-grammar';
 import {
   HOUSEHOLDS,
@@ -226,24 +227,56 @@ function askWhy(s: GameState, hh: Household): AskWhy {
   return pool[stableSeed(`${s.households?.salt ?? 0}:${hh.id}:${s.year}:why`) % pool.length];
 }
 
-function whyLine(c: Ctx, why: AskWhy): string {
-  switch (why) {
-    case 'jobless':
-      return c.t('"I lost my job and the savings are gone.', '“İşimi kaybettim, birikim de bitti.');
-    case 'death':
-      return c.t('"After the funeral, the debts came one by one.', '“Cenazeden sonra borçlar birer birer çıktı.');
-    case 'birth':
-      return c.t('"With the baby, the money does not stretch any more.', '“Bebekle birlikte para artık yetmiyor.');
-    case 'roof':
-      return c.t('"The roof gave in this winter and the repair put us in debt.', '“Bu kış çatı çöktü; tamiri bizi borca soktu.');
-    case 'health':
-      return c.t('"The hospital bills have piled up.', '“Hastane masrafları üst üste bindi.');
-    case 'rent':
-      return c.t('"The rent went up and we fell behind.', '“Kira arttı, geride kaldık.');
-    default:
-      return c.t('"The little business did not work out and left us in debt.', '“Küçük işimiz tutmadı, bizi borçlu bıraktı.');
-  }
-}
+/** The first words of the request, by reason; which one is fixed when the card opens (setup), without an RNG call. */
+const WHY_LINES: Record<AskWhy, Pair[]> = {
+  jobless: [
+    ['"I lost my job and the savings are gone.', '“İşimi kaybettim, birikim de bitti.'],
+    ['"There has been no work for months, and we have been living on what we had put by.', '“Aylardır iş yok; kenarda ne varsa onunla geçindik.'],
+    ['"The wage stopped coming in. The bills did not.', '“Maaş kesildi ama faturalar kesilmedi.'],
+    ['"I look for work every day. Meanwhile the cupboard is getting empty.', '“Her gün iş arıyorum ama bu arada dolap boşalıyor.'],
+  ],
+  death: [
+    ['"After the funeral, the debts came one by one.', '“Cenazeden sonra borçlar birer birer çıktı.'],
+    ['"We lost one of our own, and the costs did not stop at the funeral.', '“Bir canımızı toprağa verdik; masraflar cenazeyle bitmedi.'],
+    ['"Since the loss there is less money coming into the house.', '“Onu kaybettiğimizden beri eve giren para azaldı.'],
+    ['"The house has been quieter since the loss, and the bills heavier.', '“O gittiğinden beri ev daha sessiz, faturalar daha ağır.'],
+  ],
+  birth: [
+    ['"With the baby, the money does not stretch any more.', '“Bebekle birlikte para artık yetmiyor.'],
+    ['"There is a baby at home now, and every month runs out a week too early.', '“Evde artık bir bebek var; ayın sonunu bir türlü getiremiyoruz.'],
+    ['"Milk, clothes, the doctor: the little one costs more than we had planned for.', '“Mama, bez, doktor derken küçüğün masrafı hesabımızı aştı.'],
+    ['"The family grew. The wage did not.', '“Aile büyüdü ama maaş büyümedi.'],
+  ],
+  roof: [
+    ['"The roof gave in this winter and the repair put us in debt.', '“Bu kış çatı çöktü; tamiri bizi borca soktu.'],
+    ['"Water came in through the ceiling, and the builder wanted his money up front.', '“Tavandan su girdi; usta da parayı peşin istedi.'],
+    ['"The boiler and the pipes went in the same month, and we had both fixed on credit.', '“Kombi ile tesisat aynı ay bozuldu; ikisini de borçla yaptırdık.'],
+    ['"A wall cracked, and mending it cost more than we had.', '“Evin duvarı çatladı; onarımı elimizdeki parayı aştı.'],
+  ],
+  health: [
+    ['"The hospital bills have piled up.', '“Hastane masrafları üst üste bindi.'],
+    ['"An operation that could not wait emptied the account.', '“Bekletemeyeceğimiz bir ameliyat hesabı boşalttı.'],
+    ['"The treatment is working, but it takes everything we have.', '“Tedavi işe yarıyor ama neyimiz varsa götürüyor.'],
+    ['"Medicine, tests, more medicine. We are behind on everything else.', '“İlaç, tahlil, yine ilaç derken geri kalan her şeyde borca girdik.'],
+  ],
+  rent: [
+    ['"The rent went up and we fell behind.', '“Kira arttı, geride kaldık.'],
+    ['"The landlord raised the rent again, and we are two months short.', '“Ev sahibi kirayı yine artırdı; iki aylık açığımız var.'],
+    ['"The rent takes almost everything now, and the rest went on credit.', '“Kira artık neredeyse her şeyi alıyor; gerisini borçla çevirdik.'],
+    ['"If we cannot catch up with the rent, we will have to leave the flat.', '“Kira borcunu kapatamazsak evden çıkacağız.'],
+  ],
+  business: [
+    ['"The little business did not work out and left us in debt.', '“Küçük işimiz tutmadı, bizi borçlu bıraktı.'],
+    ['"Our little shop never found its customers, and the suppliers still want paying.', '“Açtığımız dükkân müşteri bulamadı; toptancılar hâlâ parasını istiyor.'],
+    ['"We put everything into a small business, and it closed within the year.', '“Neyimiz varsa küçük bir işe yatırdık; bir yıl dolmadan kapandı.'],
+    ['"We tried to work for ourselves for a while. All it left us is the debt.', '“Kendi işimizi yapalım dedik; elimizde borcu kaldı.'],
+  ],
+};
+
+const whyLine = (c: Ctx) => {
+  const lines = WHY_LINES[c.vars.why as AskWhy] ?? WHY_LINES.business;
+  return c.t(...lines[Number(c.vars.whyV ?? 0) % lines.length]);
+};
 
 /** What the family remembers of earlier help, said by the one who asks (one sentence, or nothing). */
 function pastLine(c: Ctx, hh: Household): string {
@@ -296,6 +329,7 @@ export const householdAsk: EventDef = {
     c.vars.amt = askAmount(c.s, hh);
     c.vars.who = hh ? headOf(c, hh)?.id ?? '' : '';
     c.vars.why = hh ? askWhy(c.s, hh) : 'roof';
+    c.vars.whyV = rotateIndex(c, `hh.why.${c.vars.why}`, WHY_LINES[c.vars.why as AskWhy].length);
   },
   title: (c) => {
     const hh = askHh(c);
@@ -310,7 +344,7 @@ export const householdAsk: EventDef = {
     const past = pastLine(c, hh);
     return [
       `${personRef(c, hh, q)} ${c.t('knocks on your door.', 'kapını çalıyor.')}`,
-      `${whyLine(c, String(c.vars.why) as AskWhy)} ${c.t(`Could you lend us ${c.h.fmt(amt)}? We will pay you back ${c.h.fmt(inst)} a year.`, `Bize ${c.h.fmt(amt)} borç verebilir misin? Yılda ${c.h.fmt(inst)} geri öderiz.`)}${past ? ' ' + past : ''}${c.t('"', '”')}`,
+      `${whyLine(c)} ${c.t(`Could you lend us ${c.h.fmt(amt)}? We will pay you back ${c.h.fmt(inst)} a year.`, `Bize ${c.h.fmt(amt)} borç verebilir misin? Yılda ${c.h.fmt(inst)} geri öderiz.`)}${past ? ' ' + past : ''}${c.t('"', '”')}`,
       c.t(`In the bank: ${c.h.fmt(c.p.money)}.`, `Bankada: ${c.h.fmt(c.p.money)}.`),
       shareWarning(c, amt),
       c.t('Whatever you decide, the families will remember it.', 'Ne karar verirsen ver, iki aile bunu hatırlayacak.'),

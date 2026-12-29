@@ -1,5 +1,5 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
-import { abl, acc, cap, dat, gen, kin, kinWord, loc, nm, wage, wth } from '../base/util';
+import { abl, acc, cap, dat, gen, kin, kinWord, loc, nm, wage, wth, inYears } from '../base/util';
 import { getCountry } from '../../engine/world';
 import { cityName } from '../../engine/places';
 import { fameLevel, peekFame } from '../base/fame-state';
@@ -21,7 +21,11 @@ import {
   saleShare,
   type Company,
   type Industry,
+  canHaveCompany,
+  needCash,
+  needCompany,
 } from './state';
+import { because, locks, when } from '../locks';
 
 // Boss v0.7: running the company day to day, one story per industry, and the family-business dynasty.
 
@@ -57,6 +61,15 @@ const article = (w: string) => an(w).split(" ")[0];
 const inTR = (c: Ctx) => c.p.countryId === 'tr';
 /** Adult siblings who have not had their fight over the family company yet. */
 const feudSibs = (c: Ctx) => c.h.relatives('sibling').filter((k) => c.h.ageOf(k.person) >= 18 && !c.h.has(`boss_feud:${k.person.id}`));
+
+/**
+ * Play test round 5 (item 15): an offer of ₺58.600 "leaves you ₺86.680": the payout holds the company's cash too
+ * (saleShare). One sentence with the owner's part of it, after tax; '' when the account is empty or in the red.
+ */
+export function tillNote(c: Ctx, comp: Company): string {
+  const till = saleShare(0, comp.ownership, comp.cash);
+  return till > 0 ? c.t(` That includes ${c.h.fmt(till)} from the company’s cash.`, ` Bunun içinde şirket kasasından gelen ${c.h.fmt(till)} de var.`) : '';
+}
 
 /** Selling the company outright (same bookkeeping as boss.sell). */
 function sellOut(c: Ctx, price: number): number {
@@ -1541,8 +1554,8 @@ export const moreEvents: EventDef[] = [
       const comp = co(c)!;
       const share = c.h.fmt(saleShare(Number(c.vars.price), comp.ownership, comp.cash));
       return c.t(
-        `${comp.founderName} founded ${comp.name} in ${comp.founded}. After taxes, your share would be ${share}.`,
-        `${comp.name}, ${comp.founded} yılında ${comp.founderName} tarafından kuruldu. Vergiden sonra payına ${share} kalır.`,
+        `${comp.founderName} founded ${comp.name} in ${comp.founded}. After taxes, your share would be ${share}.${tillNote(c, comp)}`,
+        `${comp.name}, ${comp.founded} yılında ${comp.founderName} tarafından kuruldu. Vergiden sonra payına ${share} kalır.${tillNote(c, comp)}`,
       );
     },
     choices: [
@@ -1670,6 +1683,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.employees >= 2 && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, because('Needs two employees', 'En az iki çalışan gerekir')),
     run: (c) => {
       const comp = co(c)!;
       const [d, en, tr] = ALLHANDS[pickIndex(c, 'boss_allhands', ALLHANDS.length)];
@@ -1684,6 +1699,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.cash >= 0 && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, needCash),
     run: (c) => {
       const comp = co(c)!;
       // each launch is the next product in the industry's list, so a company never launches the same thing twice in a row
@@ -1712,6 +1729,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.cash > 0 && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, needCash, because('The company account is empty', 'Şirketin kasası boş')),
     run: (c) => {
       const comp = co(c)!;
       const cost = Math.max(wage(c, 2000), Math.round(comp.cash * 0.05));
@@ -1730,6 +1749,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany),
     run: (c) => {
       const comp = co(c)!;
       comp.cash -= wage(c, 3000);
@@ -1748,6 +1769,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany),
     run: (c) => {
       c.h.money(-wage(c, 1200));
       c.h.stat('health', 5);
@@ -1769,6 +1792,13 @@ export const moreActivities: ActivityDef[] = [
       if (comp.heirAsked !== undefined && c.s.year - comp.heirAsked < SUCCESSOR_ASK_GAP) return false;
       return c.h.relatives('child').some((k) => k.person.deathYear === undefined && c.h.ageOf(k.person) >= 18);
     },
+    onlyWhere: canHaveCompany,
+    lockReason: locks(
+      needCompany,
+      when((c) => heirNamed(c), 'Your successor is named', 'Varisin belli'),
+      when((c) => !c.h.relatives('child').some((k) => k.person.deathYear === undefined && c.h.ageOf(k.person) >= 18), 'No grown-up child', 'Yetişkin çocuğun yok'),
+      (c) => inYears(c, SUCCESSOR_ASK_GAP - (c.s.year - (co(c)!.heirAsked ?? 0))),
+    ),
     run: () => ({ event: 'boss.successor' }),
   },
 ];

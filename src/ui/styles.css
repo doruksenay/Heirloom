@@ -280,6 +280,17 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 /* ---------------------------------------------------------------- Life screen, round 4: the story gets the room */
 .life { gap: 10px; padding-top: calc(var(--safe-top) + 12px); padding-bottom: 12px; }
 .life-top { min-height: 36px; }
+.life-top > .eyebrow { min-width: 0; }
+.life-top > .row:last-child { flex-shrink: 0; }
+/* play test round 5 (item 21): "BABA AİLESİ · 1. KUŞAK" broke over two lines on a 320 px phone */
+.life-family { display: flex; min-width: 0; white-space: pre; }
+.life-family .fam { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.life-family .gen { flex-shrink: 0; }
+@media (max-width: 360px) {
+  .life-top { gap: 8px; }
+  .life-top > .eyebrow { letter-spacing: 0; font-size: calc(11px * var(--fs, 1)); }
+  .life-top > .row:last-child { margin-right: -12px; } /* the gear's own empty edge */
+}
 .btn.icon-btn { min-height: 44px; min-width: 44px; padding: 0 8px; border: none; }
 .btn svg { flex-shrink: 0; }
 .life-id { gap: 12px; }
@@ -308,7 +319,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .money-sub { display: block; font-size: calc(12px * var(--fs, 1)); color: var(--text-soft); font-weight: 400; margin-top: 2px; line-height: 1.35; }
 .money-total { border-top: 1px solid var(--line); padding-top: 10px; font-size: calc(17px * var(--fs, 1)); }
 .money-total dt { color: var(--text); font-weight: 700; }
-.ledger-more { flex: 0 0 auto; min-width: 0; padding-left: 10px; padding-right: 10px; border: 1px dashed var(--line); color: inherit; text-align: left; cursor: pointer; }
+.ledger-more { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding-left: 10px; padding-right: 10px; border: 1px dashed var(--line); color: inherit; text-align: left; cursor: pointer; }
 .ledger-more .v { color: var(--text-accent); }
 .ledger-item .v.bad { color: var(--text-bad); }
 .ledger-item .v.accent { color: var(--text-accent); }
@@ -324,7 +335,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .life .ledger[data-n='3'] .ledger-item:nth-child(3) { flex: 0 0 auto; }
 /* play test V2.1 (item 4): at 384–414 px "Detaylar" kept its label and the amounts were cut ("−₺402 …"); up to 440 px
    the Details tile shows only "+2" */
-@media (max-width: 440px) { .ledger-more .k { display: none; } .ledger-more { justify-content: center; } }
+@media (max-width: 440px) { .ledger-more .k { display: none; } .ledger-more { justify-content: center; align-items: center; } }
 /* V2.1 (P2): on a 320–380 px phone the folded row cut "₺800 bin", "İşletme / yıl" and "Salary next year". Each tile now takes
    the width its content needs (flex-basis auto), a label may wrap to a second line, and an amount is never cut: when even
    that does not fit, the last tile goes to a second row instead. Play test V2.1 (item 4): the same at every width (the
@@ -337,6 +348,11 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
   .life .ledger { gap: 5px; }
   .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { padding-left: 8px; padding-right: 8px; }
   .ledger-more { padding-left: 7px; padding-right: 7px; }
+}
+/* 320 px: the 44 px Details button (round 5, item 21) takes its room from the tiles' padding, not from the row */
+@media (max-width: 340px) {
+  .life .ledger { gap: 4px; }
+  .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { padding-left: 6px; padding-right: 6px; }
 }
 @media (max-height: 720px) {
   .life .ledger-item { padding: 5px 10px 6px; }
