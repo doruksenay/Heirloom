@@ -709,6 +709,9 @@ const TRIP_FAR: ((x: [string, string]) => Pair)[] = [
   (x) => [`A week in ${x[0]}. You sat in the same café every morning, and on the last day they had your order ready.`, `${loc(x[1])} bir hafta. Her sabah aynı kafede oturdun; son gün siparişini hazır etmişlerdi.`],
 ];
 
+/** The nearby weekend, the cheapest trip there is. */
+const TRIP_NEAR_USD = 250;
+
 /** Staying home after all (no RNG call: rotated per family). */
 const TRIP_HOME: Pair[] = [
   ['You looked at flights for an hour and then made pasta. Travelling is mostly about wanting to.', 'Bir saat uçak biletlerine baktın, sonra makarna yaptın. Seyahatin çoğu zaten gitmek istemekten ibaret.'],
@@ -729,6 +732,9 @@ export const lifeActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 22,
     jailOk: false,
+    // playtest round 5 (#17): without the price of the nearby weekend the only choice inside was to stay home
+    available: (c) => afford(c, wage(c, TRIP_NEAR_USD)),
+    lockReason: (c) => c.t('Not enough money', 'Para yetmiyor'),
     run: () => ({ event: 'base.ad_trip' }),
   },
   ...leisureActivities,
@@ -741,7 +747,7 @@ export const tripEvents: EventDef[] = [
     scheduled: true,
     setup: (c) => {
       c.vars.tc = c.rng.int(0, TRIPS.length - 1);
-      c.vars.near = wage(c, 250);
+      c.vars.near = wage(c, TRIP_NEAR_USD);
       c.vars.far = wage(c, 1800);
     },
     title: T('Where to?', 'Nereye?'),
