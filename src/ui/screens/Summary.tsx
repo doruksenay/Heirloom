@@ -5,11 +5,11 @@ import { T, Tn, fmtInt } from '../../i18n/ui';
 import { ConfirmEnd, familyLoss } from '../ConfirmEnd';
 import { causeTr } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
-import { continueAsChild, estateSettlement, heirCards, heirOptions, heirs } from '../../engine/game';
+import { continueAsChild, estateSettlement, estateTaker, heirCards, heirOptions, heirs } from '../../engine/game';
 import type { HomeChoice } from '../../engine/estate';
 import { EstateBreakdown } from '../EstateBreakdown';
 import { HeirCardView, fromCard } from '../HeirCard';
-import { ageOf } from '../../engine/context';
+import { ageOf, fmtMoney } from '../../engine/context';
 import { Avatar } from '../Avatar';
 import { SceneArt } from '../scenes/SceneArt';
 import { cityName } from '../../engine/places';
@@ -20,6 +20,19 @@ import { Tip } from '../Tip';
 import { lifeCardData, shareCardImage } from '../chronicle';
 import { CHALLENGE_GENERATIONS, challengeTotal, recordChallenge } from '../../engine/challenge';
 import { portraitProps } from '../../engine/looks';
+import { dat } from '../../i18n/tr-grammar';
+import type { GameState } from '../../engine/types';
+
+/** What became of the money when the family line ends; empty when there was none. */
+export function estateLeftLine(s: GameState): string {
+  const left = Math.round(s.dead?.netWorth ?? 0);
+  if (left <= 0) return '';
+  const amount = fmtMoney(left, s.player.countryId, s.lang);
+  const to = estateTaker(s);
+  return to
+    ? T('What was left, {amount}, went to {name}.', { amount, name: s.lang === 'tr' ? dat(to.firstName) : to.firstName })
+    : T('With no heir, what was left, {amount}, went to the state.', { amount });
+}
 
 export function Summary({ app }: { app: AppApi }) {
   const s = app.game!;
@@ -79,6 +92,7 @@ export function Summary({ app }: { app: AppApi }) {
           lastItem
             ? T('{item} went to the town museum, with a small card that tells the family story.', { item: lastItem })
             : T('There is no one left to carry the name, but every one of these lives was lived in full.'),
+          estateLeftLine(s),
           T('Family legacy: {n}.', { n: fmtInt(dyn.legacyScore) }),
           T('A new family can begin whenever you are ready.'),
         ]
@@ -278,7 +292,7 @@ export function Summary({ app }: { app: AppApi }) {
           <div class="banner">
             <strong>{T('The {name} family story ends here', { name: s.dynasty.familyName })}.</strong>
             {' '}
-            {dynastyEnd.join(' ')}
+            {dynastyEnd.filter(Boolean).join(' ')}
           </div>
         )}
         <button type="button" class="btn" onClick={shareCard}>

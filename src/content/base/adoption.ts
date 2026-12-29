@@ -48,14 +48,18 @@ export function adoptChild(c: Ctx, older: boolean): string {
   // V2.1 task 8: a household in debt is looked at harder in the home study (ADOPT_DEBT_ODDS), never turned away for it
   const odds = (c.p.criminalRecord > 0 ? 0.35 : 0.85) + (c.h.partner() ? 0.05 : 0) - (c.p.money < 0 ? ADOPT_DEBT_ODDS : 0);
   if (!c.rng.chance(odds)) {
-    c.h.money(-Math.round(fee / 4));
+    const kept = Math.round(fee / 4);
+    c.h.money(-kept);
+    // playtest round 6 (#43): the part of the fee that is not returned was taken without a word
+    const cost = kept > 0 ? c.t(` The application cost you ${c.h.fmt(kept)}.`, ` Başvuru masrafı olarak ${c.h.fmt(kept)} ödedin.`) : '';
     c.h.stat('happiness', -5);
-    return c.p.criminalRecord > 0
+    const no = c.p.criminalRecord > 0
       ? c.t('The agency read your file twice, the criminal record part three times. Then it said no.', 'Kurum dosyanı iki kez okudu, sabıka kaydını üç kez. Sonra hayır dedi.')
       : c.t(
           'After eight months of interviews and home visits, the agency said no. The letter was very polite, which made it worse.',
           'Sekiz ay süren görüşmelerin ve ev ziyaretlerinin ardından kurum hayır dedi. Mektup çok kibardı; bu da işi daha da zorlaştırdı.',
         );
+    return no + cost;
   }
   const age = older ? c.rng.int(5, 11) : 0;
   const kid = c.h.newPerson({ age, lastName: c.p.lastName });

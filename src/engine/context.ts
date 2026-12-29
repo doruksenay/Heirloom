@@ -434,8 +434,11 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     setKind(personId, kind: RelationKind) {
       const r = p.relations.find((x) => x.personId === personId);
       if (r) {
+        if (r.kind === 'spouse' && kind === 'ex') r.married = true; // the album says "ex-wife", not "ex" (playtest round 6, #45)
         r.kind = kind;
         r.sinceYear = s.year;
+        // playtest round 6 (#30): a couple's plan for a baby ends with the couple, it does not pass to the next partner
+        if (kind === 'ex') delete p.flags.trying;
       }
     },
     newPerson({ gender, age: personAge, lastName }) {

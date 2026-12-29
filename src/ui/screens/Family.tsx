@@ -3,7 +3,7 @@ import { HouseholdsSection } from '../Households';
 import { PRODUCTS } from '../../platform/purchases';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
-import { interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '../../engine/interactions';
+import { ENDINGS, endingQuestion, interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '../../engine/interactions';
 import { Icon } from '../icons';
 import { RibbonIcon } from '../art/RibbonIcon';
 import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
@@ -16,6 +16,7 @@ import { EstateBreakdown } from '../EstateBreakdown';
 import type { LifeRecord } from '../../engine/types';
 import { track } from '../../platform/analytics';
 import type { GameState, Person, Relation, RelationKind } from '../../engine/types';
+import { ConfirmEnd } from '../ConfirmEnd';
 import { Avatar } from '../Avatar';
 import { HeirloomArt } from '../art/HeirloomArt';
 import { cityName } from '../../engine/places';
@@ -44,9 +45,10 @@ const KIN: Record<RelationKind, [string, string]> = {
  * The label under a relative's name (review 5 §3.10): an older sister is "Abla", a grandmother is "Anneanne" or
  * "Babaanne" by side, a partner is "Sevgili", a daughter "Kızın".
  */
-function kinLabel(rel: Relation, person: Person, me: Person, lang: 'en' | 'tr'): string {
+export function kinLabel(rel: Relation, person: Person, me: Person, lang: 'en' | 'tr'): string {
   const f = person.gender === 'female';
   if (rel.step) return T(f ? 'Stepmother' : 'Stepfather');
+  if (rel.kind === 'ex' && rel.married) return T(f ? 'Ex-wife' : 'Ex-husband');
   if (rel.kind === 'sibling' && person.birthYear < me.birthYear) return T(f ? 'Big sister' : 'Big brother');
   if (rel.kind === 'grandparent' && f && lang === 'tr' && rel.side) return rel.side === 'mother' ? 'Anneanne' : 'Babaanne';
   // a parent's brother or sister: Turkish names the side (teyze/dayı on the mother's, hala/amca on the father's)
@@ -297,6 +299,8 @@ export function Family({ app }: { app: AppApi }) {
 }
 
 function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string; onClose: () => void }) {
+  // playtest round 6 (#26): ending a relationship asks first, with what it costs
+  const [ending, setEnding] = useState<string | null>(null);
   const s = app.game!;
   const person = s.people[personId];
   const rel = s.player.relations.find((r) => r.personId === personId);
@@ -311,7 +315,9 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
   const trainingTitle = trainingJob && person.npcPlan?.level !== undefined
     ? titleFor(trainingJob, person.npcPlan.level, app.lang)
     : undefined;
+  const question = ending && options.some((o) => o.id === ending && !o.disabled) ? endingQuestion(s, personId, ending) : null;
   const run = (id: string) => {
+    setEnding(null);
     let line: string | null = null;
     app.act((g) => {
       line = interact(g, personId, id);
@@ -345,7 +351,8 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
             <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
           </div>
         </div>
-        <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>
+        {/* nothing to do with an ex: no count of interactions left (playtest round 6, #45) */}
+        {options.length > 0 && <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>}
         {loan && (
           <section class="card tight" aria-label={loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}>
             <div class="eyebrow">{loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}</div>
@@ -426,9 +433,10 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
             )}
           </section>
         )}
+        {question && <ConfirmEnd {...question} onYes={() => run(ending!)} onNo={() => setEnding(null)} />}
         <div class="list" style={{ gap: '8px' }}>
-          {options.map((o) => (
-            <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => run(o.id)}>
+          {!question && options.map((o) => (
+            <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => (ENDINGS.has(o.id) ? setEnding(o.id) : run(o.id))}>
               <span>{o.label}</span>
               {o.reason && <span class="chip">{o.reason}</span>}
               {(o.id === 'divorce' || o.id === 'breakup' || o.id === 'argue') && <span class="chip bad">{T('Risky')}</span>}
