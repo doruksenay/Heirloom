@@ -9,6 +9,7 @@ import { choose } from '../src/engine/game';
 import { MEETING_MIX, type MeetingKind } from '../src/engine/family-memory';
 import { MEMORY_RETURN } from '../src/engine/households';
 import { PARTNERSHIPS } from '../src/engine/partnership';
+import { CARE_CALL } from '../src/content/shared/care-call';
 import { homesteadPack } from '../src/content/homestead';
 import { emig, relocate } from '../src/content/base/abroad';
 import { albumMemoryLine } from '../src/content/base/family-memory';
@@ -317,5 +318,59 @@ describe('#46 bayram and the spelling bee stay where they belong', () => {
       expect(card(life('en', country), 'base.kd_spelling_bee', 10)).not.toMatch(/spell|letter|sentence/i);
       expect(card(life('tr', country), 'base.kd_spelling_bee', 10)).not.toMatch(/yazım|hecele|harf/i);
     }
+  });
+});
+
+describe('#47 one call to the parents', () => {
+  const calls = (s: GameState) => {
+    const c = makeCtx(s);
+    return PACKS.filter((p) => s.enabledPacks.includes(p.id))
+      .flatMap((p) => p.activities ?? [])
+      .filter((a) => /ara$/.test(words(c, a.label)) && /anne|baba|ebeveyn/i.test(words(c, a.label)) && (!a.available || a.available(c)));
+  };
+  /** Gains of one call: closeness to each parent and happiness. */
+  function gain(s: GameState) {
+    s.player.stats.happiness = 50;
+    const ps = s.player.relations.filter((r) => r.kind === 'mother' || r.kind === 'father');
+    for (const r of ps) r.closeness = 40;
+    const line = calls(s)[0].run(makeCtx(s)) as string;
+    return { line, closer: ps.map((r) => r.closeness - 40), happier: s.player.stats.happiness - 50 };
+  }
+  it('is listed once with the Care pack on, and does what the two calls did', () => {
+    const care = life('tr', 'tr', ['pack.care']);
+    at(care, 40);
+    const base: GameState = JSON.parse(JSON.stringify(care)); // the same family, without the pack
+    base.enabledPacks = base.enabledPacks.filter((p) => p !== 'care');
+    expect(calls(base).map((a) => a.id)).toEqual(['call_parents']);
+    expect(calls(care).map((a) => a.id)).toEqual(['call_parents']);
+    // the written numbers land in a small range (engine/vary.ts), so the two are compared over forty years
+    const mean = (s: GameState) => {
+      const total = { closer: 0, happier: 0 };
+      for (let i = 0; i < 40; i++) {
+        s.year += 1;
+        at(s, 40);
+        const g = gain(s);
+        total.closer += g.closer[0] / 40;
+        total.happier += g.happier / 40;
+      }
+      return total;
+    };
+    const b = mean(base);
+    const k = mean(care);
+    expect(b.happier).toBe(0);
+    expect(k.happier).toBeGreaterThan(1.4);
+    expect(k.happier).toBeLessThan(2.6);
+    expect(k.closer - b.closer).toBeGreaterThan(1.4);
+    expect(k.closer - b.closer).toBeLessThan(2.6);
+  });
+  it('keeps both sets of lines in turn', () => {
+    const s = life('tr', 'tr', ['pack.care']);
+    const own = new Set(CARE_CALL.map(([, tr]) => tr));
+    const seen = Array.from({ length: 8 }, () => {
+      s.year += 1;
+      at(s, 40);
+      return own.has(gain(s).line);
+    });
+    expect(seen.filter(Boolean)).toHaveLength(4);
   });
 });
