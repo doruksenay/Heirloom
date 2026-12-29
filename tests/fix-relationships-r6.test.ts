@@ -213,3 +213,24 @@ describe('#42 the end of a line says where the money went', () => {
     setUiLang('en');
   });
 });
+
+describe('#43 a refused adoption says what it cost', () => {
+  it('names the amount taken, and only when something was', async () => {
+    const { adoptChild } = await import('../src/content/base/adoption');
+    let refused = 0;
+    for (const lang of ['tr', 'en'] as const) for (const money of [500000, 0]) for (const record of [0, 2])
+      for (let i = 1; i <= 40; i++) {
+        const s = start(35, lang);
+        s.player.money = money;
+        s.player.criminalRecord = record;
+        s.rng = i * 7919;
+        const line = adoptChild(makeCtx(s), true);
+        if (s.player.relations.some((r) => r.kind === 'child')) continue;
+        refused++;
+        const paid = money - s.player.money;
+        if (paid > 0) expect(line).toContain(makeCtx(s).h.fmt(paid));
+        else expect(line).not.toMatch(/Başvuru masrafı|application cost/);
+      }
+    expect(refused).toBeGreaterThan(20);
+  });
+});
