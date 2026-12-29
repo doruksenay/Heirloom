@@ -54,7 +54,7 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // strings put back they give the old hashes); checked against a scratch run with householdsYear(c) removed: identical hashes
 // Play test round 5 merged (2026-12-29): regenerated on the merged tree, checked against a scratch run with
 // householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['1fab68d492aac05f', '1bb05de6eadcf000', 'd7e86079c8050027', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '23562d0ee6bca285', 'e3c3c812cbe82b5a', '6ad5a235bf3374be', 'e239bd9d694e0685', '4d8f6c335ca5c517', '437a3be4e9a5a329', 'f4f5532ac053216a', 'c22ad0ff9d2618e5', 'd3ec892ba260a419', 'ff41d0e7043b8773'];
+const PRE_HOUSEHOLD_HASHES = ['1fab68d492aac05f', '1bb05de6eadcf000', 'f1e061ccd83e7b12', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '23562d0ee6bca285', 'e3c3c812cbe82b5a', '6ad5a235bf3374be', 'e239bd9d694e0685', '246828938ca8a4cb', '5b29210015e381da', 'ce0f34968d60eb52', 'bcc13e5aeb4a514b', 'd3ec892ba260a419', '7d4594a144e6b6de'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
