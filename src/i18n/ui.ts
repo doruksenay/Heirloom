@@ -260,6 +260,8 @@ export const TR: Record<string, string> = {
   Wife: 'Eş',
   Husband: 'Eş',
   Ex: 'Eski sevgili',
+  'Ex-wife': 'Eski eş',
+  'Ex-husband': 'Eski eş',
   Daughter: 'Kızın',
   Son: 'Oğlun',
   'Big sister': 'Abla',

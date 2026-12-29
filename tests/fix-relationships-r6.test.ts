@@ -234,3 +234,23 @@ describe('#43 a refused adoption says what it cost', () => {
     expect(refused).toBeGreaterThan(20);
   });
 });
+
+describe('#45 a divorced spouse is a former spouse', () => {
+  it('the label tells a marriage from a romance; older saves keep theirs', async () => {
+    const { kinLabel } = await import('../src/ui/screens/Family');
+    const { setUiLang } = await import('../src/i18n/ui');
+    for (const lang of ['tr', 'en'] as const) {
+      setUiLang(lang);
+      const { s, sp } = household(0, lang);
+      interactions.interact(s, sp.id, 'divorce');
+      expect(kinLabel(rel(s, sp.id), sp, s.player, lang)).toBe(lang === 'tr' ? 'Eski eş' : 'Ex-husband');
+      const love = add(s, 'partner', 'Emre', 40);
+      interactions.interact(s, love.id, 'breakup');
+      expect(kinLabel(rel(s, love.id), love, s.player, lang)).toBe(lang === 'tr' ? 'Eski sevgili' : 'Ex');
+      delete rel(s, sp.id).married;
+      expect(kinLabel(rel(s, sp.id), sp, s.player, lang)).toBe(lang === 'tr' ? 'Eski sevgili' : 'Ex');
+      expect(interactions.interactionsFor(s, sp.id)).toEqual([]); // so the sheet counts no interactions
+    }
+    setUiLang('en');
+  });
+});

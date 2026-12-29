@@ -190,6 +190,8 @@ export interface Relation {
   sinceYear: number;
   /** A step-parent (kind 'mother' or 'father'): a parent's later spouse, not the biological parent. Content helpers skip them. */
   step?: boolean;
+  /** They were married: an ex with this is a former husband or wife. Older saves lack it. */
+  married?: boolean;
   /** A grandparent: on the mother's or the father's side (anneanne / babaanne in Turkish). Older saves lack it. */
   side?: 'mother' | 'father';
 }

@@ -45,9 +45,10 @@ const KIN: Record<RelationKind, [string, string]> = {
  * The label under a relative's name (review 5 §3.10): an older sister is "Abla", a grandmother is "Anneanne" or
  * "Babaanne" by side, a partner is "Sevgili", a daughter "Kızın".
  */
-function kinLabel(rel: Relation, person: Person, me: Person, lang: 'en' | 'tr'): string {
+export function kinLabel(rel: Relation, person: Person, me: Person, lang: 'en' | 'tr'): string {
   const f = person.gender === 'female';
   if (rel.step) return T(f ? 'Stepmother' : 'Stepfather');
+  if (rel.kind === 'ex' && rel.married) return T(f ? 'Ex-wife' : 'Ex-husband');
   if (rel.kind === 'sibling' && person.birthYear < me.birthYear) return T(f ? 'Big sister' : 'Big brother');
   if (rel.kind === 'grandparent' && f && lang === 'tr' && rel.side) return rel.side === 'mother' ? 'Anneanne' : 'Babaanne';
   // a parent's brother or sister: Turkish names the side (teyze/dayı on the mother's, hala/amca on the father's)
@@ -350,7 +351,8 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
             <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
           </div>
         </div>
-        <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>
+        {/* nothing to do with an ex: no count of interactions left (playtest round 6, #45) */}
+        {options.length > 0 && <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>}
         {loan && (
           <section class="card tight" aria-label={loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}>
             <div class="eyebrow">{loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}</div>
