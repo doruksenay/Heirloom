@@ -175,3 +175,24 @@ describe('#41 the family’s first home', () => {
     expect(first(old)).toBe(false);
   });
 });
+
+describe('#44 the fight card', () => {
+  for (const lang of ['tr', 'en'] as const) {
+    it(`says the team's share and the smaller purse after a loss when there is a purse (${lang})`, () => {
+      const s = adult(lang);
+      const c = makeCtx(s);
+      c.h.setJob('boxer');
+      const def = findEvent('base.job_fx_card')!.def;
+      s.player.jobLevel = 1;
+      expect(openEvent(s, def)).toBe(true);
+      expect(s.pending!.body).toContain(lang === 'tr' ? 'Bunun %30’u ekibine gider; yenilirsen ödül düşer.' : 'Your team takes 30% of it, and a loss pays less.');
+    });
+    it(`says nothing of it to an amateur, who has no purse (${lang})`, () => {
+      const s = adult(lang);
+      makeCtx(s).h.setJob('boxer');
+      s.player.jobLevel = 0;
+      openEvent(s, findEvent('base.job_fx_card')!.def);
+      expect(s.pending!.body).not.toMatch(/30/);
+    });
+  }
+});
