@@ -287,3 +287,14 @@ describe('#16: the hand-over names a home only when there is one to hand over', 
     }
   });
 });
+
+describe('#23: a diagnosis that passed before it had a name', () => {
+  it.each(['tr', 'en'] as const)('the body does not repeat the title (%s)', (lang) => {
+    const s = start(40, lang);
+    openEvent(s, findEvent('hl.diagnosis')!.def);
+    const { title, body } = s.pending!;
+    expect(title).toBe(lang === 'tr' ? 'Tahliller geldi.' : 'The tests came back.');
+    expect(body).not.toContain(title);
+    expect(body.length).toBeGreaterThan(10);
+  });
+});

@@ -285,7 +285,7 @@ const core: EventDef[] = [
             : c.t('The doctor has a name for it.', 'Doktor buna bir isim koydu.'),
     text: (c) =>
       !condOf(c)
-        ? c.t('The tests came back. Whatever it was, it has already gone.', 'Tahliller geldi. Her neyse, çoktan geçip gitmiş.')
+        ? c.t('Whatever it was, it has already gone.', 'Her neyse, çoktan geçip gitmiş.')
         : isMind(c)
         ? c.t(`What you have been feeling has a name: ${nameOf(c)}. It is common, it is real, and it can get better.`, `Hissettiğin şeyin bir adı var: ${nameOf(c)}. Yaygın, gerçek ve iyileşebilir.`)
         : condOf(c)?.kind === 'chronic'
