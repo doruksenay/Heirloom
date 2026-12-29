@@ -483,6 +483,12 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
 html[data-contrast='high'] .muted, html[data-contrast='high'] .item-sub, html[data-contrast='high'] .log-age, html[data-contrast='high'] .tile .k, html[data-contrast='high'] .ledger-item .k, html[data-contrast='high'] .chip { color: var(--text); opacity: 1; }
 html[data-contrast='high'] .card, html[data-contrast='high'] .item, html[data-contrast='high'] .tile, html[data-contrast='high'] .btn, html[data-contrast='high'] .chip, html[data-contrast='high'] .seg button { border: 1px solid var(--text); }
 html[data-contrast='high'] :focus-visible { outline-width: 3px; }
+/* playtest round 6 (#38): white on the accent is 2.7:1 (Dusk) to 4.1:1 (Bloom), and 1.8:1 on the light end of the primary
+   gradient. High contrast writes in dark ink instead (4.7:1 or better everywhere). !important: themes set tokens inline. */
+html[data-contrast='high'] { --accent-ink: #0C0B26 !important; }
+html[data-contrast='high'] .btn.primary { text-shadow: none; }
+html[data-contrast='high'] .chip-tab.on { color: var(--accent-ink); }
+html[data-contrast='high'] .chip-tab .num { opacity: 1; }
 html[data-text='xlarge'] .tile .v, html[data-text='xlarge'] .ledger-item .v { white-space: normal; overflow-wrap: anywhere; }
 
 /* ---- family album (screens/Family.tsx) ---- */

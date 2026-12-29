@@ -206,3 +206,27 @@ describe('#37 windows and the keyboard', async () => {
     expect(noEscape.sort()).toEqual(['consent-title', 'ev-title', 'jobs-title', 'stale-tab-title']);
   });
 });
+
+const css = read('src/ui/styles.css');
+
+describe('#38 white words on the accent', async () => {
+  const { THEMES } = await import('../src/themes/registry');
+  const lum = (h: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+    return (x + 0.05) / (y + 0.05);
+  };
+  it('high contrast writes in dark ink that reads at 4.5:1 or better on every accent and along the whole primary gradient', () => {
+    const ink = css.match(/html\[data-contrast='high'\] \{ --accent-ink: (#[0-9A-F]{6}) !important; \}/)?.[1];
+    expect(ink).toBeTruthy();
+    for (const th of THEMES)
+      for (const back of [th.tokens['--accent'], ...(th.tokens['--btn-primary']?.match(/#[0-9A-F]{6}/gi) ?? [])]) expect(ratio(ink!, back), `${th.id} ${back}`).toBeGreaterThanOrEqual(4.5);
+    expect(css).toMatch(/html\[data-contrast='high'\] \.chip-tab\.on \{ color: var\(--accent-ink\); \}/);
+  });
+  it('the default look keeps its white ink (an art decision)', () => {
+    for (const id of ['evening', 'daylight', 'bloom']) expect(THEMES.find((t) => t.id === id)!.tokens['--accent-ink']).toBe('#FFFFFF');
+  });
+});
