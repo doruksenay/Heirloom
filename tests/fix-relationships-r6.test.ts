@@ -189,3 +189,27 @@ describe('#33 last words name the heir who carries on', () => {
     expect(wordsForHeir('Saati kurmayı unutma, Can.', 'Nehir', 'tr')).toBe('Saati kurmayı unutma, Nehir.');
   });
 });
+
+describe('#42 the end of a line says where the money went', () => {
+  it('to the state, to a living spouse, or nothing to say', async () => {
+    const { estateLeftLine } = await import('../src/ui/screens/Summary');
+    const { setUiLang } = await import('../src/i18n/ui');
+    setUiLang('tr');
+    const alone = start(80);
+    alone.player.relations = [];
+    alone.player.money = 92250;
+    finishLife(alone);
+    expect(estateLeftLine(alone)).toContain(makeCtx(alone).h.fmt(alone.dead!.netWorth));
+    expect(estateLeftLine(alone)).toContain('devlete geçti');
+
+    const widow = start(80);
+    widow.player.relations = [];
+    add(widow, 'spouse', 'Kerem', 79);
+    widow.player.money = 92250;
+    finishLife(widow);
+    expect(estateLeftLine(widow)).toContain("Kerem'e geçti");
+    widow.dead!.netWorth = -10;
+    expect(estateLeftLine(widow)).toBe('');
+    setUiLang('en');
+  });
+});

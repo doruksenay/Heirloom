@@ -2052,6 +2052,19 @@ export function heirOptions(s: GameState, minChildAge = 0): HeirOption[] {
     .map(({ person, parent }): HeirOption => ({ person, kind: 'nibling', parent }));
 }
 
+/**
+ * Who gets what is left when nobody carries the family on (playtest round 6, #42: the summary never said): the closest
+ * living relative, or undefined for the state. For the closing words only; nothing is paid.
+ */
+export function estateTaker(s: GameState): Person | undefined {
+  for (const kind of ['spouse', 'child', 'mother', 'father', 'sibling', 'partner'] as const)
+    for (const r of s.player.relations) {
+      const q = s.people[r.personId];
+      if (r.kind === kind && !r.step && q && q.deathYear === undefined) return q;
+    }
+  return undefined;
+}
+
 /** Heirs offered on the summary screen. After a hand-over, only the heir who was chosen. */
 export function heirs(s: GameState): Person[] {
   if (s.dead?.handedOver) {

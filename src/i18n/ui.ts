@@ -343,6 +343,8 @@ export const TR: Record<string, string> = {
     '{item}, aile hikâyesini anlatan küçük bir kartla şehir müzesine bağışlandı.',
   'There is no one left to carry the name, but every one of these lives was lived in full.':
     'Bu adı taşıyacak kimse kalmadı ama bu hayatların her biri dolu dolu yaşandı.',
+  'What was left, {amount}, went to {name}.': 'Geride bıraktığın {amount}, {name} geçti.',
+  'With no heir, what was left, {amount}, went to the state.': 'Mirasçın olmadığı için geride bıraktığın {amount} devlete geçti.',
   'Family legacy: {n}.': 'Aile mirası: {n} puan.',
   'A new family can begin whenever you are ready.': 'Hazır olduğunda yeni bir aile başlayabilir.',
   'Share her story': 'Hikâyesini paylaş',
