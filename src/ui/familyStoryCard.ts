@@ -4,7 +4,7 @@
  * the generations and a link to the free web alpha. Same palette and fonts as the life card (shareCard.ts). Like that
  * card, it knows no language: every string comes in translated (familyStoryShare.ts).
  */
-import { AMBER, BODY, CORAL, CREAM, DEEP, DISPLAY, MUTED, NIGHT, TEAL, roundRect, stars, wrapText, type Ctx2D } from './shareCard';
+import { AMBER, BODY, CORAL, CREAM, DEEP, DISPLAY, MUTED, NIGHT, TEAL, loadCardFonts, roundRect, stars, wrapText, type Ctx2D } from './shareCard';
 
 export const STORY_W = 1080;
 export const STORY_H = 1920;
@@ -227,7 +227,7 @@ export function drawFamilyStoryCard(g: StoryCtx, d: FamilyStoryCardData): void {
 export async function renderFamilyStoryCard(d: FamilyStoryCardData): Promise<Blob | null> {
   if (typeof document === 'undefined') return null;
   try {
-    await Promise.all([document.fonts?.load(`800 92px ${DISPLAY}`), document.fonts?.load(`600 46px ${BODY}`), document.fonts?.load(`500 34px ${BODY}`)]);
+    await loadCardFonts(JSON.stringify(d, (k, v) => (k === 'image' ? undefined : v)));
   } catch {
     /* fallback fonts */
   }

@@ -25,3 +25,9 @@ export function capsName(name: string, lang: 'en' | 'tr'): string {
   if (lang !== 'tr') return name;
   return name.toLocaleUpperCase(isTurkishName(name) ? 'tr' : 'en');
 }
+
+/**
+ * A whole line in capitals where no CSS can do it (a canvas): the page language's rules, so a Turkish "ailesi" becomes
+ * "AİLESİ". A name inside the line goes through capsName first, which keeps "Smith" as "SMITH".
+ */
+export const capsText = (text: string, lang: 'en' | 'tr'): string => text.toLocaleUpperCase(lang === 'tr' ? 'tr' : 'en');
