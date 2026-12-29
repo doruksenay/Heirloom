@@ -42,3 +42,20 @@ describe('#29 the village school card', () => {
     expect(tr).toContain('biraz detone şarkı söyleyen');
   });
 });
+
+describe('#40 the ill animal is one the player keeps', () => {
+  const night = (lang: Lang, ...flags: string[]) => {
+    const s = life(lang);
+    for (const f of flags) s.player.flags[f] = s.year - 1;
+    return s;
+  };
+  it('only hens: no cow in the words; with a cow, the cow', () => {
+    expect(card(night('tr', 'home_plot', 'home_hens'), 'hs.vet_night', 40)).not.toMatch(/ine[kğ]|böğr/);
+    expect(card(night('en', 'home_plot', 'home_hens'), 'hs.vet_night', 40)).not.toMatch(/cow|flank/);
+    expect(card(night('tr', 'home_plot', 'home_hens', 'home_cow'), 'hs.vet_night', 40)).toContain('ineğin başını');
+  });
+  it('the caterpillars go to the neighbour’s hens when there are none at home', () => {
+    expect(card(night('tr', 'home_plot'), 'hs.pests', 40)).toContain('komşunun tavuklarına');
+    expect(card(night('tr', 'home_plot', 'home_hens'), 'hs.pests', 40)).not.toContain('komşunun');
+  });
+});
