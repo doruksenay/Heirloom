@@ -9,7 +9,7 @@ import { choose } from '../src/engine/game';
 import { MEETING_MIX, type MeetingKind } from '../src/engine/family-memory';
 import { MEMORY_RETURN } from '../src/engine/households';
 import { PARTNERSHIPS } from '../src/engine/partnership';
-import { CARE_CALL } from '../src/content/shared/care-call';
+import { CARE_CALL } from '../src/content/care/call-lines';
 import { homesteadPack } from '../src/content/homestead';
 import { emig, relocate } from '../src/content/base/abroad';
 import { albumMemoryLine } from '../src/content/base/family-memory';

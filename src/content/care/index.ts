@@ -4,6 +4,10 @@ import type { GoalDef } from '../../engine/goals';
 import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
 import { careEvents } from './events';
+import { setCareCallLines } from '../shared/care-call';
+import { CARE_CALL } from './call-lines';
+
+setCareCallLines(CARE_CALL);
 
 // "Care" expansion: looking after the people who looked after you, and the slower years of your own body.
 export const CARE_ENTITLEMENT = 'pack.care';
