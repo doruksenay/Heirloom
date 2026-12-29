@@ -1951,7 +1951,7 @@ export const jobEventsA: EventDef[] = [
     weight: 14,
     maxPerLife: 1,
     when: jobUp('postal'),
-    title: (c) => c.t('The week before the holidays, and the parcels have reached the ceiling.', inTr(c) ? 'Bayram öncesi haftası ve koliler tavana dayandı.' : 'Yılbaşından önceki hafta ve koliler tavana dayandı.'),
+    title: (c) => c.t('The week before the holidays, and the parcels have reached the ceiling.', inTr(c) ? 'Bayram öncesi haftası ve koliler tavana dayandı.' : 'Yılbaşına bir hafta var ve koliler tavana dayandı.'),
     text: L('The sorting room has run out of floor. Your staff are eating lunch standing on boxes.', 'Ayıklama odasında yer kalmadı. Çalışanların öğle yemeğini kolilerin üstünde ayakta yiyor.'),
     choices: [
       {

@@ -379,7 +379,7 @@ const graveVisit = anc({
       : `${dat(cityTr(r))} gidip ${grave} ziyaret ediyorsun (${years(r)}). Taş yıllara fazla dayanmış, adı hâlâ okunuyor.`;
     return c.t(
       w ? `${en} ${circle(c) === 'family' ? 'The family still quotes' : 'You still remember'} ${f}'s last words: "${w}"` : en,
-      w ? `${tr} ${circle(c) === 'family' ? 'Ailenin hafızasında' : 'Senin aklında'} ${gen(f)} son sözleri kalmış: "${w}"` : tr,
+      w ? `${tr} ${circle(c) === 'family' ? 'Ailenin hafızasında' : 'Aklında'} ${gen(f)} son sözleri kalmış: "${w}"` : tr,
     );
   },
   choices: [
@@ -463,7 +463,7 @@ const founder = anc({
         ? `Over dinner you tell your ${toEn} how ${f} ${surname(r)} started it all in ${cityEn(r)}. The story is longer than last year's.`
         : `You take down the portrait of ${r.name} nobody remembers hanging and show it to your ${toEn}. The caption is wrong, the frown is right.`;
       const tr = table
-        ? `Akşam yemeğinde ${toTr} ${refTr(c, r)} ile her şeyin ${loc(cityTr(r))} nasıl başladığını anlatıyorsun. Hikâye geçen yılkinden uzun.`
+        ? `Akşam yemeğinde ${toTr}, ${refTr(c, r)} ile her şeyin ${loc(cityTr(r))} nasıl başladığını anlatıyorsun. Hikâye geçen yılkinden uzun.`
         : `Kimsenin ne zaman asıldığını hatırlamadığı ${genTr(c, r)} portresini duvardan indirip ${toTr} gösteriyorsun. Altyazı yanlış, somurtma doğru.`;
       return c.t(item ? `${en} ${cap(nm)} goes round the table, hand to hand.` : en, item ? `${tr} ${cap(nm)} elden ele dolaşıyor.` : tr);
     }
