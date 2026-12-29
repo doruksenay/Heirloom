@@ -161,3 +161,31 @@ describe('#26 the album divorce follows the same terms, after a question', () =>
     expect(interactions.endingQuestion(s, q.id, 'hug')).toBeNull();
   });
 });
+
+describe('#33 last words name the heir who carries on', () => {
+  it('another heir than the likeliest one', () => {
+    let seen = 0;
+    for (const lang of ['tr', 'en'] as const)
+      for (let i = 1; i <= 40; i++) {
+        const s = start(70, lang);
+        const likely = add(s, 'child', 'Gamze', 30, 95);
+        const picked = add(s, 'child', 'Nehir', 28, 40);
+        s.dynasty.heirlooms.push({ uid: 'h1', defId: 'teaset', name: 'Tea set', story: [], generations: 1 } as never);
+        s.rng = i * 7919;
+        finishLife(s);
+        if (!s.dead!.finalWords.includes(likely.firstName)) continue;
+        seen++;
+        const expected = s.dead!.finalWords.replace('Gamze', 'Nehir');
+        s.dead = JSON.parse(JSON.stringify(s.dead)); // a reloaded save: the record and the album page are two objects
+        continueAsChild(s, picked.id);
+        expect(s.dynasty.lives[0].finalWords).toBe(expected);
+      }
+    expect(seen).toBeGreaterThan(4);
+  });
+
+  it('words without a name stay as they are', async () => {
+    const { wordsForHeir } = await import('../src/engine/game');
+    expect(wordsForHeir('Çiçekleri sulayın.', 'Nehir', 'tr')).toBe('Çiçekleri sulayın.');
+    expect(wordsForHeir('Saati kurmayı unutma, Can.', 'Nehir', 'tr')).toBe('Saati kurmayı unutma, Nehir.');
+  });
+});

@@ -2341,6 +2341,20 @@ function educationForAge(age: number, smarts: number, rngChance: (p: number) => 
   return 'none';
 }
 
+/**
+ * Last words that name the heir, said to the one who carries on (playtest round 6, #33: they were written at the death
+ * for the likeliest heir and kept that name when another was picked). Words that name nobody come back unchanged.
+ * Matched against the lines themselves, so a save waiting on the summary screen is put right too.
+ */
+export function wordsForHeir(words: string, name: string, countryId: string): string {
+  for (const [en, tr] of Object.values(HEIRLOOM_WORDS))
+    for (const line of [en, localizeEn(en, countryId), tr]) {
+      const [before, after] = line.split('{heir}');
+      if (after !== undefined && words.length > before.length + after.length && words.startsWith(before) && words.endsWith(after)) return before + name + after;
+    }
+  return words;
+}
+
 export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeChoice): void {
   if (!s.dead) return;
   const prev = s.player;
@@ -2539,6 +2553,7 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
     lastLife.heirloomItem = s.dynasty.heirlooms[0].name;
     lastLife.heirName = child.firstName;
   }
+  if (lastLife && !handedOver) lastLife.finalWords = wordsForHeir(lastLife.finalWords, child.firstName, prev.countryId);
   for (const item of s.dynasty.heirlooms) {
     item.generations++;
     item.story.push(
