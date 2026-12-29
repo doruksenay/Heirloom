@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { PACKS } from '../src/content/registry';
-import { setUiLang } from '../src/i18n/ui';
+import { T, setUiLang } from '../src/i18n/ui';
 import { familyLoss } from '../src/ui/ConfirmEnd';
 import { logScrollTop } from '../src/ui/skins';
 import type { Txt } from '../src/content/types';
@@ -70,5 +70,14 @@ describe('#23 single texts', () => {
     const scheduled = src('content/base/events-scheduled.ts');
     expect(scheduled).toContain('yanına oturtuldun.`');
     expect(scheduled).not.toContain('} evet dedin.');
+  });
+});
+
+describe('#24 the web alpha sells nothing, so Settings names no purchases there', () => {
+  it('Settings has its own web line, in both languages', () => {
+    const web = 'Ends the current family. Your settings and theme stay.';
+    expect(src('ui/screens/Settings.tsx')).toContain(`WEB_PUBLIC ? T('${web}')`);
+    setUiLang('tr');
+    expect(T(web)).toBe('Mevcut aileyi bitirir. Ayarların ve teman kalır.');
   });
 });

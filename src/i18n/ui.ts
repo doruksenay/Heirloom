@@ -453,6 +453,7 @@ export const TR: Record<string, string> = {
   'Adult expansions include crime, violence and mature themes. Tap the switch again to confirm you are 18 or older.':
     'Yetişkin genişlemeleri suç, şiddet ve olgun temalar içerir. 18 yaşından büyük olduğunu onaylamak için düğmeye tekrar dokun.',
   'Start over': 'Baştan başla',
+  'Ends the current family. Your settings and theme stay.': 'Mevcut aileyi bitirir. Ayarların ve teman kalır.',
   'Ends the current family. Purchases and themes stay.': 'Mevcut aileyi bitirir. Satın almalar ve temalar kalır.',
   'Yes, end this family': 'Evet, bu aileyi bitir',
   Cancel: 'Vazgeç',
