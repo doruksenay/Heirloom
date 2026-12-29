@@ -47,7 +47,7 @@ import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
 import { RECURRING_EVENTS, rememberEvent, repeatBlocked, repeatFactor } from './event-repeat';
 import { rotateWith } from '../content/base/lines';
-import { PROMOTED, RELATIVE_DIED } from '../content/base/repeat-lines';
+import { PARENTS_COVER, PROMOTED, RELATIVE_DIED } from '../content/base/repeat-lines';
 import { ANNIVERSARY_EVENTS, anniversaryDue, markAnniversary, markTravelled, stateAllows } from './continuity';
 
 export const START_YEAR = 2026;
@@ -644,7 +644,7 @@ function yearlyTick(c: Ctx): string | null {
   // round 7: a minor's overspending is the parents' to pay, and so is a small overdraft of a young adult still living
   // with them; nobody starts adult life with a teenager's debt
   if (p.money < 0 && parentsCover(c)) {
-    if (age > 18) h.log(c.t(`Your parents quietly covered your ${h.fmt(-p.money)} overdraft. Nobody mentioned it at dinner.`, `Ailen ${h.fmt(-p.money)} tutarındaki eksi bakiyeni sessizce kapattı. Akşam yemeğinde kimse lafını etmedi.`));
+    if (age > 18) h.log(rotateWith(c, 'parents_cover', PARENTS_COVER, { a: h.fmt(-p.money) }));
     h.money(-p.money, 'family');
   }
   if (age >= 18) {

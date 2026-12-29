@@ -2,11 +2,11 @@
 // the two mortgage amounts at a hand-over, a claim that dies with the borrower, lines that came back word for word, and
 // a hand-over text about a home nobody owns.
 import { describe, expect, it } from 'vitest';
-import { ageUp, canRewind, choose, continueAsChild, estateSettlement, newGame, openEvent, passTorch, rewind } from '../src/engine/game';
+import { ageUp, canRewind, choose, continueAsChild, doActivity, estateSettlement, newGame, openEvent, passTorch, rewind } from '../src/engine/game';
 import { mortgagePayoff } from '../src/engine/economy';
 import { fmtMoney, makeCtx } from '../src/engine/context';
 import { familyLoanClaims } from '../src/content/base/family-loan';
-import { lendForShop } from '../src/content/base/sibling-business';
+import { lendForShop, siblingRepayment } from '../src/content/base/sibling-business';
 import { breakdownRows, mortgageNote } from '../src/ui/EstateBreakdown';
 import { PACKS, findEvent } from '../src/content/registry';
 import type { GameState, Profile } from '../src/engine/types';
@@ -142,4 +142,125 @@ describe('#10: a claim that dies with the borrower says so', () => {
         ageUp(s);
         expect(lines()).toHaveLength(before);
       });
+});
+
+describe('#11: what comes back every few years is not said in the same words', () => {
+  /** Neighbours in the list differ, and `n` different texts were seen. */
+  const turnsOver = (seen: string[], n: number) => {
+    for (let i = 1; i < seen.length; i++) expect(seen[i], seen.join('\n')).not.toBe(seen[i - 1]);
+    expect(new Set(seen).size, seen.join('\n')).toBeGreaterThanOrEqual(n);
+  };
+  /** Runs `act` and checks that it drew nothing from the game's RNG. */
+  const still = (s: GameState, act: () => void) => {
+    const rng = s.rng;
+    act();
+    expect(s.rng).toBe(rng);
+  };
+
+  for (const lang of ['tr', 'en'] as const) {
+    it(`the unpaid shop loan: card, answer and the memory of the last talk (${lang})`, () => {
+      const s = start(40, lang);
+      const c = makeCtx(s);
+      const q = c.h.newPerson({ age: 38, gender: 'female', lastName: 'Kaya' });
+      q.firstName = 'Ada';
+      c.h.addRelation(q, 'sibling', 40);
+      s.player.money = 1_000_000;
+      lendForShop(c, q, 6_000);
+      const b = q.siblingBusiness!;
+      Object.assign(b, { disposition: 'evasive', state: 'failed', cash: 0, lastOutcome: 'short' });
+      const [bodies, titles, answers]: string[][] = [[], [], []];
+      const pick = ['confront', 'confront', 'wait', 'wait', 'confront'];
+      for (let i = 0; i < pick.length; i++) {
+        s.year = b.reviewAfter;
+        still(s, () => {
+          expect(openEvent(s, siblingRepayment)).toBe(true);
+          bodies.push(s.pending!.body);
+          titles.push(s.pending!.title);
+          choose(s, pick[i]);
+        });
+        const last = s.player.log[s.player.log.length - 1].text;
+        answers.push(last);
+        expect(bodies[i]).toContain(fmtMoney(6_000, 'tr', lang));
+      }
+      turnsOver(bodies, 5);
+      turnsOver(titles, 4);
+      turnsOver(answers, 5);
+      // the fourth card remembers the time given at the third
+      expect(bodies[3]).toMatch(lang === 'tr' ? /üç yıl|anlaşmıştınız/ : /three years|agreed/);
+    });
+
+    it(`the wake-up call (${lang})`, () => {
+      const s = start(50, lang);
+      const [bodies, titles]: string[][] = [[], []];
+      for (let i = 0; i < 4; i++) {
+        still(s, () => {
+          openEvent(s, findEvent('hl.wakeup')!.def);
+          bodies.push(s.pending!.body);
+          titles.push(s.pending!.title);
+          choose(s, 'ignore');
+        });
+      }
+      turnsOver(bodies, 4);
+      turnsOver(titles, 4);
+    });
+
+    it(`a household asking for help for the same reason (${lang})`, () => {
+      const s = start(40, lang);
+      for (let i = 0; i < 6 && !s.households?.list.some((h) => h.kind === 'neighbour'); i++) {
+        s.pending = null;
+        ageUp(s);
+      }
+      s.pending = null;
+      const hh = s.households!.list.find((h) => !h.archived && !h.far)!;
+      expect(hh).toBeTruthy();
+      const seen: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        hh.need = s.year;
+        delete hh.askedY;
+        delete s.households!.askedY;
+        hh.log = [{ y: s.year, k: 'jobless' }]; // the same reason each time
+        still(s, () => expect(openEvent(s, findEvent('base.hh_ask')!.def)).toBe(true));
+        expect(s.pending!.vars.why).toBe('jobless');
+        seen.push(s.pending!.body.split(/["“]/)[1].split(/(?<=[.!?]) (Bize|Could)/)[0]);
+        s.pending = null;
+      }
+      turnsOver(seen, 4);
+    });
+
+    it(`the parents who cover an overdraft year after year (${lang})`, () => {
+      const s = start(18, lang);
+      const seen: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        s.pending = null;
+        s.player.money = -50;
+        s.player.school = null;
+        s.player.jobId = null;
+        const from = s.player.log.length;
+        ageUp(s);
+        const line = s.player.log.slice(from).find((l) => /overdraft|short and paid|you owed the bank|eksi bakiye|açığını|bankaya olan/.test(l.text));
+        if (line) seen.push(line.text.replace(/[₺\d.,]+/g, '#'));
+      }
+      expect(seen.length).toBeGreaterThanOrEqual(3);
+      turnsOver(seen, 3);
+    });
+
+    it(`an injured fight camp (${lang})`, () => {
+      const seen: string[] = [];
+      const s = start(25, lang);
+      s.player.jobId = 'boxer';
+      for (let i = 0; i < 60 && seen.length < 4; i++) {
+        s.year++;
+        s.player.birthYear++;
+        s.player.actionsThisYear = {};
+        s.player.stats.health = 90;
+        s.pending = null;
+        const from = s.player.log.length;
+        doActivity(s, 'fx_camp');
+        const line = s.player.log[from]?.text ?? '';
+        if (/sakat|hurt|ice packs/.test(line)) seen.push(line);
+      }
+      expect(seen.length).toBe(4);
+      turnsOver(seen, 4);
+    });
+  }
 });

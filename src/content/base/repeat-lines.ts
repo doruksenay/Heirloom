@@ -42,6 +42,14 @@ export const RELATIVE_DIED: ((a: { L: string; l: string; label: string; N: strin
   ({ L, label, N, a, He }) => [`Your ${label} ${N} is gone. ${He} was ${a}.`, `${L} ${N} artık yok. ${a} yaşındaydı.`],
 ];
 
+/** The parents pay a small overdraft (engine/game.ts parentsCover), up to a few years in a row. a: the amount. */
+export const PARENTS_COVER: ((a: { a: string }) => Pair)[] = [
+  ({ a }) => [`Your parents quietly covered your ${a} overdraft. Nobody mentioned it at dinner.`, `Ailen ${a} tutarındaki eksi bakiyeni sessizce kapattı. Akşam yemeğinde kimse lafını etmedi.`],
+  ({ a }) => [`Your family noticed you were ${a} short and paid it in without a word.`, `Ailen ${a} açığını fark etti ve tek kelime etmeden kapattı.`],
+  ({ a }) => [`Your ${a} overdraft was gone one morning. At home everyone suddenly wanted to talk about the weather.`, `${a} eksi bakiyen bir sabah sıfırlanmıştı. Evde herkes birden havadan sudan konuşmaya başladı.`],
+  ({ a }) => [`Your family paid off the ${a} you owed the bank. All they asked was that you come to dinner on time.`, `Ailen bankaya olan ${a} borcunu ödedi. Karşılığında tek istediği, akşam yemeğine vaktinde gelmendi.`],
+];
+
 /** A promotion in the yearly tick. T: the new title, p: the raise in percent. */
 export const PROMOTED: ((a: { T: string; p: number }) => Pair)[] = [
   ({ T, p }) => [`You were promoted to ${T}. Salary +${p}%.`, `${T} oldun. Maaşına %${p} zam!`],
