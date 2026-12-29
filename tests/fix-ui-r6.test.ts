@@ -230,3 +230,21 @@ describe('#38 white words on the accent', async () => {
     for (const id of ['evening', 'daylight', 'bloom']) expect(THEMES.find((t) => t.id === id)!.tokens['--accent-ink']).toBe('#FFFFFF');
   });
 });
+
+describe('#48 families in the album', () => {
+  it('a long family starts folded, one person to a line, and the fold always hides three or more', async () => {
+    const { shownPeople } = await import('../src/ui/Households');
+    expect([1, 8, 9, 60].map(shownPeople)).toEqual([1, 8, 6, 6]);
+    const src = read('src/ui/Households.tsx');
+    expect(src).toContain('<ul class="hh-people item-sub">');
+    expect(src).not.toMatch(/\.join\(', '\)/);
+  });
+  it('the buttons say whose story and whose people they open, starting with the words on them', async () => {
+    const src = read('src/ui/Households.tsx');
+    expect(src).toContain('aria-label={`${storyText}: ${whose}`}');
+    expect(src).toContain('aria-label={`${moreText}: ${whose}`}');
+    const { TR } = await import('../src/i18n/ui');
+    expect(TR['Show {n} more people']).toBe('{n} kişi daha göster');
+    expect(TR['Show fewer people']).toBeTruthy();
+  });
+});

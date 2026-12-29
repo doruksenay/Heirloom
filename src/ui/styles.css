@@ -505,6 +505,10 @@ html[data-text='xlarge'] .tile .v, html[data-text='xlarge'] .ledger-item .v { wh
 html[data-text='xlarge'] .album { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 339px) { .album { grid-template-columns: minmax(0, 1fr); } }
 
+/* ---- families around you (ui/Households.tsx): one person to a line (playtest round 6, #48) ---- */
+.hh-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.hh-people b { color: var(--text-soft); font-weight: 700; }
+
 /* ---- card view for hard choices (ui/EventCards.tsx) ---- */
 .dilemma { display: flex; flex-direction: column; gap: 14px; }
 .dilemma-card { position: relative; background: var(--surface-2); border-radius: var(--radius-l, 20px); padding: 22px 18px 18px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3); touch-action: pan-y; user-select: none; transition: transform 0.18s ease; cursor: grab; }
