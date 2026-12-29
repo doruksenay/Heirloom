@@ -9,6 +9,7 @@ import { RibbonIcon } from '../art/RibbonIcon';
 import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
 import { allJobs, ribbonPack } from '../../content/registry';
 import { T, Tn, fmtInt } from '../../i18n/ui';
+import { Modal } from '../Modal';
 import { Tip } from '../Tip';
 import { ageOf, fmtMoney } from '../../engine/context';
 import { TORCH_AGE, canPassTorch, estateSettlement, grandchildren, passTorch, playerAge, torchDebt, torchHeirs } from '../../engine/game';
@@ -325,127 +326,126 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
     if (line) app.toast(line);
   };
   return (
-    <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="person-name">
-        <div class="row">
-          <Avatar id={person.id + person.firstName} gender={person.gender} age={age} size={64} label={person.firstName} tone={skinTone(s, person)} {...portraitProps(s, person)} frame="selected" />
-          <div class="grow">
-            <h2 id="person-name" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>
-              {person.firstName} {person.lastName}
-            </h2>
-            <div class="muted">
-              {kinLabel(rel, person, s.player, app.lang)} · {age}
-              {person.jobTitle && age >= 18 ? ` · ${person.jobTitle}` : ''}
-            </div>
-          </div>
-          <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>
-            ✕
-          </button>
-        </div>
-        <div class="stat">
-          <div class="stat-head">
-            <span>{T('Closeness')}</span>
-            <span class="num">{rel.closeness}</span>
-          </div>
-          <div class="bar">
-            <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
+    <Modal labelledby="person-name" onClose={onClose} tapOutside>
+      <div class="row">
+        <Avatar id={person.id + person.firstName} gender={person.gender} age={age} size={64} label={person.firstName} tone={skinTone(s, person)} {...portraitProps(s, person)} frame="selected" />
+        <div class="grow">
+          <h2 id="person-name" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>
+            {person.firstName} {person.lastName}
+          </h2>
+          <div class="muted">
+            {kinLabel(rel, person, s.player, app.lang)} · {age}
+            {person.jobTitle && age >= 18 ? ` · ${person.jobTitle}` : ''}
           </div>
         </div>
-        {/* nothing to do with an ex: no count of interactions left (playtest round 6, #45) */}
-        {options.length > 0 && <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>}
-        {loan && (
-          <section class="card tight" aria-label={loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}>
-            <div class="eyebrow">{loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}</div>
-            <div>
-              {loan.inheritedFrom
-                ? T('{name} lent {amount} in {year}. The claim came to you in {year2}.', { name: s.people[loan.inheritedFrom]?.firstName ?? '', amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear, year2: loan.inheritedYear ?? '' })
-                : T('You lent {amount} in {year}.', { amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear })}
-            </div>
-            {loan.remaining > 0 ? (
-              <>
-                <strong>{T('Still owed to you: {amount}', { amount: fmtMoney(loan.remaining, s.player.countryId, app.lang) })}</strong>
-                {/* V2.1 (P2): what was really paid back, apart from the planned instalment below (an estimate) */}
-                {loan.principal > loan.remaining && (
-                  <div class="item-sub">
-                    {T('Paid back so far: {amount}', { amount: fmtMoney(loan.principal - loan.remaining, s.player.countryId, app.lang) })}
-                    {loan.lastPaymentYear !== undefined && loan.lastOutcome
-                      ? ` · ${loan.lastOutcome === 'paid' ? T('last paid in {year}', { year: loan.lastPaymentYear }) : loan.lastOutcome === 'short' ? T('only part paid in {year}', { year: loan.lastPaymentYear }) : T('nothing paid in {year}', { year: loan.lastPaymentYear })}`
-                      : ''}
-                  </div>
-                )}
-                <div class="item-sub">
-                  {loan.fromWages
-                    ? T('Planned, on extended terms: {amount} a year from wages', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })
-                    : T('Planned instalment: up to {amount} a year, when the shop can pay', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })}
-                </div>
-                <div class="item-sub">{loan.state === 'failed' ? T('The repair shop closed.') : loan.state === 'growing' ? T('The repair shop expanded.') : T('The repair shop is open.')}</div>
-              </>
-            ) : <strong>{T('The loan was repaid in full.')}</strong>}
-          </section>
-        )}
-        {!loan && person.familyLoan?.decision === 'refused' && (
-          <section class="card tight" aria-label={T('The shop loan')}>
-            <div class="eyebrow">{T('The shop loan')}</div>
-            <div>
-              {person.familyLoan.byId === s.player.id
-                ? T('You turned down the shop loan in {year}.', { year: person.familyLoan.year })
-                : T('{name} turned down the shop loan in {year}.', { name: person.familyLoan.byName, year: person.familyLoan.year })}
-            </div>
-            {person.familyLoan.heirChoice === 'help' && <div class="item-sub">{T('You helped out with a gift.')}</div>}
-            {person.familyLoan.heirChoice === 'distance' && <div class="item-sub">{T('You kept your distance.')}</div>}
-          </section>
-        )}
-        {person.familyLoan?.heirOutcome && person.familyLoan.heirId === s.player.id && (
-          <section class="card tight" aria-label={T('Family story card')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div class="eyebrow">{T('Family story card')}</div>
-            <FamilyStoryShareButton app={app} surface="family" primary={false} />
-          </section>
-        )}
-        {person.npcPlan && (
-          <section class="card tight" aria-label={T('Occupational training')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div class="eyebrow">{T('Occupational training')}</div>
-            {person.npcPlan.completedYear !== undefined ? (
-              <>
-                <div class="item-sub">{trainingCompletionLine(person.npcPlan, person.npcPlan.completedYear, trainingTitle)}</div>
-                {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
-              </>
-            ) : (
-              <>
-                <div class="item-sub">{T('Training since {year} · {progress} of {required} steps', { year: person.npcPlan.startedYear, progress: person.npcPlan.progress, required: person.npcPlan.required })}</div>
-                <div class="bar" role="meter" aria-label={T('Training progress for {name}', { name: person.firstName })} aria-valuenow={person.npcPlan.progress} aria-valuemin={0} aria-valuemax={person.npcPlan.required}>
-                  <div style={{ width: `${Math.min(100, Math.max(0, (person.npcPlan.progress / Math.max(1, person.npcPlan.required)) * 100))}%`, background: 'var(--text-accent)' }} />
-                </div>
-                {canHelpNpcPlan(s, personId) && !person.npcPlan.helped && (
-                  <button
-                    type="button"
-                    class="btn"
-                    onClick={() => {
-                      let helped = false;
-                      app.act((g) => { helped = helpNpcPlan(g, personId); });
-                      if (helped) app.toast(T('You prepared together.'));
-                    }}
-                  >
-                    {T('Practice together')}
-                  </button>
-                )}
-                {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
-              </>
-            )}
-          </section>
-        )}
-        {question && <ConfirmEnd {...question} onYes={() => run(ending!)} onNo={() => setEnding(null)} />}
-        <div class="list" style={{ gap: '8px' }}>
-          {!question && options.map((o) => (
-            <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => (ENDINGS.has(o.id) ? setEnding(o.id) : run(o.id))}>
-              <span>{o.label}</span>
-              {o.reason && <span class="chip">{o.reason}</span>}
-              {(o.id === 'divorce' || o.id === 'breakup' || o.id === 'argue') && <span class="chip bad">{T('Risky')}</span>}
-              {o.id === 'gift' && <Icon name="bag" size={18} />}
-            </button>
-          ))}
+        <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>
+          ✕
+        </button>
+      </div>
+      <div class="stat">
+        <div class="stat-head">
+          <span>{T('Closeness')}</span>
+          <span class="num">{rel.closeness}</span>
+        </div>
+        <div class="bar">
+          <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
         </div>
       </div>
-    </div>
+      {/* nothing to do with an ex: no count of interactions left (playtest round 6, #45) */}
+      {options.length > 0 && <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>}
+      {loan && (
+        <section class="card tight" aria-label={loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}>
+          <div class="eyebrow">{loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}</div>
+          <div>
+            {loan.inheritedFrom
+              ? T('{name} lent {amount} in {year}. The claim came to you in {year2}.', { name: s.people[loan.inheritedFrom]?.firstName ?? '', amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear, year2: loan.inheritedYear ?? '' })
+              : T('You lent {amount} in {year}.', { amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear })}
+          </div>
+          {loan.remaining > 0 ? (
+            <>
+              <strong>{T('Still owed to you: {amount}', { amount: fmtMoney(loan.remaining, s.player.countryId, app.lang) })}</strong>
+              {/* V2.1 (P2): what was really paid back, apart from the planned instalment below (an estimate) */}
+              {loan.principal > loan.remaining && (
+                <div class="item-sub">
+                  {T('Paid back so far: {amount}', { amount: fmtMoney(loan.principal - loan.remaining, s.player.countryId, app.lang) })}
+                  {loan.lastPaymentYear !== undefined && loan.lastOutcome
+                    ? ` · ${loan.lastOutcome === 'paid' ? T('last paid in {year}', { year: loan.lastPaymentYear }) : loan.lastOutcome === 'short' ? T('only part paid in {year}', { year: loan.lastPaymentYear }) : T('nothing paid in {year}', { year: loan.lastPaymentYear })}`
+                    : ''}
+                </div>
+              )}
+              <div class="item-sub">
+                {loan.fromWages
+                  ? T('Planned, on extended terms: {amount} a year from wages', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })
+                  : T('Planned instalment: up to {amount} a year, when the shop can pay', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })}
+              </div>
+              <div class="item-sub">{loan.state === 'failed' ? T('The repair shop closed.') : loan.state === 'growing' ? T('The repair shop expanded.') : T('The repair shop is open.')}</div>
+            </>
+          ) : <strong>{T('The loan was repaid in full.')}</strong>}
+        </section>
+      )}
+      {!loan && person.familyLoan?.decision === 'refused' && (
+        <section class="card tight" aria-label={T('The shop loan')}>
+          <div class="eyebrow">{T('The shop loan')}</div>
+          <div>
+            {person.familyLoan.byId === s.player.id
+              ? T('You turned down the shop loan in {year}.', { year: person.familyLoan.year })
+              : T('{name} turned down the shop loan in {year}.', { name: person.familyLoan.byName, year: person.familyLoan.year })}
+          </div>
+          {person.familyLoan.heirChoice === 'help' && <div class="item-sub">{T('You helped out with a gift.')}</div>}
+          {person.familyLoan.heirChoice === 'distance' && <div class="item-sub">{T('You kept your distance.')}</div>}
+        </section>
+      )}
+      {person.familyLoan?.heirOutcome && person.familyLoan.heirId === s.player.id && (
+        <section class="card tight" aria-label={T('Family story card')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div class="eyebrow">{T('Family story card')}</div>
+          <FamilyStoryShareButton app={app} surface="family" primary={false} />
+        </section>
+      )}
+      {person.npcPlan && (
+        <section class="card tight" aria-label={T('Occupational training')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div class="eyebrow">{T('Occupational training')}</div>
+          {person.npcPlan.completedYear !== undefined ? (
+            <>
+              <div class="item-sub">{trainingCompletionLine(person.npcPlan, person.npcPlan.completedYear, trainingTitle)}</div>
+              {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
+            </>
+          ) : (
+            <>
+              <div class="item-sub">{T('Training since {year} · {progress} of {required} steps', { year: person.npcPlan.startedYear, progress: person.npcPlan.progress, required: person.npcPlan.required })}</div>
+              <div class="bar" role="meter" aria-label={T('Training progress for {name}', { name: person.firstName })} aria-valuenow={person.npcPlan.progress} aria-valuemin={0} aria-valuemax={person.npcPlan.required}>
+                <div style={{ width: `${Math.min(100, Math.max(0, (person.npcPlan.progress / Math.max(1, person.npcPlan.required)) * 100))}%`, background: 'var(--text-accent)' }} />
+              </div>
+              {canHelpNpcPlan(s, personId) && !person.npcPlan.helped && (
+                <button
+                  type="button"
+                  class="btn"
+                  onClick={() => {
+                    let helped = false;
+                    app.act((g) => { helped = helpNpcPlan(g, personId); });
+                    if (helped) app.toast(T('You prepared together.'));
+                  }}
+                >
+                  {T('Practice together')}
+                </button>
+              )}
+              {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
+            </>
+          )}
+        </section>
+      )}
+      {question && <ConfirmEnd {...question} onYes={() => run(ending!)} onNo={() => setEnding(null)} />}
+      {/* hidden, not removed, while the question is open: the focus goes back to the button that asked it */}
+      <div class="list" style={{ gap: '8px', ...(question ? { display: 'none' } : {}) }}>
+        {options.map((o) => (
+          <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => (ENDINGS.has(o.id) ? setEnding(o.id) : run(o.id))}>
+            <span>{o.label}</span>
+            {o.reason && <span class="chip">{o.reason}</span>}
+            {(o.id === 'divorce' || o.id === 'breakup' || o.id === 'argue') && <span class="chip bad">{T('Risky')}</span>}
+            {o.id === 'gift' && <Icon name="bag" size={18} />}
+          </button>
+        ))}
+      </div>
+    </Modal>
   );
 }
 
@@ -500,40 +500,38 @@ function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
     app.act((g) => passTorch(g, chosen.person.id));
   };
   return (
-    <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="torch-title">
-        <div class="row between">
-          <h2 id="torch-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>
-            {T('Who carries on?')}
-          </h2>
-          <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>
-            ✕
-          </button>
-        </div>
-        <div class="heir-list">
-          {options.map(({ person, kind }) => (
-            <HeirCardView key={person.id} v={torchView(s, person, kind)} s={s} lang={app.lang} selected={picked === person.id} onPick={() => setPicked(person.id)} />
-          ))}
-        </div>
-        {chosen && (
-          <p class="muted" style={{ margin: 0, lineHeight: 1.45 }}>
-            {torchWords(s, chosen.person)}
-          </p>
-        )}
-        {/* econ v2: the same settlement the heir will get (engine/estate.ts), before the hand-over is final */}
-        {chosen && (() => {
-          const st = estateSettlement(s, chosen.person.id);
-          return st ? <EstateBreakdown st={st} loan={s.player.home.loan} countryId={s.player.countryId} lang={app.lang} /> : null;
-        })()}
-        {chosen && torchDebt(s) > 0 && (
-          <div class="banner">
-            {T('You owe {debt}. The debt goes to {name} with the family.', { debt: fmtMoney(torchDebt(s), s.player.countryId, app.lang), name: chosen.person.firstName })}
-          </div>
-        )}
-        <button type="button" class="btn primary" disabled={!chosen} onClick={confirm} style={{ minHeight: '58px' }}>
-          {chosen ? T('Hand over to {name}', { name: chosen.person.firstName }) : T('Pick someone first')}
+    <Modal labelledby="torch-title" onClose={onClose} tapOutside>
+      <div class="row between">
+        <h2 id="torch-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>
+          {T('Who carries on?')}
+        </h2>
+        <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>
+          ✕
         </button>
       </div>
-    </div>
+      <div class="heir-list">
+        {options.map(({ person, kind }) => (
+          <HeirCardView key={person.id} v={torchView(s, person, kind)} s={s} lang={app.lang} selected={picked === person.id} onPick={() => setPicked(person.id)} />
+        ))}
+      </div>
+      {chosen && (
+        <p class="muted" style={{ margin: 0, lineHeight: 1.45 }}>
+          {torchWords(s, chosen.person)}
+        </p>
+      )}
+      {/* econ v2: the same settlement the heir will get (engine/estate.ts), before the hand-over is final */}
+      {chosen && (() => {
+        const st = estateSettlement(s, chosen.person.id);
+        return st ? <EstateBreakdown st={st} loan={s.player.home.loan} countryId={s.player.countryId} lang={app.lang} /> : null;
+      })()}
+      {chosen && torchDebt(s) > 0 && (
+        <div class="banner">
+          {T('You owe {debt}. The debt goes to {name} with the family.', { debt: fmtMoney(torchDebt(s), s.player.countryId, app.lang), name: chosen.person.firstName })}
+        </div>
+      )}
+      <button type="button" class="btn primary" disabled={!chosen} onClick={confirm} style={{ minHeight: '58px' }}>
+        {chosen ? T('Hand over to {name}', { name: chosen.person.firstName }) : T('Pick someone first')}
+      </button>
+    </Modal>
   );
 }

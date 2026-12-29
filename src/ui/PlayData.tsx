@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from './app-state';
 import { T } from '../i18n/ui';
+import { Modal } from './Modal';
 import { configureAnalytics, playedMs, track } from '../platform/analytics';
 import { ALWAYS_COLLECT, ALWAYS_COLLECT_MARK } from '../platform/playtest-data';
 import { SOUND_WISH, SURVEY_RATINGS, SURVEY_TEXT_MAX, buildSurvey, sendSurvey, shouldAsk, type SurveyAnswers, type SurveyRating } from '../platform/survey';
@@ -49,16 +50,14 @@ export function PlaytestNotice({ app }: { app: AppApi }) {
     track('playtest_notice_seen');
   };
   return (
-    <div class="sheet-backdrop">
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="playtest-title">
-        <h2 id="playtest-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('About this test version')}</h2>
-        <PlaytestLead />
-        <DataNotice />
-        <button type="button" class="btn primary" onClick={ok}>
-          {T('Got it')}
-        </button>
-      </div>
-    </div>
+    <Modal labelledby="playtest-title" onClose={ok}>
+      <h2 id="playtest-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('About this test version')}</h2>
+      <PlaytestLead />
+      <DataNotice />
+      <button type="button" class="btn primary" onClick={ok}>
+        {T('Got it')}
+      </button>
+    </Modal>
   );
 }
 
@@ -70,18 +69,16 @@ export function LateConsent({ app }: { app: AppApi }) {
     track('consent_late'); // only sent on a yes
   };
   return (
-    <div class="sheet-backdrop">
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="consent-title">
-        <h2 id="consent-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('Help us improve Heirloom')}</h2>
-        <DataNotice />
-        <button type="button" class="btn primary" onClick={() => answer(true)}>
-          {T('Yes, share anonymous data')}
-        </button>
-        <button type="button" class="btn ghost" onClick={() => answer(false)}>
-          {T('No thanks')}
-        </button>
-      </div>
-    </div>
+    <Modal labelledby="consent-title">
+      <h2 id="consent-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('Help us improve Heirloom')}</h2>
+      <DataNotice />
+      <button type="button" class="btn primary" onClick={() => answer(true)}>
+        {T('Yes, share anonymous data')}
+      </button>
+      <button type="button" class="btn ghost" onClick={() => answer(false)}>
+        {T('No thanks')}
+      </button>
+    </Modal>
   );
 }
 
@@ -148,57 +145,55 @@ function SurveySheet({ app, trigger, onClose }: { app: AppApi; trigger: string; 
     </div>
   );
   return (
-    <div class="sheet-backdrop">
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sv-title">
-        <div class="row between">
-          <h2 id="sv-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('How is it going?')}</h2>
-          <button type="button" class="btn small ghost" onClick={() => onClose(false)} aria-label={T('Close')}>✕</button>
-        </div>
-        <p class="muted" style={{ margin: 0 }}>{T('A one-minute survey. Answer only what you like.')}</p>
-        {SURVEY_RATINGS.map((k) => (
-          <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div class="item-title">{RATING_LABEL[k]()}</div>
-            <div class="row" role="radiogroup" aria-label={RATING_LABEL[k]()} style={{ gap: '6px' }}>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={a.ratings[k] === n}
-                  class={`chip ${a.ratings[k] === n ? 'accent' : ''}`}
-                  style={{ minWidth: '44px', minHeight: '40px', fontSize: 'calc(15px * var(--fs, 1))' }}
-                  onClick={() => setA({ ...a, ratings: { ...a.ratings, [k]: n } })}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-        <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))', marginTop: '-8px' }}>{T('1 = bad, 5 = great')}</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div class="item-title">{T('Should the game have sound and music?')}</div>
-          <div class="row" style={{ gap: '6px', flexWrap: 'wrap' }}>
-            {SOUND_WISH.map((w) => (
-              <button key={w} type="button" aria-pressed={a.sound === w} class={`chip ${a.sound === w ? 'accent' : ''}`} style={{ minHeight: '40px', padding: '8px 14px' }} onClick={() => setA({ ...a, sound: w })}>
-                {SOUND_LABEL[w]()}
+    <Modal labelledby="sv-title" onClose={() => onClose(false)}>
+      <div class="row between">
+        <h2 id="sv-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('How is it going?')}</h2>
+        <button type="button" class="btn small ghost" onClick={() => onClose(false)} aria-label={T('Close')}>✕</button>
+      </div>
+      <p class="muted" style={{ margin: 0 }}>{T('A one-minute survey. Answer only what you like.')}</p>
+      {SURVEY_RATINGS.map((k) => (
+        <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div class="item-title">{RATING_LABEL[k]()}</div>
+          <div class="row" role="radiogroup" aria-label={RATING_LABEL[k]()} style={{ gap: '6px' }}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={a.ratings[k] === n}
+                class={`chip ${a.ratings[k] === n ? 'accent' : ''}`}
+                style={{ minWidth: '44px', minHeight: '40px', fontSize: 'calc(15px * var(--fs, 1))' }}
+                onClick={() => setA({ ...a, ratings: { ...a.ratings, [k]: n } })}
+              >
+                {n}
               </button>
             ))}
           </div>
         </div>
-        {text('liked', T('What did you like?'))}
-        {text('disliked', T('What did you not like?'))}
-        {text('idea', T('Any ideas or wishes?'))}
-        <p class="muted" style={{ margin: 0, fontSize: 'calc(12px * var(--fs, 1))', lineHeight: 1.4 }}>
-          {T('Sent anonymously. Please do not write your name or contact details.')}
-        </p>
-        <button type="button" class="btn primary" disabled={!props || busy} onClick={send}>
-          {T('Send')}
-        </button>
-        <button type="button" class="btn ghost" onClick={() => onClose(false)}>
-          {T('Not now')}
-        </button>
+      ))}
+      <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))', marginTop: '-8px' }}>{T('1 = bad, 5 = great')}</div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div class="item-title">{T('Should the game have sound and music?')}</div>
+        <div class="row" style={{ gap: '6px', flexWrap: 'wrap' }}>
+          {SOUND_WISH.map((w) => (
+            <button key={w} type="button" aria-pressed={a.sound === w} class={`chip ${a.sound === w ? 'accent' : ''}`} style={{ minHeight: '40px', padding: '8px 14px' }} onClick={() => setA({ ...a, sound: w })}>
+              {SOUND_LABEL[w]()}
+            </button>
+          ))}
+        </div>
       </div>
-    </div>
+      {text('liked', T('What did you like?'))}
+      {text('disliked', T('What did you not like?'))}
+      {text('idea', T('Any ideas or wishes?'))}
+      <p class="muted" style={{ margin: 0, fontSize: 'calc(12px * var(--fs, 1))', lineHeight: 1.4 }}>
+        {T('Sent anonymously. Please do not write your name or contact details.')}
+      </p>
+      <button type="button" class="btn primary" disabled={!props || busy} onClick={send}>
+        {T('Send')}
+      </button>
+      <button type="button" class="btn ghost" onClick={() => onClose(false)}>
+        {T('Not now')}
+      </button>
+    </Modal>
   );
 }
