@@ -1077,7 +1077,8 @@ function lifeNudge(c: Ctx, costOfLiving: number): string | null {
   }
   // family steps in with a debt that keeps hanging on (at most twice a life)
   if (age >= 23 && p.money < -0.3 * costOfLiving && opened(p, 'base.family_bailout') < 2 && yearsSince(p, age, 'base.family_bailout') >= 5 && bailoutHelpers(c).length) {
-    if (rng.chance(0.25)) return 'base.family_bailout';
+    // play test round 5 (item 8): a founding loan is the founder's own to repay (as in parentsCover); the draw stays
+    if (rng.chance(0.25) && p.flags.own_loan === undefined) return 'base.family_bailout';
   }
   // a couple trying for a baby: the odds follow age, children so far and money
   if (h.has('trying') && partner) {

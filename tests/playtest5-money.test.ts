@@ -3,6 +3,7 @@
 // a company sale names the till cash it pays out.
 import { afterEach, describe, expect, it } from 'vitest';
 import { ageUp, choose, lastYearMoney, newGame, openEvent, type YearMoney } from '../src/engine/game';
+import { makeCtx } from '../src/engine/context';
 import { cashStatements } from '../src/engine/cash-ledger';
 import { yearBudget } from '../src/engine/economy';
 import { yearSummary } from '../src/engine/money-story';
@@ -143,5 +144,37 @@ describe('item 7: a repayment plan saves money, it does not bring any in', () =>
     expect(i).toBeGreaterThan(rows.findIndex((r) => r.k === 'Gider'));
     expect(rows[i].tone).toBeUndefined();
     expect(rows[i].sub).toMatch(/hesabına giren para değil/);
+  });
+});
+
+describe('item 8: the family does not pay off a founding loan by itself', () => {
+  const helped = (own: boolean) => {
+    let n = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'male', countryId: 'tr', city: 'İzmir', seed }, { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: false, language: 'tr' } });
+      const year = () => {
+        ageUp(s);
+        for (let i = 0; i < 12 && s.pending; i++) choose(s, s.pending.choices.filter((c) => !c.disabled).pop()!.id);
+      };
+      for (let y = 0; y < 23 && !s.dead; y++) year();
+      s.player.money = -4_000;
+      if (own) s.player.flags[OWN_LOAN] = s.year;
+      for (let y = 0; y < 3 && !s.dead; y++) year();
+      n += s.player.eventCount?.['base.family_bailout'] ?? 0;
+    }
+    return n;
+  };
+  it('base.family_bailout opens for an ordinary debt, never for the founder’s own loan', () => {
+    expect(helped(false)).toBeGreaterThan(0);
+    expect(helped(true)).toBe(0);
+  });
+
+  it('one pushed to next year does not open either once the debt is a founding loan', () => {
+    const def = findEvent('base.family_bailout')!.def;
+    const s = adult(24, { money: -4_000 });
+    for (const r of s.player.relations) r.closeness = 90;
+    expect(def.when!(makeCtx(s))).toBe(true);
+    s.player.flags[OWN_LOAN] = s.year;
+    expect(def.when!(makeCtx(s))).toBe(false);
   });
 });
