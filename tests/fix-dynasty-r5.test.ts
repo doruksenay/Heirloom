@@ -9,6 +9,8 @@ import { familyLoanClaims } from '../src/content/base/family-loan';
 import { lendForShop, siblingRepayment } from '../src/content/base/sibling-business';
 import { breakdownRows, mortgageNote } from '../src/ui/EstateBreakdown';
 import { PACKS, findEvent } from '../src/content/registry';
+import { torchWords } from '../src/ui/screens/Family';
+import { setUiLang } from '../src/i18n/ui';
 import type { GameState, Profile } from '../src/engine/types';
 
 const profile = (language: 'en' | 'tr' = 'tr'): Profile => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language } });
@@ -263,4 +265,25 @@ describe('#11: what comes back every few years is not said in the same words', (
       turnsOver(seen, 4);
     });
   }
+});
+
+describe('#16: the hand-over names a home only when there is one to hand over', () => {
+  it.each([
+    ['tr', /\bEv,|\bev\b/i],
+    ['en', /\bhome\b/i],
+  ] as const)('owned and rented (%s)', (lang, home) => {
+    const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed: 7, scenario: 'family_loan' }, profile(lang));
+    s.pending = null;
+    s.player.birthYear -= 3;
+    const heir = s.people[s.player.relations.find((r) => r.kind === 'child')!.personId];
+    setUiLang(lang);
+    try {
+      expect(torchWords(s, heir)).toMatch(home);
+      s.player.home = { name: "Your parents' home", value: 0, owned: false, furniture: [] };
+      expect(torchWords(s, heir)).not.toMatch(home);
+      expect(torchWords(s, heir)).toMatch(lang === 'tr' ? /Yadigârlar ve birikiminin yarısı/ : /gets the heirlooms and half/);
+    } finally {
+      setUiLang('en');
+    }
+  });
 });

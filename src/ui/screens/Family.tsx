@@ -15,7 +15,7 @@ import { TORCH_AGE, canPassTorch, estateSettlement, grandchildren, passTorch, pl
 import { EstateBreakdown } from '../EstateBreakdown';
 import type { LifeRecord } from '../../engine/types';
 import { track } from '../../platform/analytics';
-import type { Person, Relation, RelationKind } from '../../engine/types';
+import type { GameState, Person, Relation, RelationKind } from '../../engine/types';
 import { Avatar } from '../Avatar';
 import { HeirloomArt } from '../art/HeirloomArt';
 import { cityName } from '../../engine/places';
@@ -469,11 +469,21 @@ function TorchCard({ app, onOpen }: { app: AppApi; onOpen: () => void }) {
   );
 }
 
+/** What passing the torch means, in one line. The home is named only when it really goes to the heir (round 5, #16). */
+export function torchWords(s: GameState, heir: Person): string {
+  const home = estateSettlement(s, heir.id)?.homeTo === 'heir';
+  return T(
+    home
+      ? 'Your life as {me} ends here, at {age}. {name} gets the home, the heirlooms and half your savings; the rest stays with you until you die.'
+      : 'Your life as {me} ends here, at {age}. {name} gets the heirlooms and half your savings; the rest stays with you until you die.',
+    { me: s.player.firstName, age: playerAge(s), name: heir.firstName },
+  );
+}
+
 function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
   const s = app.game!;
   const [picked, setPicked] = useState<string | null>(null);
   const options = torchHeirs(s);
-  const me = s.player;
   const chosen = options.find((o) => o.person.id === picked);
   const confirm = () => {
     if (!chosen) return;
@@ -499,11 +509,7 @@ function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
         </div>
         {chosen && (
           <p class="muted" style={{ margin: 0, lineHeight: 1.45 }}>
-            {T('Your life as {me} ends here, at {age}. {name} gets the home, the heirlooms and half your savings; the rest stays with you until you die.', {
-              me: me.firstName,
-              age: playerAge(s),
-              name: chosen.person.firstName,
-            })}
+            {torchWords(s, chosen.person)}
           </p>
         )}
         {/* econ v2: the same settlement the heir will get (engine/estate.ts), before the hand-over is final */}
