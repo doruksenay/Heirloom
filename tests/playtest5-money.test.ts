@@ -125,3 +125,23 @@ describe('item 6: gross − tax = net above a million', () => {
     expect(rows.filter((r) => !r.head).map((r) => r.v)).toEqual(['$1,079K', '−$270K', '$809K']);
   });
 });
+
+describe('item 7: a repayment plan saves money, it does not bring any in', () => {
+  it('"came in" is the real income, and the saving lowers what went out', () => {
+    const s = adult(40, { money: -20_000 });
+    s.player.flags.debt_plan = s.year;
+    ageUp(s);
+    const st = cashStatements(s)[0];
+    const plan = st.rows.find((r) => r.key === 'plan')!;
+    expect(plan.amount).toBeGreaterThan(0);
+    const y = yearSummary(st.rows);
+    expect(y.totalIn).toBe(st.rows.filter((r) => r.amount > 0 && r.key !== 'plan').reduce((a, r) => a + r.amount, 0));
+    expect(y.totalIn - y.totalOut).toBe(st.closing - st.opening);
+    expect(y.reasons.map((r) => r.key)).not.toContain('plan');
+    const { rows } = rowsOf(s);
+    const i = rows.findIndex((r) => r.k === 'Ödeme planı tasarrufu');
+    expect(i).toBeGreaterThan(rows.findIndex((r) => r.k === 'Gider'));
+    expect(rows[i].tone).toBeUndefined();
+    expect(rows[i].sub).toMatch(/hesabına giren para değil/);
+  });
+});

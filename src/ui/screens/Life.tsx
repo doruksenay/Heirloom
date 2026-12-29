@@ -34,6 +34,7 @@ import { openStoreOn } from './Store';
 import { CareerArt } from '../art/CareerArt';
 import { FamilyReferral } from '../FamilyReferral';
 import { cashDisplayAmounts, cashStatements } from '../../engine/cash-ledger';
+import { cameIn } from '../../engine/money-story';
 import { PartnershipStatements } from '../Partnership';
 import { fmtMoney } from '../../engine/context';
 import { BusinessYearCard, HeirFirstYear, NetWorthCard, interestOutlook, yearSummaryText } from '../MoneyStory';
@@ -364,8 +365,8 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
   const signedExact = (n: number) => `${n < 0 ? '−' : '+'}${exactAmount(Math.abs(n))}`;
   const { rows, total, amount: f } = b ? budgetRows(b, p, app.lang) : { rows: [], total: 0, amount: String };
   const cashRows = shownStatement?.rows ?? [];
-  const incoming = cashRows.filter((r) => r.amount > 0);
-  const outgoing = cashRows.filter((r) => r.amount < 0);
+  const incoming = cashRows.filter(cameIn);
+  const outgoing = cashRows.filter((r) => !cameIn(r));
   const totalIn = incoming.reduce((sum, row) => sum + row.amount, 0);
   const totalOut = outgoing.reduce((sum, row) => sum - row.amount, 0);
   const summary = statement ? yearSummaryText(cashRows, (n) => exactAmount(n)) : undefined;
@@ -377,6 +378,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
       const interest = Math.min(Math.abs(amount), Math.round(statementSplit.interest * statementCountry.currency.rate));
       return T('{i} interest, {p} repaying the loan', { i: exactAmount(interest), p: exactAmount(Math.abs(amount) - interest) });
     }
+    if (key === 'plan') return T('Taken off your spending; not money that came in');
     if (key === 'interest') return T('Charged on what you owed this year');
     if (key === 'familyHelpLoan') return T('A loan: it is paid back from your account once you have savings again');
     if (key === 'handover' || key === 'inheritance') return T('Cash only; the home and anything else in kind are not on this statement');
@@ -441,7 +443,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
                     {row.label}
                     {rowSub(row.key, row.amount) && <span class="money-sub">{rowSub(row.key, row.amount)}</span>}
                   </dt>
-                  <dd class="num bad">{signedExact(row.amount)}</dd>
+                  <dd class={`num${row.amount < 0 ? ' bad' : ''}`}>{signedExact(row.amount)}</dd>
                 </div>
               ))}
               {outgoing.length > 0 && (

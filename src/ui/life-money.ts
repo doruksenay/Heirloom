@@ -126,8 +126,13 @@ export function budgetRows(b: YearMoney, p: Player, lang: Lang): { rows: BudgetR
       l.interest,
       l.interest > 0 ? (l.instalment > 0 ? T('On what you owed when the yearly bills came due. The home loan instalment is under Housing.') : T('On what you owed when the yearly bills came due.')) : undefined,
     );
-    inn(T('Repayment plan savings'), -l.plan);
     out(T('Lifestyle spending'), l.lifestyle);
+    // play test round 5 (item 7): a discount on the spending above, not money that came in
+    const plan = sh(-l.plan);
+    if (plan > 0) {
+      rows.push({ k: T('Repayment plan savings'), v: `+${f(plan)}`, sub: T('Taken off your spending; not money that came in') });
+      total += plan;
+    }
     out(
       T('Spending that grows with savings'),
       l.wealth,
