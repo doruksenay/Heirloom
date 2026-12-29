@@ -44,7 +44,9 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // with householdsYear(c) removed: identical hashes
 // V2.1 play-test fixes (opening balance in the budget, fork cooldown, conference gate; 2026-12-17): regenerated,
 // checked against a scratch run with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', '97c4461a06f553dc', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '0ca51a60f1a8d720', '6c7f166f69c11d70', '6ad5a235bf3374be', 'e239bd9d694e0685', '4d8f6c335ca5c517', '437a3be4e9a5a329', 'f4f5532ac053216a', 'c22ad0ff9d2618e5', '7d709ec546126518', '80c8c4302ea56cd4'];
+// Play test round 5, single texts (2026-12-29): 2 of 16 regenerated (seeds 1371 and 1482: log text only, with the old
+// strings put back they give the old hashes); checked against a scratch run with householdsYear(c) removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', '97c4461a06f553dc', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '0ca51a60f1a8d720', '6c7f166f69c11d70', '6ad5a235bf3374be', 'e239bd9d694e0685', '246828938ca8a4cb', '437a3be4e9a5a329', 'f4f5532ac053216a', 'f19de27ada9b889f', '7d709ec546126518', '80c8c4302ea56cd4'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
