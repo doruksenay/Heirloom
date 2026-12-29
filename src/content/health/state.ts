@@ -50,6 +50,13 @@ export function worst(p: Player): Cond | undefined {
   return [...conds(p)].sort((a, b) => b.level - a.level || a.since - b.since)[0];
 }
 
+/** The serious (level 2 or worse) passing illness or injury a player has now, the worst first. */
+export function acuteIllness(p: Player): Cond | undefined {
+  return conds(p)
+    .filter((x) => x.level >= 2 && condDef(x.id)?.kind === 'acute')
+    .sort((a, b) => b.level - a.level)[0];
+}
+
 /** Countries where a doctor's visit costs a co-payment rather than the whole bill. */
 const PUBLIC_CARE = new Set(['uk', 'de', 'fr', 'es', 'it', 'nl', 'ca', 'jp', 'tr', 'br']);
 export const publicCare = (c: Ctx) => PUBLIC_CARE.has(c.p.countryId);
@@ -60,6 +67,9 @@ export const condName = (c: Ctx, id: string) => {
   const d = condDef(id);
   return d ? c.t(d.name[0], d.name[1]) : id;
 };
+
+/** The name on its own, as a title: "Broken arm", "Kırık kol". */
+export const condTitle = (c: Ctx, id: string) => (c.lang === 'tr' ? cap(condName(c, id)) : capEn(condName(c, id).replace(/^(a|an) /, '')));
 
 /** Moves a condition by `delta` levels; at 0 it is gone (and remembered as got over). Returns true when it cleared. */
 export function shiftCond(p: Player, id: string, delta: number, year: number): boolean {
