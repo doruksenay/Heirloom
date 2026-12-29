@@ -5,7 +5,7 @@ import { ownsJobBusiness } from '../engine/income-groups';
 import { bizDebts, bizNameOf, bizPlace, sideBiz, yearPnlOf } from '../content/base/side-business';
 import { makeCtx } from '../engine/context';
 import { T } from '../i18n/ui';
-import { fmtShort, shownMoney } from './money';
+import { budgetMoney, fmtBudget, fmtShort } from './money';
 import { peekTr } from '../content/culture-tr/common';
 
 // The Life screen's money words (play test 2026-12-15), kept apart from the screen so the tests can read them.
@@ -53,10 +53,10 @@ export interface BudgetRow {
 
 /** The yearly budget (engine/game.ts YearMoney) as the Bank sheet's rows, the total they add up to, and its formatter. */
 export function budgetRows(b: YearMoney, p: Player, lang: Lang): { rows: BudgetRow[]; total: number; amount: (v: number) => string } {
-  const f = (v: number) => fmtShort(Math.abs(v), p.countryId, lang);
+  const f = (v: number) => fmtBudget(Math.abs(v), p.countryId, lang);
   // Doruk (2026-12-11): every amount is taken at the precision it is shown with, and the subtotals and the total are
   // sums of what is shown: a gross ₺682 bin and a net ₺511 bin show ₺171 bin of tax, not ₺170 bin
-  const sh = (v: number) => shownMoney(v, p.countryId, lang);
+  const sh = (v: number) => budgetMoney(v, p.countryId, lang);
   const rows: BudgetRow[] = [];
   let total = 0;
   const out = (k: string, v: number, sub?: string) => {

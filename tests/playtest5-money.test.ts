@@ -93,3 +93,35 @@ describe('item 3: the budget counts the car', () => {
     expect(quiet).toBeGreaterThan(2);
   });
 });
+
+describe('item 6: gross − tax = net above a million', () => {
+  const year = (gross: number): YearMoney => ({ year: 2040, age: 40, gross, pay: gross * 0.75, support: 0, cost: 0, saved: 0, lines: { living: 0, kids: 0, rent: 0, instalment: 0, upkeep: 0, care: 0, lifestyle: 0, wealth: 0, interest: 0, plan: 0 } });
+  /** "−₺1.079 bin" → 1079 (thousands). */
+  const bin = (v: string) => {
+    expect(v).toMatch(/^[−+]?₺[\d.]+ bin$/);
+    return Number(v.replace(/[^\d]/g, ''));
+  };
+
+  it('₺1.079.200 gross reads ₺1.079 bin − ₺270 bin = ₺809 bin', () => {
+    const s = adult(40);
+    const { rows, total, amount } = budgetRows(year(1_079_200 / RATE), s.player, 'tr');
+    expect(rows.filter((r) => !r.head).map((r) => r.v)).toEqual(['₺1.079 bin', '−₺270 bin', '₺809 bin']);
+    expect(amount(total)).toBe('₺809 bin');
+  });
+
+  it('from 1 to 10 million the shown tax is right to a thousand and the rows add up', () => {
+    const s = adult(40);
+    for (let lira = 1_000_000; lira <= 10_000_000; lira += 123_457) {
+      const [gross, tax, net] = budgetRows(year(lira / RATE), s.player, 'tr').rows.filter((r) => !r.head).map((r) => bin(r.v));
+      expect(gross - tax).toBe(net);
+      expect(Math.abs(tax * 1000 - lira * 0.25)).toBeLessThanOrEqual(1000);
+    }
+  });
+
+  it('English too: $1,079K − $270K = $809K', () => {
+    const s = adult(40, { lang: 'en' });
+    s.player.countryId = 'us';
+    const { rows } = budgetRows(year(1_079_200), s.player, 'en');
+    expect(rows.filter((r) => !r.head).map((r) => r.v)).toEqual(['$1,079K', '−$270K', '$809K']);
+  });
+});
