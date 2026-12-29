@@ -74,7 +74,7 @@ export const BASE_GOALS: GoalDef[] = [
   // round 7: gains shrink near the top (stats.ts), so 100 is out of reach on purpose; 90 takes years of study
   { id: 'genius', label: 'Reach 90 Smarts', labelTr: 'Zekân 90 olsun', available: (s) => st(s).smarts >= 72 && st(s).smarts < 88 && age(s) < 60, weight: (s) => (st(s).smarts >= 80 ? 2 : 1), keep: (s) => age(s) < 60, check: (s) => s.player.stats.smarts >= 90 },
   // round 7: health now fades from 40 without exercise; 75 at fifty is a goal for someone who keeps at it
-  { id: 'fit50', label: 'Have 70+ Health at age 50', labelTr: '50 yaşında sağlığın 70+ olsun', available: (s) => age(s) < 45 && st(s).health >= 65, keep: (s) => age(s) <= 50, check: (s) => age(s) === 50 && s.player.stats.health >= 70 },
+  { id: 'fit50', label: 'Have 70+ Health at age 50', labelTr: '50 yaşında sağlığın 70+ olsun', available: (s) => age(s) < 45 && st(s).health >= 65, keep: (s) => age(s) <= 50, check: (s) => age(s) === 50 && s.player.stats.health >= 70, missed: (s) => age(s) > 50 },
   { id: 'cat', label: 'Adopt a cat', labelTr: 'Bir kedi sahiplen', weight: () => 0.8, check: (s) => 'pet_cat' in s.player.flags },
   { id: 'viral', label: 'Go viral', labelTr: 'Viral ol', available: () => false, check: (s) => has(s, 'viral') },
   // round 7: the ids stay (old saves), the bars follow the diminishing gains (stats.ts). Looks: a yearly makeover

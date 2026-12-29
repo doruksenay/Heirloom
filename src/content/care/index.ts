@@ -1,7 +1,7 @@
 import type { ActivityDef, ContentPack } from '../types';
 import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
-import type { Player } from '../../engine/types';
+import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
 import { careEvents } from './events';
 
@@ -112,9 +112,15 @@ const ribbons: RibbonDef[] = [
   },
 ];
 
+/** A living mother or father (a step-parent counts, as in c.h.relatives). */
+const livingParent = (s: GameState) =>
+  s.player.relations.some((r) => (r.kind === 'mother' || r.kind === 'father') && s.people[r.personId] && s.people[r.personId].deathYear === undefined);
+
+// Playtest round 6 (#34): both goals need a living parent. An orphan never draws them, and an open one is swapped for
+// another goal once the last parent is gone (goals.ts, replaceMissed).
 const goals: GoalDef[] = [
-  { id: 'care_parent', label: 'Look after a parent as they grow old', labelTr: 'Yaşlanan bir ebeveyne bak', check: (s) => flag(s.player, 'care_parent') },
-  { id: 'care_recorded', label: 'Record a parent’s life story', labelTr: 'Bir ebeveynin hayat hikâyesini kaydet', check: (s) => flag(s.player, 'care_recorded') },
+  { id: 'care_parent', label: 'Look after a parent as they grow old', labelTr: 'Yaşlanan bir ebeveyne bak', available: livingParent, missed: (s) => !livingParent(s), check: (s) => flag(s.player, 'care_parent') },
+  { id: 'care_recorded', label: 'Record a parent’s life story', labelTr: 'Bir ebeveynin hayat hikâyesini kaydet', available: livingParent, missed: (s) => !livingParent(s), check: (s) => flag(s.player, 'care_recorded') },
 ];
 
 export const carePack: ContentPack = {
