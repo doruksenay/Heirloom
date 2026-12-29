@@ -157,6 +157,18 @@ export function siblingBusinessOnYear(c: Ctx): void {
   }
 }
 
+/**
+ * A borrower who dies takes the debt along: the claim is worth nothing from that day (familyLoanClaims counts the living
+ * only), so the log says so once, under the news of the death. No money moves (playtest round 5, #10).
+ */
+export function claimClosedByDeath(c: Ctx, q: Person): void {
+  const b = q.siblingBusiness;
+  if (!b || b.lenderId !== c.p.id || b.remaining <= 0) return;
+  const owed = c.h.fmt(b.remaining);
+  c.h.log(c.t(q.firstName + ' still owed you ' + owed + ' for the shop. The debt closed with the death; that money is not coming back.',
+    gen(q.firstName) + ' sana hâlâ ' + owed + ' dükkân borcu vardı. Borç ölümüyle kapandı; o para artık geri gelmeyecek.'), 'bad');
+}
+
 function reviewable(c: Ctx, q: Person): boolean {
   const b = q.siblingBusiness;
   return activeLife(c) && !!b && b.lenderId === c.p.id && b.remaining > 0 && c.s.year >= b.reviewAfter &&

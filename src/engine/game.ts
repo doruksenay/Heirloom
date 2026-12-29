@@ -38,6 +38,7 @@ import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
 import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
 import { fullTimeFounder } from '../content/base/software-state';
 import { familyLoanAsk, setupFamilyLoan } from '../content/base/family-loan';
+import { claimClosedByDeath } from '../content/base/sibling-business';
 import { householdsYear } from '../content/base/households';
 import { capThings } from '../content/base/leisure';
 import { partnershipsYear } from '../content/base/partnership';
@@ -768,6 +769,7 @@ function yearlyTick(c: Ctx): string | null {
         : { mother: 'Annen', father: 'Baban', sibling: person.birthYear < p.birthYear ? (f ? 'Ablan' : 'Ağabeyin') : f ? 'Kız kardeşin' : 'Erkek kardeşin', spouse: f ? 'Karın' : 'Kocan', partner: 'Sevgilin', ex: 'Eski sevgilin', child: f ? 'Kızın' : 'Oğlun', friend: 'Arkadaşın', grandparent: f ? (rel.side === 'mother' ? 'Anneannen' : rel.side === 'father' ? 'Babaannen' : 'Büyükannen') : 'Deden', aunt: rel.side === 'mother' ? (f ? 'Teyzen' : 'Dayın') : f ? 'Halan' : 'Amcan' }[rel.kind];
       // round 4 (dynasty repetition): the line turns over for the family, without an RNG call (repeat-lines.ts)
       h.log(rotateWith(c, 'relative_died', RELATIVE_DIED, { L: labelTr, l: labelTr.toLocaleLowerCase('tr'), label, N: person.firstName, a: pa, He: f ? 'She' : 'He' }, s.year), 'bad');
+      claimClosedByDeath(c, person); // play test round 5 (#10): a claim on them closes here, in words
       h.stat('happiness', -Math.round(rel.closeness / 6));
       // a child or a partner: the year belongs to the loss (playtest 3: a class reunion right after a daughter died)
       if (rel.kind === 'child' && loss?.kind !== 'child') loss = { person, kind: 'child' };

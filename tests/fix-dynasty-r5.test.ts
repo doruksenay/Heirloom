@@ -4,7 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { ageUp, canRewind, choose, continueAsChild, estateSettlement, newGame, openEvent, passTorch, rewind } from '../src/engine/game';
 import { mortgagePayoff } from '../src/engine/economy';
-import { fmtMoney } from '../src/engine/context';
+import { fmtMoney, makeCtx } from '../src/engine/context';
+import { familyLoanClaims } from '../src/content/base/family-loan';
+import { lendForShop } from '../src/content/base/sibling-business';
 import { breakdownRows, mortgageNote } from '../src/ui/EstateBreakdown';
 import { PACKS, findEvent } from '../src/content/registry';
 import type { GameState, Profile } from '../src/engine/types';
@@ -109,4 +111,35 @@ describe('#9: the mortgage at a hand-over is the same two amounts everywhere', (
       const own = s.player.inheritance!;
       expect(mortgageNote(own, s.player.home.loan, 'tr', lang)).toBe(words);
     });
+});
+
+describe('#10: a claim that dies with the borrower says so', () => {
+  for (const lang of ['tr', 'en'] as const)
+    for (const kind of ['sibling', 'aunt'] as const)
+      it(`one closing line with the amount, and no money moves (${kind}, ${lang})`, () => {
+        const s = start(45, lang);
+        const c = makeCtx(s);
+        const q = c.h.newPerson({ age: 100, gender: 'female', lastName: 'Kaya' });
+        q.firstName = 'Ada';
+        c.h.addRelation(q, kind, 60);
+        s.player.money = 1_000_000;
+        lendForShop(c, q, 5_625);
+        q.siblingBusiness!.disposition = 'evasive'; // never pays, so the amount stands
+        q.stats.health = 1;
+        for (let y = 0; y < 30 && q.deathYear === undefined; y++) {
+          s.pending = null;
+          s.player.stats.health = 90;
+          ageUp(s);
+        }
+        expect(q.deathYear).toBeDefined();
+        const lines = () => s.player.log.filter((l) => l.text.includes(lang === 'tr' ? 'Borç ölümüyle kapandı' : 'The debt closed with the death'));
+        expect(lines()).toHaveLength(1);
+        expect(lines()[0].text).toContain(fmtMoney(5_625, 'tr', lang));
+        expect(familyLoanClaims(s)).toBe(0);
+        expect(s.player.cashLedger?.find((x) => x.year === s.year)?.credits.familyLoanIn ?? 0).toBe(0);
+        const before = lines().length;
+        s.pending = null;
+        ageUp(s);
+        expect(lines()).toHaveLength(before);
+      });
 });
