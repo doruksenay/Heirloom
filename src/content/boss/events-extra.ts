@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { acc, cap, gen, kin, nm, wage } from '../base/util';
 import { say } from '../base/lines';
+import { trHome } from '../base/events-flavour';
 import {
   DIVIDEND_TAX,
   SALE_KEEP,
@@ -309,7 +310,7 @@ export const bossExtraEvents: EventDef[] = [
           c.h.closeness(String(c.vars.pid), 3);
           return c.t(
             `One project, one invoice, a handshake. ${nm(c)} said it was fair, in the voice that means "we will talk about this at Sunday lunch".`,
-            `Tek bir iş, tek bir fatura, bir el sıkışma. ${nm(c)} adil olduğunu söyledi; "Bunu bayramda konuşuruz" diyen sesle.`,
+            `Tek bir iş, tek bir fatura, bir el sıkışma. ${nm(c)} adil olduğunu söyledi; "Bunu ${trHome(c) ? 'bayramda' : 'pazar yemeğinde'} konuşuruz" diyen sesle.`,
           );
         },
       },

@@ -1,5 +1,6 @@
 import type { EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
+import { trHome } from '../base/events-flavour';
 
 // More "Lineage" moments: money and the family, the house under pressure, and the stories that get passed on.
 // Quick events again: no rng, so nobody's seed shifts. Every event keeps at least one free option.
@@ -24,11 +25,11 @@ const MORE: QuickEvent[] = [
     id: 'lin.recipe_war',
     ages: [28, 80],
     once: true,
-    title: ['Two branches of the family each claim the “real” recipe for the festive dish.', 'Ailenin iki kolu bayramlık yemeğin “gerçek” tarifini kendisine ait sayıyor.'],
+    title: (c) => ['Two branches of the family each claim the “real” recipe for the festive dish.', trHome(c) ? 'Ailenin iki kolu bayramlık yemeğin “gerçek” tarifini kendisine ait sayıyor.' : 'Ailenin iki kolu yılbaşı yemeğinin “gerçek” tarifini kendisine ait sayıyor.'],
     text: ['One uses more spice, the other more butter, and both say it is exactly as your great-grandmother made it.', 'Biri daha fazla baharat, öbürü daha fazla tereyağı kullanıyor ve ikisi de büyük büyükannenin yaptığıyla aynı olduğunu söylüyor.'],
     options: [
       { id: 'both', label: ['Have a cook-off and taste both', 'Yarışma yap ve ikisini de tat'], legacy: 30, stats: { happiness: 4 }, closeness: { kinds: ['sibling', 'child'], delta: 2 }, tone: 'good', result: ['You declared a draw and ate seconds of each. Both branches considered it a win. The recipe is now written down in two versions, side by side.', 'Berabere ilan ettin ve ikisinden de ikişer porsiyon yedin. İki kol da bunu zafer saydı. Tarif artık iki sürüm hâlinde, yan yana yazılı.'] },
-      { id: 'abstain', label: ['Say that you like them both too much to choose', 'İkisini de çok sevdiğin için seçemeyeceğini söyle'], stats: { happiness: 1 }, result: ['Diplomacy at its best, and it satisfied nobody. The argument will return next holiday.', 'Diplomasinin en iyisi ve kimseyi memnun etmedi. Tartışma bir sonraki bayramda geri gelecek.'] },
+      { id: 'abstain', label: ['Say that you like them both too much to choose', 'İkisini de çok sevdiğin için seçemeyeceğini söyle'], stats: { happiness: 1 }, result: (c) => ['Diplomacy at its best, and it satisfied nobody. The argument will return next holiday.', `Diplomasinin en iyisi ve kimseyi memnun etmedi. Tartışma ${trHome(c) ? 'bir sonraki bayramda' : 'gelecek yılbaşında'} geri gelecek.`] },
     ],
   },
   {
@@ -140,7 +141,7 @@ const MORE: QuickEvent[] = [
     text: ['He says it is for a business. His eyes say it is for a business he has not yet thought of.', 'İş için olduğunu söylüyor. Gözleri henüz düşünmediği bir iş için olduğunu söylüyor.'],
     options: [
       { id: 'lend', label: ['Lend it, and write it down properly', 'Ver ve düzgünce yazıya geçir'], usd: -1200, legacy: 20, stats: { happiness: -1, smarts: 1 }, flags: ['lin_loan'], result: ['He signed with a flourish. The first instalment came on time, and the second came with a cake. The third came with an explanation.', 'Gösterişli bir imzayla imzaladı. İlk taksit zamanında geldi, ikincisi bir pastayla geldi. Üçüncüsü bir açıklamayla geldi.'] },
-      { id: 'refuse', label: ['Say no, kindly and without apology', 'Nazikçe ve özür dilemeden hayır de'], stats: { happiness: 1 }, legacy: -10, closeness: { kinds: ['sibling'], delta: -3 }, result: ['He nodded as if he had expected it, which was worse. The holiday table that year had a very particular silence.', 'Beklediği gibi başını salladı, ki bu daha kötüydü. O yılın bayram masasında çok belirgin bir sessizlik vardı.'] },
+      { id: 'refuse', label: ['Say no, kindly and without apology', 'Nazikçe ve özür dilemeden hayır de'], stats: { happiness: 1 }, legacy: -10, closeness: { kinds: ['sibling'], delta: -3 }, result: (c) => ['He nodded as if he had expected it, which was worse. The holiday table that year had a very particular silence.', `Beklediği gibi başını salladı, ki bu daha kötüydü. O yılın ${trHome(c) ? 'bayram' : 'yılbaşı'} masasında çok belirgin bir sessizlik vardı.`] },
     ],
   },
   {

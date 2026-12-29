@@ -4,7 +4,7 @@ import type { HeirloomInstance } from '../../engine/types';
 import { inMourning } from '../../engine/context';
 import { cap, wage, earnOrPay } from './util';
 import { holdsItYet, owned, words, type HeirloomType } from './heirloom-words';
-import { hasGrandkids } from './events-flavour';
+import { hasGrandkids, trHome } from './events-flavour';
 
 // Heirloom moments (content plan batch 3): small, everyday scenes with whatever heirloom the family owns, between
 // the big heirloom beats (events-heirloom.ts). Each picks one owned heirloom in setup (one rng call, the same in
@@ -76,9 +76,10 @@ function fill(c: Ctx, [en, tr]: Pair): string {
     Acc: cap(w.acc),
     poss: w.poss,
     possAcc: w.possAcc,
+    bay: trHome(c) ? 'bayram' : 'yılbaşı', // the family holiday, outside a Turkish home (#46)
     y: String(c.s.year),
   };
-  const sub = (s: string, m: Record<string, string>) => s.replace(/\{(It|it|w|acc|Acc|dat|gen|Gen|poss|possAcc|y)\}/g, (_, k: string) => m[k]);
+  const sub = (s: string, m: Record<string, string>) => s.replace(/\{(It|it|w|acc|Acc|dat|gen|Gen|poss|possAcc|y|bay)\}/g, (_, k: string) => m[k]);
   return c.t(sub(en, enMap), sub(tr, trMap));
 }
 
@@ -423,11 +424,11 @@ const MOMENTS: Moment[] = [
   {
     id: 'holiday_out',
     ages: [15, 95],
-    title: ['A holiday tradition with {it} at the centre.', 'Ortasında {gen} olduğu bir bayram geleneği.'],
-    text: ['Every year at the holidays it comes out of its place for one evening. This year it is your turn to do it.', 'Her yıl bayramda bir akşamlığına yerinden çıkarılır. Bu yıl sıra sende.'],
+    title: ['A holiday tradition with {it} at the centre.', 'Ortasında {gen} olduğu bir {bay} geleneği.'],
+    text: ['Every year at the holidays it comes out of its place for one evening. This year it is your turn to do it.', 'Her {bay} bir akşamlığına yerinden çıkarılır. Bu yıl sıra sende.'],
     options: [
       { id: 'tradition', label: ['Do it exactly as it was always done', 'Hep yapıldığı gibi yap'], stats: { happiness: 3 }, result: ['Same words, same order, same tears from the same aunt. Perfect.', 'Aynı sözler, aynı sıra, aynı teyzeden aynı gözyaşları. Kusursuz.'] },
-      { id: 'new', label: ['Add something new of your own', 'Kendinden yeni bir şey ekle'], stats: { happiness: 3 }, legacy: 1, story: ['A new holiday custom was added to it in {y}.', '{y} yılında ona yeni bir bayram geleneği eklendi.'], result: ['You added a toast to the people who are missing. It will be part of the tradition from now on.', 'Aramızda olmayanlar için bir kadeh kaldırmayı ekledin. Bundan sonra geleneğin bir parçası olacak.'] },
+      { id: 'new', label: ['Add something new of your own', 'Kendinden yeni bir şey ekle'], stats: { happiness: 3 }, legacy: 1, story: ['A new holiday custom was added to it in {y}.', '{y} yılında ona yeni bir {bay} geleneği eklendi.'], result: ['You added a toast to the people who are missing. It will be part of the tradition from now on.', 'Aramızda olmayanlar için bir kadeh kaldırmayı ekledin. Bundan sonra geleneğin bir parçası olacak.'] },
     ],
   },
   {

@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { inTr } from './events-flavour';
+import { inTr, trHome } from './events-flavour';
 import { L, cash, fire, onAny, promo } from './career-helpers';
 
 // Job-specific events, group C: office, public service, tech, law and the campus jobs.
@@ -631,7 +631,9 @@ export const jobEventsC: EventDef[] = [
         label: L('Transfer her to a colleague', 'Bir arkadaşına aktar'),
         resolve: (c) => {
           c.h.stat('happiness', -2);
-          return c.t('Your colleague put her on hold for twenty minutes. You will hear about this at bayram.', 'Arkadaşın onu yirmi dakika beklemeye aldı. Bayramda bunun lafı çok edilecek.');
+          return trHome(c)
+            ? c.t('Your colleague put her on hold for twenty minutes. You will hear about this at bayram.', 'Arkadaşın onu yirmi dakika beklemeye aldı. Bayramda bunun lafı çok edilecek.')
+            : c.t('Your colleague put her on hold for twenty minutes. You will hear about this at the next family dinner.', 'Arkadaşın onu yirmi dakika beklemeye aldı. İlk aile yemeğinde bunun lafı çok edilecek.');
         },
       },
     ],

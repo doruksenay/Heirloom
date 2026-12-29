@@ -18,6 +18,7 @@ import { gymOpen, gymSession, payMembership } from './fitness';
 import { isMember, memberUsd } from './fitness-state';
 import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-scheduled';
 import { locks, needJob, needSingle, when } from '../locks';
+import { CARE_CALL, CARE_CALL_GAIN, careCall } from '../shared/care-call';
 
 // Every repeatable line here must fit every age (and place) it can fire at: lines are split into
 // life-stage buckets, and `say` (lines.ts) keeps a line from coming back until most of its bucket
@@ -1174,14 +1175,21 @@ export const baseActivities: ActivityDef[] = [
       const mom = ps[0].rel.kind === 'mother';
       return c.t(mom ? 'Call your mom' : 'Call your dad', mom ? 'Anneni ara' : 'Babanı ara');
     },
-    description: (c) => c.t('+Family closeness', '+Aile bağı'),
+    description: (c) => (careCall(c) ? c.t('+Family closeness, +Happiness', '+Aile bağı, +Mutluluk') : c.t('+Family closeness', '+Aile bağı')),
     group: 'Family',
     minAge: 8,
     available: (c) => c.h.relatives(['mother', 'father']).length > 0,
     hideWhenUnavailable: true,
     run: (c) => {
       const ps = c.h.relatives(['mother', 'father']);
+      const care = careCall(c);
       ps.forEach((r) => c.h.closeness(r.person.id, 6));
+      if (care) {
+        ps.forEach((r) => c.h.closeness(r.person.id, CARE_CALL_GAIN.closeness));
+        c.h.stat('happiness', CARE_CALL_GAIN.happiness);
+        // the pack's lines and the base game's take turns, two years each: both parents still get their turn below
+        if (Math.floor(c.s.year / 2) % 2 === 0) return say(c, 'care_call', CARE_CALL);
+      }
       // the parent on the line alternates by year (no rng)
       const r = ps[c.s.year % ps.length];
       const x: ParentX = {

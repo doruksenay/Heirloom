@@ -4,6 +4,7 @@ import { wage, earnOrPay } from './util';
 import { rotateIndex, say, type Pair } from './lines';
 import { stableSeed } from '../../engine/rng';
 import { because } from '../locks';
+import { plotHere } from '../shared/homestead-plot';
 
 // Holidays, hobbies and nice things (content plan batch 9, free).
 // - Holidays: a beach, the snow, a cruise, a trek, a tent, or the whole family to a resort. One roll for a twist.
@@ -1288,7 +1289,7 @@ export const GARDEN_TABLE: EventDef = {
   minAge: 14,
   cooldown: 4,
   weight: 6,
-  when: (c) => out(c) && (skill(c, 'garden') >= 20 || 'home_plot' in c.p.flags),
+  when: (c) => out(c) && (skill(c, 'garden') >= 20 || plotHere(c.s)),
   text: '',
   apply: (c) => {
     c.h.stat('health', 3);

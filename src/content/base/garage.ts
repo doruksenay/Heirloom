@@ -36,6 +36,7 @@ import {
   type Car,
 } from './street-cars';
 import { acc, cap, dat, employee, gen, nm, wage, wth } from './util';
+import { trHome } from './events-flavour';
 
 const free = (c: Ctx) => c.p.jailYears === 0;
 /** A car that can actually take you somewhere this year. */
@@ -390,14 +391,14 @@ const visitEvent: EventDef = {
     },
     {
       id: 'hire',
-      label: (c) => c.t('Hire a car for the holidays', 'Bayramda araba kirala'),
+      label: (c) => c.t('Hire a car for the holidays', trHome(c) ? 'Bayramda araba kirala' : 'Tatilde araba kirala'),
       hidden: (c) => !!workingCar(c.p) || !hasLicence(c),
       requires: (c) => c.p.money >= wage(c, 400),
       requiresLabel: 'Not enough money',
       resolve: (c) => {
         c.h.money(-wage(c, 400), 'vehicle');
         c.h.closeness(String(c.vars.pid), 6);
-        return c.t(`You hired a car for the holidays and spent four days with ${nm(c)}. The hire car smelled of someone else's cigarettes.`, `Bayramda araba kiraladın ve ${wth(nm(c))} dört gün geçirdin. Kiralık araba başkasının sigarası kokuyordu.`);
+        return c.t(`You hired a car for the holidays and spent four days with ${nm(c)}. The hire car smelled of someone else's cigarettes.`, `${trHome(c) ? 'Bayramda' : 'Tatilde'} araba kiraladın ve ${wth(nm(c))} dört gün geçirdin. Kiralık araba başkasının sigarası kokuyordu.`);
       },
     },
     {

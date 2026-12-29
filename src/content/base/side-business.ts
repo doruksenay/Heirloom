@@ -973,7 +973,7 @@ const EVENTS: EventDef[] = [
     title: ['Someone in the family wants a job at {x}.', 'Aileden biri {x} işinde çalışmak istiyor.'],
     text: ['They are keen, a bit young, and they will not be easy to fire.', 'Hevesli, biraz genç ve kovması hiç kolay olmayacak.'],
     options: [
-      { id: 'hire', label: ['Hire them', 'İşe al'], roll: { p: 0.6, win: { rep: 4, stats: { happiness: 4 }, result: ['They turned out to be good, maybe better than you at the customers. Family business, after all.', 'Meğer iyiymiş; müşterilerle belki senden de iyi. Aile işi ne de olsa.'] }, lose: { rep: -3, stats: { happiness: -3 }, result: ['Late every day, sorry every day. Christmas dinner was tense.', 'Her gün geç, her gün özür. Bayram yemeği gergin geçti.'] } } },
+      { id: 'hire', label: ['Hire them', 'İşe al'], roll: { p: 0.6, win: { rep: 4, stats: { happiness: 4 }, result: ['They turned out to be good, maybe better than you at the customers. Family business, after all.', 'Meğer iyiymiş; müşterilerle belki senden de iyi. Aile işi ne de olsa.'] }, lose: { rep: -3, stats: { happiness: -3 }, result: ['Late every day, sorry every day. The next family dinner was tense.', 'Her gün geç, her gün özür. İlk aile yemeği gergin geçti.'] } } },
       { id: 'no', label: ['Say no, kindly', 'Nazikçe hayır de'], result: ['You said no and helped them find something else. It was the right call, and it still stung.', 'Hayır dedin ve başka bir iş bulmalarına yardım ettin. Doğru karardı ama yine de acıttı.'] },
     ],
   }),

@@ -224,7 +224,7 @@ export const jobEventsA: EventDef[] = [
     weight: 14,
     maxPerLife: 1,
     when: jobUp('retail'),
-    title: L('Head office wants two fewer staff on your floor before the holidays.', 'Merkez, bayram öncesi senin mağazandan iki kişinin eksiltilmesini istiyor.'),
+    title: (c) => c.t('Head office wants two fewer staff on your floor before the holidays.', `Merkez, ${inTr(c) ? 'bayram' : 'yılbaşı'} öncesi senin mağazandan iki kişinin eksiltilmesini istiyor.`),
     text: L('The busiest month of the year, with two fewer people, and you have to choose which two.', 'Yılın en yoğun ayı, iki kişi eksik ve o ikisini sen seçeceksin.'),
     choices: [
       {
@@ -1951,7 +1951,7 @@ export const jobEventsA: EventDef[] = [
     weight: 14,
     maxPerLife: 1,
     when: jobUp('postal'),
-    title: L('The week before the holidays, and the parcels have reached the ceiling.', 'Bayram öncesi haftası ve koliler tavana dayandı.'),
+    title: (c) => c.t('The week before the holidays, and the parcels have reached the ceiling.', inTr(c) ? 'Bayram öncesi haftası ve koliler tavana dayandı.' : 'Yılbaşına bir hafta var ve koliler tavana dayandı.'),
     text: L('The sorting room has run out of floor. Your staff are eating lunch standing on boxes.', 'Ayıklama odasında yer kalmadı. Çalışanların öğle yemeğini kolilerin üstünde ayakta yiyor.'),
     choices: [
       {
@@ -1976,7 +1976,7 @@ export const jobEventsA: EventDef[] = [
         label: L('Stamp them "delayed due to high volume"', '"Yoğunluk nedeniyle gecikmeli" damgası bas'),
         resolve: (c) => {
           c.h.stat('happiness', -4);
-          return c.t('Gifts arrived after the holiday. The complaints arrived before it.', 'Hediyeler bayramdan sonra geldi. Şikâyetler bayramdan önce.');
+          return c.t('Gifts arrived after the holiday. The complaints arrived before it.', inTr(c) ? 'Hediyeler bayramdan sonra geldi. Şikâyetler bayramdan önce.' : 'Hediyeler yılbaşından sonra geldi. Şikâyetler yılbaşından önce.');
         },
         tone: 'bad',
       },
