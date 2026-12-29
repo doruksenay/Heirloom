@@ -47,6 +47,13 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // Play test round 5, money (2026-12-29): 6 of 16 regenerated. The saves keep new bookkeeping only (the contribution line
 // in the log at 26, the ledger key homeShare and the budget's parentsHome mark, the budget's carRun / carLoan lines);
 // with those undone the old 16 hashes come back. Checked against a scratch run with householdsYear(c) removed: identical
+// Playtest round 5, #17 (2026-12-29): 5 of 16 regenerated ("Take a trip" is locked without the price of the nearest one, so
+// a broke bot no longer opens the card and its city draw is gone); checked against a scratch run with householdsYear(c)
+// removed: identical hashes
+// Play test round 5, single texts (2026-12-29): 2 of 16 regenerated (seeds 1371 and 1482: log text only, with the old
+// strings put back they give the old hashes); checked against a scratch run with householdsYear(c) removed: identical hashes
+// Play test round 5 merged (2026-12-29): regenerated on the merged tree, checked against a scratch run with
+// householdsYear(c) removed: identical hashes
 const PRE_HOUSEHOLD_HASHES = ['1fab68d492aac05f', '1bb05de6eadcf000', 'd7e86079c8050027', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '23562d0ee6bca285', 'e3c3c812cbe82b5a', '6ad5a235bf3374be', 'e239bd9d694e0685', '4d8f6c335ca5c517', '437a3be4e9a5a329', 'f4f5532ac053216a', 'c22ad0ff9d2618e5', 'd3ec892ba260a419', 'ff41d0e7043b8773'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });

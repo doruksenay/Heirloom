@@ -156,17 +156,25 @@ function Entries({ entries }: { entries: Entry[] }) {
   );
 }
 
-function useStickToBottom(dep: unknown) {
+/**
+ * Where the story is scrolled to: its newest line. Play test round 5 (item 20): a newborn's story opened at the bottom,
+ * so "you were born" and the parents' line stayed hidden; at age 0 the screen opens at the first line instead.
+ */
+export const logScrollTop = (age: number, opening: boolean, bottom: number): number => (age === 0 && opening ? 0 : bottom);
+
+function useStoryScroll(lines: number, age: number) {
   const ref = useRef<HTMLDivElement>(null);
+  const opening = useRef(true);
   useEffect(() => {
     const el = ref.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [dep]);
+    if (el) el.scrollTop = logScrollTop(age, opening.current, el.scrollHeight);
+    opening.current = false;
+  }, [lines, age === 0]);
   return ref;
 }
 
 function LogTimeline({ log, currentAge }: { log: LogEntry[]; currentAge: number }) {
-  const ref = useStickToBottom(log.length);
+  const ref = useStoryScroll(log.length, currentAge);
   return (
     <div class="card log" ref={ref} aria-live="polite" aria-label={T('Life story')}>
       {groupByAge(log).map((g) => (
@@ -182,7 +190,7 @@ function LogTimeline({ log, currentAge }: { log: LogEntry[]; currentAge: number 
 }
 
 function LogCards({ log, currentAge }: { log: LogEntry[]; currentAge: number }) {
-  const ref = useStickToBottom(log.length);
+  const ref = useStoryScroll(log.length, currentAge);
   return (
     <div class="log" ref={ref} aria-live="polite">
       {groupByAge(log).map((g) => (

@@ -269,7 +269,7 @@ const SETUP_HOW: { title: (n: string) => Pair; text: Pair }[] = [
     text: ['"Just one coffee," your friend says. "Trust me." You have heard that before.', '"Sadece bir kahve," diyor arkadaşın. "Bana güven." Bunu daha önce de duymuştun.'],
   },
   {
-    title: (n) => [`You were seated next to ${n} at a wedding`, `Bir düğünde ${gen(n)} yanına oturtuldun`],
+    title: (n) => [`You were seated next to ${n} at a wedding.`, `Bir düğünde ${gen(n)} yanına oturtuldun.`],
     text: ['The seating plan was clearly someone\'s plan. The two of you have been talking since the soup.', 'Oturma planını belli ki biri bilerek yapmış. Çorbadan beri konuşuyorsunuz.'],
   },
   {
@@ -314,7 +314,7 @@ const TOGETHER_WAIT: DateLine[] = [
 const TRY_LINES: ((n: string) => Pair)[] = [
   (n) => [`You and ${n} decided to try for a baby. The spare room is already being measured.`, `${wth(n)} bebek için denemeye karar verdiniz. Boş oda şimdiden ölçülüyor.`],
   (n) => [`You and ${n} agreed: it is time. ${n} bought a baby-names book the same afternoon.`, `${wth(n)} karar verdiniz: zamanı geldi. ${n} aynı öğleden sonra bir bebek isimleri kitabı aldı.`],
-  (n) => [`You told ${n} yes. The whole family knew within a day, somehow.`, `${dat(n)} evet dedin. Bütün aile bir gün içinde duydu; nasıl, kimse bilmiyor.`],
+  (n) => [`You told ${n} you were ready for a baby. The whole family knew within a day, somehow.`, `${dat(n)} "Hazırım, bir bebeğimiz olsun" dedin. Bütün aile bir gün içinde duydu; nasıl, kimse bilmiyor.`],
 ];
 
 const KIDS_LATER: ((n: string) => Pair)[] = [

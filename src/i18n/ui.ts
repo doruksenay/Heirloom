@@ -454,6 +454,7 @@ export const TR: Record<string, string> = {
   'Adult expansions include crime, violence and mature themes. Tap the switch again to confirm you are 18 or older.':
     'Yetişkin genişlemeleri suç, şiddet ve olgun temalar içerir. 18 yaşından büyük olduğunu onaylamak için düğmeye tekrar dokun.',
   'Start over': 'Baştan başla',
+  'Ends the current family. Your settings and theme stay.': 'Mevcut aileyi bitirir. Ayarların ve teman kalır.',
   'Ends the current family. Purchases and themes stay.': 'Mevcut aileyi bitirir. Satın almalar ve temalar kalır.',
   'Yes, end this family': 'Evet, bu aileyi bitir',
   Cancel: 'Vazgeç',
@@ -473,13 +474,16 @@ export const TR: Record<string, string> = {
   'Back to my life': 'Hayatıma dön',
   // playtest round 4 (P0): confirm before ending a family, and the rescue screen for a save that will not open
   'Start a new family?': 'Yeni bir aile kurulsun mu?',
-  'This deletes the {name} family: the album, {n} heirlooms and {g} generations. Your heirs above are lost too. This cannot be undone.':
-    '{name} ailesi silinecek: albüm, {n} yadigâr ve {g} kuşak. Yukarıdaki varislerin de gider. Bu geri alınamaz.',
+  'This deletes the {name} family: the album, {h} and {g}. Your heirs above are lost too. This cannot be undone.':
+    '{name} ailesi silinecek: albüm, {h} ve {g}. Yukarıdaki varislerin de gider. Bu geri alınamaz.',
+  '{n} generation': '{n} kuşak',
+  '{n} generations': '{n} kuşak',
+  'This deletes the {name} family album and its {n} heirloom. This cannot be undone.': '{name} ailesinin albümü ve {n} yadigârı silinecek. Bu geri alınamaz.',
   'This deletes the {name} family album and its {n} heirlooms. This cannot be undone.': '{name} ailesinin albümü ve {n} yadigârı silinecek. Bu geri alınamaz.',
   'Yes, delete this family': 'Evet, bu aileyi sil',
   // round 5: one confirm for every way to end a family
-  'This deletes the {name} family: the album, {n} heirlooms and {g} generations. This cannot be undone.':
-    '{name} ailesi silinecek: albüm, {n} yadigâr ve {g} kuşak. Bu geri alınamaz.',
+  'This deletes the {name} family: the album, {h} and {g}. This cannot be undone.':
+    '{name} ailesi silinecek: albüm, {h} ve {g}. Bu geri alınamaz.',
   'This cannot be undone.': 'Bu geri alınamaz.',
   'Give up this challenge life?': 'Bu meydan okuma hayatından vazgeçilsin mi?',
   'This challenge life ends. Your family is not touched.': 'Bu meydan okuma hayatı biter. Ailene dokunulmaz.',

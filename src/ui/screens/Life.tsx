@@ -71,6 +71,17 @@ const readStatsOpen = () => {
 };
 
 
+/** "BABA AİLESİ · 1. KUŞAK" on one line: when it does not fit, the family name is shortened, never the generation. */
+function FamilyLine({ text }: { text: string }) {
+  const cut = text.lastIndexOf(' · ');
+  return (
+    <span class="life-family">
+      <span class="fam">{text.slice(0, cut)}</span>
+      <span class="gen">{text.slice(cut)}</span>
+    </span>
+  );
+}
+
 export function Life({ app }: { app: AppApi }) {
   const s = app.game!;
   const p = s.player;
@@ -161,7 +172,7 @@ export function Life({ app }: { app: AppApi }) {
             <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--accent)' }} />
             {s.challenge && !s.challenge.done
               ? T('{name} · Gen {n}/{max} · ~{score} pts', { name: capsName(s.dynasty.familyName, app.lang), n: challengeGen(s), max: CHALLENGE_GENERATIONS, score: fmtInt(challengeTotal(s.challenge) + challengeLiveScore(s)) })
-              : T('{name} family · Gen {n}', { name: capsName(s.dynasty.familyName, app.lang), n: s.dynasty.generation })}
+              : <FamilyLine text={T('{name} family · Gen {n}', { name: capsName(s.dynasty.familyName, app.lang), n: s.dynasty.generation })} />}
           </div>
         )}
         <div class="row" style={{ gap: '2px' }}>

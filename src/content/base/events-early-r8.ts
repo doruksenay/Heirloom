@@ -144,7 +144,7 @@ export const earlyR8Events: EventDef[] = [
     needs: ['parent'],
     setup: (c) => pickReal(c),
     title: tt('A sick day at home.', 'Evde hasta bir gün.'),
-    text: (c) => c.t(`The house is quiet in a way you have never heard. ${Kw(c, 'par')} stays home with you and keeps touching your forehead as if it were a doorbell.`, `Ev hiç duymadığın kadar sessiz. ${Kw(c, 'par')} seninle evde kaldı ve alnına dokunup duruyor, sanki kapı zili.`),
+    text: (c) => c.t(`The house is quiet in a way you have never heard. ${Kw(c, 'par')} stays home with you and keeps touching your forehead as if it were a doorbell.`, `Ev hiç duymadığın kadar sessiz. ${Kw(c, 'par')} seninle evde kaldı; ikide bir, zile basar gibi alnına dokunuyor.`),
     choices: [
       opt('nest', ['Build a blanket nest on the sofa', 'Koltukta battaniyeden yuva yap'], (c) => {
         near(c, 'par', 3);
@@ -169,7 +169,7 @@ export const earlyR8Events: EventDef[] = [
     maxAge: 12,
     once: true,
     weight: 7,
-    title: tt('Your family is moving to a new place.', 'Aileniz yeni bir eve taşınıyor.'),
+    title: tt('Your family is moving to a new place.', 'Ailen yeni bir eve taşınıyor.'),
     text: tt('Your room is a cardboard city. The kettle is now "somewhere". Your favourite spoon is nowhere.', 'Odan karton bir şehre döndü. Çaydanlık artık "bir yerlerde". En sevdiğin kaşık hiçbir yerde.'),
     choices: [
       opt('pack', ['Pack your own box', 'Kendi kutunu hazırla'], (c) => out(c, { sma: 1, hap: 1 }, 'You labelled it IMPORTANT and filled it with a rock, a spoon and one sock. It was the first box unpacked, as the most important one.', 'Üstüne ÖNEMLİ yazdın, içine bir taş, bir kaşık ve tek çorap koydun. Önemli kutu olarak ilk açılan o oldu.'), { tone: 'good' }),

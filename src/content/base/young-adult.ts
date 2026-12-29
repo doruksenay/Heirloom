@@ -373,7 +373,7 @@ export const youngAdultEvents: EventDef[] = [
       opt('walk', ['Walk home', 'Eve yürü'], (c) =>
         out(c, { hea: 2, hap: 2 }, 'You walked for an hour through a sleeping city. A fox crossed your path and looked at you as if you were the strange one.', 'Uyuyan bir şehirde bir saat yürüdün. Önünden bir tilki geçti ve sana asıl tuhaf olan senmişsin gibi baktı.'),
       ),
-      opt('taxi', ['Take a taxi', 'Taksiye bin'], (c) =>
+      opt('taxi', (c) => c.t(`Take a taxi (${cash(c, 35)})`, `Taksiye bin (${cash(c, 35)})`), (c) =>
         out(c, { usd: -35, hap: 2 }, 'The driver told you his whole life story in twenty minutes. You tipped him for the plot twist.', 'Şoför yirmi dakikada bütün hayat hikâyesini anlattı. Beklenmedik son için bahşiş verdin.'),
       ),
       opt('friend', ['Sleep on a friend\'s sofa', 'Bir arkadaşının kanepesinde uyu'], (c) =>

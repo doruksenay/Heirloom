@@ -145,7 +145,7 @@ const ERA_EVENTS: QuickEvent[] = [
   },
   {
     ...E, id: 'era.sea_wall_festival', ages: [8, 95], cooldown: 12, light: true, once: true, when: (c) => warm(c) || mend(c),
-    title: ['The town holds a festival on the new sea wall.', 'Kasaba yeni deniz duvarında bir festival düzenliyor.'],
+    title: ['The town holds a festival on the new sea wall.', 'Belediye yeni deniz duvarında bir festival düzenliyor.'],
     text: ['Lanterns along the top, a brass band at the bottom and a small crowd in the middle, looking out at the water.', 'Tepede fenerler, aşağıda bir bando ve ortada suya bakan küçük bir kalabalık.'],
     options: [
       { id: 'join', label: ['Walk the whole wall at sunset', 'Gün batımında bütün duvarı yürü'], stats: { happiness: 3, health: 1 }, tone: 'good', result: ['The tide was high and sociable. Somebody sold roasted chestnuts out of a bucket. You stayed until the lanterns went out.', 'Gelgit yüksek ve sosyaldi. Biri kovadan közlenmiş kestane satıyordu. Fenerler sönene kadar kaldın.'] },
@@ -185,12 +185,12 @@ const ERA_EVENTS: QuickEvent[] = [
   },
   {
     ...E, id: 'era.analogue_evening', ages: [8, 100], cooldown: 8, light: true, when: mend,
-    title: ['The town declares an Analogue Evening.', 'Kasaba bir Analog Akşam ilan ediyor.'],
+    title: ['The town declares an Analogue Evening.', 'Belediye bir Analog Akşam ilan ediyor.'],
     text: ['Once a month, screens go dark at seven. People are given candles and a very vague plan.', 'Ayda bir, saat yedide ekranlar kararıyor. İnsanlara mumlar ve çok belirsiz bir plan veriliyor.'],
     options: [
       { id: 'square', label: ['Go to the square with a flask', 'Termosla meydana git'], stats: { happiness: 3 }, closeness: { kinds: ['friend', 'partner', 'spouse'], delta: 2 }, tone: 'good', result: ['A hundred people sat on the steps and talked. A boy learned to play one tune on a borrowed flute, and played it all night.', 'Yüz kişi basamaklara oturup konuştu. Bir çocuk ödünç bir flütle tek bir melodi çalmayı öğrendi ve bütün gece onu çaldı.'] },
       { id: 'board', label: ['Set up a board game at home', 'Evde bir kutu oyunu kur'], stats: { happiness: 2, smarts: 1 }, result: ['The rules took longer to read than the game took to play. Everyone claimed they had won, and meant it.', 'Kuralları okumak, oyunu oynamaktan uzun sürdü. Herkes kazandığını iddia etti ve buna inandı.'] },
-      { id: 'lights', label: ['Quietly keep the lights on', 'Işıkları sessizce açık bırak'], result: ['The town was dark and you were not. You felt like a lighthouse with no sea to speak of.', 'Kasaba karanlıktı, sen değildin. Denizi olmayan bir deniz feneri gibi hissettin.'] },
+      { id: 'lights', label: ['Quietly keep the lights on', 'Işıkları sessizce açık bırak'], result: ['The town was dark and you were not. You felt like a lighthouse with no sea to speak of.', 'Her yer karanlıktı, sen değildin. Denizi olmayan bir deniz feneri gibi hissettin.'] },
     ],
   },
   {
