@@ -1,0 +1,83 @@
+// Playtest round 6, package 6 (relationships and the heir): #26, #30, #31, #33, #42, #43, #45.
+import { describe, expect, it } from 'vitest';
+import { ageUp, continueAsChild, finishLife, newGame } from '../src/engine/game';
+import { makeCtx } from '../src/engine/context';
+import * as interactions from '../src/engine/interactions';
+import { homeEquity } from '../src/engine/economy';
+import * as relationships from '../src/content/base/relationships';
+import type { GameState, Person, Profile, RelationKind } from '../src/engine/types';
+
+const profile = (language: 'en' | 'tr'): Profile => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language } });
+const start = (age: number, language: 'en' | 'tr' = 'tr', seed = 7): GameState => {
+  const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed }, profile(language));
+  s.lang = language;
+  for (const q of Object.values(s.people)) q.birthYear -= age;
+  s.player.birthYear -= age;
+  s.pending = null;
+  return s;
+};
+const add = (s: GameState, kind: RelationKind, firstName: string, age: number, closeness = 80): Person => {
+  const c = makeCtx(s);
+  const q = c.h.newPerson({ age, gender: 'male' });
+  q.firstName = firstName;
+  c.h.addRelation(q, kind, closeness);
+  return q;
+};
+const rel = (s: GameState, id: string) => s.player.relations.find((r) => r.personId === id)!;
+const lastLog = (s: GameState) => s.player.log[s.player.log.length - 1].text;
+/** A married home owner: a mortgage, a young child. */
+const household = (money: number, language: 'en' | 'tr' = 'tr') => {
+  const s = start(40, language);
+  const sp = add(s, 'spouse', 'Kerem', 41);
+  const kid = add(s, 'child', 'Nehir', 9);
+  s.player.money = money;
+  s.player.home = { ...s.player.home, owned: true, value: 60000, furniture: ['sofa_linen', 'tv_flat'], loan: { balance: 20000, payment: 2000, yearsLeft: 10, term: 20, principal: 40000 } };
+  return { s, sp, kid };
+};
+
+describe('#30 a plan for a baby ends with the couple', () => {
+  const trying = (kind: 'partner' | 'spouse') => {
+    const s = start(28);
+    const q = add(s, kind, 'Kerem', 29);
+    makeCtx(s).h.flag('trying');
+    return { s, q };
+  };
+
+  it('a break-up and a divorce from the album drop it', () => {
+    for (const [kind, id] of [['partner', 'breakup'], ['spouse', 'divorce']] as const) {
+      const { s, q } = trying(kind);
+      expect(interactions.interact(s, q.id, id)).toBeTruthy();
+      expect(s.player.flags.trying).toBeUndefined();
+    }
+  });
+
+  it('no baby with someone new the year after', () => {
+    for (let i = 1; i <= 30; i++) {
+      const { s, q } = trying('spouse');
+      interactions.interact(s, q.id, 'divorce');
+      add(s, 'partner', 'Emre', 29);
+      s.rng = i * 7919;
+      ageUp(s);
+      expect(s.pending?.eventId).not.toBe('base.baby_name');
+    }
+  });
+
+  it('the death of a spouse drops it, and a baby pushed back a year does not come after the couple', () => {
+    const { s, q } = trying('spouse');
+    q.birthYear = s.year - 118;
+    q.stats.health = 0;
+    for (let i = 0; i < 12 && q.deathYear === undefined; i++) {
+      s.pending = null;
+      s.player.flags.trying = s.year;
+      ageUp(s);
+    }
+    expect(q.deathYear).toBeDefined();
+    expect(s.player.flags.trying).toBeUndefined();
+    s.pending = null;
+    add(s, 'partner', 'Emre', 29);
+    ((s.player.ext ??= {}).engine ??= {} as never);
+    (s.player.ext.engine as { deferred?: string }).deferred = 'base.baby_name';
+    ageUp(s);
+    expect((s as GameState).pending?.eventId).not.toBe('base.baby_name');
+  });
+});
