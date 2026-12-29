@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { choose, doActivity, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
-import { activitiesFor } from '../src/content/registry';
+import { activitiesFor, findEvent } from '../src/content/registry';
+import { uniYearLabel } from '../src/engine/degree';
 import { wage } from '../src/content/base/util';
 import { GYM_TEEN } from '../src/content/base/activities';
 import type { GameState, Lang, Profile } from '../src/engine/types';
@@ -54,5 +55,20 @@ describe('a teenager at the gym (#18)', () => {
       expect(en).not.toMatch(/basketball|skateboard|dance|swam|football|cross-country|stadium|schoolyard|streetlights|bedroom|a run\b|morning run|every night|videos/i);
       expect(tr).not.toMatch(/basket|kaykay|dans|yüzme|futbol|kros|stadyum|bahçe|sokak|odanda|koşuya|koşusuna|her gece|videosu/i);
     }
+  });
+});
+
+describe('orientation week (#19)', () => {
+  it('comes in the first class year only, also after a prep year', () => {
+    const s = at(19, 'tr', ['pack.campus']);
+    const def = findEvent('campus.a_orientation')!.def;
+    const open = (schoolYears: number, prepYear?: true) => {
+      Object.assign(s.player, { school: 'university', major: 'law', schoolYears, prepYear });
+      return { open: def.when!(makeCtx(s)), label: uniYearLabel(s.player, 'tr') };
+    };
+    expect(open(0)).toEqual({ open: true, label: '1/4' });
+    expect(open(1)).toEqual({ open: false, label: '2/4' });
+    expect(open(1, true)).toEqual({ open: true, label: '1/4' });
+    expect(open(2, true)).toEqual({ open: false, label: '2/4' });
   });
 });
