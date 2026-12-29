@@ -3,6 +3,7 @@ import { choose, doActivity, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { activitiesFor } from '../src/content/registry';
 import { wage } from '../src/content/base/util';
+import { GYM_TEEN } from '../src/content/base/activities';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 
 // Playtest round 5, package 4: the activity list.
@@ -42,6 +43,16 @@ describe('a trip needs the price of the nearest one (#17)', () => {
       }
       expect(seen.size).toBeGreaterThan(5);
       expect([...seen].filter((x) => /harcadın|You spent the trip money/.test(x))).toEqual([]);
+    }
+  });
+});
+
+describe('a teenager at the gym (#18)', () => {
+  it('reads lines about the gym, not about other sports', () => {
+    expect(GYM_TEEN).toHaveLength(18);
+    for (const [en, tr] of GYM_TEEN) {
+      expect(en).not.toMatch(/basketball|skateboard|dance|swam|football|cross-country|stadium|schoolyard|streetlights|bedroom|a run\b|morning run|every night|videos/i);
+      expect(tr).not.toMatch(/basket|kaykay|dans|yüzme|futbol|kros|stadyum|bahçe|sokak|odanda|koşuya|koşusuna|her gece|videosu/i);
     }
   });
 });
