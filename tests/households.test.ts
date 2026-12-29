@@ -54,7 +54,11 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // strings put back they give the old hashes); checked against a scratch run with householdsYear(c) removed: identical hashes
 // Play test round 5 merged (2026-12-29): regenerated on the merged tree, checked against a scratch run with
 // householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['1fab68d492aac05f', '1bb05de6eadcf000', 'f1e061ccd83e7b12', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '23562d0ee6bca285', 'e3c3c812cbe82b5a', '6ad5a235bf3374be', 'e239bd9d694e0685', '246828938ca8a4cb', '5b29210015e381da', 'ce0f34968d60eb52', 'bcc13e5aeb4a514b', 'd3ec892ba260a419', '7d4594a144e6b6de'];
+// Play test round 5, dynasty and family (2026-12-29): 15 of 16 regenerated. Text only: the mortgage line at a hand-over,
+// the wake-up call's repeat titles, and the family's memory of which variant it read last (dynasty.lineMemory: the
+// wake-up call, the parents' cover); with those undone the old 16 hashes come back, and the events are the same.
+// Checked against a scratch run with householdsYear(c) removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['dc2894222c78c0c2', 'a1beb9fa18276bcc', '59c5beeb79cf8326', '4a2431f64a70464d', '82397c519e49c814', '508a9f8aabac03b4', '73dc3a09dabc535d', '31f8f38ec5604ae7', '225726176b7fda03', '7323ff3fdfefb2a5', '271760c7c7920b13', 'ecfe72961637b314', '251de7b6bbf2119e', '2fd62a26ee86f89d', 'd3ec892ba260a419', '2056eaa616abdcd2'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
