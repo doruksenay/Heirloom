@@ -44,7 +44,10 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // with householdsYear(c) removed: identical hashes
 // V2.1 play-test fixes (opening balance in the budget, fork cooldown, conference gate; 2026-12-17): regenerated,
 // checked against a scratch run with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', '97c4461a06f553dc', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '0ca51a60f1a8d720', '6c7f166f69c11d70', '6ad5a235bf3374be', 'e239bd9d694e0685', '4d8f6c335ca5c517', '437a3be4e9a5a329', 'f4f5532ac053216a', 'c22ad0ff9d2618e5', '7d709ec546126518', '80c8c4302ea56cd4'];
+// Playtest round 5, #17 (2026-12-29): 5 of 16 regenerated ("Take a trip" is locked without the price of the nearest one, so
+// a broke bot no longer opens the card and its city draw is gone); checked against a scratch run with householdsYear(c)
+// removed: identical hashes
+const PRE_HOUSEHOLD_HASHES = ['9a00dc759fa6c9be', '1bb05de6eadcf000', 'f1e061ccd83e7b12', 'ced2400ed706f43c', 'babb60e77785356e', '03ceb663c93c9020', '0ca51a60f1a8d720', '6c7f166f69c11d70', '6ad5a235bf3374be', 'e239bd9d694e0685', '4d8f6c335ca5c517', 'ca7896bd7de14cd1', '7904d427bd068c3d', 'bcc13e5aeb4a514b', '7d709ec546126518', '39da17ac3a258480'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
