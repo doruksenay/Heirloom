@@ -115,7 +115,7 @@ export function Summary({ app }: { app: AppApi }) {
       x.grandchildren ? T('grandchildren {n}', { n: fmtInt(x.grandchildren) }) : '',
       x.goals ? T('goals {n}', { n: fmtInt(x.goals) }) : '',
       x.heirlooms ? T('heirlooms {n}', { n: fmtInt(x.heirlooms) }) : '',
-      x.climb ? T('climbed out {n}', { n: fmtInt(x.climb) }) : '',
+      x.climb ? T('wealth threshold {n}', { n: fmtInt(x.climb) }) : '',
     ].filter(Boolean);
     rows.push([T('Points'), bits.join(' · ')]);
   }
