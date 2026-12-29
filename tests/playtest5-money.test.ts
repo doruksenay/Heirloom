@@ -178,3 +178,31 @@ describe('item 8: the family does not pay off a founding loan by itself', () => 
     expect(def.when!(makeCtx(s))).toBe(false);
   });
 });
+
+describe('item 15: a company sale names the till cash it pays out', () => {
+  const offer = (id: string, cash: number, lang: Lang) => {
+    const s = adult(45, { packs: ['pack.boss'], lang });
+    const comp: Company = { name: 'Leaf Republic', industry: 'tea', founded: s.year - 6, founderName: 'Ada', revenue: 40_000, cash, employees: 2, hype: 10, ownership: 0.5, stage: 'startup', valuation: 50_000, lastProfit: 4_000, gen: 2 };
+    bossState(s.player).company = comp;
+    openEvent(s, findEvent(id)!.def);
+    return s;
+  };
+  const till = (cash: number) => `₺${Math.round(Math.round(cash * (1 - DIVIDEND_TAX) * 0.5) * RATE).toLocaleString('tr-TR')}`;
+
+  for (const id of ['boss.sell', 'boss.family_offer'])
+    it(`${id}: the offer says how much of the payout is the till`, () => {
+      expect(offer(id, 20_000, 'tr').pending!.body).toContain(`Bunun içinde şirket kasasından gelen ${till(20_000)} de var.`);
+      expect(offer(id, 20_000, 'en').pending!.body).toMatch(/That includes \S+ from the company’s cash\./);
+      expect(offer(id, 0, 'tr').pending!.body).not.toContain('kasasından');
+      expect(offer(id, -5_000, 'tr').pending!.body).not.toContain('kasasından');
+    });
+
+  it('boss.acquisition: the result says it, and the money paid is unchanged', () => {
+    const s = offer('boss.acquisition', 20_000, 'tr');
+    const price = Number(s.pending!.vars!.price);
+    const before = s.player.money;
+    choose(s, 'sell');
+    expect(s.player.money - before).toBe(Math.round((price * SALE_KEEP + 20_000 * (1 - DIVIDEND_TAX)) * 0.5));
+    expect(s.player.log.some((l) => l.text.includes(`şirket kasasından gelen ${till(20_000)} de var.`))).toBe(true);
+  });
+});

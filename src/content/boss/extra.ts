@@ -58,6 +58,15 @@ const inTR = (c: Ctx) => c.p.countryId === 'tr';
 /** Adult siblings who have not had their fight over the family company yet. */
 const feudSibs = (c: Ctx) => c.h.relatives('sibling').filter((k) => c.h.ageOf(k.person) >= 18 && !c.h.has(`boss_feud:${k.person.id}`));
 
+/**
+ * Play test round 5 (item 15): an offer of ₺58.600 "leaves you ₺86.680": the payout holds the company's cash too
+ * (saleShare). One sentence with the owner's part of it, after tax; '' when the account is empty or in the red.
+ */
+export function tillNote(c: Ctx, comp: Company): string {
+  const till = saleShare(0, comp.ownership, comp.cash);
+  return till > 0 ? c.t(` That includes ${c.h.fmt(till)} from the company’s cash.`, ` Bunun içinde şirket kasasından gelen ${c.h.fmt(till)} de var.`) : '';
+}
+
 /** Selling the company outright (same bookkeeping as boss.sell). */
 function sellOut(c: Ctx, price: number): number {
   const b = bossState(c.p);
@@ -1541,8 +1550,8 @@ export const moreEvents: EventDef[] = [
       const comp = co(c)!;
       const share = c.h.fmt(saleShare(Number(c.vars.price), comp.ownership, comp.cash));
       return c.t(
-        `${comp.founderName} founded ${comp.name} in ${comp.founded}. After taxes, your share would be ${share}.`,
-        `${comp.name}, ${comp.founded} yılında ${comp.founderName} tarafından kuruldu. Vergiden sonra payına ${share} kalır.`,
+        `${comp.founderName} founded ${comp.name} in ${comp.founded}. After taxes, your share would be ${share}.${tillNote(c, comp)}`,
+        `${comp.name}, ${comp.founded} yılında ${comp.founderName} tarafından kuruldu. Vergiden sonra payına ${share} kalır.${tillNote(c, comp)}`,
       );
     },
     choices: [
