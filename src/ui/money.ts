@@ -1,17 +1,6 @@
 import type { Lang } from '../engine/types';
-import { MINUS, fmtMoney, fmtMoneyShort } from '../engine/context';
+import { MINUS, currencySymbol, fmtMoney, fmtMoneyShort } from '../engine/context';
 import { getCountry } from '../engine/world';
-
-const symbols = new Map<string, string>();
-function symbolOf(countryId: string): string {
-  let s = symbols.get(countryId);
-  if (s === undefined) {
-    const { code } = getCountry(countryId).currency;
-    s = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: code, currencyDisplay: 'narrowSymbol' }).formatToParts(0).find((x) => x.type === 'currency')?.value ?? '';
-    symbols.set(countryId, s);
-  }
-  return s;
-}
 
 const trNum = (v: number, digits: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: digits }).format(v);
 
@@ -25,7 +14,7 @@ export function fmtShort(n: number, countryId = 'us', lang: Lang = 'en', tile = 
   const a = Math.abs(v);
   if (a < 10_000) return fmtMoneyShort(n, countryId, lang);
   const sign = v < 0 ? MINUS : '';
-  const sym = symbolOf(countryId);
+  const sym = currencySymbol(countryId);
   // play test 2026-12-15 (item 12): a Life-screen tile has room for "₺2,3 mn", not for "₺2,3 milyon"
   const [mn, mr] = tile ? ['mn', 'mlr'] : ['milyon', 'milyar'];
   if (Math.round(a / 1e3) < 1000) return `${sign}${sym}${trNum(Math.round(a / 1e3), 0)} bin`;
@@ -70,6 +59,6 @@ export const fmtBudget = (n: number, countryId = 'us', lang: Lang = 'en'): strin
 export function glueMoney(text: string): string {
   if (!text) return text;
   return text
-    .replace(/([\u2212+-])(?=[₺$€£¥])/g, '$1\u2060')
+    .replace(/([\u2212+-])(?=(?:MX|R)?[₺$€£¥])/g, '$1\u2060')
     .replace(/([₺$€£¥][\d.,]+) (bin|milyon|milyar|mn|mlr)(?![\p{L}])/gu, '$1\u00a0$2');
 }

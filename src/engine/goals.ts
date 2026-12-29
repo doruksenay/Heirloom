@@ -2,7 +2,7 @@ import type { GameState } from './types';
 import { createRng, type Rng } from './rng';
 import { getCountry } from './world';
 import { PACKS, enabledPacks, packNetWorth } from '../content/registry';
-import { fmtMoney } from './context';
+import { currencySymbol } from './context';
 import { homeEquity } from './economy';
 import { peekFame } from '../content/base/fame-state';
 import { companyOf } from '../content/shared/boss-state';
@@ -282,7 +282,7 @@ export function goalLabel(g: GoalDef, lang?: string, s?: GameState): string {
 function wealthAmount(s: GameState, lang?: string): string {
   const country = getCountry(s.player.countryId);
   const v = local(s, WEALTH_GOAL) * country.currency.rate;
-  const sym = fmtMoney(0, country.id, 'tr').replace(/[\d\s.,]/g, '');
+  const sym = currencySymbol(country.id);
   const n = (x: number) => x.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-US', { maximumFractionDigits: 1 });
   if (lang === 'tr') return v >= 1e6 ? `${sym}${n(v / 1e6)} milyonluk` : `${sym}${n(Math.round(v / 1000))} binlik`;
   return v >= 1e6 ? `${sym}${n(v / 1e6)}M` : `${sym}${n(Math.round(v / 1000))}K`;
