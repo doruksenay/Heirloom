@@ -675,7 +675,13 @@ const card: EventDef = {
   text: (c) => {
     const b = f(c).bout!;
     const d = disc(c);
-    const purse = b.usd > 0 ? c.t(` Purse: ${c.h.fmt(wage(c, b.usd))}.`, ` Ödül: ${c.h.fmt(wage(c, b.usd))}.`) : '';
+    // playtest round 6 (#44): the team's 30% (payPurse) and the smaller purse after a loss are said before signing
+    const purse = b.usd > 0
+      ? c.t(
+          ` Purse: ${c.h.fmt(wage(c, b.usd))}. Your team takes 30% of it, and a loss pays less.`,
+          ` Ödül: ${c.h.fmt(wage(c, b.usd))}. Bunun %30’u ekibine gider; yenilirsen ödül düşer.`,
+        )
+      : '';
     const style = T(c, STYLE[d][b.opp.style]);
     const prof = T(c, PROFILE[b.opp.style]);
     const traits = T(c, TRAITS[b.opp.style]);

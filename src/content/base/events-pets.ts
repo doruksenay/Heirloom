@@ -14,6 +14,7 @@ import {
   homeBudgetPreview,
   homeMoveRisky,
   homePurchaseQuote,
+  BUY_COST,
   homeQuoteKey,
   homeQuoteTerms,
   listingOptions,
@@ -771,7 +772,10 @@ function listingLabel(c: Ctx, tier: HomeTier, mode: string, loan: boolean): stri
     const r = c.h.fmt(tierRent(c, def));
     return c.t(`Rent a ${word} (${r} a year)`, `${cap(word)} kirala (yıllık ${r})`);
   }
-  const price = c.h.fmt(marketPrice(c, def));
+  // playtest round 6 (#27): the buying costs are paid on top of the price, so the button shows both
+  const value = marketPrice(c, def);
+  const fee = c.h.fmt(Math.round(value * BUY_COST));
+  const price = c.t(`${c.h.fmt(value)} + ${fee} buying costs`, `${c.h.fmt(value)} + ${fee} masraf`);
   // an owner sells the old home to buy: the label says so (review 5 §3.7)
   if (c.p.home.owned)
     return loan ? c.t(`Sell yours, buy a ${word} with a mortgage (${price})`, `Evini sat, krediyle ${word} al (${price})`) : c.t(`Sell yours, buy a ${word} (${price})`, `Evini sat, ${word} al (${price})`);

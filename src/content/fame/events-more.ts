@@ -1294,6 +1294,7 @@ export const moreFameEvents: EventDef[] = [
           c.h.money(old - (c.p.home.loan?.balance ?? 0) - price);
           c.p.home = { name: c.t('Your mansion', 'Malikânen'), value: price, owned: true, furniture: c.p.home.furniture };
           houseState(c.p).tier = 'villa'; // housing V2: valued, kept and taxed as a villa (it was a 'flat' before)
+          delete houseState(c.p).renovatedYear; // the wait between renovations belonged to the old home
           c.h.stat('happiness', 10);
           c.h.achieve('homeowner');
           return old
