@@ -666,7 +666,7 @@ function yearlyTick(c: Ctx): string | null {
     const preLines: Partial<Record<YearLineKey, number>> = {};
     if (pre?.companyDistribution) preLines.companyDistribution = pre.companyDistribution;
     if (pre?.side) preLines.side = pre.side;
-    engineExt(p).budget = { year: s.year, age, gross: salary, ...(Object.keys(preLines).length && { extra: preLines }), pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned, ...(b.surplus !== undefined && { surplus: Math.round(b.surplus) }), ...(loanSplit && { loanSplit: { interest: loanSplit.interest, principal: loanSplit.principal } }) };
+    engineExt(p).budget = { year: s.year, age, gross: salary, ...(Object.keys(preLines).length && { extra: preLines }), pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned, ...(b.parentsHome && { parentsHome: true }), ...(b.surplus !== undefined && { surplus: Math.round(b.surplus) }), ...(loanSplit && { loanSplit: { interest: loanSplit.interest, principal: loanSplit.principal } }) };
     // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
     if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
       if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
@@ -914,6 +914,8 @@ export interface YearMoney {
   lines?: BudgetLines;
   /** Whether the home was owned that year (rent or upkeep on the Housing line). */
   owned?: boolean;
+  /** Lived in the parents' home that year: `lines.rent` is a household contribution (economy.ts Budget.parentsHome). */
+  parentsHome?: boolean;
   /**
    * Yearly money the packs paid outside the budget right after it (economy.ts bookYearLine): rent of a bigger home or
    * a home's tier upkeep, a small business's profit, rent from let property. Positive = money in.
@@ -928,6 +930,22 @@ export interface YearMoney {
   surplus?: number;
   /** Econ v2: the home-loan instalment split into interest and principal (they add up to lines.instalment). */
   loanSplit?: { interest: number; principal: number };
+}
+/**
+ * Play test round 5 (item 2): at PARENTS_HOME_AGE the free years at the parents' home end and the budget charges the
+ * full basics. The log says so, once, in the year it begins. Returns whether it did. No RNG.
+ */
+function parentsHomeNote(c: Ctx): boolean {
+  const b = lastYearMoney(c.p);
+  if (c.age !== PARENTS_HOME_AGE || b?.year !== c.s.year || !b.parentsHome || !b.lines?.rent) return false;
+  const share = c.h.fmt(b.lines.rent);
+  c.h.log(
+    c.t(
+      `You are ${c.age} and still live at your parents' home. From now on you cover your own costs, and ${share} a year goes to the household as your contribution.`,
+      `${c.age} yaşındasın ve hâlâ ailenin evinde yaşıyorsun. Artık masraflarını kendin karşılıyorsun; eve de yılda ${share} katkı payı veriyorsun.`,
+    ),
+  );
+  return true;
 }
 /** Yearly happiness cost of a frugal life and gain of a lavish one. */
 export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };
@@ -1613,8 +1631,9 @@ export function ageUp(s: GameState): void {
   s.player.bonusActions = 0;
   keepPortraits(s); // a new relative gets their face once, and keeps it (engine/portraits.ts)
   const c = makeCtx(s);
-  const logStart = s.player.log.length;
+  let logStart = s.player.log.length;
   const scheduled = yearlyTick(c);
+  if (parentsHomeNote(c)) logStart++; // not news that fills a quiet year: the draws below stay as they were
   goalChapter(s); // round 6: new goals at 30 and 50 (goals.ts)
 
   const country = getCountry(s.player.countryId);

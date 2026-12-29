@@ -30,6 +30,7 @@ export const TR_MONEY: Record<string, string> = {
     'Bu dökümde yalnızca nakit var. Devraldığın ev, işletme ve eşyalar yukarıdaki net servetinde ve devir tablosunda.',
   'Hide what you inherited': 'Devraldıklarını gizle',
   'Show what you inherited': 'Devraldıklarını göster',
+  'Household contribution': 'Eve katkı payı',
   'Small business loss': 'İşletme zararı',
   'loan instalment {n} ({i} interest, {p} repaying the loan)': 'kredi taksiti {n} ({i} faiz, {p} anapara)',
   'On what you owed when the yearly bills came due.': 'Yıllık faturalar kesildiğinde borçlu olduğun tutara işledi.',

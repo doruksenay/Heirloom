@@ -6,7 +6,7 @@ import type { GameState, Lang, Player } from './types';
 const LABELS = {
   pay: ['Take-home pay', 'Net maaş'], support: ['Benefits, pension and income support', 'Sosyal destek ve emekli aylığı'],
   living: ['Household bills and essentials', 'Faturalar ve temel ihtiyaçlar'], kids: ['Children’s expenses', 'Çocuk giderleri'],
-  rent: ['Rent', 'Kira'], instalment: ['Home loan instalment', 'Konut kredisi taksiti'], upkeep: ['Home upkeep', 'Ev bakımı'],
+  rent: ['Rent', 'Kira'], homeShare: ['Household contribution', 'Eve katkı payı'], instalment: ['Home loan instalment', 'Konut kredisi taksiti'], upkeep: ['Home upkeep', 'Ev bakımı'],
   care: ['Care and medicine', 'Bakım ve ilaç'], lifestyle: ['Lifestyle spending', 'Yaşam tarzı harcamaları'],
   wealth: ['Spending from savings', 'Birikimden yapılan harcamalar'], interest: ['Interest charged on debt', 'Borca işleyen faiz'],
   plan: ['Repayment plan savings', 'Ödeme planı tasarrufu'], home: ['Housing adjustment', 'Konut gideri farkı'],
@@ -124,7 +124,7 @@ function roundedParts(values: number[], target: number): number[] {
 export function budgetCashParts(b: Budget, safety: number): CashPortion[] {
   const parts: CashPortion[] = [{ key: 'pay', amount: b.pay }, { key: 'support', amount: b.support + safety }];
   if (b.lines) {
-    for (const key of Object.keys(b.lines) as (keyof BudgetLines)[]) parts.push({ key, amount: -b.lines[key] });
+    for (const key of Object.keys(b.lines) as (keyof BudgetLines)[]) parts.push({ key: key === 'rent' && b.parentsHome ? 'homeShare' : key, amount: -b.lines[key] });
   } else parts.push({ key: 'living', amount: -b.cost });
   return parts.filter((r) => r.amount !== 0);
 }

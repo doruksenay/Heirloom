@@ -116,7 +116,7 @@ export function budgetRows(b: YearMoney, p: Player, lang: Lang): { rows: BudgetR
     ].filter(Boolean);
     const home = Math.max(0, rentPaid) + instalment + Math.max(0, upkeep);
     if (home > 0) {
-      rows.push({ k: T('Housing'), v: `−${f(home)}`, tone: 'bad', sub: parts.length > 1 || split ? parts.join(' · ') : undefined });
+      rows.push({ k: b.parentsHome ? T('Household contribution') : T('Housing'), v: `−${f(home)}`, tone: 'bad', sub: parts.length > 1 || split ? parts.join(' · ') : undefined });
       total -= home;
     }
     out(T('Care and medicine'), l.care);

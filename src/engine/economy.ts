@@ -371,6 +371,8 @@ export interface Budget {
   surplus?: number;
   /** `cost` split by what it pays for (money P0, 2026-12-11): the lines add up to `cost`. */
   lines?: BudgetLines;
+  /** Living in the parents' home: `lines.rent` is a household contribution, not a rent (play test round 5, item 2). */
+  parentsHome?: boolean;
 }
 
 /**
@@ -875,6 +877,7 @@ export function yearBudget(p: Player, age: number, salary: number, partner: bool
   return {
     pay, cost, support, net, lifestyle, surplus: collect, hardship: hardship || undefined, floor: mt.floor ? floor : undefined, means: mt,
     lines: { living, kids, rent, instalment, upkeep, care, lifestyle, wealth, interest, plan },
+    ...(!p.home.owned && currentTier(p) === 'parents' && { parentsHome: true }),
   };
 }
 

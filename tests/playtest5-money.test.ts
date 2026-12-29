@@ -1,0 +1,74 @@
+// Play test round 5 (2026-12-29), money and the Bank sheet: the parents' home has no rent, the budget counts the car,
+// gross − tax = net above a million, a plan's saving is not income, a founder's own loan is not a gift to be paid off,
+// a company sale names the till cash it pays out.
+import { afterEach, describe, expect, it } from 'vitest';
+import { ageUp, choose, lastYearMoney, newGame, openEvent, type YearMoney } from '../src/engine/game';
+import { cashStatements } from '../src/engine/cash-ledger';
+import { yearBudget } from '../src/engine/economy';
+import { yearSummary } from '../src/engine/money-story';
+import { houseState } from '../src/engine/home';
+import { getCountry } from '../src/engine/world';
+import { findEvent } from '../src/content/registry';
+import { newCarLoan, type Car } from '../src/content/base/street-cars';
+import { OWN_LOAN } from '../src/content/boss';
+import { DIVIDEND_TAX, SALE_KEEP, bossState, type Company } from '../src/content/boss/state';
+import { setUiLang } from '../src/i18n/ui';
+import { budgetRows } from '../src/ui/life-money';
+import type { GameState, Lang } from '../src/engine/types';
+
+const adult = (age: number, o: { tier?: 'parents' | 'flat'; job?: string | null; money?: number; seed?: number; lang?: Lang; packs?: string[] } = {}): GameState => {
+  const lang = o.lang ?? 'tr';
+  const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'Ankara', seed: o.seed ?? 7 }, { entitlements: o.packs ?? [], settings: { themeId: 'evening', adultContent: false, sound: false, language: lang } });
+  const p = s.player;
+  p.birthYear = s.year - age;
+  p.education = 'highschool';
+  p.school = null;
+  p.jobId = o.job === undefined ? 'teacher' : o.job;
+  p.money = o.money ?? 0;
+  houseState(p).tier = o.tier ?? 'flat';
+  setUiLang(lang);
+  return s;
+};
+const settle = (s: GameState) => {
+  for (let i = 0; i < 20 && s.pending; i++) choose(s, s.pending.choices.find((c) => !c.disabled)!.id);
+};
+const RATE = getCountry('tr').currency.rate;
+const rowsOf = (s: GameState) => budgetRows(lastYearMoney(s.player)!, s.player, 'tr');
+afterEach(() => setUiLang('en'));
+
+describe("item 2: the parents' home has no rent", () => {
+  for (const job of ['teacher', null])
+    it(`from 26 the housing part is a household contribution, said once in the log (${job ?? 'no job'})`, () => {
+      const s = adult(24, { tier: 'parents', job, money: 20_000 });
+      const said: number[] = [];
+      for (let age = 25; age <= 29; age++) {
+        s.player.jobId = job;
+        s.player.jailYears = 0;
+        houseState(s.player).tier = 'parents';
+        const from = s.player.log.length;
+        ageUp(s);
+        if (s.player.log.slice(from).some((l) => l.text.includes('katkı payı'))) said.push(age);
+        const paid = lastYearMoney(s.player)!.lines!.rent;
+        const st = cashStatements(s)[0].rows;
+        expect(st.filter((r) => r.key === 'rent')).toEqual([]);
+        expect(st.find((r) => r.label === 'Eve katkı payı')?.amount ?? 0).toBeCloseTo(-paid, -1);
+        const labels = rowsOf(s).rows.flatMap((r) => [r.k, r.sub ?? '']);
+        expect(labels.join(' ')).not.toMatch(/kira/i);
+        expect(labels.includes('Eve katkı payı')).toBe(paid > 0);
+        if (age >= 26) expect(paid).toBeGreaterThan(0);
+        settle(s);
+      }
+      expect(said).toEqual([26]);
+    });
+
+  it('the amount is what a renter pays, and a rented flat still says rent', () => {
+    const home = adult(26, { tier: 'parents' });
+    const flat = adult(26, { tier: 'flat' });
+    const [a, b] = [home, flat].map((s) => yearBudget(s.player, 26, 20_000, false, 0));
+    expect(a.cost).toBe(b.cost);
+    expect(a.lines).toEqual(b.lines);
+    ageUp(flat);
+    expect(cashStatements(flat)[0].rows.some((r) => r.label === 'Kira')).toBe(true);
+    expect(flat.player.log.some((l) => l.text.includes('katkı payı'))).toBe(false);
+  });
+});
