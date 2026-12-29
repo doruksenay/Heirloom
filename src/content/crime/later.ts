@@ -4,6 +4,7 @@ import type { GoalDef } from '../../engine/goals';
 import { wage } from '../base/util';
 import { pickIndex, type Pair } from '../base/lines';
 import { crimeState, free, peekCrime } from './state';
+import { because, locks, when } from '../locks';
 
 // Round 6 (item 1): Crime goals for the middle and the end of a life. Someone with a past can stay clean for twenty
 // years and, later, write the memoir; someone who never broke the law can help catch a burglar on their own street.
@@ -53,6 +54,7 @@ export const crimeLaterActivities: ActivityDef[] = [
     minAge: 30,
     maxAge: 85,
     available: (c) => free(c) && !hasPast(c.p),
+    lockReason: because('Not with your past', 'Bu geçmişle seni almazlar'),
     run: (c) => {
       if (!c.p.achievements.includes('caught_thief') && c.rng.chance(0.3)) {
         c.h.achieve('caught_thief');
@@ -72,6 +74,7 @@ export const crimeLaterActivities: ActivityDef[] = [
     group: 'Mind & Body',
     minAge: 45,
     available: (c) => free(c) && hasPast(c.p) && !c.p.achievements.includes('memoir'),
+    lockReason: locks(when((c) => c.p.achievements.includes('memoir'), 'You have already written it', 'Zaten yazdın'), because('No criminal past to tell', 'Anlatacak bir suç geçmişin yok')),
     run: () => ({ event: 'crime.memoir' }),
   },
 ];

@@ -4,6 +4,7 @@ import { wage, wth } from './util';
 import { pickIndex, say, sayWith, type Pair, didBefore, markDone } from './lines';
 import { inTr } from './events-flavour';
 import { bandNames, compact as compactN, fameLevel, fameState, fameTitle, gainFans, loseFans, peekFame, type FameState } from './fame-state';
+import { because, locks, when } from '../locks';
 
 // Free first steps to fame (round 4): busking, posting videos, an open mic, a local band, a small following and a
 // local-celebrity moment. Everything is kept in p.ext.fame, the same state the Fame pack uses, so a player who buys
@@ -18,6 +19,8 @@ export const FREE_FAN_CAP = 20_000;
 
 const free = (c: Ctx) => c.p.jailYears === 0;
 const pathIs = (c: Ctx, ...ok: (string | null)[]) => ok.includes(peekFame(c.p)?.path ?? null);
+const otherPath = because('You are on another road to fame', 'Şöhrete başka bir yoldan gidiyorsun');
+const needMusic = when((c) => !pathIs(c, 'music'), 'Start with music first', 'Önce müziğe başla');
 const fans = (c: Ctx, n: number) => compactN(n, c.lang);
 
 /** Adds fans from a free activity: unchanged with the pack, slowing toward FREE_FAN_CAP without it. */
@@ -138,6 +141,7 @@ export const streetFameActivities: ActivityDef[] = [
     maxAge: 80,
     perYear: 2,
     available: (c) => free(c) && pathIs(c, null, 'music'),
+    lockReason: locks(otherPath),
     run: (c) => {
       const lead = start(c, 'music');
       markDone(c, 'street_busk');
@@ -159,6 +163,7 @@ export const streetFameActivities: ActivityDef[] = [
     minAge: 15,
     maxAge: 80,
     available: (c) => free(c) && pathIs(c, null, 'music'),
+    lockReason: locks(otherPath),
     run: (c) => {
       const lead = start(c, 'music');
       const f = fameState(c.p);
@@ -180,6 +185,7 @@ export const streetFameActivities: ActivityDef[] = [
     minAge: 13,
     perYear: 3,
     available: (c) => free(c) && pathIs(c, null, 'social'),
+    lockReason: locks(otherPath),
     run: (c) => {
       const lead = start(c, 'social');
       const f = fameState(c.p);
@@ -204,6 +210,7 @@ export const streetFameActivities: ActivityDef[] = [
     minAge: 13,
     maxAge: 70,
     available: (c) => free(c) && pathIs(c, 'music') && !fameState(c.p).band,
+    lockReason: locks(needMusic, because('You already have a band', 'Zaten bir grubun var')),
     run: () => ({ event: 'base.fame_band_name' }),
   },
   {
@@ -213,6 +220,7 @@ export const streetFameActivities: ActivityDef[] = [
     group: 'Fame',
     minAge: 13,
     available: (c) => free(c) && pathIs(c, 'music') && !!peekFame(c.p)?.band,
+    lockReason: locks(needMusic, because('Start a band first', 'Önce bir grup kur')),
     run: (c) => {
       const f = fameState(c.p);
       f.skill = Math.min(100, f.skill + c.rng.int(2, 5));

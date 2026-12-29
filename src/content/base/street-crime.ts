@@ -269,7 +269,7 @@ export const streetCrimeActivities: ActivityDef[] = [
     // playtest round 2 (#14): the same wall 96 times in four lives; once every two years
     available: (c) => free(c) && c.s.year - (c.p.flags.graffiti ?? -99) >= 2,
     // playtest round 3 (Y7): say why, instead of "Not right now"
-    lockReason: (c) => (c.s.year - (c.p.flags.graffiti ?? -99) < 2 ? inYears(c, 2 - (c.s.year - (c.p.flags.graffiti ?? 0))) : c.t('Not right now', 'Şu an olmaz')),
+    lockReason: (c) => (c.s.year - (c.p.flags.graffiti ?? -99) < 2 ? inYears(c, 2 - (c.s.year - (c.p.flags.graffiti ?? 0))) : c.t('Not in prison', 'Hapisteyken olmaz')),
     run: (c) => {
       c.p.flags.graffiti = c.s.year;
       return { event: 'base.street_graffiti' };

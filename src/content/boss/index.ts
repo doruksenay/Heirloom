@@ -1,6 +1,6 @@
 import type { ActivityDef, ChoiceDef, ContentPack, Ctx, EventDef, PackPanel, Txt } from '../types';
 import type { GameState } from '../../engine/types';
-import { acc, cap, dat, gen, kin, kinWord, loc, nm, wage } from '../base/util';
+import { acc, cap, dat, gen, kin, kinWord, loc, nm, wage, inYears } from '../base/util';
 import { fmtMoneyShort } from '../../engine/context';
 import { getCountry } from '../../engine/world';
 import { inheritanceTax } from '../../engine/economy';
@@ -38,6 +38,11 @@ import {
   worthOf,
   type Company,
   type Industry,
+  FOUND_MAX_AGE,
+  canHaveCompany,
+  needCash,
+  needCompany,
+  refoundGap,
 } from './state';
 import { afterYear, moraleGrowth, moreActivities, moreEvents } from './extra';
 import { say, sayWith, type Pair } from '../base/lines';
@@ -45,6 +50,7 @@ import { inTr } from '../base/events-flavour';
 import { kinNamesTr } from '../base/kin-names';
 import { bossExtraEvents } from './events-extra';
 import { pctPossAcc } from '../../i18n/tr-grammar';
+import { because, locks, when } from '../locks';
 
 // "Boss" expansion: start a company, grow it, raise money, sell it, take it public, or lose everything.
 export const BOSS_ENTITLEMENT = 'pack.boss';
@@ -806,9 +812,10 @@ const activities: ActivityDef[] = [
     description: (c) => c.t('Café, tea, fashion, delivery, tech or games. No savings? The bank will help.', 'Kafe, çay, moda, yemek siparişi, teknoloji ya da oyun. Birikimin yok mu? Banka yardım eder.'),
     group: 'Business',
     minAge: 18,
-    maxAge: 75,
+    maxAge: FOUND_MAX_AGE,
     // after a sale or a bankruptcy, a few years pass before the next company (longer each time)
     available: (c) => !co(c) && free(c) && canFound(c.p, c.s.year),
+    lockReason: locks(when((c) => !!co(c), 'You already run a company', 'Zaten bir şirketin var'), (c) => inYears(c, refoundGap(peekBoss(c.p)!) - (c.s.year - (peekBoss(c.p)!.lastEnd ?? 0)))),
     run: () => ({ event: 'boss.found' }),
   },
   {
@@ -820,6 +827,8 @@ const activities: ActivityDef[] = [
     maxAge: 80,
     perYear: 2,
     available: (c) => !!co(c) && free(c),
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany),
     run: (c) => {
       const comp = co(c)!;
       const room = Math.max(0, 1 - comp.revenue / wage(c, INDUSTRIES[comp.industry].market));
@@ -846,6 +855,8 @@ const activities: ActivityDef[] = [
     minAge: 18,
     // playtest round 2 (P1): spending needs money in the company account; a firm in the red can only cut costs or raise cash
     available: (c) => !!co(c) && co(c)!.cash >= 0 && free(c),
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, needCash),
     run: (c) => {
       const comp = co(c)!;
       const before = comp.employees;
@@ -873,6 +884,8 @@ const activities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.employees > 0 && free(c),
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, because('Nobody to lay off', 'İşten çıkaracak kimse yok')),
     run: (c) => {
       const comp = co(c)!;
       const n = Math.max(1, Math.round(comp.employees * 0.3));
@@ -888,6 +901,8 @@ const activities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.cash >= 0 && free(c),
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, needCash),
     run: (c) => {
       const comp = co(c)!;
       const spend = Math.max(wage(c, 2000), Math.round(comp.revenue * 0.08));
@@ -907,6 +922,8 @@ const activities: ActivityDef[] = [
     // playtest round 4: dividends come out of profit. Before, investor money paid in for growth could be taken home
     // at 30% a year, and that alone made a smart founder 20-100 times richer than a career
     available: (c) => !!co(c) && co(c)!.cash > 0 && co(c)!.lastProfit > 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, when((c) => co(c)!.lastProfit <= 0, 'No profit last year', 'Şirket geçen yıl kâr etmedi'), because('The company account is empty', 'Şirketin kasası boş')),
     run: (c) => {
       const comp = co(c)!;
       const take = Math.round(Math.min(comp.cash, comp.lastProfit) * DIVIDEND_SHARE);
@@ -924,6 +941,8 @@ const activities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && c.p.money >= wage(c, 1000),
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany),
     run: (c) => {
       const comp = co(c)!;
       const amt = Math.round(c.p.money * 0.5);
@@ -941,6 +960,13 @@ const activities: ActivityDef[] = [
     maxAge: 80,
     // playtest round 4: investors came back every single year, so a company could lose millions a year on their money
     available: (c) => !!co(c) && co(c)!.stage !== 'public' && co(c)!.revenue >= wage(c, 40_000) && free(c) && c.s.year - (co(c)!.raised ?? -99) >= RAISE_GAP,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(
+      needCompany,
+      when((c) => co(c)!.stage === 'public', 'Already on the stock market', 'Şirket zaten borsada'),
+      (c) => co(c)!.revenue < wage(c, 40_000) && c.t(`Needs sales of ${c.h.fmt(wage(c, 40_000))} a year`, `Yılda ${c.h.fmt(wage(c, 40_000))} ciro gerekir`),
+      (c) => inYears(c, RAISE_GAP - (c.s.year - (co(c)!.raised ?? 0))),
+    ),
     run: (c) => {
       if (c.rng.chance(0.35 + c.p.stats.smarts / 300 + co(c)!.hype / 300)) return { event: 'boss.investors' };
       return sayWith(c, 'boss_pitch', PITCH_FAIL, co(c)!.name);
@@ -954,6 +980,13 @@ const activities: ActivityDef[] = [
     minAge: 18,
     // a buyer wants a few years of track record (and found-sell-found loops slow down)
     available: (c) => !!co(c) && co(c)!.valuation > 0 && co(c)!.stage !== 'public' && c.s.year - co(c)!.founded >= MIN_YEARS_TO_SELL && free(c),
+    onlyWhere: canHaveCompany,
+    lockReason: locks(
+      needCompany,
+      when((c) => co(c)!.stage === 'public', 'Already on the stock market', 'Şirket zaten borsada'),
+      (c) => c.s.year - co(c)!.founded < MIN_YEARS_TO_SELL && c.t(`A buyer wants ${MIN_YEARS_TO_SELL} years of books`, `Alıcılar ${MIN_YEARS_TO_SELL} yıllık geçmiş ister`),
+      because('The company is worth nothing right now', 'Şirketin şu an bir değeri yok'),
+    ),
     run: () => ({ event: 'boss.sell' }),
   },
   {
@@ -963,6 +996,13 @@ const activities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.stage === 'scaleup' && worthOf(co(c)!) >= wage(c, IPO_VALUATION) && free(c),
+    onlyWhere: canHaveCompany,
+    lockReason: locks(
+      needCompany,
+      when((c) => co(c)!.stage === 'public', 'Already on the stock market', 'Şirket zaten borsada'),
+      when((c) => co(c)!.stage !== 'scaleup', 'The company is still too small', 'Şirket henüz çok küçük'),
+      (c) => c.t(`Needs to be worth ${c.h.fmt(wage(c, IPO_VALUATION))}`, `Şirketin değeri ${c.h.fmt(wage(c, IPO_VALUATION))} olmalı`),
+    ),
     run: (c) => {
       const comp = co(c)!;
       comp.stage = 'public';

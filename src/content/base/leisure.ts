@@ -3,6 +3,7 @@ import type { Player, StatKey } from '../../engine/types';
 import { wage, earnOrPay } from './util';
 import { rotateIndex, say, type Pair } from './lines';
 import { stableSeed } from '../../engine/rng';
+import { because } from '../locks';
 
 // Holidays, hobbies and nice things (content plan batch 9, free).
 // - Holidays: a beach, the snow, a cruise, a trek, a tent, or the whole family to a resort. One roll for a twist.
@@ -1249,6 +1250,7 @@ export const leisureActivities: ActivityDef[] = [
     minAge: 18,
     jailOk: false,
     available: (c) => assets(c.p).length < MAX_ASSETS,
+    lockReason: because('No room left: sell something first', 'Yer kalmadı: önce bir şey sat'),
     run: () => ({ event: 'base.lz_shop' }),
   },
   {
@@ -1263,6 +1265,7 @@ export const leisureActivities: ActivityDef[] = [
     minAge: 18,
     jailOk: false,
     available: (c) => assets(c.p).length > 0,
+    lockReason: because('Nothing to sell', 'Satacak bir şey yok'),
     run: () => ({ event: 'base.lz_sell' }),
   },
 ];

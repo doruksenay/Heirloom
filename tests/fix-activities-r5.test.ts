@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { choose, doActivity, newGame } from '../src/engine/game';
+import { ageUp, choose, doActivity, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
-import { activitiesFor, findEvent } from '../src/content/registry';
+import { PACKS, activitiesFor, findEvent } from '../src/content/registry';
+import { createRng } from '../src/engine/rng';
+import { activityRow } from '../src/ui/activity-rows';
 import { uniYearLabel } from '../src/engine/degree';
 import { wage } from '../src/content/base/util';
 import { GYM_TEEN } from '../src/content/base/activities';
+import { breathe } from './_breathe';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 
 // Playtest round 5, package 4: the activity list.
@@ -70,5 +73,77 @@ describe('orientation week (#19)', () => {
     expect(open(1)).toEqual({ open: false, label: '2/4' });
     expect(open(1, true)).toEqual({ open: true, label: '1/4' });
     expect(open(2, true)).toEqual({ open: false, label: '2/4' });
+  });
+});
+
+describe('a locked activity says why (#13)', () => {
+  const ALL = PACKS.flatMap((p) => p.entitlement ?? []);
+  const GENERIC = ['Not right now', 'Şu an olmaz'];
+  const rows = (s: GameState) => {
+    const c = makeCtx(s);
+    return activitiesFor(s.enabledPacks).flatMap((a) => activityRow(a, c) ?? []);
+  };
+  /** Rows locked without a reason of their own, and open activities the list leaves out. */
+  const faults = (s: GameState): string[] => {
+    const c = makeCtx(s);
+    const shown = rows(s);
+    const silent = shown.filter((r) => !r.ok && (!r.why || GENERIC.includes(r.why) || /undefined|NaN/.test(r.why))).map((r) => `no reason: ${r.a.id} (${r.why})`);
+    const lost = activitiesFor(s.enabledPacks)
+      .filter((a) => c.age >= a.minAge && c.age <= (a.maxAge ?? 999) && (!a.available || a.available(c)) && !shown.some((r) => r.a.id === a.id))
+      .map((a) => `open but hidden: ${a.id}`)
+      .filter((x) => !/ tr_/.test(x) || s.player.countryId === 'tr');
+    return [...silent, ...lost];
+  };
+
+  it('at 10, 17, 25, 45 and 70, poor and rich, in both languages', () => {
+    for (const lang of ['tr', 'en'] as const)
+      for (const age of [10, 17, 25, 45, 70])
+        for (const money of [0, 10_000_000]) {
+          const s = at(age, lang, ALL);
+          s.player.money = money;
+          expect(faults(s), `${lang} ${age} ${money}`).toEqual([]);
+        }
+  });
+
+  it('in every year of played lives, with every pack on', { timeout: 120_000 }, async () => {
+    const found = new Set<string>();
+    for (let i = 0; i < 24; i++) {
+      const tr = i % 2 === 0;
+      const s = newGame(
+        { firstName: 'Deniz', lastName: 'Kaya', gender: i % 4 < 2 ? 'female' : 'male', countryId: tr ? 'tr' : 'us', city: tr ? 'İzmir' : 'Denver', seed: 300 + i },
+        { entitlements: ALL, settings: { themeId: 'evening', adultContent: true, sound: false, language: tr ? 'tr' : 'en' } },
+      );
+      const bot = createRng(900 + i);
+      const answer = () => {
+        for (let g = 0; g < 8 && s.pending; g++) choose(s, bot.pick(s.pending.choices.filter((c) => !c.disabled)).id);
+      };
+      while (!s.dead && s.year - s.player.birthYear < 95) {
+        ageUp(s);
+        answer();
+        if (i % 3 === 0 && !s.dead) s.player.money = Math.max(s.player.money, 5_000_000);
+        for (let k = 0; k < 3 && !s.dead; k++) {
+          const open = rows(s).filter((r) => r.ok);
+          if (open.length) doActivity(s, bot.pick(open).a.id);
+          answer();
+          if (!s.dead) for (const x of faults(s)) found.add(x);
+        }
+      }
+      await breathe();
+    }
+    expect([...found]).toEqual([]);
+  });
+
+  it('leaves out what this life is past: campus rows at 45 and 70, work rows in retirement', () => {
+    const groups = (s: GameState) => rows(s).map((r) => r.a.group);
+    expect(groups(at(20, 'tr', ALL))).toContain('Campus');
+    for (const age of [45, 70]) expect(groups(at(age, 'tr', ALL)), String(age)).not.toContain('Campus');
+    const s = at(70, 'tr', ALL);
+    s.player.retired = true;
+    const ids = rows(s).map((r) => r.a.id);
+    for (const id of ['work_hard', 'quit', 'retire', 'job_search', 'university']) expect(ids, id).not.toContain(id);
+    // enrolling late brings the campus back
+    const late = at(45, 'tr', ALL);
+    late.player.school = 'university';
+    expect(groups(late)).toContain('Campus');
   });
 });

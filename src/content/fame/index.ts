@@ -13,6 +13,8 @@ import { bandNameEvent } from '../base/street-fame';
 import { fameLaterActivities, fameLaterEvents, fameLaterGoals, lifetimeAwardDue } from './later';
 import { withFameRepeat } from './repeat';
 import { fameExtraEvents } from './events-extra';
+import { because, locks } from '../locks';
+import { needActing, needFame, needFans, needMusic, needPath, needSocial } from './util';
 
 // "Fame" expansion: music, social media and acting careers, the single-player side of Popmundo.
 // Builds on the free first steps (base/street-fame.ts: busking, open mics, posting videos, a local band, a small
@@ -686,6 +688,7 @@ const activities: ActivityDef[] = [
     minAge: 8,
     perYear: 2,
     available: (c) => isPath(c, 'music') && free(c),
+    lockReason: locks(needMusic),
     run: (c) => {
       const f = fameState(c.p);
       f.skill = Math.min(100, f.skill + c.rng.int(3, 7));
@@ -700,6 +703,7 @@ const activities: ActivityDef[] = [
     minAge: 10,
     perYear: 2,
     available: (c) => isPath(c, 'music') && free(c),
+    lockReason: locks(needMusic),
     run: (c) => {
       const f = fameState(c.p);
       const q = Math.max(1, Math.min(100, Math.round(f.skill * 0.55 + c.p.stats.smarts * 0.25 + c.p.stats.happiness * 0.15 + c.rng.int(-15, 15))));
@@ -721,6 +725,7 @@ const activities: ActivityDef[] = [
     minAge: 12,
     perYear: 2,
     available: (c) => isPath(c, 'music') && free(c),
+    lockReason: locks(needMusic),
     run: (c) => {
       const f = fameState(c.p);
       if (c.rng.chance(0.15)) {
@@ -740,6 +745,7 @@ const activities: ActivityDef[] = [
     group: 'Fame',
     minAge: 12,
     available: (c) => isPath(c, 'music') && fameState(c.p).songs.some((s) => !s.released) && free(c),
+    lockReason: locks(needMusic, because('Write a song first', 'Önce bir şarkı yaz')),
     run: (c) => {
       const f = fameState(c.p);
       const song = [...f.songs].filter((s) => !s.released).sort((a, b) => b.quality - a.quality)[0];
@@ -759,6 +765,10 @@ const activities: ActivityDef[] = [
     group: 'Fame',
     minAge: 15,
     available: (c) => isPath(c, 'music') && fameState(c.p).songs.filter((s) => !s.released).length >= 4 && free(c),
+    lockReason: locks(needMusic, (c) => {
+      const n = fameState(c.p).songs.filter((s) => !s.released).length;
+      return c.t(`Needs 4 unreleased songs (now ${n})`, `Yayımlanmamış 4 şarkı gerekir (şu an ${n})`);
+    }),
     run: (c) => {
       const f = fameState(c.p);
       const tracks = f.songs.filter((s) => !s.released);
@@ -785,6 +795,7 @@ const activities: ActivityDef[] = [
     group: 'Fame',
     minAge: 14,
     available: (c) => isPath(c, 'social') && fameState(c.p).fans >= 5000 && free(c),
+    lockReason: locks(needSocial, needFans(5000)),
     run: (c) => {
       const f = fameState(c.p);
       if (c.rng.chance(0.2)) {
@@ -805,6 +816,7 @@ const activities: ActivityDef[] = [
     minAge: 8,
     perYear: 2,
     available: (c) => isPath(c, 'acting') && free(c),
+    lockReason: locks(needActing),
     run: (c) => {
       const f = fameState(c.p);
       f.skill = Math.min(100, f.skill + c.rng.int(3, 7));
@@ -820,6 +832,7 @@ const activities: ActivityDef[] = [
     minAge: 10,
     perYear: 2,
     available: (c) => isPath(c, 'acting') && free(c),
+    lockReason: locks(needActing),
     run: (c) => {
       const f = fameState(c.p);
       const tier = Math.min(3, Math.floor(f.roles / 2));
@@ -842,6 +855,7 @@ const activities: ActivityDef[] = [
     group: 'Fame',
     minAge: 12,
     available: (c) => fameOf(c) >= 20 && free(c),
+    lockReason: locks(needFame(20)),
     run: (c) => {
       c.h.stat('happiness', 5);
       const g = gainFans(c, fameState(c.p), fameState(c.p).fans * 0.03);
@@ -855,6 +869,7 @@ const activities: ActivityDef[] = [
     group: 'Fame',
     minAge: 18,
     available: (c) => hasPath(c),
+    lockReason: locks(needPath),
     run: (c) => {
       const f = fameState(c.p);
       // a title in the middle of a sentence is a common noun: "as an extra", "bir figüran olarak"

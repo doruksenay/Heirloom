@@ -1,8 +1,9 @@
 import type { ActivityDef } from '../types';
-import { wage } from '../base/util';
+import { wage, canHaveJob, inYears } from '../base/util';
 import { sayWith, type Pair } from '../base/lines';
 import { deskJob } from './events-street';
 import { crimeState, free, inside, peekCrime } from './state';
+import { because, locks, when } from '../locks';
 
 /** Workshop days after the first certificates: a different job each time. */
 const WORKSHOP_LATER: ((x: string) => Pair)[] = [
@@ -61,6 +62,11 @@ export const crimeActivities: ActivityDef[] = [
       // one plan every five years at most, counted from the last plan (called off or not)
       return free(c) && !st?.heist && !st?.charge && c.s.year - (st?.lastHeistYear ?? 0) >= HEIST_GAP;
     },
+    lockReason: locks(
+      when((c) => !!peekCrime(c.p)?.heist, 'You are planning one already', 'Zaten bir planın var'),
+      when((c) => !!peekCrime(c.p)?.charge, 'You have a court case coming', 'Hakkında açık bir dava var'),
+      (c) => inYears(c, HEIST_GAP - (c.s.year - (peekCrime(c.p)?.lastHeistYear ?? 0))),
+    ),
     run: () => ({ event: 'crime.heist_plan' }),
   },
   {
@@ -71,6 +77,8 @@ export const crimeActivities: ActivityDef[] = [
     minAge: 18,
     maxAge: 75,
     available: (c) => free(c) && deskJob(c),
+    onlyWhere: canHaveJob,
+    lockReason: because('Needs an office job', 'Masa başı bir iş gerekir'),
     run: () => ({ event: 'crime.embezzle' }),
   },
   {

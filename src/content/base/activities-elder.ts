@@ -3,6 +3,7 @@ import { isCoastal } from '../../engine/places';
 import { acc, dat, wage, wth } from './util';
 import { pickFrom, say, sayWith, type Pair } from './lines';
 import { elderState, ensureGrandkids, gkAge, grandkids, peekElder } from './events-elder';
+import { locks, when } from '../locks';
 
 // Things to do in old age (60+). Small, steady effects; the memoir pays off after four years.
 
@@ -237,6 +238,7 @@ export const elderActivities: ActivityDef[] = [
     minAge: 60,
     jailOk: false,
     available: (c) => grandkids(c).length > 0,
+    lockReason: locks(when((c) => grandkids(c).length === 0, 'No grandchildren', 'Torunun yok')),
     run: (c) => {
       const all = ensureGrandkids(c);
       const g = all[c.rng.int(0, all.length - 1)];
@@ -258,6 +260,7 @@ export const elderActivities: ActivityDef[] = [
     // pen and paper work anywhere, a cell included
     jailOk: true,
     available: (c) => !peekElder(c)?.memoirDone,
+    hideWhenUnavailable: true,
     run: (c) => {
       const st = elderState(c);
       st.memoir++;
@@ -281,6 +284,7 @@ export const elderActivities: ActivityDef[] = [
     minAge: 60,
     jailOk: false,
     available: (c) => !c.p.jobId,
+    lockReason: locks(when((c) => !!c.p.jobId, 'Your job takes your time', 'Çalışırken vaktin yok')),
     run: (c) => {
       c.h.stat('happiness', c.rng.int(4, 6));
       c.h.stat('smarts', 1);

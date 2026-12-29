@@ -3,6 +3,7 @@ import type { GameState } from '../../engine/types';
 import type { GoalDef } from '../../engine/goals';
 import { wage } from '../base/util';
 import { pickIndex, type Pair } from '../base/lines';
+import { locks, needDegree, when } from '../locks';
 
 // Round 6 (item 1): Campus goals for the middle and the end of a life. A graduate can fund a scholarship at the old
 // university, an academic can make full professor, and late in life a notable alumnus is given an honorary doctorate.
@@ -32,6 +33,7 @@ export const campusLaterActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 30,
     available: (c) => c.p.jailYears === 0 && c.p.education === 'university' && !c.p.achievements.includes('scholarship_fund') && c.p.money >= wage(c, SCHOLARSHIP_COST),
+    lockReason: locks(needDegree, when((c) => c.p.achievements.includes('scholarship_fund'), 'Your scholarship already runs', 'Bursun zaten veriliyor')),
     run: (c) => {
       c.h.money(-wage(c, SCHOLARSHIP_COST));
       c.h.stat('happiness', 8);

@@ -3,7 +3,7 @@ import type { ActivityDef } from '../types';
 import type { Ctx } from '../types';
 import type { Person } from '../../engine/types';
 import { cityName, isCoastal } from '../../engine/places';
-import { MAX_HIRE_AGE, PART_TIME_JOBS, abl, acc, atAcademy, cap, dat, gen, kin, loc, single, wage, wth, earn } from './util';
+import { MAX_HIRE_AGE, canHaveJob, PART_TIME_JOBS, abl, acc, atAcademy, cap, dat, gen, kin, loc, single, wage, wth, earn } from './util';
 import { workKey, workPool } from './work-lines';
 import { JOB_BOARD_EVENT } from './job-board';
 import { addPerformance } from '../../engine/context';
@@ -17,6 +17,7 @@ import { gymBeat } from './progress-beats';
 import { gymOpen, gymSession, payMembership } from './fitness';
 import { isMember, memberUsd } from './fitness-state';
 import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-scheduled';
+import { locks, needJob, needSingle, when } from '../locks';
 
 // Every repeatable line here must fit every age (and place) it can fire at: lines are split into
 // life-stage buckets, and `say` (lines.ts) keeps a line from coming back until most of its bucket
@@ -1097,6 +1098,7 @@ export const baseActivities: ActivityDef[] = [
     group: 'Love',
     minAge: 16,
     available: (c) => single(c) && c.p.jailYears === 0,
+    lockReason: locks(needSingle),
     run: () => ({ event: 'base.date_match' }),
   },
   {
@@ -1127,7 +1129,7 @@ export const baseActivities: ActivityDef[] = [
     minAge: 18,
     available: (c) => c.h.relatives('partner').length > 0 && c.s.year - c.h.relatives('partner')[0].rel.sinceYear >= 1,
     // playtest round 3 (Y7): say why, instead of "Not right now"
-    lockReason: (c) => (c.h.relatives('partner').length ? c.t('Too soon: together under a year', 'Henüz çok erken: bir yıldan az oldu') : c.t('No partner', 'Sevgilin yok')),
+    lockReason: (c) => (c.h.relatives('spouse').length ? c.t('You are married', 'Evlisin') : c.h.relatives('partner').length ? c.t('Too soon: together under a year', 'Henüz çok erken: bir yıldan az oldu') : c.t('No partner', 'Sevgilin yok')),
     run: () => ({ event: 'base.proposal' }),
   },
   {
@@ -1176,6 +1178,7 @@ export const baseActivities: ActivityDef[] = [
     group: 'Family',
     minAge: 8,
     available: (c) => c.h.relatives(['mother', 'father']).length > 0,
+    hideWhenUnavailable: true,
     run: (c) => {
       const ps = c.h.relatives(['mother', 'father']);
       ps.forEach((r) => c.h.closeness(r.person.id, 6));
@@ -1272,6 +1275,8 @@ export const baseActivities: ActivityDef[] = [
     // two looks a year: a rejection can be followed by a second application (round 4 job board)
     perYear: 2,
     available: (c) => c.p.jailYears === 0 && !c.p.retired && c.p.school !== 'primary',
+    onlyWhere: (c) => !c.p.retired,
+    lockReason: locks(when((c) => c.p.school === 'primary', 'Finish school first', 'Önce okulunu bitir')),
     run: () => ({ event: JOB_BOARD_EVENT }),
   },
   {
@@ -1282,6 +1287,8 @@ export const baseActivities: ActivityDef[] = [
     group: 'Career',
     minAge: 16,
     available: (c) => !!c.p.jobId,
+    onlyWhere: canHaveJob,
+    lockReason: locks(needJob),
     run: (c) => {
       c.h.stat('health', -2);
       // round 5: hard work lifts job performance, which drives the yearly promotion odds (careers.promotionOdds)
@@ -1318,7 +1325,14 @@ export const baseActivities: ActivityDef[] = [
     maxAge: 45,
     // round 7: no full-time degree alongside a full-time job (a footballer, a surgeon, a police officer): quit first
     available: (c) => c.p.education === 'highschool' && c.p.school === null && c.p.jailYears === 0 && !atAcademy(c) && (!c.p.jobId || PART_TIME_JOBS.has(c.p.jobId)) && !waitingForYks(c),
-    lockReason: (c) => (waitingForYks(c) ? c.t('You sit the YKS again next year', "YKS'ye seneye yeniden gireceksin") : c.t('Not right now', 'Şu an olmaz')),
+    onlyWhere: (c) => c.p.education !== 'university',
+    lockReason: locks(
+      (c) => waitingForYks(c) && c.t('You sit the YKS again next year', "YKS'ye seneye yeniden gireceksin"),
+      when((c) => c.p.school === 'university', 'You are already at university', 'Zaten üniversitedesin'),
+      when((c) => atAcademy(c), 'Finish the police school first', 'Önce polis okulunu bitir'),
+      when((c) => c.p.education !== 'highschool', 'Needs a high school diploma', 'Lise diploması gerekir'),
+      when((c) => !!c.p.jobId, 'Quit your full-time job first', 'Önce tam zamanlı işinden ayrıl'),
+    ),
     run: (c) => {
       // in Türkiye university goes through the YKS and the tercih (culture-tr/milestones.ts)
       if (c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr')) return { event: 'tr.tercih' };
@@ -1340,6 +1354,7 @@ export const baseActivities: ActivityDef[] = [
     available: (c) => !!c.p.jobId,
     // playtest round 3 (Y7): say why, instead of "Not right now"
     lockReason: (c) => c.t('No job', 'İşin yok'),
+    onlyWhere: canHaveJob,
     run: (c) => {
       const title = c.h.jobTitle();
       c.h.setJob(null);
@@ -1355,6 +1370,8 @@ export const baseActivities: ActivityDef[] = [
     group: 'Career',
     minAge: 60,
     available: (c) => !!c.p.jobId,
+    onlyWhere: canHaveJob,
+    lockReason: locks(needJob),
     run: (c) => {
       const title = c.h.jobTitle();
       c.p.retired = true;
