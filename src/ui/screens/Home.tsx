@@ -487,7 +487,7 @@ function MortgageCard({ app }: { app: AppApi }) {
         <span class="muted">
           {/* round 5 (P2): the sum of every future instalment (interest included) looked like the debt; selling the home
               pays off much less. Show what paying it off today would cost, as the sale does */}
-          {T('Left to pay')} <b class="num">{money(mortgagePayoff(loan))}</b>
+          {T('To clear it today')} <b class="num">{money(mortgagePayoff(loan))}</b>
         </span>
         <span class="muted">
           {T('Yearly payment')} <b class="num">{money(loan.payment)}</b>

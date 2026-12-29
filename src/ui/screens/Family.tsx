@@ -509,7 +509,7 @@ function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
         {/* econ v2: the same settlement the heir will get (engine/estate.ts), before the hand-over is final */}
         {chosen && (() => {
           const st = estateSettlement(s, chosen.person.id);
-          return st ? <EstateBreakdown st={st} countryId={s.player.countryId} lang={app.lang} /> : null;
+          return st ? <EstateBreakdown st={st} loan={s.player.home.loan} countryId={s.player.countryId} lang={app.lang} /> : null;
         })()}
         {chosen && torchDebt(s) > 0 && (
           <div class="banner">

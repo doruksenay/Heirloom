@@ -20,7 +20,7 @@ import { careerTitle } from './career-paths';
 import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
-import { instalmentSplit } from './money-story';
+import { instalmentSplit, loanAmounts } from './money-story';
 import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, trueUpSupport, tuitionFor, usableOutside, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, lavishCutDue, repayFamily } from '../content/base/debt-cascade';
@@ -2721,13 +2721,15 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
       ),
       'big',
     );
-  if (np.home.loan && !st.buyoutLoan)
+  if (np.home.loan && !st.buyoutLoan) {
+    const [owedEn, owedTr] = loanAmounts(np.home.loan, fmt);
     c2.h.log(
       c2.t(
-        `The home came with its mortgage: ${c2.h.fmt(np.home.loan.balance)} still to pay, ${c2.h.fmt(np.home.loan.payment)} a year.`,
-        `Ev, kredisiyle birlikte geldi: ödenecek ${c2.h.fmt(np.home.loan.balance)} kaldı, yıllık taksit ${c2.h.fmt(np.home.loan.payment)}.`,
+        `The home came with its mortgage: ${owedEn}. The instalment is ${fmt(np.home.loan.payment)} a year.`,
+        `Ev, kredisiyle birlikte geldi: ${owedTr}. Yıllık taksit ${fmt(np.home.loan.payment)}.`,
       ),
     );
+  }
   // a sold home leaves the heir renting a flat (the house tier and story stay with the house that was sold)
   if (sold) np.ext = { ...(np.ext ?? {}), house: { tier: 'flat' } };
   // econ v2: the settlement as it ended, on the new life and on the old life's record (the sims and the album read it)

@@ -29,6 +29,17 @@ export function instalmentSplit(loan: Mortgage | undefined, total = loan ? Math.
   return { total: t, interest, principal: t - interest };
 }
 
+/**
+ * What is owed on a loan, in the same words everywhere it changes hands (playtest round 5, #9: the hand-over showed one
+ * amount and the heir's log another): what clearing it today takes, and what is paid if every instalment runs its
+ * course. [English, Turkish]; one amount when the two are the same.
+ */
+export function loanAmounts(loan: Mortgage, fmt: (n: number) => string): [string, string] {
+  const today = mortgagePayoff(loan);
+  if (today === loan.balance) return [`${fmt(today)} still to pay`, `ödenecek ${fmt(today)}`];
+  return [`${fmt(today)} to clear today, ${fmt(loan.balance)} in yearly payments`, `bugün kapatma ${fmt(today)}, taksitlerle toplam ${fmt(loan.balance)}`];
+}
+
 /** A cash-statement row as the Bank sheet shows it. */
 export interface SummaryRow {
   key: CashCategory;

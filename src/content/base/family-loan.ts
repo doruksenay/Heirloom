@@ -4,6 +4,7 @@ import { fmtMoney, makeCtx } from '../../engine/context';
 import { getCountry } from '../../engine/world';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, salaryFor, titleFor } from '../../engine/careers';
 import { newMortgage } from '../../engine/economy';
+import { loanAmounts } from '../../engine/money-story';
 import { da, dat, gen, loc, wth } from '../../i18n/tr-grammar';
 import { cityName } from '../../engine/places';
 import { localizeEn } from '../../i18n/dialect';
@@ -339,9 +340,10 @@ function inheritedLine(c: Ctx, q: Person): string {
   const p = c.p;
   const parts: string[] = [c.t(`${c.h.fmt(p.money)} in the bank`, `bankada ${c.h.fmt(p.money)}`)];
   if (p.home.owned) {
+    const owed = p.home.loan ? loanAmounts(p.home.loan, c.h.fmt) : ['', ''];
     parts.push(
       p.home.loan
-        ? c.t(`the family flat with ${c.h.fmt(p.home.loan.balance)} of mortgage left (${c.h.fmt(p.home.loan.payment)} a year, ${p.home.loan.yearsLeft} years)`, `kalan kredisi ${c.h.fmt(p.home.loan.balance)} olan aile dairesi (yılda ${c.h.fmt(p.home.loan.payment)}, ${p.home.loan.yearsLeft} yıl)`)
+        ? c.t(`the family flat with its mortgage (${owed[0]}; ${c.h.fmt(p.home.loan.payment)} a year, ${p.home.loan.yearsLeft} years)`, `kredili aile dairesi (${owed[1]}; yılda ${c.h.fmt(p.home.loan.payment)}, ${p.home.loan.yearsLeft} yıl)`)
         : c.t('the family flat, paid off', 'borcu bitmiş aile dairesi'),
     );
   }

@@ -1,4 +1,7 @@
 import type { EstateSettlement } from '../engine/estate';
+import type { Mortgage } from '../engine/types';
+import { loanAmounts } from '../engine/money-story';
+import { mortgagePayoff } from '../engine/economy';
 import { fmtMoney } from '../engine/context';
 import { T } from '../i18n/ui';
 
@@ -17,11 +20,20 @@ export interface BreakdownRow {
 }
 
 /**
+ * What is owed on the home that changes hands, in the words of the heir's log (playtest round 5, #9). Empty once the
+ * loan is no longer the one the settlement counted (an instalment paid, a loan to pay the brothers and sisters).
+ */
+export function mortgageNote(st: EstateSettlement, loan: Mortgage | undefined, countryId: string, lang: 'en' | 'tr'): string {
+  if (!loan || Math.round(mortgagePayoff(loan)) !== Math.round(st.mortgage)) return '';
+  return loanAmounts(loan, (n) => fmtMoney(n, countryId, lang))[lang === 'tr' ? 1 : 0];
+}
+
+/**
  * Econ v2: the settlement as rows (pure; tests/econ-v2-estate.test.ts checks that the `sum` rows add up to the new net
  * worth). Order follows the example Doruk asked for: the parent's net worth, what the heir takes, their own savings,
  * the debt that comes with it, and the new character's net worth; then what went to others.
  */
-export function breakdownRows(st: EstateSettlement): BreakdownRow[] {
+export function breakdownRows(st: EstateSettlement, owedNote = ''): BreakdownRow[] {
   const rows: BreakdownRow[] = [];
   const add = (key: string, label: string, amount: number, sum: boolean, extra: Partial<BreakdownRow> = {}) => {
     if (Math.round(amount) !== 0 || extra.total) rows.push({ key, label, amount: Math.round(amount), sum, ...extra });
@@ -42,7 +54,7 @@ export function breakdownRows(st: EstateSettlement): BreakdownRow[] {
   const debt = st.debt + mortgageCarried + loan;
   add('debt', T('Inherited debt'), -debt, true);
   add('debtUnsecured', T('Unpaid bills and loans'), -st.debt, false, { sub: true });
-  add('debtMortgage', T('Mortgage on the home'), -mortgageCarried, false, { sub: true });
+  add('debtMortgage', `${T('Mortgage on the home')}${owedNote ? ` (${owedNote})` : ''}`, -mortgageCarried, false, { sub: true });
   add('debtBuyout', T('Loan on the home to pay your brothers and sisters'), -loan, false, { sub: true });
   add('buyout', T('Paid to brothers and sisters from your savings'), -st.buyoutOwn, true);
   add('familyDebt', T('Still owed to brothers and sisters'), -st.familyDebt, true);
@@ -67,8 +79,8 @@ export function breakdownRows(st: EstateSettlement): BreakdownRow[] {
 }
 
 /** The settlement table in the death and hand-over screens (existing row style: label left, amount right). */
-export function EstateBreakdown({ st, countryId, lang }: { st: EstateSettlement; countryId: string; lang: 'en' | 'tr' }) {
-  const rows = breakdownRows(st);
+export function EstateBreakdown({ st, loan, countryId, lang }: { st: EstateSettlement; loan?: Mortgage; countryId: string; lang: 'en' | 'tr' }) {
+  const rows = breakdownRows(st, mortgageNote(st, loan, countryId, lang));
   const main = rows.filter((r) => r.sum || r.head || r.subtotal || r.key === 'parent' || r.sub && ['debtUnsecured', 'debtMortgage', 'debtBuyout'].includes(r.key));
   const others = rows.filter((r) => !main.includes(r));
   const line = (r: BreakdownRow, i: number) =>

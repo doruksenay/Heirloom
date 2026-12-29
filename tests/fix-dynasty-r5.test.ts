@@ -2,7 +2,10 @@
 // the two mortgage amounts at a hand-over, a claim that dies with the borrower, lines that came back word for word, and
 // a hand-over text about a home nobody owns.
 import { describe, expect, it } from 'vitest';
-import { ageUp, canRewind, newGame, openEvent, rewind } from '../src/engine/game';
+import { ageUp, canRewind, choose, continueAsChild, estateSettlement, newGame, openEvent, passTorch, rewind } from '../src/engine/game';
+import { mortgagePayoff } from '../src/engine/economy';
+import { fmtMoney } from '../src/engine/context';
+import { breakdownRows, mortgageNote } from '../src/ui/EstateBreakdown';
 import { PACKS, findEvent } from '../src/content/registry';
 import type { GameState, Profile } from '../src/engine/types';
 
@@ -82,4 +85,28 @@ describe('#4: the mantel clock is not offered on what has already happened', () 
   it('the cards outside the schedule that report a loss or a diagnosis have no clock either', () => {
     for (const id of ['base.grief_parent', 'base.elder_old_friend', 'hl.diagnosis', 'boss.crisis']) expect(findEvent(id)!.def.noRewind, id).toBe(true);
   });
+});
+
+describe('#9: the mortgage at a hand-over is the same two amounts everywhere', () => {
+  for (const lang of ['tr', 'en'] as const)
+    it(`preview, heir card and heir log (${lang})`, () => {
+      const s = newGame({ firstName: 'Ada', lastName: 'Kaya', gender: 'female', countryId: 'tr', city: 'İzmir', seed: 7, scenario: 'family_loan' }, profile(lang));
+      choose(s, 'lend');
+      s.player.birthYear -= 3; // 66: the torch can be passed
+      const loan = { ...s.player.home.loan! };
+      const fmt = (n: number) => fmtMoney(n, 'tr', lang);
+      const [today, all] = [fmt(mortgagePayoff(loan)), fmt(loan.balance)];
+      expect(today).not.toBe(all);
+      const words = lang === 'tr' ? `bugün kapatma ${today}, taksitlerle toplam ${all}` : `${today} to clear today, ${all} in yearly payments`;
+      const heir = s.player.relations.find((r) => r.kind === 'child')!.personId;
+      const st = estateSettlement(s, heir)!;
+      expect(breakdownRows(st, mortgageNote(st, loan, 'tr', lang)).find((r) => r.key === 'debtMortgage')!.label).toContain(words);
+      passTorch(s, heir);
+      continueAsChild(s, heir);
+      expect(s.pending!.eventId).toBe('base.fl_heir');
+      expect(s.pending!.body).toContain(words);
+      expect(s.player.log.some((l) => l.text.includes(words))).toBe(true);
+      const own = s.player.inheritance!;
+      expect(mortgageNote(own, s.player.home.loan, 'tr', lang)).toBe(words);
+    });
 });

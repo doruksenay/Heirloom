@@ -6,6 +6,7 @@ import { inTr } from './events-flavour';
 import { getCountry } from '../../engine/world';
 import { addPerformance, fmtMoney } from '../../engine/context';
 import { annuity, bookYearLine, mortgagePayoff, mortgageRate, NET_PAY } from '../../engine/economy';
+import { loanAmounts } from '../../engine/money-story';
 import type { Mortgage } from '../../engine/types';
 import { locks, when } from '../locks';
 
@@ -761,8 +762,8 @@ export function carOnInherit(prev: Player, next: Player, s: GameState): string |
   const name = tr ? t.tr.replace(/ bir /, ' ').replace(/^bir /, '') : t.en.replace(/^an? /, '');
   const loanLine = car.loan
     ? tr
-      ? ` Kredisi de seninle: ${fmt(car.loan.balance)} kaldı, yıllık taksit ${fmt(car.loan.payment)}.`
-      : ` Its loan came too: ${fmt(car.loan.balance)} still to pay, ${fmt(car.loan.payment)} a year.`
+      ? ` Kredisi de seninle: ${loanAmounts(car.loan, fmt)[1]}. Yıllık taksit ${fmt(car.loan.payment)}.`
+      : ` Its loan came too: ${loanAmounts(car.loan, fmt)[0]}. The instalment is ${fmt(car.loan.payment)} a year.`
     : '';
   const kind = car.tier === SPORTS_TIER ? (tr ? 'klasik spor arabası' : 'classic sports car') : tr ? 'klasik arabası' : 'classic car';
   if (car.classic) return (tr ? `${gen(prev.firstName)} ${kind} artık senin. Anahtarı eline alırken ellerin titredi.` : `${prev.firstName}'s ${kind} is yours now. Your hands shook a little as you took the keys.`) + loanLine;
