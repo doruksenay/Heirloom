@@ -1,5 +1,5 @@
 import type { Lang } from '../engine/types';
-import { MINUS, fmtMoneyShort } from '../engine/context';
+import { MINUS, fmtMoney, fmtMoneyShort } from '../engine/context';
 import { getCountry } from '../engine/world';
 
 const symbols = new Map<string, string>();
@@ -45,6 +45,22 @@ export function shownMoney(n: number, countryId = 'us', lang: Lang = 'en'): numb
     v < 10_000 ? 1 : lang !== 'tr' ? Math.pow(10, Math.floor(Math.log10(v)) - 2) : Math.round(v / 1e3) < 1000 ? 1e3 : v < 1e7 ? 1e5 : v < 1e9 ? 1e6 : v < 1e10 ? 1e8 : 1e9;
   return (Math.sign(n) * Math.round(v / step) * step) / rate;
 }
+
+/**
+ * Play test round 5 (item 6): the yearly budget shows its amounts to the thousand up to a billion ("₺1.079 bin",
+ * "$1,079K"). At fmtShort's precision above a million (steps of ₺100 bin) gross ₺1,1 milyon − net ₺809 bin read
+ * ₺291 bin of tax instead of ₺270 bin. The amount (game money) and its text always go together, so the rows add up.
+ */
+const inThousands = (n: number, countryId: string) => {
+  const v = Math.abs(n * getCountry(countryId).currency.rate);
+  return Math.round(v / 1e3) >= 1000 && v < 1e9;
+};
+export const budgetMoney = (n: number, countryId = 'us', lang: Lang = 'en'): number => {
+  const rate = getCountry(countryId).currency.rate;
+  return inThousands(n, countryId) ? (Math.round((n * rate) / 1e3) * 1e3) / rate : shownMoney(n, countryId, lang);
+};
+export const fmtBudget = (n: number, countryId = 'us', lang: Lang = 'en'): string =>
+  inThousands(n, countryId) ? `${fmtMoney(n / 1e3, countryId, lang)}${lang === 'tr' ? ' bin' : 'K'}` : fmtShort(n, countryId, lang);
 
 /**
  * V2.1 (P2): an amount in a sentence never breaks over two lines on a small phone ("sonuç −" at the end of one line and

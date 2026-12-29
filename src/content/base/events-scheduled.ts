@@ -342,7 +342,7 @@ const NUDGE_EVENTS: EventDef[] = [
     id: 'base.family_bailout',
     category: 'money',
     scheduled: true,
-    when: (c) => c.p.money < 0 && bailoutHelpers(c).length > 0,
+    when: (c) => c.p.money < 0 && !c.h.has('own_loan') && bailoutHelpers(c).length > 0,
     text: '',
     apply: (c) => {
       const helpers = bailoutHelpers(c);

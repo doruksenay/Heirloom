@@ -39,7 +39,7 @@ import {
   type Company,
   type Industry,
 } from './state';
-import { afterYear, moraleGrowth, moreActivities, moreEvents } from './extra';
+import { afterYear, moraleGrowth, moreActivities, moreEvents, tillNote } from './extra';
 import { say, sayWith, type Pair } from '../base/lines';
 import { inTr } from '../base/events-flavour';
 import { kinNamesTr } from '../base/kin-names';
@@ -297,8 +297,8 @@ const events: EventDef[] = [
         : `${String(c.vars.buyer)[0].toUpperCase()}${String(c.vars.buyer).slice(1)} offers ${c.h.fmt(Number(c.vars.price))} for ${co(c)!.name}.`,
     text: (c) =>
       c.t(
-        `After taxes and fees, your ${Math.round(co(c)!.ownership * 100)}% share would come to ${c.h.fmt(saleShare(Number(c.vars.price), co(c)!.ownership, co(c)!.cash))}.`,
-        `Vergiler ve masraflar düşülünce %${Math.round(co(c)!.ownership * 100)} payına ${c.h.fmt(saleShare(Number(c.vars.price), co(c)!.ownership, co(c)!.cash))} kalır.`,
+        `After taxes and fees, your ${Math.round(co(c)!.ownership * 100)}% share would come to ${c.h.fmt(saleShare(Number(c.vars.price), co(c)!.ownership, co(c)!.cash))}.${tillNote(c, co(c)!)}`,
+        `Vergiler ve masraflar düşülünce %${Math.round(co(c)!.ownership * 100)} payına ${c.h.fmt(saleShare(Number(c.vars.price), co(c)!.ownership, co(c)!.cash))} kalır.${tillNote(c, co(c)!)}`,
       ),
     choices: [
       {
@@ -356,8 +356,8 @@ const events: EventDef[] = [
           c.h.stat('happiness', 12);
           if (!c.p.jobId) c.p.jobTitle = formerTitle(c, comp);
           return c.t(
-            `You sold ${comp.name} for ${c.h.fmt(Number(c.vars.price))}. Your share after taxes: ${c.h.fmt(payout)}.`,
-            `${acc(comp.name)} ${c.h.fmt(Number(c.vars.price))} karşılığında sattın. Vergiden sonra sana kalan: ${c.h.fmt(payout)}.`,
+            `You sold ${comp.name} for ${c.h.fmt(Number(c.vars.price))}. Your share after taxes: ${c.h.fmt(payout)}.${tillNote(c, comp)}`,
+            `${acc(comp.name)} ${c.h.fmt(Number(c.vars.price))} karşılığında sattın. Vergiden sonra sana kalan: ${c.h.fmt(payout)}.${tillNote(c, comp)}`,
           );
         },
         tone: 'big',
