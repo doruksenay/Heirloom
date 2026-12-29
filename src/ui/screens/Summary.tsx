@@ -5,7 +5,9 @@ import { T, Tn, fmtInt } from '../../i18n/ui';
 import { ConfirmEnd, familyLoss } from '../ConfirmEnd';
 import { causeTr } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
-import { continueAsChild, heirCards, heirOptions, heirs } from '../../engine/game';
+import { continueAsChild, estateSettlement, heirCards, heirOptions, heirs } from '../../engine/game';
+import type { HomeChoice } from '../../engine/estate';
+import { EstateBreakdown } from '../EstateBreakdown';
 import { HeirCardView, fromCard } from '../HeirCard';
 import { ageOf } from '../../engine/context';
 import { Avatar } from '../Avatar';
@@ -30,6 +32,12 @@ export function Summary({ app }: { app: AppApi }) {
   const nibling = new Set(options.filter((o) => o.kind === 'nibling').map((o) => o.person.id));
   const onlyNiblings = !handed && kids.length > 0 && kids.every((k) => nibling.has(k.id));
   const ribbon = getRibbon(r.ribbon);
+  // econ v2: pick an heir, read the settlement, then continue (a single heir is picked already)
+  const cards = heirCards(s);
+  const [picked, setPicked] = useState<string | null>(cards.length === 1 ? cards[0].person.id : null);
+  const [choice, setChoice] = useState<HomeChoice | undefined>(undefined);
+  const chosen = cards.find((x) => x.person.id === picked);
+  const settlement = chosen ? (choice ? estateSettlement(s, chosen.person.id, choice) : chosen.settlement) : undefined;
   const tr = app.lang === 'tr';
   const rName = ribbon ? ribbonName(ribbon, app.lang) : '';
   // a first-time ribbon is marked on the ribbon chip itself, not with a toast over the heir cards (review item 5)
@@ -207,13 +215,13 @@ export function Summary({ app }: { app: AppApi }) {
         {kids.length > 0 && <h2 class="title-l">{T('Who carries on?')}</h2>}
         {/* heir cards (ui agent): job, closeness, starting money, home and heirlooms per option */}
         <div class="heir-list">
-          {heirCards(s).map(({ person: k, ...card }) => (
+          {cards.map(({ person: k, ...card }) => (
             <HeirCardView
               key={k.id}
               v={fromCard({ person: k, ...card })}
               s={s}
               lang={app.lang}
-              cta
+              selected={chosen?.person.id === k.id}
               label={
                 grandkid.has(k.id)
                   ? T('Continue as your grandchild {name}, {n}', { name: k.firstName, n: ageOf(s, k) })
@@ -224,15 +232,48 @@ export function Summary({ app }: { app: AppApi }) {
                     : T('Continue as {name}, {n}', { name: k.firstName, n: ageOf(s, k) })
               }
               onPick={() => {
-                track('continue_child', { gen: s.dynasty.generation + 1 });
-                const pilot = familyLoanDecision(s);
-                if (pilot) trackFamilyLoan('handover', { decision: pilot, handed_over: !!s.dead?.handedOver });
-                app.act((g) => continueAsChild(g, k.id));
-                app.go('life');
+                setPicked(k.id);
+                setChoice(undefined);
               }}
             />
           ))}
         </div>
+        {/* econ v2: the settlement for the chosen heir, before the choice is final (engine/estate.ts) */}
+        {chosen && settlement && <EstateBreakdown st={settlement} countryId={s.player.countryId} lang={app.lang} />}
+        {chosen && settlement && settlement.canSell && settlement.canKeep && (
+          <div class="banner">
+            {T('The family home is worth more than {name}\'s part. Keep it and pay the brothers and sisters, or sell it and share the money.', { name: chosen.person.firstName })}
+            <div class="row" style={{ gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+              <button type="button" class={`btn small${settlement.choice === 'keep' ? ' primary' : ' ghost'}`} aria-pressed={settlement.choice === 'keep'} onClick={() => setChoice('keep')}>
+                {T('Keep the home')}
+              </button>
+              <button type="button" class={`btn small${settlement.choice === 'sell' ? ' primary' : ' ghost'}`} aria-pressed={settlement.choice === 'sell'} onClick={() => setChoice('sell')}>
+                {T('Sell and share')}
+              </button>
+            </div>
+          </div>
+        )}
+        {chosen && settlement && settlement.homeTo === 'sold' && !settlement.canKeep && (
+          <div class="banner">{T('{name} cannot pay the brothers and sisters for the home, and no bank would lend it on their pay: the home is sold and the money shared.', { name: chosen.person.firstName })}</div>
+        )}
+        {chosen && (
+          <button
+            type="button"
+            class="btn primary"
+            style={{ minHeight: '58px' }}
+            onClick={() => {
+              track('continue_child', { gen: s.dynasty.generation + 1 });
+              const pilot = familyLoanDecision(s);
+              if (pilot) trackFamilyLoan('handover', { decision: pilot, handed_over: !!s.dead?.handedOver });
+              const id = chosen.person.id;
+              const pick = choice;
+              app.act((g) => continueAsChild(g, id, pick));
+              app.go('life');
+            }}
+          >
+            {T('Continue as {name}', { name: chosen.person.firstName })}
+          </button>
+        )}
         {kids.length === 0 && (
           <div class="banner">
             <strong>{T('The {name} family story ends here', { name: s.dynasty.familyName })}.</strong>

@@ -1,4 +1,7 @@
 import { TR_FAMILY_LOAN } from './ui-family-loan';
+import { TR_ESTATE } from './ui-estate';
+import { TR_MONEY } from './ui-money';
+import { TR_V21 } from './ui-v21';
 import { TR_HOUSEHOLDS } from './ui-households';
 import type { Lang } from '../engine/types';
 import { TR_DAILY } from './ui-daily';
@@ -43,6 +46,7 @@ export const TR: Record<string, string> = {
   Student: 'Öğrenci',
   Unemployed: 'İşsiz',
   'University graduate · unemployed': 'Üniversite mezunu · işsiz',
+  'Preparing for the YKS': "YKS'ye hazırlanıyor",
   Baby: 'Bebek',
   Child: 'Çocuk',
   Teen: 'Genç',
@@ -50,6 +54,10 @@ export const TR: Record<string, string> = {
   Elder: 'Yaşlı',
   Bank: 'Banka',
   'Salary / yr': 'Maaş / yıl',
+  // play test 2026-12-15 (items 1 and 6): an owner draws no salary; the business pays the household
+  'Business / yr': 'İşletme / yıl',
+  'Own business · {biz}': 'Kendi işi · {biz}',
+  'Paid home by the business': 'İşletmeden eve giren',
   Heirlooms: 'Yadigârlar',
   'Age {n}': '{n} yaş',
   'Age up': 'Yaşlan',
@@ -88,6 +96,7 @@ export const TR: Record<string, string> = {
   'Costs more': 'Daha pahalı',
   'No opening': 'Açık yok',
   'Not enough money': 'Para yetmiyor',
+  'No bank loans yet': 'Kredi yasağı sürüyor',
   'Nothing to sell': 'Satacak bir şey yok',
   'Not enough savings': 'Birikim yetmiyor',
   'Breaks the chain': 'Zinciri kırar',
@@ -537,7 +546,7 @@ export const TR: Record<string, string> = {
   Men: 'Erkekler',
 };
 
-Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE, TR_PLAYDATA, TR_WEB, TR_FAMILY_LOAN, TR_HOUSEHOLDS);
+Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE, TR_PLAYDATA, TR_WEB, TR_FAMILY_LOAN, TR_HOUSEHOLDS, TR_ESTATE, TR_MONEY, TR_V21);
 const DICTS: Partial<Record<Lang, Record<string, string>>> = { tr: TR };
 
 /** Translate an interface string into the current language, filling {placeholders}. */

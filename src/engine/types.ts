@@ -67,6 +67,17 @@ export interface Person {
   presentation?: Presentation;
   /** Money this person leaves to the player when they die (a retired former player keeps part of their savings). */
   estate?: number;
+  /**
+   * Econ v2 (engine/estate.ts): how many children share the savings a retired former player kept (`estate` is one
+   * child's part). At their death the tax is worked out on the whole kept sum, once, not once per child. Older saves:
+   * unset, read as 1 (the old per-share tax).
+   */
+  estateWays?: number;
+  /**
+   * Econ v2: what this brother or sister of an heir received from the family estate (game dollars, cash and the
+   * buy-out of their part of the home). Their household starts with it (engine/households.ts). Older saves: unset.
+   */
+  inherited?: number;
   /** For a child of the player: the other parent at birth, when known (older saves do not have it). */
   coParentId?: string;
   /** For a possible heir (child, grandchild, niece, nephew): education and job settled when they grow up (game.ts growUpHeirs). null = no job. */
@@ -163,6 +174,11 @@ export interface ChildInvest {
   capital?: number;
   /** A flat bought for them: what it cost (game dollars). */
   home?: number;
+  /**
+   * Econ v2: each gift of money or a flat, with its year (engine/estate.ts claws back gifts of the last few years when
+   * the giver dies owing more than the estate can pay). Older saves: unset, so nothing is clawed back.
+   */
+  gifts?: { y: number; amt: number }[];
 }
 
 export interface Relation {
@@ -198,6 +214,24 @@ export interface Home {
   stored?: string[];
   /** A mortgage on the owned home (economy.ts). Older saves carried the loan as negative money instead. */
   loan?: Mortgage;
+  // ---- housing economy V2 (engine/housing.ts). All optional: a home without them (older saves, a home just bought)
+  // gets them derived the first time they are needed. They travel with the home object to the heir.
+  /** The tier the building fields describe: another tier (a downsize in place) means another building. */
+  bTier?: string;
+  /** Year the building was built (or rebuilt by an urban renewal). */
+  builtYear?: number;
+  /** Year of the last major (comprehensive) renovation. */
+  majorRenoYear?: number;
+  /** Year of the last urban renewal (kentsel dönüşüm) of this building. */
+  renewedYear?: number;
+  /** Physical condition, 0-100. */
+  condition?: number;
+  /** This home's premium over a typical home of its tier in its city (size, floor, location), around 1. */
+  premium?: number;
+  /** Maintenance history: running share of the yearly maintenance paid (about the last ten years), 0-1. */
+  kept?: number;
+  /** Maintenance history: years in a row the maintenance was not paid in full. */
+  neglect?: number;
 }
 
 /** A home loan: paid in equal yearly instalments, interest included. All amounts in game dollars. */
@@ -214,6 +248,12 @@ export interface Mortgage {
   principal: number;
   /** Real yearly interest rate (round 7, economy.ts MORTGAGE_RATE). Older loans lack it (flat 1.25% a year). */
   rate?: number;
+  /**
+   * Household income V2: a payment break agreed with the bank while out of work (debt-cascade.ts base.mortgage_break):
+   * years of interest-only instalments left; the loan runs that much longer. breakUsed: the break was offered once.
+   */
+  breakLeft?: number;
+  breakUsed?: boolean;
 }
 
 export type TradeJobId = 'mechanic' | 'baker' | 'hairdresser';
@@ -230,6 +270,11 @@ export interface FamilyReferral {
 export interface Player extends Person {
   /** Cash statements for the twelve most recent tracked years of this life. */
   cashLedger?: import('./cash-ledger').CashLedger;
+  /**
+   * Econ v2: the itemised settlement this life started from (engine/estate.ts EstateSettlement; the same object is on
+   * the previous life's LifeRecord.settlement). Unset for a founder and in older saves.
+   */
+  inheritance?: import('./estate').EstateSettlement;
   /** Evidence for the current position only. A new employer or promotion starts a fresh record. */
   careerPractice?: { jobId: string; level: number; evidence: Partial<Record<CareerActionId, number>> };
   familyReferral?: FamilyReferral;
@@ -321,6 +366,11 @@ export interface LifeRecord {
   heirId?: string;
   /** For a hand-over: the year this person finally died as a relative. */
   diedYear?: number;
+  /**
+   * Econ v2: how this life's estate was settled for the heir who carried on (engine/estate.ts EstateSettlement), set
+   * by continueAsChild. Older saves and lives that ended the family: unset.
+   */
+  settlement?: import('./estate').EstateSettlement;
 }
 
 export interface Dynasty {
@@ -508,4 +558,6 @@ export interface GameState {
    * kept apart from both families' money. Older saves: unset, read as none.
    */
   partnerships?: import('./partnership').Partnership[];
+  /** Economy V2 shopkeeping round 2: what happened to the family's businesses (engine/business.ts). Optional. */
+  bizHistory?: import('./business').BizHistoryEntry[];
 }

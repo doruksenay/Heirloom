@@ -5,6 +5,8 @@ import { RANK_RULES, majorOf } from '../../engine/careers';
 import { say, sayWith } from './lines';
 import { addPerformance, promoteAnyway, yearsAtLevel } from '../../engine/context';
 import { isCoastal, seaName } from '../../engine/places';
+import { careerProfileYear } from './career-profiles';
+import { courseDescription } from './work-hard';
 
 // v0.7 careers: activities for getting and growing a career, plus the yearly logic for the
 // jobs that need more than the engine's salary-and-promotion tick (athletes, the military,
@@ -191,7 +193,7 @@ export const careerActivities: ActivityDef[] = [
   {
     id: 'career_course',
     label: (c) => c.t('Take a night course', 'Akşam kursuna yazıl'),
-    description: (c) => c.t('A certificate for your job: +Smarts, maybe a promotion', 'İşine yönelik bir sertifika: +Zekâ, belki terfi'),
+    description: (c) => courseDescription(c),
     group: 'Career',
     minAge: 18,
     maxAge: 62,
@@ -372,7 +374,8 @@ function militaryYear(c: Ctx, ladder: number[]): void {
   }
   // a general's star: only for long-serving colonels, and rarely
   // a structural jump: not limited by the one-promotion-a-year rule
-  if (p.jobId === 'officer' && p.jobLevel === 5 && p.jobYears >= 24 && c.rng.chance(0.06 + p.stats.smarts / 1000) && promoteAnyway(c)) {
+  // economy v2: the board looks at a colonel for five years (24–28 years of service); about one colonel in ten gets a star
+  if (p.jobId === 'officer' && p.jobLevel === 5 && p.jobYears >= 24 && p.jobYears <= 28 && c.rng.chance(0.01 + p.stats.smarts / 10000) && promoteAnyway(c)) {
     c.h.achieve('general');
     c.h.stat('happiness', 10);
     c.h.log(
@@ -389,9 +392,21 @@ const PAINTINGS: [string, string][] = [
   ['The Rain Was Ours', 'Yağmur Bizimdi'],
 ];
 
+/** Exhibitions that lift a painter a rung: from rung i, after `years` at it, with these yearly odds (+ smarts/4000). */
+const ARTIST_SHOW: Record<number, { years: number; odds: number }> = { 0: { years: 2, odds: 0.04 }, 1: { years: 3, odds: 0.012 } };
+/** Yearly sales by rung, in hundreds of US dollars before the wage factor: odds, low, high. */
+const ARTIST_SALES = [
+  { odds: 0.2, lo: 3, hi: 25 },
+  { odds: 0.3, lo: 10, hi: 60 },
+  { odds: 0.35, lo: 30, hi: 150 },
+  { odds: 0.5, lo: 200, hi: 900 },
+];
+
 function artistYear(c: Ctx): void {
   const { p } = c;
-  const chance = c.h.has('breakthrough') ? 0.004 : 0.006 + p.stats.smarts / 8000;
+  // economy v2: a gallery artist is closer to the big break than a painter selling at street fairs
+  // (measured 2026-12-15: 0.6% + smarts/8000 a year made a third to a half of all painters "renowned" by 65; now about one in eight)
+  const chance = c.h.has('breakthrough') ? 0.002 : p.jobLevel >= 2 ? 0.004 + p.stats.smarts / 20000 : 0.001 + p.stats.smarts / 40000;
   if (c.rng.chance(chance)) {
     const sale = wage(c, c.rng.int(25, 90) * 1000);
     const i = c.rng.int(0, PAINTINGS.length - 1);
@@ -423,8 +438,34 @@ function artistYear(c: Ctx): void {
     }
     return;
   }
-  if (c.rng.chance(0.2)) {
-    const sale = wage(c, c.rng.int(3, 25) * 100);
+  // economy v2 (artist = low start, wide spread): the rungs come from exhibitions, not the yearly roll (careers.ts
+  // RANK_RULES artist), and sales grow with the name: a few hundred dollars at a street fair, tens of thousands a
+  // year for a renowned painter. The salary of the rung stays a small, steady base (teaching, commissions).
+  const show = ARTIST_SHOW[p.jobLevel];
+  if (show && yearsAtLevel(c.s) >= show.years && c.rng.chance(show.odds + p.stats.smarts / 4000) && promoteAnyway(c)) {
+    c.h.stat('happiness', 6);
+    c.h.log(
+      p.jobLevel === 1
+        ? c.t(`A small gallery gave you your first solo show, and people paid for the paintings. You are a ${c.h.jobTitle()} now.`, `Küçük bir galeri sana ilk kişisel sergini açtı ve insanlar tablolarına para verdi. Artık ${c.h.jobTitle()} olarak anılıyorsun.`)
+        : c.t(`A known gallery signed you after your third show. New title: ${c.h.jobTitle()}.`, `Üçüncü sergin sonrası tanınmış bir galeri seninle anlaştı. Yeni unvanın: ${c.h.jobTitle()}.`),
+      'good',
+    );
+    return;
+  }
+  const band = ARTIST_SALES[Math.min(p.jobLevel, ARTIST_SALES.length - 1)];
+  if (p.jobLevel >= 2 && c.rng.chance(band.odds)) {
+    const sale = wage(c, c.rng.int(band.lo, band.hi) * 100);
+    c.h.money(sale, 'creative');
+    c.h.log(
+      p.jobLevel >= 3
+        ? c.t(`Collectors queued for your new series. The year's sales came to ${c.h.fmt(sale)}.`, `Koleksiyonerler yeni serin için sıraya girdi. Yılın satışları ${c.h.fmt(sale)} tuttu.`)
+        : c.t(`Your gallery sold four of your canvases this year: ${c.h.fmt(sale)}.`, `Galerin bu yıl dört tuvalini sattı: ${c.h.fmt(sale)}.`),
+      'good',
+    );
+    return;
+  }
+  if (p.jobLevel < 2 && c.rng.chance(band.odds)) {
+    const sale = wage(c, c.rng.int(band.lo, band.hi) * 100);
     const i = c.rng.int(0, 3);
     c.h.money(sale, 'creative');
     const lines: [string, string][] = [
@@ -478,19 +519,6 @@ function seasonYear(
   }
 }
 
-/** Good farm years; hazelnuts only in Turkey. */
-const farmGood = (c: Ctx): Lines => [
-  ['Bumper harvest! The tomatoes alone could feed a town.', 'Bereketli bir hasat! Sadece domatesler bir kasabayı doyurur.'],
-  ['Perfect rain, perfect sun. Even the scarecrow looks pleased.', 'Yağmur da güneş de tam kıvamında. Korkuluk bile memnun görünüyor.'],
-  c.p.countryId === 'tr'
-    ? ['Hazelnut prices shot up just as you finished picking.', 'Tam toplamayı bitirdiğinde fındık fiyatları uçtu.']
-    : ['Grain prices shot up just as you finished the harvest.', 'Tam hasadı bitirdiğinde tahıl fiyatları uçtu.'],
-];
-const FARM_BAD: Lines = [
-  ['Drought. The field cracked like an old plate.', 'Kuraklık. Tarla eski bir tabak gibi çatladı.'],
-  ['A late frost took the blossoms in one night.', 'Geç gelen bir don, çiçekleri tek gecede aldı götürdü.'],
-  ['The tractor broke down in the middle of the harvest.', 'Traktör hasadın tam ortasında bozuldu.'],
-];
 /** Good fishing years by place: hamsi and lüfer on Turkish seas, the local sea elsewhere, a lake inland. */
 function fishGood(c: Ctx): Lines {
   const sea = seaName(c.p.city, 'en');
@@ -636,6 +664,8 @@ export function careerOnYear(c: Ctx): void {
   const { p } = c;
   careerChecks(c);
   trPublicYear(c);
+  // economy v2: the career's income profile (career-profiles.ts); also sells an owner's shop after retirement
+  careerProfileYear(c);
   if (!p.jobId || p.retired) return;
   // athletes retire on time even if something kept them off the pitch
   if (p.jobId === 'athlete' && p.jailYears === 0) return athleteYear(c);
@@ -647,8 +677,7 @@ export function careerOnYear(c: Ctx): void {
       return militaryYear(c, RANK_YEARS[p.jobId]);
     case 'artist':
       return artistYear(c);
-    case 'farmer':
-      return seasonYear(c, farmGood(c), FARM_BAD, [30, 90], [20, 60], 0.12, 0.1);
+    // economy v2: the farmer's year is the harvest profile (career-profiles.ts harvestYear), in proportion to pay
     case 'fisher':
       return seasonYear(c, fishGood(c), FISH_BAD, [30, 90], [20, 50], 0.12, 0.1);
     case 'realtor':

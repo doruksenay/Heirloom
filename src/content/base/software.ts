@@ -581,10 +581,13 @@ function closeStartup(c: Ctx, st: SwStartup, end: 'sold' | 'closed'): void {
   sw.ended = { name: st.name, idea: st.idea, peak: st.peak, end, year: c.s.year };
   delete sw.startup;
 }
-/** The founder takes back the cash left in the company (closing or selling). */
+/**
+ * The founder takes back the cash left in the company (closing or selling). V2.1 P0: booked as a company sale (capital
+ * coming back once), not as a yearly distribution, so it never counts as usable income (economy.ts usableOutside).
+ */
 function emptyTill(c: Ctx, st: SwStartup): number {
   const left = Math.max(0, st.cash);
-  if (left > 0) c.h.money(left, 'companyDistribution');
+  if (left > 0) c.h.money(left, 'companySale');
   st.cash = 0;
   return left;
 }
@@ -1287,6 +1290,11 @@ export function startupPanel(s: GameState): PackPanel | null {
 export const swNetWorthOf = (s: GameState) => swNetWorth(s, wf(s.player));
 /** What goes to the heir in kind (the shares and the business, less their loans). */
 export const swInKind = (s: GameState) => Math.max(0, swNetWorthOf(s));
+/** Econ v2 (engine/estate.ts): the business loans that pass to the heir with the shares and the business. */
+export const swDebts = (s: GameState) => {
+  const sw = peekSw(s.player);
+  return sw ? Math.round(loanPayoff(sw.startup?.loan) + loanPayoff(sw.loan)) : 0;
+};
 
 export const softwareEvents: EventDef[] = [interviewEvent, offerEvent, projectEvent, foundEvent, startupEvent, heirEvent, familyStory];
 export const softwareActivities: ActivityDef[] = activities;

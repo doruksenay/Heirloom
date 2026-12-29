@@ -88,7 +88,8 @@ describe('Fame repair: milestones are scheduled', () => {
   it('a clash moves the tour to the next year instead of losing it or the other moment', () => {
     const s = fresh(77);
     setAge(s, 64);
-    const job = allJobs(s.enabledPacks)[0];
+    // shopkeeping round 2: the first job (barista) now draws its tips each year; a job with no yearly draw keeps this seed's stream
+    const job = allJobs(s.enabledPacks).find((j) => j.id === 'retail') ?? allJobs(s.enabledPacks)[0];
     s.player.jobId = job.id;
     s.player.retired = false;
     musician(s, 20_000);

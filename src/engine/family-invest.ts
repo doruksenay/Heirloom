@@ -137,7 +137,7 @@ export const INVEST: InvestDef[] = [
       const amt = capitalGift(c.s);
       c.h.money(-amt, 'family');
       const total = (investOf(p).capital ?? 0) + amt;
-      setInvest(p, { capital: total });
+      setInvest(p, { capital: total, gifts: [...(investOf(p).gifts ?? []), { y: c.s.year, amt }] });
       c.h.closeness(p.id, 6);
       c.h.stat('happiness', 2);
       const N = p.firstName;
@@ -155,7 +155,7 @@ export const INVEST: InvestDef[] = [
     run: (c, p) => {
       const price = flatPrice(c.s);
       c.h.money(-price, 'family');
-      setInvest(p, { home: price });
+      setInvest(p, { home: price, gifts: [...(investOf(p).gifts ?? []), { y: c.s.year, amt: price }] });
       c.h.closeness(p.id, 15);
       c.h.stat('happiness', 4);
       const N = p.firstName;

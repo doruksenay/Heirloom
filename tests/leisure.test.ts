@@ -109,7 +109,7 @@ describe('holidays, hobbies and things (content batch 9)', () => {
     expect(s.player.money).toBeGreaterThan(m);
   });
 
-  it('boats lose value, gold keeps it', () => {
+  it('on the old formula (a thing the category model has not met yet): boats lose value, gold keeps it', () => {
     const boat: Asset = { kind: 'sailboat', price: 15000, year: 2000, seed: 3 };
     const gold: Asset = { kind: 'gold', price: 2500, year: 2000, seed: 3 };
     expect(assetValue(boat, 2020)).toBeLessThan(boat.price * 0.5);

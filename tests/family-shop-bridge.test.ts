@@ -8,6 +8,7 @@ import { cashStatements } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
 import { findEvent } from '../src/content/registry';
 import { fmtMoney } from '../src/engine/context';
+import { MEMORY_RETURN } from '../src/engine/households';
 import { GEN_WEIGHTS, MEETING_MIX, familyMemory, memoryMeeting, memoryRoot, rootIndex } from '../src/engine/family-memory';
 import { FAMILY_SHOP_BRIDGE, TERMS_YEARS, bridgedOffer } from '../src/engine/family-shop-bridge';
 import { offerAnswered, offerPreview, openPartnership, partnerOffer, partnershipsOf, ptOfferId } from '../src/engine/partnership';
@@ -36,17 +37,20 @@ function at(seed: number, first: 'refuse' | 'lend' | 'gift', lang: 'tr' | 'en', 
   const hh = s.households!.list.find((h) => h.id === s.pending!.vars.hh)!;
   return { s, hh };
 }
-/** TR seed 54 / EN seed 48: only the founder's answers differ (refuse, lend or gift); the heir meets the child in 2097. */
-const atTerms = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 54 : 48) => at(seed, first, lang, TERMS);
-const atMeet = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 54 : 48) => at(seed, first, lang, MEET);
+/** TR seed 42 (54 before economy v2 careers shifted the stream) / EN seed 48: only the founder's answers differ (refuse, lend or gift); the heir meets the child in 2097. */
+const atTerms = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 42 : 48) => at(seed, first, lang, TERMS);
+const atMeet = (first: 'refuse' | 'gift' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr', seed = lang === 'tr' ? 42 : 48) => at(seed, first, lang, MEET);
 
 const MIX = { ...MEETING_MIX };
 beforeAll(() => {
   FAMILY_SHOP_BRIDGE.on = true;
+  // Economy V2.1: whether a story comes back at all is tests/econ-v21-memory.test.ts; here every story may return
+  MEMORY_RETURN.gate = false;
   // the written terms come from the business kind of meeting; the mix has its own tests (family-meet.test.ts)
   Object.assign(MEETING_MIX, { none: 0, business: 100, reminder: 0, social: 0, career: 0, romance: 0, feud: 0 });
 });
 afterAll(() => {
+  MEMORY_RETURN.gate = true;
   FAMILY_SHOP_BRIDGE.on = true;
   Object.assign(MEETING_MIX, MIX);
 });

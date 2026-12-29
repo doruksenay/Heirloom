@@ -4,15 +4,15 @@ import { MAX_HIRE_AGE, aOrAn, acc, cap, dat, eligibleJobs, familyFirstNames, gen
 import { da } from '../../i18n/tr-grammar';
 import { rotate, say, sayWith, type Pair } from './lines';
 import type { Gender, Person } from '../../engine/types';
-import { furniture as furnitureItem } from '../../engine/home';
 import { tuitionFor } from '../../engine/economy';
 import { atParents, inTr, livesWith } from './events-flavour';
 import { firstNames } from '../../engine/world';
 import { EDUCATION_RANK, titleFor, type JobDef } from '../../engine/careers';
 import { MAJORS, peekCampus } from '../shared/campus-state';
 import { moveTo } from './activities-home';
-import { homeEquity } from '../../engine/economy';
-import { adoptChild, adoptTone, canAdopt } from './adoption';
+import { askFamily, debtEvents, helperOf } from './debt-cascade';
+import { getCountry } from '../../engine/world';
+import { adoptChild, adoptsOlder, adoptTone, canAdopt } from './adoption';
 import { ringWeddingLine } from './heirloom-words';
 import { retirementScene } from './career-helpers';
 
@@ -337,7 +337,8 @@ const livingNiblings = (c: Ctx): Person[] =>
 const NUDGE_EVENTS: EventDef[] = [
   {
     // help from family (review item 6: no way out of debt): an adult child helps a parent, or parents help a child.
-    // Opened by the engine (game.ts lifeNudge); no choice, the family just does it.
+    // Opened by the engine (game.ts lifeNudge); no choice, the family just does it. Economy V2: only a relative who can
+    // spare it (their household's own till, households.ts), and it counts as help asked (debt-cascade.ts askFamily).
     id: 'base.family_bailout',
     category: 'money',
     scheduled: true,
@@ -347,26 +348,7 @@ const NUDGE_EVENTS: EventDef[] = [
       const helpers = bailoutHelpers(c);
       if (!helpers.length) return c.t('Nobody could help this year.', 'Bu yıl kimse yardım edemedi.');
       const r = helpers[c.rng.int(0, helpers.length - 1)];
-      const debt = Math.max(0, -c.p.money);
-      const gift = Math.min(debt, Math.round(wage(c, 17000) * (0.5 + c.rng.next())));
-      c.h.money(gift);
-      c.h.closeness(r.person.id, 4);
-      const n = r.person.firstName;
-      const i = c.rng.int(0, 2);
-      if (r.rel.kind === 'child') {
-        const lines: Pair[] = [
-          [`${n} found out about the debt and paid ${c.h.fmt(gift)} of it without asking. "You raised me. Let me."`, `${n} borcunu öğrendi ve sana sormadan ${c.h.fmt(gift)} ödedi. "Sen beni büyüttün, bırak ben de bir şey yapayım."`],
-          [`${n} sat you down with a spreadsheet and a transfer of ${c.h.fmt(gift)}. The roles have reversed.`, `${n} karşına bir tabloyla oturdu ve hesabına ${c.h.fmt(gift)} yatırdı. Roller değişti.`],
-          [`An envelope from ${n}: ${c.h.fmt(gift)} and a note that says "No arguments."`, `${n} bir zarf bıraktı: içinde ${c.h.fmt(gift)} ve "İtiraz istemiyorum" yazan bir not.`],
-        ];
-        return c.t(lines[i][0], lines[i][1]);
-      }
-      const lines: Pair[] = [
-        [`${n} quietly paid ${c.h.fmt(gift)} of your debt. At Sunday lunch nobody mentioned it, which was the kindest part.`, `${n} borcunun ${c.h.fmt(gift)} kadarını sessizce ödedi. Pazar kahvaltısında kimse lafını etmedi; asıl incelik buydu.`],
-        [`${n} sent ${c.h.fmt(gift)} "for the bank", with strict orders to cook properly from now on.`, `${n} "bankaya" diye ${c.h.fmt(gift)} gönderdi; artık düzgün yemek yapman şartıyla.`],
-        [`${n} sold the old car and gave you ${c.h.fmt(gift)}. "I never drove it anyway."`, `${n} eski arabayı satıp sana ${c.h.fmt(gift)} verdi. "Zaten hiç binmiyordum."`],
-      ];
-      return c.t(lines[i][0], lines[i][1]);
+      return askFamily(c, helperOf(c, r), true);
     },
     tone: 'good',
   },
@@ -507,9 +489,10 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'adopt',
         label: (c) => c.t('Adopt a child', 'Evlat edinin'),
         badge: 'Big change',
-        requires: (c) => canAdopt(c) && c.p.money >= wage(c, 2500),
-        requiresLabel: 'Not enough money',
-        resolve: (c) => adoptChild(c, c.p.money < wage(c, 6000)),
+        // V2.1 task 8: no cash test (an older child through the state, adoption.ts adoptFee)
+        requires: (c) => canAdopt(c),
+        requiresLabel: 'Not right now',
+        resolve: (c) => adoptChild(c, adoptsOlder(c)),
         tone: adoptTone,
       },
       {
@@ -556,9 +539,10 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'adopt',
         label: (c) => c.t('Start the adoption papers', 'Evlat edinme başvurusu yap'),
         badge: 'Big change',
-        requires: (c) => canAdopt(c) && c.p.money >= wage(c, 2500),
-        requiresLabel: 'Not enough money',
-        resolve: (c) => adoptChild(c, c.p.money < wage(c, 6000)),
+        // V2.1 task 8: no cash test (an older child through the state, adoption.ts adoptFee)
+        requires: (c) => canAdopt(c),
+        requiresLabel: 'Not right now',
+        resolve: (c) => adoptChild(c, adoptsOlder(c)),
         tone: adoptTone,
       },
       {
@@ -601,8 +585,11 @@ const NUDGE_EVENTS: EventDef[] = [
 
 /** Close family who would help with a debt: grown children (28+) for a player of 50+, parents for one under 40. */
 export function bailoutHelpers(c: Ctx) {
-  if (c.age >= 50) return c.h.relatives('child').filter((r) => c.h.ageOf(r.person) >= 28 && r.rel.closeness >= 55);
-  if (c.age < 40) return c.h.relatives(['mother', 'father']).filter((r) => r.rel.closeness >= 60 && c.h.ageOf(r.person) < 80);
+  // Economy V2: only those who can spare a twentieth of a year's living costs, and have not been asked in the last years
+  const col = getCountry(c.p.countryId).costOfLiving;
+  const can = (r: Parameters<typeof helperOf>[1]) => helperOf(c, r).spare >= 0.05 * col && !((helperOf(c, r).past?.owed ?? 0) > 0);
+  if (c.age >= 50) return c.h.relatives('child').filter((r) => c.h.ageOf(r.person) >= 28 && r.rel.closeness >= 55 && can(r));
+  if (c.age < 40) return c.h.relatives(['mother', 'father']).filter((r) => r.rel.closeness >= 60 && c.h.ageOf(r.person) < 80 && can(r));
   return [];
 }
 
@@ -805,6 +792,7 @@ export const scheduledEvents: EventDef[] = [
     choices: [nameChoice(0), nameChoice(1), nameChoice(2)],
   },
   ...NUDGE_EVENTS,
+  ...debtEvents,
   {
     // opened by the engine once, between 35 and 45, for a player without children (playtest 2: 12% of lives end
     // the dynasty without a word). A nudge, never a push: every answer is a fine answer.
@@ -849,9 +837,10 @@ export const scheduledEvents: EventDef[] = [
         id: 'adopt',
         label: (c) => c.t('Start the adoption papers', 'Evlat edinme başvurusu yap'),
         badge: 'Big change',
-        requires: (c) => canAdopt(c) && c.p.money >= wage(c, 2500),
-        requiresLabel: 'Not enough money',
-        resolve: (c) => adoptChild(c, c.p.money < wage(c, 6000)),
+        // V2.1 task 8: no cash test (an older child through the state, adoption.ts adoptFee)
+        requires: (c) => canAdopt(c),
+        requiresLabel: 'Not right now',
+        resolve: (c) => adoptChild(c, adoptsOlder(c)),
         tone: adoptTone,
       },
       {
@@ -880,99 +869,8 @@ export const scheduledEvents: EventDef[] = [
       },
     ],
   },
-  {
-    // opened by the engine when debt that the home cannot cover grows past about 1.5 years of living costs
-    id: 'base.debt_letter',
-    category: 'money',
-    scheduled: true,
-    title: (c) => c.t('A letter from the bank, in red ink', 'Bankadan kırmızı mürekkepli bir mektup'),
-    text: (c) =>
-      c.t(
-        `You owe ${c.h.fmt(Math.max(0, -c.p.money))}, and the interest grows every month. The letter uses the word "final" twice.`,
-        `Toplam borcun ${c.h.fmt(Math.max(0, -c.p.money))} ve faizi her ay büyüyor. Mektupta "son ihtar" lafı iki kez geçiyor.`,
-      ),
-    choices: [
-      {
-        // ways out of debt (review item 6): the house if there is one, otherwise the furniture
-        id: 'sell',
-        label: (c) => (c.p.home.owned ? c.t('Sell the house and rent', 'Evi sat, kiraya geç') : c.t('Sell your furniture', 'Eşyalarını sat')),
-        badge: 'Big change',
-        requires: (c) => (c.p.home.owned && c.p.home.value > 0) || c.p.home.furniture.length > 0 || !!c.p.home.stored?.length,
-        requiresLabel: 'Nothing to sell', // playtest round 2 (#21): it was greyed out with no reason
-        resolve: (c) => {
-          c.h.stat('happiness', -6);
-          if (c.p.home.owned) return `${moveTo(c, 'flat', 'rent')} ${c.t('The bank sent a thank-you letter. In black ink.', 'Banka bir teşekkür mektubu gönderdi. Bu sefer siyah mürekkeple.')}`;
-          const sale = sellFurniture(c);
-          return c.t(
-            `You sold the furniture for ${c.h.fmt(sale)}. The flat echoes now, and so does the bank's silence.`,
-            `Eşyaları ${c.h.fmt(sale)} karşılığında sattın. Ev artık yankı yapıyor; bankanın sessizliği de öyle.`,
-          );
-        },
-        tone: 'big',
-      },
-      {
-        // the first time: the bank restructures and writes off part of it; later, a plain repayment plan
-        id: 'plan',
-        label: (c) => (c.h.has('restructured') ? c.t('Agree a repayment plan', 'Ödeme planı yap') : c.t('Restructure the debt', 'Borcu yapılandır')),
-        resolve: (c) => {
-          c.h.flag('debt_plan');
-          c.h.stat('happiness', -4);
-          if (!c.h.has('restructured')) {
-            c.h.flag('restructured');
-            const unsecured = Math.max(0, -c.p.money - homeEquity(c.p.home));
-            const cut = Math.round(unsecured * 0.3);
-            c.h.money(cut);
-            return c.t(
-              `The bank agreed to new terms: ${c.h.fmt(cut)} written off and the rest spread over ten years. You signed eleven pages and felt lighter.`,
-              `Banka borcunu yapılandırdı: ${c.h.fmt(cut)} silindi, kalanı on yıla yayıldı. On bir sayfa imzaladın ve hafifledin.`,
-            );
-          }
-          return c.t(
-            'Fewer takeaways, no holidays and a spreadsheet stuck to the fridge. Slowly, the number shrinks.',
-            'Daha az paket servis, sıfır tatil ve buzdolabına yapışık bir tablo. Rakam yavaş yavaş küçülüyor.',
-          );
-        },
-      },
-      {
-        id: 'family',
-        label: (c) => c.t('Ask family for help', 'Aileden yardım iste'),
-        requires: (c) => c.h.relatives(['mother', 'father', 'sibling', 'child']).some((r) => r.rel.closeness >= 50 && c.h.ageOf(r.person) >= 25),
-        resolve: (c) => {
-          const helpers = c.h.relatives(['mother', 'father', 'sibling', 'child']).filter((r) => r.rel.closeness >= 50 && c.h.ageOf(r.person) >= 25);
-          const r = helpers[c.rng.int(0, helpers.length - 1)];
-          const gift = wage(c, c.rng.int(3, 12) * 1000);
-          c.h.money(gift);
-          c.h.closeness(r.person.id, -8);
-          c.h.stat('happiness', -2);
-          return c.t(
-            `${r.person.firstName} sent ${c.h.fmt(gift)} and a long lecture. You read the lecture twice.`,
-            `${r.person.firstName} ${c.h.fmt(gift)} gönderdi, yanında da uzun bir nasihat. Nasihati iki kez okudun.`,
-          );
-        },
-      },
-      {
-        id: 'ignore',
-        label: (c) => c.t('Put it in a drawer', 'Çekmeceye kaldır'),
-        resolve: (c) => {
-          c.h.stat('happiness', -3);
-          c.h.stat('health', -2);
-          return c.t('Out of sight. Not out of mind: you dreamt about the red ink.', 'Gözden ırak ama gönülden değil: rüyanda kırmızı mürekkep gördün.');
-        },
-        tone: 'bad',
-      },
-    ],
-  },
 ];
 
-/** Sells every piece of furniture at 40% of its price (a way out of debt). Returns the money raised. */
-function sellFurniture(c: Ctx): number {
-  const wf = wage(c, 1000) / 1000;
-  const sale = Math.round([...c.p.home.furniture, ...(c.p.home.stored ?? [])].reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
-  c.p.home.furniture = [];
-  delete c.p.home.stored;
-  c.h.money(sale);
-  return sale;
-}
 
 function propose(c: Ctx, bonus: number, cost: number): string {
   const pid = String(c.vars.pid);

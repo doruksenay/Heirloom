@@ -2,6 +2,7 @@ import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { wage, earnOrPay } from './util';
 import { rotateIndex, say, type Pair } from './lines';
+import { stableSeed } from '../../engine/rng';
 
 // Holidays, hobbies and nice things (content plan batch 9, free).
 // - Holidays: a beach, the snow, a cruise, a trek, a tent, or the whole family to a resort. One roll for a twist.
@@ -437,6 +438,14 @@ export interface Asset {
    */
   capSeen?: 1;
   held?: number;
+  /**
+   * Category valuation (Economy V2 "things", Doruk 2026-12-15), both optional so older saves load as they are.
+   * cat: the category model has met this thing (every kind; set when it is bought, or at the start of the first year
+   * for an old or inherited thing). cv: an old thing whose value on the old formula (v) differed from the model's (m)
+   * in the year the model met it (y); the difference fades by CONVERGE a year (no one-year cut).
+   */
+  cat?: 1;
+  cv?: { v: number; m: number; y: number };
 }
 /** The name of one owned thing. */
 export const assetPair = (a: Asset): Pair => a.name ?? ASSETS[a.kind].name;
@@ -446,14 +455,29 @@ export const assets = (p: Player) => (p.ext?.assets ?? []) as Asset[];
  * Standard collections (records, stamps, coins, market finds: the 'collect' group) stop growing at THING_CAP × the
  * price paid (Tur 3 economy v2, 1,000-seed sim: a record box reached ₺134,454 billion by generation 10 on the old
  * formula). The cap is a fixed number from the list price, never from the revalued thing; the yearly swing still moves
- * the price under it, and event multipliers (an appraisal, a lucky market find) come on top. Gold, art, watches, bags
- * and boats keep their own formula.
+ * the price under it, and event multipliers (an appraisal, a lucky market find) come on top. Every other kind has its
+ * own category model (thingModel below).
  */
 export const THING_CAP = 3;
 export const isStandardCollection = (kind: AssetKind) => ASSETS[kind].group === 'collect';
 
-/** What it would sell for this year: drift since the purchase, a fixed swing per item and year, and any event. */
+/**
+ * What it would sell for this year. A thing the category model has not met yet (an old save, before its first new
+ * year) keeps the old formula; after that its category decides (thingModel), and an old thing's own number fades into
+ * the model's over the years (cv).
+ */
 export function assetValue(a: Asset, year: number): number {
+  if (!a.cat) return legacyValue(a, year);
+  let v = thingModel(a, year) * Math.min(a.mult ?? 1, MULT_MAX);
+  if (a.cv) {
+    // above the model: a fixed sum that fades (it does not ride the gold or art market); below it: a share that fades
+    const fade = Math.pow(CONVERGE, Math.max(0, year - a.cv.y));
+    v = a.cv.v >= a.cv.m ? v + (a.cv.v - a.cv.m) * fade : v * (1 + (a.cv.v / a.cv.m - 1) * fade);
+  }
+  return Math.max(1, Math.round(v));
+}
+/** The formula before Economy V2 "things": drift since the purchase, the swing, the collection cap, every event. */
+export function legacyValue(a: Asset, year: number): number {
   return Math.max(1, Math.round(assetBase(a, year) * (a.mult ?? 1)));
 }
 /** The value before event multipliers: drift and swing, under the cap for a standard collection. */
@@ -463,25 +487,160 @@ function assetBase(a: Asset, year: number): number {
   const cap = THING_CAP * a.price;
   return Math.min(raw, a.held !== undefined ? Math.max(cap, a.held) : cap);
 }
+/** A fixed 0..1 number per thing and year: the year-to-year swing of its price (no game RNG). */
+const swingHash = (a: Asset, years: number) => Math.abs(Math.sin(a.seed * 12.9898 + years * 78.233) * 43758.5453) % 1;
 function driftValue(a: Asset, year: number): number {
   const d = ASSETS[a.kind];
   const years = Math.max(0, year - a.year);
-  const h = Math.abs(Math.sin(a.seed * 12.9898 + years * 78.233) * 43758.5453) % 1;
-  const swing = years === 0 ? 0.85 : 1 + (h - 0.5) * d.spread;
+  const swing = years === 0 ? FRESH : 1 + (swingHash(a, years) - 0.5) * d.spread;
   return a.price * Math.pow(d.drift, years) * swing;
 }
 
+// ------------------------------------------------------------------ category valuation (Economy V2 "things")
+//
+// Before-sim 2026-12-15: gold (×1.04 a year), art (×1.02–1.03) and watches (×1.01) compounded with no end and passed
+// to the heir with their purchase year; 55% of all net worth was things, a 45K TL gold necklace was worth 885M TL
+// after ~280 years. Each kind now has its category's model, every number relative to the price paid (so it works in
+// every country) and none of it from the game's dice (stableSeed): nothing can grow without limit.
+//  gold      one world gold price, mean-reverting around its long-run real level and bounded (×0.5–×2): the necklace
+//            is the same gold, so it is worth what was paid (less the jeweller's margin) × the index since then.
+//  art       the artist's tier, fixed per piece: most end up worth a fraction of the price, a few climb (a recognised
+//            or breakout artist). The value converges to the tier's level; an art-market index moves it a little.
+//  luxury    watches and bags lose value toward a floor; a collectible piece (a classic watch, a vintage bag) climbs
+//            slowly to its collector price and stays there.
+//  standard  records, stamps, coins, market finds: the 3× cap of #122, unchanged.
+//  boat      as before (they lose value every year).
+// Event multipliers (appraisal, a famous artist, damage) still apply, at most MULT_MAX in all.
+
+export type ThingCategory = 'gold' | 'art' | 'luxury' | 'standard' | 'boat';
+export const THING_CATEGORY: Record<AssetKind, ThingCategory> = {
+  gold: 'gold',
+  print: 'art',
+  painting: 'art',
+  watch: 'luxury',
+  bag: 'luxury',
+  records: 'standard',
+  stamps: 'standard',
+  coins: 'standard',
+  find: 'standard',
+  sailboat: 'boat',
+  motorboat: 'boat',
+};
+/** What a thing resells for the year it is bought (the shop's and the jeweller's margin), as before. */
+export const FRESH = 0.85;
+/** Event multipliers on a thing (appraisals, a famous artist, damage) count at most this much in all. */
+export const MULT_MAX = 9;
+/** An old thing's own number (from before this model) fades into the model's: the gap keeps 80% a year (89% gone in
+ * 10 years, 99% in 20). */
+export const CONVERGE = 0.8;
+
+/** Tier of a piece: the chance (shares add up to 1) and the multiple of the price paid it settles at. */
+interface Tier {
+  share: number;
+  at: number;
+}
+interface CategoryCurve {
+  /** Years over which the value moves most of the way (63%) from FRESH to the tier's level. */
+  tau: number;
+  /** Share of the old yearly swing (ASSETS spread) kept around the curve. */
+  swing: number;
+  tiers: Tier[];
+}
 /**
- * The cap meets each standard collection once: when it is bought, and at the start of each year for anything older
- * (an old save, an inherited thing). A thing already above the cap then keeps that year's value (held) and only stops
- * growing. No sale, no cut, no RNG.
+ * Art and luxury curves (proposals; expected long-run multiple in brackets). Most pieces lose value, a few gain.
+ * painting [0.89]: unknown 0.25 · local name 0.8 · recognised 2.5 · breakout 8
+ * print [0.57]: 0.2 · 0.6 · 1.5 · 4
+ * watch [0.53]: ordinary 0.3 · good brand 0.7 · collectible 1.6
+ * bag [0.27]: 0.15 · 0.5 · 1.2
+ */
+export const CURVES: Record<'painting' | 'print' | 'watch' | 'bag', CategoryCurve> = {
+  painting: { tau: 12, swing: 0.5, tiers: [{ share: 0.6, at: 0.25 }, { share: 0.25, at: 0.8 }, { share: 0.12, at: 2.5 }, { share: 0.03, at: 8 }] },
+  print: { tau: 12, swing: 0.5, tiers: [{ share: 0.65, at: 0.2 }, { share: 0.25, at: 0.6 }, { share: 0.09, at: 1.5 }, { share: 0.01, at: 4 }] },
+  watch: { tau: 15, swing: 0.5, tiers: [{ share: 0.6, at: 0.3 }, { share: 0.3, at: 0.7 }, { share: 0.1, at: 1.6 }] },
+  bag: { tau: 8, swing: 0.5, tiers: [{ share: 0.75, at: 0.15 }, { share: 0.2, at: 0.5 }, { share: 0.05, at: 1.2 }] },
+};
+/** A fixed 0..1 number for a key: stableSeed, then a full avalanche (murmur3 fmix32), so near keys spread evenly. */
+export function unitHash(key: string): number {
+  let h = stableSeed(key);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
+}
+/** The level a piece settles at (its tier), fixed by its kind and seed. */
+export function thingTier(a: Asset): number {
+  const curve = CURVES[a.kind as keyof typeof CURVES];
+  if (!curve) return 1;
+  const u = unitHash(`thing:${a.kind}:${a.seed}`);
+  let acc = 0;
+  for (const t of curve.tiers) if (u < (acc += t.share)) return t.at;
+  return curve.tiers[curve.tiers.length - 1].at;
+}
+
+/** A bounded, mean-reverting price index: a latent AR(1) walk squeezed into ×e^−band … ×e^band (tanh). */
+interface IndexDef {
+  key: string;
+  keep: number;
+  vol: number;
+  band: number;
+}
+/** Gold: one world price; long-run sd of the latent ≈ 0.23, bounded ×0.5–×2 around the long-run real price. */
+export const GOLD_INDEX: IndexDef = { key: 'gold', keep: 0.9, vol: 0.1, band: Math.log(2) };
+/** Art market demand: calmer, bounded ×0.7–×1.42. */
+export const ART_INDEX: IndexDef = { key: 'art', keep: 0.85, vol: 0.06, band: 0.35 };
+/** First year of every index: the game's first year (engine/game.ts START_YEAR); in it and before it the level is 1. */
+const INDEX_FROM = 2026;
+const indexMemo = new Map<string, number[]>();
+/** A fixed normal draw for (key, year), from stableSeed: no game RNG. */
+function shock(key: string, year: number): number {
+  const u1 = unitHash(`${key}:${year}:a`) + 0.5 / 2 ** 32;
+  const u2 = unitHash(`${key}:${year}:b`);
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+export function indexLevel(def: IndexDef, year: number): number {
+  if (year <= INDEX_FROM) return 1;
+  let xs = indexMemo.get(def.key);
+  if (!xs) indexMemo.set(def.key, (xs = [0]));
+  for (let y = INDEX_FROM + xs.length; y <= year; y++) xs.push(def.keep * xs[xs.length - 1] + def.vol * shock(def.key, y));
+  return Math.exp(def.band * Math.tanh(xs[year - INDEX_FROM] / def.band));
+}
+export const goldIndex = (year: number) => indexLevel(GOLD_INDEX, year);
+export const artIndex = (year: number) => indexLevel(ART_INDEX, year);
+
+/** The category model's value (before event multipliers and an old thing's fading gap). */
+export function thingModel(a: Asset, year: number): number {
+  const cat = THING_CATEGORY[a.kind];
+  const years = Math.max(0, year - a.year);
+  if (cat === 'standard') return assetBase(a, year);
+  if (cat === 'boat') return driftValue(a, year);
+  if (cat === 'gold') return a.price * FRESH * (goldIndex(year) / goldIndex(a.year));
+  const curve = CURVES[a.kind as keyof typeof CURVES];
+  const at = thingTier(a);
+  const level = at + (FRESH - at) * Math.exp(-years / curve.tau);
+  const swing = years === 0 ? 1 : 1 + (swingHash(a, years) - 0.5) * ASSETS[a.kind].spread * curve.swing;
+  const market = cat === 'art' ? artIndex(year) / artIndex(a.year) : 1;
+  return a.price * level * swing * market;
+}
+
+/**
+ * Once a year before anything is valued (engine/game.ts ageUp) and when a thing is bought: the standard-collection
+ * cap (#122) and the category model meet each thing once. A thing bought this year joins the model as it is (the same
+ * number). An older one (an old save, an inherited thing from an old save) keeps this year's old number and the gap to
+ * the model fades by CONVERGE a year (cv): no sale, no cut, no RNG.
  */
 export function capThings(p: Player, year: number): void {
   for (const a of assets(p)) {
-    if (a.capSeen || !isStandardCollection(a.kind)) continue;
-    const raw = driftValue(a, year);
-    if (raw > THING_CAP * a.price) a.held = raw;
-    a.capSeen = 1;
+    if (!a.capSeen && isStandardCollection(a.kind)) {
+      const raw = driftValue(a, year);
+      if (raw > THING_CAP * a.price) a.held = raw;
+      a.capSeen = 1;
+    }
+    if (a.cat) continue;
+    if (a.year < year) {
+      const m = thingModel(a, year) * Math.min(a.mult ?? 1, MULT_MAX);
+      const v = legacyValue(a, year);
+      if (m > 0 && Math.abs(v - m) > 0.5) a.cv = { v, m, y: year };
+    }
+    a.cat = 1;
   }
 }
 const assetName = (c: Ctx, a: Asset | undefined, fallback: Pair = ['it', 'onu']) => (a ? c.t(...assetPair(a)) : c.t(...fallback));

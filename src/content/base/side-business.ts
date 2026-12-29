@@ -1,10 +1,16 @@
 import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { inYears, wage, earnOrPay } from './util';
+import { getCountry } from '../../engine/world';
+import { addPerformance, lastJobOf } from '../../engine/context';
+import { bookOwnerProfit } from '../../engine/econ-status';
 import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
 import { lemonadeBeat } from './progress-beats';
+import { BIZ_KINDS, LEAN, LOYALTY_MAX, LOYALTY_STEP, OVERDUE, SPOTS, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
+import { OWNER_JOBS, ownsJobBusiness as ownsJobBiz } from '../../engine/income-groups';
+import { bandOf } from '../../engine/households';
 
 // A small business of your own (content plan batch 8, free): a market stall, an online craft shop, tutoring, home
 // baking, a repair bench or a plant nursery. One at a time, run beside a job or instead of one. It earns a profit
@@ -13,22 +19,123 @@ import { lemonadeBeat } from './progress-beats';
 // an IPO); this stays small on purpose. A child can run a lemonade stand. State: p.ext.side.
 
 export type SideKind = 'stall' | 'crafts' | 'tutor' | 'bakery' | 'repair' | 'plants';
+/** Every kind of engine/business.ts: the six small businesses and the trade shops (shop-owner.ts). */
+export type BizKindId = SideKind | 'butcher' | 'doner' | 'jeweler' | 'salon' | 'cafe' | 'workshop' | 'practice' | 'pharmacy';
 
-interface SideExt {
-  kind: SideKind;
+export interface SideExt {
+  kind: BizKindId;
   since: number;
   level: number;
   rep: number;
-  /** Last year's profit (local money), for the lines and the sale price. */
+  /** Last year's result after interest and tax (local money; negative in a loss year), for the lines and the sale price. */
   last: number;
   /** Extra hours put in this year (one activity a year). */
   pushed?: number;
+  /**
+   * Economy V2 (2026-12-15): money sunk into the fit-out (start-up and every growth step, local money). Older saves
+   * have none and are read as what the old prices would have cost (kitOf).
+   */
+  kit?: number;
+  /** A business loan (equipment, working capital): what is still owed, the yearly instalment, the rate (0.08 if none). */
+  loan?: { left: number; pay: number; rate?: number };
+  /** Round 1's books (older saves); round 2 keeps `year`. */
+  books?: SideBooks;
+  /**
+   * The local market around the business (1 = as when it opened): footfall, a mall that opened, a street that came up.
+   * Drifts a little every year and slowly back. Older saves have none and start at 1.
+   */
+  market?: number;
+  // ---- round 2 (Doruk 2026-12-15 "esnaflık"): the business's own till. All optional; older saves start with an
+  // empty till and no debts, and fill the reserve from the first good year (no money is created for them).
+  /** The till (local money). */
+  cash?: number;
+  /** Bills the till could not pay last year: due at the next books (the financing gap). */
+  payables?: number;
+  /** Bills past their due date: a recorded debt, a penalty rate, suppliers deliver less. */
+  overdue?: number;
+  /** The first year bills were overdue. */
+  overdueY?: number;
+  /** The year whose books a deferral covers (one deferral per gap). */
+  deferY?: number;
+  /** Money put in after the books (a loan, savings, family help, a partner): a receipt of the next books. */
+  inflow?: { loan?: number; capital?: number; family?: number; partner?: number };
+  spot?: Spot;
+  price?: PriceLevel;
+  /** Staff cut to the bone: cheaper, and less capacity. */
+  lean?: boolean;
+  payout?: Payout;
+  /** The owner's yearly wage (paid only when the till can). */
+  wage?: number;
+  /** The owner family's share (1 = all of it) and the partner who holds the rest. */
+  share?: number;
+  partner?: { name: string; put: number; works?: boolean };
+  /**
+   * A relative's loan to the business (saves before V2.1: one loan only; a second family's loan overwrote it). Kept
+   * readable: famLoansOf reads it as the first entry of famLoans, and migrateFamLoans moves it there before any change.
+   */
+  famLoan?: FamLoan;
+  /** V2.1 (2026-12-17, P0-2): every relative's loan to the business, one entry per lending household, oldest first. */
+  famLoans?: FamLoan[];
+  /** The career job this shop belongs to (shop-owner.ts); the owner draws no salary from that job. */
+  job?: string;
+  /** Size against the kind's data (a dentist's practice, a simit bakery). */
+  scale?: number;
+  /** The result of the year before `last` (two losing years in a row ask what to do). */
+  prevLast?: number;
+  /** Paid into the household by the last books (wage + payout), and the year. */
+  paid?: number;
+  paidY?: number;
+  /** The last books, for the year-end card. */
+  year?: BizYear;
+  /** The home was pledged for a business loan (only by the player's explicit choice). */
+  pledged?: boolean;
+  /**
+   * A new owner took over (estate.ts): the points of name the regulars take away with the first year's books. Older saves
+   * have none (their drop was taken at the hand-over).
+   */
+  newBoss?: number;
+}
+
+/** A relative's loan to the business: the lending household, what is still owed and the yearly instalment (local money). */
+export interface FamLoan {
+  hhId: string;
+  name: string;
+  left: number;
+  pay: number;
+}
+
+/** One year of round 2's books: profit and loss, cash, the two reasons, and where the till stands. */
+export interface BizYear {
+  y: number;
+  pnl: Pnl;
+  cash: CashYear;
+  reasons: Reason[];
+  state: 'ok' | 'gap' | 'overdue';
+  /** The family a loan instalment was paid back to this year (its name: the loan is gone once it is paid off). */
+  fam?: string;
+  /** V2.1: every family paid back this year: its name, the amount and what is still owed to it after the payment. */
+  fams?: { name: string; amt: number; left: number }[];
+}
+
+/** One year of a small business's books (local money): sales, what the sales cost, the fixed bills, the profit. */
+export interface SideBooks {
+  y: number;
+  sales: number;
+  stock: number;
+  fixed: number;
+  /** A manager standing in for an owner who is at another job (0 for a full-time owner). */
+  cover: number;
+  interest: number;
+  profit: number;
+  /** The share of the customers who wanted to buy that the shop could serve (1 = all of them). */
+  served: number;
+  tax?: number;
 }
 
 interface KindDef {
   en: string;
   tr: string;
-  /** Start-up cost and yearly profit at level 0 with an average name, in US dollars. */
+  /** Start-up cost (US dollars) and the old reference profit (round 1; only the event money still reads it). */
   start: number;
   profit: number;
   /** Names of the four sizes. */
@@ -44,58 +151,422 @@ export const SIDE: Record<SideKind, KindDef> = {
   plants: { en: 'a plant nursery', tr: 'bir fide ve çiçek bahçesi', start: 800, profit: 3000, levels: [['a few rows of seedlings', 'birkaç sıra fide'], ['a plant stall', 'bir çiçek tezgâhı'], ['a small nursery', 'küçük bir fidanlık'], ['a garden centre', 'bir bahçe merkezi']] },
 };
 export const SIDE_KINDS = Object.keys(SIDE) as SideKind[];
+const isSmall = (k: string): k is SideKind => k in SIDE;
 
 const peek = (p: Player) => p.ext?.side as SideExt | undefined;
 export const sideBiz = peek;
 const hasBiz = (c: Ctx) => !!peek(c.p);
 const out = (c: Ctx) => c.p.jailYears === 0;
+/** The business's name at its size: a small business by its kind, a trade shop by its trade (lower case). */
+export function bizNameOf(lang: 'en' | 'tr' | string, b: Pick<SideExt, 'kind' | 'level' | 'job'>): string {
+  const tr = lang === 'tr';
+  const own = b.job ? OWNER_JOBS[b.job] : undefined;
+  if (own) {
+    const big = b.level >= 3;
+    const [en, t] = own.place;
+    return tr ? (big ? `büyük ${t}` : t) : big ? `your big ${en}` : `your ${en}`;
+  }
+  if (isSmall(b.kind)) {
+    const [en, t] = SIDE[b.kind].levels[Math.max(0, Math.min(3, b.level))];
+    return tr ? t : en;
+  }
+  return tr ? 'işin' : 'your business';
+}
+/**
+ * The kind of place, for the owner's status line on the Life screen ("Own business · atelier", "Kendi işi · terzihane"):
+ * the trade's place, or the small business at its size, without an article. No RNG.
+ */
+export function bizPlace(b: Pick<SideExt, 'kind' | 'level' | 'job'>, lang: 'en' | 'tr' | string): string {
+  const own = b.job ? OWNER_JOBS[b.job] : undefined;
+  const tr = lang === 'tr';
+  if (own) return tr ? own.place[1] : own.place[0];
+  if (isSmall(b.kind)) {
+    const [en, t] = SIDE[b.kind].levels[Math.max(0, Math.min(3, b.level))];
+    return tr ? t : en.replace(/^(a|an|the) /, '');
+  }
+  return tr ? 'işletme' : 'business';
+}
 const bizName = (c: Ctx) => {
   const b = peek(c.p);
-  if (!b) return c.t('your business', 'işin');
-  const [en, tr] = SIDE[b.kind].levels[Math.min(3, b.level)];
-  return c.t(en, tr);
+  return b ? bizNameOf(c.lang, b) : c.t('your business', 'işin');
 };
 const clampRep = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
-// playtest round 2: growing private lessons cost a third of a shop's, which made tutoring the one right answer
-const growCost = (c: Ctx, b: SideExt) => wage(c, Math.max(600, SIDE[b.kind].start) * 3 * (b.level + 1));
+
+/**
+ * Economy V2 (2026-12-15). Round 1 gave every business books (customers, capacity, stock, fixed bills, a manager for an
+ * absent owner, loan interest) and took the losses out of the family's money. Round 2 (Doruk, "esnaflık, değişken gelir
+ * ve işletme riski") moves the arithmetic to engine/business.ts, with a cost structure of its own for every kind (the
+ * tutor pays no rent; home baking turned into a real bakery changes rent, capacity and staff together), and gives the
+ * business its own till: the household gets only what the till really pays out (a wage it can afford, a payout by the
+ * policy), a loss eats the reserve, and a hole in the till is a financing gap with a due date and choices
+ * (shop-owner.ts), never a silent withdrawal from the family account. Every amount is in years of the country's cost of
+ * living. One rng draw a year, as before.
+ */
+export const SHOP = {
+  /** The owner's hours: full time, beside a full-time job, beside a part-time job, retired, at university; extra hours. */
+  hours: { full: 1, job: 0.35, partTime: 0.7, retired: 0.6, student: 0.5, push: 0.15 },
+  /**
+   * The name a growth step needs (from 0 to 1, 1 to 2, 2 to 3): the shop the whole town uses is a well-known one.
+   * Round 2: 75 → 65 for the last step; with the name pulled back to 50 every year, 75 was out of reach for a shop that
+   * did everything right (the paired test: no bakery grew in 10 years).
+   */
+  growRep: [35, 50, 65],
+  /** An equipment loan pays this share of a growth step, at this rate, over this many years. */
+  loanShare: 0.7,
+  loanRate: 0.08,
+  loanYears: 5,
+  /** Closing: the kit sells second-hand for this share of what it cost (a forced sale: FIRE_SALE); the lease still runs this share of a year. */
+  resale: 0.35,
+  lease: 0.5,
+  /** The name drifts toward this each year; an owner who is there full time pulls it up, one with a job lets it slip. */
+  repHome: 50,
+  repPull: 0.12,
+  presence: 1.5,
+  /** Event money (a big order, a fine) grows with the size of the business. */
+  eventScale: [1, 1.6, 2.5, 4],
+} as const;
+/** V2.1 (task 4.4): what a full-time job and a business of each size beside it cost in mood a year (evenings, weekends, family time). */
+export const TWO_JOBS = { happiness: [1, 1, 2, 2] } as const;
+/** The kit's price in a forced liquidation. */
+export const FIRE_SALE = 0.25;
+
+const colOf = (c: Ctx) => getCountry(c.p.countryId).costOfLiving;
+export const bizKindOf = (b: Pick<SideExt, 'kind'>): BizKind => BIZ_KINDS[b.kind] ?? BIZ_KINDS.stall;
+export const tierOf = (b: Pick<SideExt, 'kind' | 'level'>): Tier => bizKindOf(b).tiers[Math.max(0, Math.min(3, b.level))];
+/** The local money of one year of cost of living at this shop's scale. */
+const unitOf = (c: Ctx, b: SideExt) => colOf(c) * (b.scale ?? 1);
+
+/** Whether the player owns the business of their own job (engine/income-groups.ts). */
+export const ownsJobBusiness = (p: Player) => ownsJobBiz(p);
+
+/**
+ * Businesses whose work needs the trade's licence (a doctor's or lawyer's practice, a pharmacy). Denge-2 (2026-12-15):
+ * an owner without it (an heir who is not a doctor, a doctor who changed jobs) can keep the books and hire, but cannot
+ * see the patients: their own hours count at most as a manager's evenings (SHOP.hours.job), so the practice sells less
+ * and pays a cover for the rest. Before, a jobless heir of 18 ran a medical practice full time for sixty years.
+ */
+export const LICENSED_KINDS: ReadonlySet<string> = new Set(['practice', 'pharmacy']);
+/** Whether the owner may practise in this business: it needs no licence, or they hold (or retired from) its job. */
+export function licensedOwner(p: Player, b: Pick<SideExt, 'kind' | 'job'>): boolean {
+  if (!LICENSED_KINDS.has(b.kind) || !b.job) return true;
+  if (p.jobId === b.job) return true;
+  return !!p.retired && lastJobOf(p)?.id === b.job;
+}
+
+/** The owner's hours this year (1 = full time). */
+export function ownerHours(c: Ctx, b: Pick<SideExt, 'pushed'> & Partial<Pick<SideExt, 'kind' | 'job'>>): number {
+  const p = c.p;
+  const H = SHOP.hours;
+  let h: number = ownsJobBusiness(p) ? H.full : p.retired ? (c.age >= 75 ? H.job : H.retired) : p.jobId ? (c.h.job()?.partTime ? H.partTime : H.job) : p.school === 'university' ? H.student : H.full;
+  if (b.kind && !licensedOwner(p, { kind: b.kind, job: b.job })) h = Math.min(h, H.job);
+  if (b.pushed === c.s.year) h += H.push;
+  return h;
+}
+
+/**
+ * The name extra hours win (sb_push). Denge-2 (2026-12-15): before, +3 every year whatever the name, so an owner who
+ * pushed every year settled at a name of 88–97 (the drift back to 50 is 12% of the gap a year): the customers then
+ * outnumbered what the shop could serve by 40–60%, a slump only shortened the queue, and the small-business route lost
+ * money in 0.8% of its years (mechanic 7.7%). Extra hours still add the hours (capacity) every year, but the name they
+ * win shrinks as it grows: +3 up to a name of 50, nothing from PUSH_REP_TOP. A name above that comes from the events.
+ */
+export const PUSH_REP_TOP = 75;
+export const pushRep = (rep: number) => Math.round(3 * Math.max(0, Math.min(1, (PUSH_REP_TOP - rep) / (PUSH_REP_TOP - 50))) * 10) / 10;
+
+/** A full-time owner: a business and no job, school or retirement, or the owner of their own trade's shop. */
+export const fullTimeOwner = (p: Player) => (!!peek(p) && !p.jobId && !p.retired && !p.school) || ownsJobBusiness(p);
+
+/** What the fit-out cost so far (older saves: what the old prices would have cost). */
+export function kitOf(c: Ctx, b: SideExt): number {
+  if (typeof b.kit === 'number') return b.kit;
+  const start = isSmall(b.kind) ? SIDE[b.kind].start : 600;
+  let kit = start;
+  for (let l = 0; l < b.level; l++) kit += Math.max(600, start) * 3 * (l + 1);
+  return wage(c, kit);
+}
+
+/** The demand and the capacity of this year at this luck and these hours (volume indices). No RNG. */
+export function bizIndices(c: Ctx, b: SideExt, luck: number, hours = ownerHours(c, b)): { demand: number; capacity: number } {
+  const kind = bizKindOf(b);
+  const demand = demandIndex(kind, { rep: b.rep, market: b.market ?? 1, luck, spot: b.spot, price: b.price, years: c.s.year - b.since });
+  const capacity = capacityIndex(tierOf(b), { hours, lean: b.lean, overdue: (b.overdue ?? 0) > 0, partnerHours: b.partner?.works ? 0.35 : 0 });
+  return { demand, capacity };
+}
+/** The year's interest: the loan's and the penalty on overdue bills. */
+export const interestOf = (b: SideExt) => Math.round((b.loan ? b.loan.left * (b.loan.rate ?? SHOP.loanRate) : 0) + (b.overdue ?? 0) * OVERDUE.rate);
+
+/** The profit and loss of one year at this luck (1 = an ordinary year) and these hours. Exported for tests and sims. */
+export function yearPnlOf(c: Ctx, b: SideExt, luck: number, hours = ownerHours(c, b)): Pnl {
+  const { demand, capacity } = bizIndices(c, b, luck, hours);
+  return yearPnl({ tier: tierOf(b), col: colOf(c), scale: b.scale, demand, capacity, hours, price: b.price, spot: b.spot, lean: b.lean, interest: interestOf(b), partnerWorks: !!b.partner?.works && (b.share ?? 1) < 1 });
+}
+
+/** Round 1's view of the same year (kept for the sims and older callers). */
+export function yearBooks(c: Ctx, b: SideExt, luck: number, hours = ownerHours(c, b)): SideBooks {
+  const k = yearPnlOf(c, b, luck, hours);
+  return { y: c.s.year, sales: k.revenue, stock: k.materials, fixed: k.rent + k.staff + k.energy + k.other, cover: k.cover, interest: k.interest, profit: k.result, served: k.demand > 0 ? Math.min(1, k.capacity / k.demand) : 1, tax: k.tax };
+}
+
+/** This year's result (negative in a loss year): size, name, hours, costs and one roll of luck. Exported for tests. */
+export function yearProfit(c: Ctx, b: SideExt, luck: number): number {
+  return yearPnlOf(c, b, luck).result;
+}
+
+/**
+ * Every relative's loan to the business, oldest first (no change to the save: an old save's single famLoan is read as
+ * the first entry). V2.1 P0-2: before, a loan from a second family overwrote the first family's loan.
+ */
+export const famLoansOf = (b: Pick<SideExt, 'famLoan' | 'famLoans'>): FamLoan[] => [...(b.famLoan ? [b.famLoan] : []), ...(b.famLoans ?? [])].filter((f) => f.left > 0);
+/** Moves an old save's single famLoan into the list (before any change to the family loans) and drops paid-off entries. */
+export function migrateFamLoans(b: SideExt): FamLoan[] {
+  const list = famLoansOf(b);
+  delete b.famLoan;
+  if (list.length) b.famLoans = list;
+  else delete b.famLoans;
+  return list;
+}
+/** What all family loans still owe (local money). */
+export const famOwed = (b: Pick<SideExt, 'famLoan' | 'famLoans'>) => famLoansOf(b).reduce((a, f) => a + Math.round(f.left), 0);
+/** This year's instalment of one family loan: the agreed instalment, never more than what is still owed (V2.1 P0-3). */
+export const famDue = (f: FamLoan) => Math.max(0, Math.min(Math.round(f.pay), Math.round(f.left)));
+/** This year's instalments of all family loans together. */
+export const famDueAll = (b: Pick<SideExt, 'famLoan' | 'famLoans'>) => famLoansOf(b).reduce((a, f) => a + famDue(f), 0);
+/** The yearly instalment of a family loan of `left`: back over FAM_LOAN_YEARS years. */
+export const FAM_LOAN_YEARS = 4;
+export const famPayFor = (left: number) => Math.ceil(Math.max(0, left) / FAM_LOAN_YEARS);
+/**
+ * A loan of `amount` from household `hh`: the same family again adds to its loan (the instalment spread over
+ * FAM_LOAN_YEARS again, nothing owed is dropped); another family gets an entry of its own, the earlier loans stay.
+ */
+export function addFamLoan(b: SideExt, hh: { id: string; name: string }, amount: number): FamLoan {
+  const list = migrateFamLoans(b);
+  const g = Math.round(amount);
+  let f = list.find((x) => x.hhId === hh.id);
+  if (f) {
+    f.left = Math.round(f.left + g);
+    f.pay = famPayFor(f.left);
+  } else {
+    f = { hhId: hh.id, name: hh.name, left: g, pay: famPayFor(g) };
+    list.push(f);
+  }
+  b.famLoans = list;
+  return f;
+}
+
+/** The till's reserve: the working capital of the size, and the instalments due next year. */
+export const reserveOf = (c: Ctx, b: SideExt) => Math.round(tierOf(b).workingCapital * unitOf(c, b) + (b.loan?.pay ?? 0) + famDueAll(b));
+/** Everything the business owes (local money). */
+export const bizDebts = (b: SideExt) => Math.round((b.loan?.left ?? 0) + (b.payables ?? 0) + (b.overdue ?? 0) + famOwed(b));
+/** The till including money put in since the books. */
+export const tillOf = (b: SideExt) => Math.round((b.cash ?? 0) + (b.inflow?.loan ?? 0) + (b.inflow?.capital ?? 0) + (b.inflow?.family ?? 0) + (b.inflow?.partner ?? 0));
+/** The gap still open: bills due (or overdue) that the till cannot pay (0 when there is none). */
+export const openGap = (b: SideExt) => Math.max(0, Math.round((b.payables ?? 0) + (b.overdue ?? 0) - tillOf(b)));
+
+/**
+ * The year's luck from one draw; it multiplies the customers (demand), not the profit. Round 2: with rent and staff
+ * fixed, a ±50% swing of customers every year made a third of all shop years a loss; a street's ordinary year moves
+ * the customers by up to ±20% (0.8–1.2), one year in about seventeen is a slump with half to two thirds of them
+ * (0.5–0.65, the brief's "bad year") and one in twenty-five a boom (1.25–1.45). Before: 0.5–1.5 even, 0.35–0.49 one in fourteen.
+ * Denge-2 (2026-12-15): a settled shop sells 25–40% above the data's ordinary year (its name and its regulars), so with
+ * slumps one year in seventeen and ordinary years never below 0.8 a well-run small business lost money in under 1% of
+ * its years (TR sim). Slumps now come about one year in eight (a crisis, an earthquake, a road dug up for a year) and
+ * an ordinary year ranges 0.72–1.33 (a boom up to 1.53); the mean stays near 1 and the brief's bad year is still half the
+ * customers. More variance rather than more competition (COMPETITION): the loss years come back with less of the
+ * settled shop's income gone (sim, smallbiz: κ 0.5 with slumps 1 in 10 gave 8.2% loss years at 1.64 col a year, κ 0.25
+ * with these draws 7.3% at 2.13 col).
+ */
+export const LUCK = { slump: 0.12, boom: 0.04, lo: 0.72, hi: 1.33 } as const;
+export const luckOf = (u: number) =>
+  u < LUCK.slump
+    ? 0.5 + (u / LUCK.slump) * 0.15
+    : u >= 1 - LUCK.boom
+      ? LUCK.hi + ((u - (1 - LUCK.boom)) / LUCK.boom) * 0.2
+      : LUCK.lo + ((u - LUCK.slump) / (1 - LUCK.slump - LUCK.boom)) * (LUCK.hi - LUCK.lo);
+
+/** One year of the local market: a step of up to ±MARKET.step, and back toward 1 by MARKET.back of the gap. */
+// round 2: a smaller yearly step that drifts back faster (before: step 0.15, back 0.1); the street still has good and bad decades
+export const MARKET = { step: 0.08, back: 0.15, min: 0.5, max: 1.5 } as const;
+/**
+ * Denge-2 (2026-12-15): competition answers success. A shop whose name and regulars draw more customers than an
+ * ordinary shop of its size (the data's volume 1) draws competitors too: the local market drifts back toward
+ * 1 − COMPETITION × that excess instead of toward 1 (a new bakery two streets away, a second clinic in the building).
+ * Before, a settled shop's name (≈70 with extra hours) and regulars (+12%) put it 30–40% above the data's ordinary year
+ * for good, so a slump only shortened the queue and the bakery table's ordinary and bad years were never what a
+ * settled shop saw. The pull is slow (MARKET.back a year): a new name is rewarded for years before the street fills up.
+ */
+export const COMPETITION = 0.25;
+/** How far this shop's name and regulars put it above an ordinary shop (0 when not above). No RNG. */
+export const crowding = (rep: number, yearsOpen: number) => Math.max(0, (0.5 + rep / 100) * (1 + Math.min(LOYALTY_MAX, LOYALTY_STEP * Math.max(0, yearsOpen))) - 1);
+export const marketStep = (m: number, v: number, crowd = 0) => {
+  const target = 1 - COMPETITION * crowd;
+  return Math.round(Math.max(MARKET.min, Math.min(MARKET.max, m + (target - m) * MARKET.back + (v - 0.5) * 2 * MARKET.step)) * 1000) / 1000;
+};
+
 /** Years before a buyer pays the full multiple of a year's profit for the name and the customers. */
 export const SALE_FULL_YEARS = 8;
 /** After a sale, years before you can start another business (the buyer's contract says so). */
 export const RESTART_YEARS = 3;
 /**
- * What a buyer pays (playtest round 2, P1: "start, wait a year, sell for 2.5x, repeat" printed money; a $150 tutoring
- * business sold for $11,280 a year later). Now:
- * - the goodwill part is a steady year's profit (luck and extra hours left out, a lucky last year is not paid for)
- *   times a multiple that grows with the years the business has run: 0.3x after one year, 2.5x from SALE_FULL_YEARS;
- * - plus the kit at half its cost (start-up and growth);
- * - and selling bars a new start for RESTART_YEARS.
- * So a business you build and keep is worth a lot, and one flipped after a year is worth about its kit.
+ * What a buyer pays for the going concern (playtest round 2, P1: "start, wait a year, sell for 2.5x, repeat" printed
+ * money): the goodwill is a steady year's result for a buyer who runs it full time (luck and extra hours left out, and
+ * never more than last year's) times a multiple that grows with the years (0.3x after one year, 2.5x from
+ * SALE_FULL_YEARS), plus the kit at half its cost. A loss-making business sells for its kit alone. The till and the
+ * debts are not in this price: they are settled at the sale (ownerEquity, paySale).
  */
 export function saleValue(c: Ctx, b: SideExt): number {
   const years = Math.max(0, c.s.year - b.since);
-  const steady = Math.max(0, Math.min(b.last, yearProfit(c, { ...b, pushed: undefined }, 1)));
+  // V2.1 (task 4.1): the buyer looks at the better of the last two years, never above a steady year. Before, last year
+  // alone: one slump year (one year in eight) wiped the goodwill of a shop that had paid well for a decade (a settled
+  // bakery ₺1,43 Mn → ₺0,45 Mn in a single year, the heir's hand-over value with it); two bad years in a row still do.
+  const seen = Math.max(b.last, b.prevLast ?? b.last);
+  const steady = Math.max(0, Math.min(seen, yearPnlOf(c, { ...b, pushed: undefined, overdue: 0 }, 1, SHOP.hours.full).result));
   const multiple = years < 1 ? 0 : Math.min(2.5, 0.3 + (2.2 * (years - 1)) / (SALE_FULL_YEARS - 1));
-  let kit = SIDE[b.kind].start;
-  for (let l = 0; l < b.level; l++) kit += Math.max(600, SIDE[b.kind].start) * 3 * (l + 1);
-  return Math.round(steady * multiple) + wage(c, kit * 0.5);
+  return Math.round((hasGoodwill(b) ? steady * multiple : 0) + kitOf(c, b) * 0.5);
+}
+/**
+ * V2.1 (task 4.4): a business that is only the owner's own hands (no premises, no staff: baking at home, lessons at the
+ * kitchen table, repairs in the evening) has no goodwill a buyer pays for: the customers come for the person. It sells
+ * for its kit. Before, an evening home bakery beside a full-time job was worth 2.5 years of its profit (≈ ₺190.000 after
+ * ten years), most of the salary + side business route's lead over the salaried foreman (GPT: 46/50).
+ */
+export const hasGoodwill = (b: Pick<SideExt, 'kind' | 'level'>) => tierOf(b).rent + tierOf(b).staff > 0;
+/**
+ * What the business adds to the family's net worth: the sale price, plus the till, less every debt of the business
+ * (loan, bills due or overdue, a relative's loan), times the family's share. The till and the debts are counted here and
+ * nowhere else. A business in the red is the owner's alone (a sole trader answers with everything): no share is taken
+ * off a negative value.
+ */
+export function ownerEquity(c: Ctx, b: SideExt): number {
+  const whole = saleValue(c, b) + tillOf(b) - bizDebts(b);
+  return whole > 0 ? Math.round(whole * (b.share ?? 1)) : whole;
+}
+
+/** Closing for good: the kit sold second-hand, the till back, the rest of the lease and every debt paid. */
+export function closeOut(c: Ctx, b: SideExt, forced = false): { resale: number; lease: number; loan: number; till: number; bills: number; family: number; partner: number; net: number } {
+  const resale = Math.round(kitOf(c, b) * (forced ? FIRE_SALE : SHOP.resale));
+  const t = tierOf(b);
+  const lease = b.level >= 1 ? Math.round(SHOP.lease * (t.rent * SPOTS[b.spot ?? 'street'].rent + t.staff * 0.5) * unitOf(c, b)) : 0;
+  const loan = Math.round(b.loan?.left ?? 0);
+  const till = tillOf(b);
+  const bills = Math.round((b.payables ?? 0) + (b.overdue ?? 0));
+  const family = famOwed(b);
+  const whole = resale + till - lease - loan - bills - family;
+  const partner = whole > 0 ? Math.round(whole * (1 - (b.share ?? 1))) : 0;
+  return { resale, lease, loan, till, bills, family, partner, net: whole - partner };
+}
+/**
+ * Pays the relatives back `amount` (V2.1 P0-2/P0-3): oldest loan first, each family only up to this year's instalment
+ * (`whole`: up to all it is owed, at a sale or a close-out) and never more than it is still owed. Every coin paid goes
+ * to the lending household's till and comes off that family's loan, so paid = received = principal repaid. Returns
+ * what each family got; a part of `amount` no loan was owed stays unpaid (the caller pays no more than famDueAll or
+ * famOwed, so there is none).
+ */
+function repayFamily(c: Ctx, b: SideExt, amount: number, whole = false): { name: string; amt: number; left: number }[] {
+  const list = migrateFamLoans(b);
+  const paid: { name: string; amt: number; left: number }[] = [];
+  let rest = Math.max(0, Math.round(amount));
+  for (const f of list) {
+    if (rest <= 0) break;
+    const amt = Math.min(rest, whole ? Math.round(f.left) : famDue(f));
+    if (amt <= 0) continue;
+    payHousehold(c.s, f.hhId, amt);
+    f.left = Math.round(f.left - amt);
+    rest -= amt;
+    paid.push({ name: f.name, amt, left: f.left });
+  }
+  migrateFamLoans(b);
+  return paid;
+}
+/** Money into a lending household's till (its band follows). A household is never removed from the list. */
+function payHousehold(s: Ctx['s'], hhId: string, amt: number): void {
+  const hh = (s.households?.list ?? []).find((h) => h.id === hhId);
+  if (!hh) return;
+  hh.cash = Math.round(hh.cash + amt);
+  hh.band = bandOf(hh.cash, getCountry(s.player.countryId).costOfLiving);
+}
+/**
+ * A business sold for a child heir (estate.ts): the price was already net of every family loan (ownerEquity), so
+ * each lending family is paid what it is owed here. Returns the total paid. The old owner's record is not changed.
+ */
+export function settleFamLoansFor(s: Ctx['s'], b: SideExt): number {
+  let sum = 0;
+  for (const f of famLoansOf(b)) {
+    const amt = Math.round(f.left);
+    if (amt <= 0) continue;
+    payHousehold(s, f.hhId, amt);
+    sum += amt;
+  }
+  return sum;
+}
+/** Books a close-out into the household's money and removes the business (voluntary, or a forced liquidation). */
+export function payCloseOut(c: Ctx, b: SideExt, forced = false): ReturnType<typeof closeOut> {
+  const wasOwner = ownsJobBusiness(c.p);
+  const x = closeOut(c, b, forced);
+  repayFamily(c, b, x.family, true);
+  if (x.net > 0) c.h.money(x.net, 'companySale');
+  else if (x.net < 0) c.h.money(x.net, 'business'); // a sole trader answers for the rest with everything
+  remember(c, b, forced ? 'liquidated' : 'closed', x.net);
+  if (c.p.ext) delete c.p.ext.side;
+  backToWage(c, wasOwner);
+  return x;
+}
+
+/** After the shop: the owner of their trade's shop goes back to working for someone else, one rung down (a wage again). */
+export function backToWage(c: Ctx, wasOwner: boolean): void {
+  const own = c.p.jobId ? OWNER_JOBS[c.p.jobId] : undefined;
+  if (!wasOwner || !own || own.rung === null || c.p.jobLevel !== own.rung) return;
+  c.p.jobLevel = own.from;
+  c.p.jobYears = 0;
+  c.p.jobTitle = c.h.jobTitle();
+}
+/** Selling the business as a going concern: the price and the till in, every debt out, the partner's part to them. */
+function paySale(c: Ctx, b: SideExt, price: number): number {
+  const wasOwner = ownsJobBusiness(c.p);
+  const whole = price + tillOf(b) - bizDebts(b);
+  repayFamily(c, b, famOwed(b), true);
+  const mine = whole > 0 ? Math.round(whole * (b.share ?? 1)) : whole;
+  if (mine > 0) c.h.money(mine, 'companySale');
+  else if (mine < 0) c.h.money(mine, 'business');
+  remember(c, b, 'sold', mine);
+  if (c.p.ext) delete c.p.ext.side;
+  backToWage(c, wasOwner);
+  markSold(c);
+  return mine;
 }
 /** Marks a sale: no new business for RESTART_YEARS. */
 const markSold = (c: Ctx) => {
   (c.p.ext ??= {}).sideSold = c.s.year;
 };
+/** No new business before RESTART_YEARS after a sale, and none in the year one closed (no same-year reopening). */
 export const canRestart = (c: Ctx) => {
   const sold = c.p.ext?.sideSold as number | undefined;
-  return sold === undefined || c.s.year - sold >= RESTART_YEARS;
+  const shut = (c.p.ext?.sideShut as number | undefined) ?? -Infinity;
+  return (sold === undefined || c.s.year - sold >= RESTART_YEARS) && shut < c.s.year;
 };
 
-/** This year's profit: size, name and one roll of luck. Exported for tests. */
-export function yearProfit(c: Ctx, b: SideExt, luck: number): number {
-  // playtest round 2: a level-3 business with a full name earned more than most careers (a jobless $401K life); a
-  // level now adds 70% of the base, not 90%
-  const base = SIDE[b.kind].profit * (1 + b.level * 0.7) * (0.5 + b.rep / 100) * luck;
-  // a business beside a full-time job gets the evenings only
-  const time = c.p.jobId && !c.p.retired ? 0.7 : 1;
-  return wage(c, base * time * (1 + (b.pushed === c.s.year ? 0.25 : 0)));
+/**
+ * The family's business history (s.bizHistory, optional; older saves have none): only what really happened in the save,
+ * for the next generation's decision (shop-owner.ts "the old shop is for rent again") and the reports.
+ */
+export type { BizHistoryEntry };
+export function remember(c: Ctx, b: Pick<SideExt, 'kind' | 'level' | 'job' | 'since'>, how: BizHistoryEntry['how'], amt?: number, who?: string): void {
+  const list = (c.s.bizHistory ??= []);
+  list.push({ y: c.s.year, by: c.p.firstName, byId: c.p.id, kind: b.kind, level: b.level, ...(b.job && { job: b.job }), how, ...(amt !== undefined && { amt: Math.round(amt) }), ...(who && { who }), city: c.p.city, years: c.s.year - b.since });
+  if (list.length > 40) list.splice(0, list.length - 40);
+  if (how === 'closed' || how === 'liquidated' || how === 'sold') (c.p.ext ??= {}).sideShut = c.s.year;
+}
+
+/** The next growth step's fit-out (local money). */
+export const growCost = (c: Ctx, b: SideExt) => Math.round(tierOf({ kind: b.kind, level: Math.min(3, b.level + 1) }).fitOut * unitOf(c, b));
+/** What a growth step needs in cash now: all of it, or the deposit when an equipment loan pays the rest. */
+const growCash = (c: Ctx, b: SideExt) => (b.loan ? growCost(c, b) : Math.round(growCost(c, b) * (1 - SHOP.loanShare)));
+/** The yearly instalment of a loan of `amount` (annuity). */
+const instalment = (amount: number, rate: number = SHOP.loanRate, years: number = SHOP.loanYears) => annuity(amount, rate, years);
+/** Adds to the business loan (one loan: the rate of the dearer part, the instalment over its years again). */
+export function addLoan(b: SideExt, amount: number, rate: number = SHOP.loanRate, years: number = SHOP.loanYears): void {
+  const left = Math.round((b.loan?.left ?? 0) + amount);
+  const r = Math.max(rate, b.loan?.rate ?? SHOP.loanRate);
+  b.loan = { left, pay: instalment(left, r, years), ...(r !== SHOP.loanRate && { rate: r }) };
 }
 
 const LINE_GOOD: Pair[] = [
@@ -106,29 +577,242 @@ const LINE_BAD: Pair[] = [
   ['A slow year for {x}: {m}. You told yourself next year, and you mostly believed it.', '{x} için durgun bir yıl: {m}. Kendine "seneye" dedin ve çoğunlukla inandın.'],
   ['{x} barely covered its costs this year ({m}). The accounts looked at you sadly.', '{x} bu yıl masraflarını zar zor çıkardı ({m}). Hesap defteri sana üzgün üzgün baktı.'],
 ];
+const LINE_LOSS: Pair[] = [
+  ['{x} lost {m} this year. The rent and the wages came first; the till paid for it.', '{x} bu yıl {m} zarar etti. Kira ve maaşlar önce geldi; açığı kasa karşıladı.'],
+  ['A losing year for {x}: {m} out of the reserve. You started checking the till twice a day.', '{x} için zararlı bir yıl: yedekten {m} gitti. Kasayı günde iki kez saymaya başladın.'],
+];
+/** A loss the till could not carry (the gap or overdue card follows): never "the till paid for it". */
+const LINE_LOSS_GAP: Pair[] = [
+  ['{x} lost {m} this year, and the till could not cover it: bills are left unpaid.', '{x} bu yıl {m} zarar etti ve kasa bunu karşılayamadı: ödenmemiş faturalar kaldı.'],
+];
+const LINE_FULL: Pair[] = [
+  ['{x} turned customers away this year: there were not enough hours in your evenings.', '{x} bu yıl müşteri geri çevirdi: akşamların yetmedi.'],
+  ['Customers queued at {x} and some gave up. You can only be in two places so often.', '{x} önünde kuyruk vardı, bazıları beklemeden gitti. İnsan iki yerde birden ancak bu kadar olabiliyor.'],
+];
 
-/** Yearly: the profit, a drift of the name, and a line when the year was notably good or bad. One rng draw. */
+const REASONS: Record<Reason, Pair> = {
+  demandUp: ['more customers came (the year, the name, the regulars)', 'müşteri arttı (yılın havası, isim, müdavimler)'],
+  demandDown: ['fewer customers came (a slow year, a weaker street)', 'müşteri azaldı (durgun yıl, sönen sokak)'],
+  capacity: ['not enough hands: customers were turned away', 'el yetmedi: müşteri geri çevrildi'],
+  fixed: ['rent and wages ran whatever the sales', 'kira ve maaşlar satıştan bağımsız sürdü'],
+  interest: ['interest on the loans and the late bills', 'kredi ve geciken borç faizi'],
+  price: ['the prices you set', 'koyduğun fiyatlar'],
+  margin: ['materials cost more of each sale', 'malzeme satışın daha büyük kısmını yedi'],
+  steady: ['the same customers and the same bills as last year', 'müşteri de gider de geçen yılki gibi'],
+};
+
+/**
+ * The year-end card (brief §4): revenue, costs, result, the till, the debts, the money that went home, and the two main
+ * reasons in plain words. No RNG; reading it again changes nothing.
+ */
+export function bizCard(c: Pick<Ctx, 't' | 'h' | 'lang'>, b: SideExt): string {
+  const k = b.year;
+  if (!k) return '';
+  const f = (n: number) => c.h.fmt(Math.abs(n));
+  const sign = (n: number) => (n < 0 ? '−' : '+');
+  const name = bizNameOf(c.lang, b);
+  const nm = name.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + name.slice(1);
+  const costs = k.pnl.revenue - k.pnl.result;
+  const home = k.cash.wage + k.cash.toOwner;
+  const debt = bizDebts(b);
+  const why = k.reasons.map((r) => c.t(REASONS[r][0], REASONS[r][1])).join(c.t('; ', '; '));
+  const state =
+    k.state === 'overdue'
+      ? c.t(` Bills are overdue: ${f(b.overdue ?? 0)}. Suppliers deliver less and charge a penalty.`, ` Vadesi geçmiş borç: ${f(b.overdue ?? 0)}. Tedarikçi malı kısıyor, gecikme faizi işliyor.`)
+      : k.state === 'gap'
+        ? c.t(` The till is short by ${f(b.payables ?? 0)}, due next year.`, ` Kasada ${f(b.payables ?? 0)} açık var; vadesi gelecek yıl.`)
+        : '';
+  // play test 2026-12-15 (item 8): a relative's loan paid back by the till this year, on its own line; V2.1: one
+  // line per family (older cards have only `fam`, the one family, and read what is still owed from the loans)
+  const famRows = k.fams ?? (k.fam && k.cash.familyRepay > 0 ? [{ name: k.fam, amt: k.cash.familyRepay, left: famLoansOf(b).find((x) => x.name === k.fam)?.left ?? 0 }] : []);
+  const fam = famRows
+    .map((r) =>
+      r.left > 0
+        ? c.t(` Paid back to the ${r.name} family: ${f(r.amt)} (still owed ${f(r.left)}).`, ` ${r.name} ailesine ${f(r.amt)} ödendi (kalan borç ${f(r.left)}).`)
+        : c.t(` Paid back to the ${r.name} family: ${f(r.amt)}; that family loan is paid off.`, ` ${r.name} ailesine ${f(r.amt)} ödendi; bu aile borcu kapandı.`),
+    )
+    .join('');
+  // V2.1 (P2, Doruk): the five numbers apart and named for what they are: turnover, costs, the profit or the loss, the
+  // till at the year's end with the business's debts, and what was paid home (the owner's wage and the payout apart)
+  const res = k.pnl.result;
+  const [resEn, resTr] = res < 0 ? [`loss ${sign(res)}${f(res)}`, `zarar ${sign(res)}${f(res)}`] : [`profit ${f(res)}`, `kâr ${f(res)}`];
+  const split = k.cash.wage > 0 && k.cash.toOwner > 0;
+  const [homeEn, homeTr] = split
+    ? [`${f(home)} (your wage ${f(k.cash.wage)}, payout ${f(k.cash.toOwner)})`, `${f(home)} (ücretin ${f(k.cash.wage)}, dağıtım ${f(k.cash.toOwner)})`]
+    : [f(home), f(home)];
+  return c.t(
+    `${nm} ${k.y}: sales ${f(k.pnl.revenue)} · costs ${f(costs)} · ${resEn}. Till at year end ${f(k.cash.closing)}, business debts ${f(debt)}. Paid home: ${homeEn}.${fam} Why: ${why}.${state}`,
+    `${nm} ${k.y}: ciro ${f(k.pnl.revenue)} · gider ${f(costs)} · ${resTr}. Yıl sonu kasa ${f(k.cash.closing)}, işletme borcu ${f(debt)}. Eve giren: ${homeTr}.${fam} Neden: ${why}.${state}`,
+  );
+}
+
+/** Older saves: round 1's yearly profit went straight home; the till starts empty and nothing is paid in for it. */
+function migrate(b: SideExt): void {
+  if (b.cash === undefined) b.cash = 0;
+}
+
+/**
+ * Yearly: the books (one rng draw: the year's luck, and the local market from the same number), the loans, the till,
+ * the payout home, the state of the bills, the drift of the name, the toll of two jobs and the year-end card. A year is
+ * booked once (b.year.y), so loading a save again books nothing twice.
+ */
+/**
+ * Simulation switch (scripts/econ-v2/shop2-paired.ts only, never set by the game): forces a year's sales luck, e.g. two
+ * bad years in a row, while the random draw still happens so the rest of the life keeps its stream.
+ */
+export const SHOP_SIM: { luck?: (year: number) => number | undefined; /** Diagnostics: the booked year (scripts/econ-v2/fixbal-diag.ts). */ onYear?: (c: Ctx, b: SideExt, luck: number) => void } = {};
+
 export function sideOnYear(c: Ctx): void {
   const b = peek(c.p);
   if (!b) return;
-  if (c.p.jailYears > 0) {
+  if (b.year?.y === c.s.year) return;
+  migrate(b);
+  // a new boss loses a few regulars in the first year (estate.ts HEIR_REP_DROP), before this year's customers are counted
+  if (b.newBoss) {
+    b.rep = Math.max(0, b.rep - b.newBoss);
+    delete b.newBoss;
+  }
+  const jailed = c.p.jailYears > 0;
+  let luck = 0;
+  let hours = 0;
+  let marketU: number | undefined;
+  if (jailed) {
+    // the shop stands shut, the rent does not; the staff are let go (lean) and the name fades
     b.rep = clampRep(b.rep - 10);
-    b.last = 0;
+    b.lean = true;
+  } else {
+    const u = c.rng.next();
+    luck = SHOP_SIM.luck?.(c.s.year) ?? luckOf(u);
+    marketU = (u * 9973) % 1;
+    hours = ownerHours(c, b);
+  }
+  const prev = b.year?.pnl;
+  const pnl = yearPnlOf(c, b, luck, hours);
+  const loanInterest = b.loan ? Math.round(b.loan.left * (b.loan.rate ?? SHOP.loanRate)) : 0;
+  let principal = 0;
+  if (b.loan) {
+    principal = Math.min(b.loan.left, Math.max(0, b.loan.pay - loanInterest));
+    // the last instalment takes the rounding left over, so no ₺40 of loan is carried for years
+    if (b.loan.left - principal < b.loan.pay * 0.05) principal = b.loan.left;
+  }
+  const inflow = b.inflow ?? {};
+  const arrears = Math.round((b.payables ?? 0) + (b.overdue ?? 0));
+  const wasOverdue = (b.overdue ?? 0) > 0;
+  const cash = cashYear({
+    opening: b.cash ?? 0,
+    pnl,
+    loanIn: inflow.loan,
+    capitalIn: (inflow.capital ?? 0) + (inflow.family ?? 0) + (inflow.partner ?? 0),
+    principal,
+    arrears,
+    wage: b.wage,
+    payout: b.payout,
+    reserve: reserveOf(c, b),
+    share: b.share,
+    familyDue: famDueAll(b),
+  });
+  delete b.inflow;
+  if (b.loan) {
+    b.loan.left = Math.round(b.loan.left - principal);
+    if (b.loan.left <= 0) delete b.loan;
+  }
+  const famPaid = repayFamily(c, b, cash.familyRepay);
+  const home = cash.wage + cash.toOwner;
+  if (home > 0) c.h.money(home, 'companyDistribution');
+  b.cash = cash.closing;
+  b.paid = home;
+  b.paidY = c.s.year;
+  b.prevLast = b.last;
+  b.last = pnl.result;
+  // household income V2 contract (hane-geliri/SOZLESME.md): the owner family's share of this year's profit counts for the
+  // means test whether it was paid out or kept in the till; a loss counts as no income (it is not topped up)
+  if (pnl.result > 0) bookOwnerProfit(c.p, c.s.year, pnl.result * (b.share ?? 1));
+  // the bills: paid, due next year (a gap), or overdue (last year's bills still unpaid, no deferral)
+  // Last year's bills are paid from what the till held at the start of the year plus the money put in for them (the
+  // gap decision); this year's sales pay this year's costs. Only the part of the old bills that this could not cover is
+  // overdue. (Before the fix any gap following a gap was overdue, even when the savings had paid the old bills in full.)
+  const startTill = Math.max(0, (b.cash ?? 0) + (inflow.loan ?? 0) + (inflow.capital ?? 0) + (inflow.family ?? 0) + (inflow.partner ?? 0));
+  const oldUnpaid = Math.max(0, arrears - startTill);
+  let state: BizYear['state'] = 'ok';
+  if (cash.gap > 0) {
+    const deferred = b.deferY === c.s.year;
+    const od = deferred ? 0 : Math.min(cash.gap, oldUnpaid);
+    if (od > 0) {
+      b.overdue = od;
+      b.payables = cash.gap - od;
+      b.overdueY ??= c.s.year;
+      state = 'overdue';
+    } else {
+      b.payables = cash.gap;
+      b.overdue = 0;
+      delete b.overdueY;
+      state = 'gap';
+    }
+  } else {
+    b.payables = 0;
+    b.overdue = 0;
+    delete b.overdueY;
+  }
+  if (!b.payables) delete b.payables;
+  if (!b.overdue) delete b.overdue;
+  b.year = { y: c.s.year, pnl, cash, reasons: twoReasons(pnl, prev, tierOf(b).sales * unitOf(c, b)), state, ...(famPaid.length && { fam: famPaid[0].name, fams: famPaid }) };
+  SHOP_SIM.onYear?.(c, b, luck);
+  delete b.books;
+  if (b.kit === undefined) b.kit = kitOf(c, b);
+  // the local market moves for next year (a second number from the same draw, so the game's random stream is not shifted)
+  if (marketU !== undefined) b.market = marketStep(b.market ?? 1, marketU, crowding(b.rep, c.s.year - b.since));
+  if (state !== 'ok' && !prev) remember(c, b, 'gap', cash.gap);
+  if (jailed) {
+    c.h.log(bizCard(c, b), 'bad');
+    // bills overdue a second year with nothing to pay them: the creditors close it (insolvency, not a choice)
+    if (wasOverdue && state === 'overdue') liquidate(c, b);
     return;
   }
-  const luck = 0.7 + c.rng.next() * 0.6;
-  const profit = yearProfit(c, b, luck);
-  b.last = profit;
-  c.h.money(profit, 'side');
-  b.rep = clampRep(b.rep + (luck > 1.1 ? 3 : luck < 0.8 ? -3 : 0) - 1);
-  if (luck > 1.2 || luck < 0.78) {
-    const lines = luck > 1.2 ? LINE_GOOD : LINE_BAD;
-    const [en, tr] = lines[(c.s.year + b.since) % lines.length];
-    const x = bizName(c);
-    const m = c.h.fmt(profit);
-    const cap = (s: string) => s.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + s.slice(1);
-    c.h.log(c.t(en, tr).replace(/^\{x\}/, cap(x)).replace('{x}', x).replace('{m}', m), luck > 1.2 ? 'good' : undefined);
+  // the name: the market pulls it to the middle; the owner's presence pulls it up, an absent owner lets it slip
+  // round 2: a full-time owner +1.5 a year (before +0.5): the name settles near 62 instead of 54
+  const presence = hours >= 0.9 ? SHOP.presence : hours <= 0.45 ? -1 : 0;
+  // V2.1: staff cut to the bone serve worse (LEAN.rep a year), so a cut is a saving now and a smaller name later
+  const understaffed = b.lean && tierOf(b).staff > 0 ? LEAN.rep : 0;
+  b.rep = clampRep(b.rep + (SHOP.repHome - b.rep) * SHOP.repPull + presence + (luck > 1.1 ? 3 : luck < 0.8 ? -4 : 0) - (state === 'overdue' ? 3 : 0) - understaffed);
+  // two jobs at once: the day job's performance and the body pay for a bigger business (careers.ts drifts it back).
+  // V2.1 (task 4.4): the evenings and weekends cost at every size (mood, family time): before, a home business beside a
+  // full-time job cost only day-job performance, which changes nothing at the top salaried rung.
+  if (c.p.jobId && !c.p.retired && !c.h.job()?.partTime && !ownsJobBusiness(c.p)) {
+    addPerformance(c.p, -(2 + b.level));
+    c.h.stat('happiness', -TWO_JOBS.happiness[Math.min(3, b.level)]);
+    if (b.level >= 2) c.h.stat('health', -1);
   }
+  const x = bizName(c);
+  const m = c.h.fmt(Math.abs(pnl.result));
+  const cap = (s: string) => s.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + s.slice(1);
+  const put = (lines: Pair[], tone?: 'good' | 'bad') => {
+    const [en, tr] = lines[(c.s.year + b.since) % lines.length];
+    c.h.log(c.t(en, tr).replace(/^\{x\}/, cap(x)).replace('{x}', x).replace('{m}', m), tone);
+  };
+  if (pnl.result < 0) put(state === 'ok' ? LINE_LOSS : LINE_LOSS_GAP, 'bad');
+  else if (luck > 1.2) put(LINE_GOOD, 'good');
+  else if (luck < 0.78) put(pnl.result < 0.3 * colOf(c) ? [LINE_BAD[1]] : [LINE_BAD[0]]);
+  else if (pnl.demand > pnl.capacity * 1.25 && hours < 0.9 && c.s.year % 3 === 0) put(LINE_FULL);
+  // the card: every year for a shop with rent or staff, or when something happened to the till
+  if (tierOf(b).rent + tierOf(b).staff > 0 || state !== 'ok' || pnl.result < 0) c.h.log(bizCard(c, b), state === 'ok' ? undefined : 'bad');
+  if (wasOverdue && state === 'overdue') liquidate(c, b);
+}
+
+/** Insolvency: bills overdue for a second year and nothing found to pay them. The kit at a fire sale, every debt settled. */
+export function liquidate(c: Ctx, b: SideExt): ReturnType<typeof closeOut> {
+  const name = bizName(c);
+  const x = payCloseOut(c, b, true);
+  c.h.stat('happiness', -8);
+  c.h.log(
+    c.t(
+      // play test 2026-12-15 (item 9): the debts and the rest of the lease are named, so the sum can be followed
+      // (debts ₺1,585,440 − kit ₺225,000 + lease ₺300,000 = ₺1,660,440 of personal debt)
+      `The creditors closed ${name}: the bills had been overdue for two years. The kit went at a fire sale for ${c.h.fmt(x.resale)}${x.till ? ` and the till held ${c.h.fmt(x.till)}` : ''}; against that stood ${c.h.fmt(x.loan + x.bills + x.family)} of debts${x.lease ? ` and ${c.h.fmt(x.lease)} for the rest of the lease` : ''}. The bank, the suppliers${x.lease ? ', the landlord' : ''}${x.family ? ' and the family' : ''} were paid what there was. ${x.net < 0 ? `You signed for the rest personally: ${c.h.fmt(-x.net)} is now your own debt.` : x.net > 0 ? `${c.h.fmt(x.net)} was left for you.` : ''}`,
+      `Alacaklılar ${name} işini kapattırdı: borçlar iki yıldır vadesini geçmişti. Demirbaş yok pahasına ${c.h.fmt(x.resale)} etti${x.till ? `, kasada ${c.h.fmt(x.till)} vardı` : ''}; karşısında ${c.h.fmt(x.loan + x.bills + x.family)} borç${x.lease ? ` ve kira sözleşmesinin kalanı için ${c.h.fmt(x.lease)}` : ''} vardı. Banka, tedarikçiler${x.lease ? ', ev sahibi' : ''}${x.family ? ' ve aile' : ''} eldekiyle ödendi. ${x.net < 0 ? `Kalanına şahsen kefildin: ${c.h.fmt(-x.net)} artık senin kendi borcun.` : x.net > 0 ? `Sana ${c.h.fmt(x.net)} kaldı.` : ''}`,
+    ),
+    'bad',
+  );
+  return x;
 }
 
 // ------------------------------------------------------------------ events
@@ -148,12 +832,14 @@ interface Opt {
 
 function act(c: Ctx, o: Omit<Opt, 'id' | 'label' | 'roll'>): void {
   for (const [k, d] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
-  if (o.usd) c.h.money(earnOrPay(c, o.usd), 'business');
   const b = peek(c.p);
+  if (o.usd) c.h.money(earnOrPay(c, o.usd * sizeScale(c)), 'business');
   if (b && o.rep) b.rep = clampRep(b.rep + o.rep);
   if (b && o.level) b.level = Math.max(0, Math.min(3, b.level + o.level));
   if (o.close && c.p.ext) delete c.p.ext.side;
 }
+/** Event money grows with the size of the business (Economy V2: a big shop's big order is bigger). */
+const sizeScale = (c: Ctx) => SHOP.eventScale[Math.max(0, Math.min(3, peek(c.p)?.level ?? 0))];
 const txt = (c: Ctx, [en, tr]: Pair) => {
   const x = bizName(c);
   return c.t(en, tr).replace(/\{x\}/g, x);
@@ -169,7 +855,7 @@ function bizEvent(e: { id: string; ages?: [number, number]; once?: boolean; cool
     cooldown: e.cooldown ?? 6,
     weight: (c) => {
       const b = peek(c.p);
-      return b && out(c) && (!e.kinds || e.kinds.includes(b.kind)) && (!e.when || e.when(c)) ? 30 : 0;
+      return b && out(c) && (!e.kinds || (e.kinds as string[]).includes(b.kind)) && (!e.when || e.when(c)) ? 30 : 0;
     },
     title: (c) => txt(c, e.title),
     text: (c) => txt(c, e.text),
@@ -178,7 +864,7 @@ function bizEvent(e: { id: string; ages?: [number, number]; once?: boolean; cool
       return {
         id: o.id,
         label: (c) => txt(c, o.label),
-        requires: cost ? (c) => c.p.money >= wage(c, -(o.usd ?? 0)) : undefined,
+        requires: cost ? (c) => c.p.money >= wage(c, -(o.usd ?? 0) * sizeScale(c)) : undefined,
         requiresLabel: cost ? 'Not enough money' : undefined,
         resolve: (c) => {
           act(c, o);
@@ -288,7 +974,11 @@ const EVENTS: EventDef[] = [
   }),
   bizEvent({
     id: 'buyout',
-    when: (c) => (peek(c.p)?.level ?? 0) >= 1,
+    // V2.1: nobody buys a business that is only the owner's own hands (hasGoodwill): they would be buying the kit
+    when: (c) => {
+      const b = peek(c.p);
+      return !!b && b.level >= 1 && hasGoodwill(b);
+    },
     title: ['Someone wants to buy {x}.', 'Biri {x} işini satın almak istiyor.'],
     text: ['A real offer, in writing, from someone who has clearly done the sums.', 'Hesabını belli ki yapmış birinden, yazılı ve ciddi bir teklif.'],
     options: [
@@ -347,15 +1037,18 @@ BUY.choices![0] = {
   ...BUY.choices![0],
   label: (c) => c.t(`Sell for ${c.h.fmt(Number(c.vars.price))}`, `${c.h.fmt(Number(c.vars.price))} karşılığında sat`),
   resolve: (c) => {
-    c.h.money(Number(c.vars.price), 'assetSale');
-    if (c.p.ext) delete c.p.ext.side;
-    markSold(c);
+    const b = peek(c.p);
+    if (b) paySale(c, b, Number(c.vars.price));
     c.h.stat('happiness', 3);
     return c.t('You signed. Strange, light and a little sad. The new owner kept the sign.', 'İmzaladın. Tuhaf, hafif ve biraz hüzünlü. Yeni sahibi tabelayı değiştirmedi.');
   },
 };
 
 // ------------------------------------------------------------------ starting, growing, selling
+
+/** A small business's float: the working capital of its first size (the till's money from day one). */
+const startFloat = (c: Ctx, k: SideKind) => Math.round(BIZ_KINDS[k].tiers[0].workingCapital * colOf(c));
+const startCost = (c: Ctx, k: SideKind) => wage(c, SIDE[k].start) + startFloat(c, k);
 
 const START: EventDef = {
   id: 'base.sb_start',
@@ -370,14 +1063,18 @@ const START: EventDef = {
         label: (c) => {
           const d = SIDE[k];
           const name = k === 'stall' && inTr(c) ? 'Pazarda bir tezgâh' : d.tr.charAt(0).toLocaleUpperCase('tr') + d.tr.slice(1);
-          return c.t(`${d.en.charAt(0).toUpperCase()}${d.en.slice(1)} (${c.h.fmt(wage(c, d.start))})`, `${name} (${c.h.fmt(wage(c, d.start))})`);
+          return c.t(`${d.en.charAt(0).toUpperCase()}${d.en.slice(1)} (${c.h.fmt(startCost(c, k))})`, `${name} (${c.h.fmt(startCost(c, k))})`);
         },
         hidden: k === 'tutor' ? (c) => c.p.stats.smarts < 50 : undefined,
-        requires: (c) => c.p.money >= wage(c, SIDE[k].start),
+        requires: (c) => c.p.money >= startCost(c, k),
         requiresLabel: 'Not enough money',
         resolve: (c) => {
-          c.h.money(-wage(c, SIDE[k].start), 'investment');
-          (c.p.ext ??= {}).side = { kind: k, since: c.s.year, level: 0, rep: 40, last: 0 } satisfies SideExt;
+          // round 2: the kit and a small float for the till (the business's own money from day one)
+          const float = startFloat(c, k);
+          c.h.money(-(wage(c, SIDE[k].start) + float), 'companyCapital');
+          const nb: SideExt = { kind: k, since: c.s.year, level: 0, rep: 40, last: 0, kit: wage(c, SIDE[k].start), cash: float };
+          (c.p.ext ??= {}).side = nb;
+          remember(c, nb, 'opened', wage(c, SIDE[k].start) + float);
           c.h.stat('happiness', 5);
           // a second business of the same kind in one life is not "your first order" again (Doruk, 2026-12-10)
           // one rng call either way, as before
@@ -433,6 +1130,79 @@ const CLOSE_KEEP: Pair[] = [
   ['You looked at the books, looked at the shop and kept going. Some things are not about numbers.', 'Defterlere baktın, dükkâna baktın ve devam ettin. Bazı şeyler rakamlarla ilgili değil.'],
 ];
 
+/**
+ * Scaling back one size: the top size's fit-out sold second-hand, half a year of the bigger place's rent and part of
+ * the staff's notice. Business money: it goes through the till (a till that cannot pay it has a gap), not the family.
+ */
+export function scaleBack(c: Ctx, b: SideExt): { resale: number; lease: number; net: number } {
+  if (b.level < 1) return { resale: 0, lease: 0, net: 0 };
+  const L = Math.min(3, b.level);
+  const top = tierOf(b);
+  const low = tierOf({ kind: b.kind, level: L - 1 });
+  const unit = unitOf(c, b);
+  const resale = Math.round(Math.min(kitOf(c, b), top.fitOut * unit) * SHOP.resale);
+  const spot = SPOTS[b.spot ?? 'street'].rent;
+  const lease = Math.round(SHOP.lease * Math.max(0, (top.rent - low.rent) * spot + (top.staff - low.staff) * 0.5) * unit);
+  return { resale, lease, net: resale - lease };
+}
+function payScaleBack(c: Ctx, b: SideExt): ReturnType<typeof scaleBack> {
+  const x = scaleBack(c, b);
+  b.kit = Math.max(0, Math.round(kitOf(c, b) - tierOf(b).fitOut * unitOf(c, b)));
+  b.level = Math.max(0, b.level - 1);
+  tillMove(b, x.net);
+  return x;
+}
+/** Business money in or out of the till between two books; what the till cannot pay joins the bills due. */
+export function tillMove(b: SideExt, amount: number): void {
+  const cash = Math.round((b.cash ?? 0) + amount);
+  if (cash >= 0) b.cash = cash;
+  else {
+    b.cash = 0;
+    b.payables = Math.round((b.payables ?? 0) - cash);
+  }
+}
+
+/** "+₺12.000" / "−₺12.000" for a sum that can go either way. */
+const signed = (c: Ctx, n: number) => `${n < 0 ? '−' : '+'}${c.h.fmt(Math.abs(n))}`;
+const closeLabel = (c: Ctx) => {
+  const b = peek(c.p);
+  if (!b) return c.t('Close it for good', 'Tamamen kapat');
+  const x = closeOut(c, b);
+  return c.t(`Close it for good (kit sold, till emptied, lease and debts paid: ${signed(c, x.net)})`, `Tamamen kapat (demirbaş satılır, kasa boşalır, kira ve borçlar kapanır: ${signed(c, x.net)})`);
+};
+const closeText = (c: Ctx, x: ReturnType<typeof closeOut>) =>
+  c.t(
+    ` The kit sold second-hand for ${c.h.fmt(x.resale)}${x.till ? `, the till held ${c.h.fmt(x.till)}` : ''}${x.lease ? `, the rest of the lease cost ${c.h.fmt(x.lease)}` : ''}${x.loan ? `, the loan took ${c.h.fmt(x.loan)}` : ''}${x.bills ? `, unpaid bills ${c.h.fmt(x.bills)}` : ''}${x.family ? `, the family was paid back ${c.h.fmt(x.family)}` : ''}${x.partner ? `, the partner's part was ${c.h.fmt(x.partner)}` : ''}.${x.net < 0 ? ` The rest, ${c.h.fmt(-x.net)}, came out of your own pocket.` : ''}`,
+    ` Demirbaş ikinci ele ${c.h.fmt(x.resale)} etti${x.till ? `, kasada ${c.h.fmt(x.till)} vardı` : ''}${x.lease ? `, kalan kira ${c.h.fmt(x.lease)} tuttu` : ''}${x.loan ? `, krediye ${c.h.fmt(x.loan)} gitti` : ''}${x.bills ? `, ödenmemiş faturalar ${c.h.fmt(x.bills)}` : ''}${x.family ? `, aileye ${c.h.fmt(x.family)} geri ödendi` : ''}${x.partner ? `, ortağın payı ${c.h.fmt(x.partner)} oldu` : ''}.${x.net < 0 ? ` Kalan ${c.h.fmt(-x.net)} kendi cebinden çıktı.` : ''}`,
+  );
+const saleLabel = (c: Ctx, price: number) => {
+  const b = peek(c.p);
+  const debts = b ? bizDebts(b) : 0;
+  const till = b ? tillOf(b) : 0;
+  const mine = b ? (price + till - debts > 0 ? Math.round((price + till - debts) * (b.share ?? 1)) : price + till - debts) : price;
+  return debts || till || (b?.share ?? 1) < 1
+    ? c.t(`Sell it (${c.h.fmt(price)}${till ? ` + till ${c.h.fmt(till)}` : ''}${debts ? `, debts ${c.h.fmt(debts)} paid from it` : ''}: ${signed(c, mine)} for you)`, `Sat (${c.h.fmt(price)}${till ? ` + kasa ${c.h.fmt(till)}` : ''}${debts ? `; ${c.h.fmt(debts)} borç bundan kapanır` : ''}: sana ${signed(c, mine)})`)
+    : c.t(`Sell it (${c.h.fmt(price)})`, `Sat (${c.h.fmt(price)})`);
+};
+const smallerChoice: ChoiceDef = {
+  id: 'smaller',
+  label: (c) => {
+    const b = peek(c.p);
+    const x = b ? scaleBack(c, b) : { net: 0 };
+    return c.t(`Scale back one size (${signed(c, x.net)})`, `Bir boy küçül (${signed(c, x.net)})`);
+  },
+  hidden: (c) => (peek(c.p)?.level ?? 0) < 1,
+  resolve: (c) => {
+    const b = peek(c.p)!;
+    const x = payScaleBack(c, b);
+    const name = bizName(c);
+    return c.t(
+      `You gave up the bigger place and went back to ${name}. The fittings sold for ${c.h.fmt(x.resale)}; the landlord kept ${c.h.fmt(x.lease)} for the lease.`,
+      `Büyük yeri bırakıp ${name} boyutuna döndün. Demirbaş ${c.h.fmt(x.resale)} etti; ev sahibi kira sözleşmesi için ${c.h.fmt(x.lease)} aldı.`,
+    );
+  },
+};
+
 const CLOSE: EventDef = {
   id: 'base.sb_close',
   category: 'business',
@@ -444,30 +1214,111 @@ const CLOSE: EventDef = {
   title: (c) => c.t(`What to do with ${bizName(c)}?`, `${bizName(c).charAt(0).toLocaleUpperCase('tr')}${bizName(c).slice(1)} ne olacak?`),
   text: (c) =>
     c.t(
-      `Every business ends one way or another. Buyers pay for the years behind a name, and a sale means no new business for ${RESTART_YEARS} years.`,
-      `Her iş bir şekilde biter. Alıcılar bir ismin arkasındaki yıllara para öder; satarsan ${RESTART_YEARS} yıl yeni iş kuramazsın.`,
+      `Every business ends one way or another. Buyers pay for the years behind a name, and a sale means no new business for ${RESTART_YEARS} years. Closing sells the kit second-hand and still pays the lease.`,
+      `Her iş bir şekilde biter. Alıcılar bir ismin arkasındaki yıllara para öder; satarsan ${RESTART_YEARS} yıl yeni iş kuramazsın. Kapatırsan demirbaş ikinci ele gider, kira sözleşmesi yine ödenir.`,
     ),
   choices: [
     {
       id: 'sell',
-      label: (c) => c.t(`Sell it (${c.h.fmt(Number(c.vars.price))})`, `Sat (${c.h.fmt(Number(c.vars.price))})`),
+      label: (c) => saleLabel(c, Number(c.vars.price)),
+      // V2.1: a business that is only the owner's own hands has no buyer (hasGoodwill); it can be closed
+      hidden: (c) => {
+        const b = peek(c.p);
+        return !b || !hasGoodwill(b);
+      },
       resolve: (c) => {
-        c.h.money(Number(c.vars.price), 'assetSale');
-        if (c.p.ext) delete c.p.ext.side;
-        markSold(c);
+        const b = peek(c.p);
+        if (b) paySale(c, b, Number(c.vars.price));
         return rotate(c, 'sb.close.sell', CLOSE_SELL, c.s.year);
       },
     },
     {
       id: 'close',
-      label: (c) => c.t('Close it for good', 'Tamamen kapat'),
+      label: closeLabel,
       resolve: (c) => {
-        if (c.p.ext) delete c.p.ext.side;
+        const b = peek(c.p);
+        const x = b ? payCloseOut(c, b) : undefined;
         c.h.stat('happiness', -1);
-        return rotate(c, 'sb.close.shut', CLOSE_SHUT, c.s.year);
+        return rotate(c, 'sb.close.shut', CLOSE_SHUT, c.s.year) + (x ? closeText(c, x) : '');
       },
     },
+    smallerChoice,
     { id: 'keep', label: (c) => c.t('Keep going', 'Devam et'), resolve: (c) => rotate(c, 'sb.close.keep', CLOSE_KEEP, c.s.year) },
+  ],
+};
+
+/** Years between two "losing money" questions. */
+export const LOSING_EVERY = 3;
+/**
+ * The yearly check (base pack lateSchedule, before this year's books): last year's books closed with a loss and the
+ * question has not come in LOSING_EVERY years. No RNG.
+ */
+export function sideLosingDue(c: Ctx): string | null {
+  const b = peek(c.p);
+  // round 2: the books of this year are done before the scheduled slot (sideSchedule), so "two losing years" is this
+  // year and the one before
+  if (!b || !out(c) || b.last >= 0 || (b.prevLast ?? 0) >= 0 || (b.year?.y ?? 0) !== c.s.year) return null;
+  const last = c.p.eventLastAge['base.sb_losing'];
+  return last === undefined || c.age - last >= LOSING_EVERY ? 'base.sb_losing' : null;
+}
+
+/**
+ * Economy V2: a business that lost money last year asks what to do (no forced closure; keeping a losing shop open is
+ * the player's call, and the losses keep coming out of the family's money).
+ */
+const LOSING: EventDef = {
+  id: 'base.sb_losing',
+  category: 'business',
+  scheduled: true,
+  // asked before the year's books (lateSchedule) and opened after them: only when this year lost money too, so one bad
+  // year alone does not ask, and a year that turned round does not ask about a loss that is no longer there
+  when: (c) => (peek(c.p)?.last ?? 0) < 0,
+  setup: (c) => {
+    const b = peek(c.p);
+    c.vars.price = b ? saleValue(c, b) : 0;
+  },
+  title: (c) => c.t(`${bizName(c).charAt(0).toUpperCase()}${bizName(c).slice(1)} is losing money.`, `${bizName(c).charAt(0).toLocaleUpperCase('tr')}${bizName(c).slice(1)} zarar ediyor.`),
+  text: (c) => {
+    const b = peek(c.p)!;
+    const k = b.year?.pnl;
+    const loss = c.h.fmt(Math.abs(b.last));
+    if (!k) return c.t(`This year it lost ${loss}.`, `Bu yıl ${loss} zarar etti.`);
+    const fixed = k.rent + k.staff + k.energy + k.other + k.cover;
+    return c.t(
+      `Two losing years. This year: sales ${c.h.fmt(k.revenue)}, materials ${c.h.fmt(k.materials)}, rent, staff and bills ${c.h.fmt(fixed)}${k.interest ? `, interest ${c.h.fmt(k.interest)}` : ''}. A loss of ${loss}. The till holds ${c.h.fmt(tillOf(b))}${bizDebts(b) ? `, the business owes ${c.h.fmt(bizDebts(b))}` : ''}.`,
+      `Üst üste iki zarar yılı. Bu yıl: satış ${c.h.fmt(k.revenue)}, malzeme ${c.h.fmt(k.materials)}, kira, personel ve faturalar ${c.h.fmt(fixed)}${k.interest ? `, faiz ${c.h.fmt(k.interest)}` : ''}. ${loss} zarar. Kasada ${c.h.fmt(tillOf(b))} var${bizDebts(b) ? `, işletmenin borcu ${c.h.fmt(bizDebts(b))}` : ''}.`,
+    );
+  },
+  choices: [
+    {
+      id: 'keep',
+      label: (c) => c.t('Hold on: next year will be better', 'Dayan: seneye düzelir'),
+      resolve: (c) => {
+        c.h.stat('happiness', -2);
+        return c.t('You kept the doors open and cut the lights in the back room. The rent did not care.', 'Kapıyı açık tuttun, arka odanın ışığını kapattın. Kira bunu umursamadı.');
+      },
+    },
+    { ...smallerChoice },
+    {
+      id: 'sell',
+      label: (c) => saleLabel(c, Number(c.vars.price)),
+      resolve: (c) => {
+        const b = peek(c.p);
+        if (b) paySale(c, b, Number(c.vars.price));
+        c.h.stat('happiness', -2);
+        return c.t('A buyer paid for the fittings and not much for the name. You handed over the keys and felt lighter.', 'Alıcı demirbaşa para verdi, isme pek vermedi. Anahtarları teslim ettin ve hafifledin.');
+      },
+    },
+    {
+      id: 'close',
+      label: closeLabel,
+      resolve: (c) => {
+        const b = peek(c.p);
+        const x = b ? payCloseOut(c, b) : undefined;
+        c.h.stat('happiness', -4);
+        return c.t('You closed it. The sign came down on a grey morning.', 'Kapattın. Tabela gri bir sabah indi.') + (x ? closeText(c, x) : '');
+      },
+    },
   ],
 };
 
@@ -540,11 +1391,12 @@ export const sideActivities: ActivityDef[] = [
     run: (c) => {
       const b = peek(c.p)!;
       b.pushed = c.s.year;
-      b.rep = clampRep(b.rep + 4);
+      b.rep = clampRep(b.rep + pushRep(b.rep));
       c.h.stat('health', -1);
       c.h.stat('happiness', 1);
       const [en, tr] = pickFrom(c, 'sb_push', PUSH);
-      return c.t(en, tr).replace(/\{x\}/g, bizName(c));
+      const x = bizName(c);
+      return c.t(en, tr).replace(/^\{x\}/, x.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + x.slice(1)).replace(/\{x\}/g, x);
     },
   },
   {
@@ -552,28 +1404,61 @@ export const sideActivities: ActivityDef[] = [
     label: (c) => c.t('Grow your business', 'İşini büyüt'),
     description: (c) => {
       const b = peek(c.p);
-      return b ? c.t(`Next step: ${SIDE[b.kind].levels[Math.min(3, b.level + 1)][0]} (${c.h.fmt(growCost(c, b))})`, `Sonraki adım: ${SIDE[b.kind].levels[Math.min(3, b.level + 1)][1]} (${c.h.fmt(growCost(c, b))})`) : c.t('A bigger business', 'Daha büyük bir iş');
+      if (!b) return c.t('A bigger business', 'Daha büyük bir iş');
+      const cost = growCost(c, b);
+      const next = { kind: b.kind, job: b.job, level: Math.min(3, b.level + 1) };
+      const [en, tr] = [bizNameOf('en', next), bizNameOf('tr', next)];
+      // Economy V2: a step the savings cannot pay is offered with an equipment loan for most of it
+      if (c.p.money < cost && !b.loan)
+        return c.t(`Next step: ${en} (${c.h.fmt(cost)}: ${c.h.fmt(growCash(c, b))} down, the rest an equipment loan over ${SHOP.loanYears} years)`, `Sonraki adım: ${tr} (${c.h.fmt(cost)}: ${c.h.fmt(growCash(c, b))} peşin, kalanı ${SHOP.loanYears} yıllık ekipman kredisi)`);
+      return c.t(`Next step: ${en} (${c.h.fmt(cost)})`, `Sonraki adım: ${tr} (${c.h.fmt(cost)})`);
     },
     group: 'Business',
     minAge: 18,
     jailOk: false,
     available: (c) => {
       const b = peek(c.p);
-      return !!b && b.level < 3 && b.rep >= 35 + b.level * 15 && c.p.money >= growCost(c, b);
+      if (!b || b.level >= 3 || b.rep < SHOP.growRep[Math.min(2, b.level)] || openGap(b) > 0 || (b.overdue ?? 0) > 0) return false;
+      const till = Math.max(0, (b.cash ?? 0) - reserveOf(c, b));
+      return c.p.money + till >= Math.min(growCost(c, b), growCash(c, b));
     },
     run: (c) => {
       const b = peek(c.p)!;
       const cost = growCost(c, b);
-      c.h.money(-cost, 'investment');
+      // round 2: the till pays first (what is above its reserve), then the family's savings, then the bank
+      const fromTill = Math.max(0, Math.min(cost, (b.cash ?? 0) - reserveOf(c, b)));
+      if (fromTill) b.cash = Math.round((b.cash ?? 0) - fromTill);
+      const rest = cost - fromTill;
+      let borrowed = 0;
+      if (c.p.money >= rest) {
+        if (rest) c.h.money(-rest, 'companyCapital');
+      } else {
+        // the deposit from savings, the rest from the bank (paid back from the business's years)
+        const down = Math.min(rest, Math.max(0, Math.round(cost * (1 - SHOP.loanShare)) - fromTill));
+        borrowed = rest - down;
+        if (down) c.h.money(-down, 'companyCapital');
+        addLoan(b, borrowed);
+      }
+      const loanNote = borrowed ? c.t(` The bank lent ${c.h.fmt(borrowed)}: ${c.h.fmt(b.loan!.pay)} a year for ${SHOP.loanYears} years.`, ` Banka ${c.h.fmt(borrowed)} kredi verdi: ${SHOP.loanYears} yıl boyunca yılda ${c.h.fmt(b.loan!.pay)}.`) : '';
+      const tillNote = fromTill ? c.t(` ${c.h.fmt(fromTill)} came from the till.`, ` ${c.h.fmt(fromTill)} kasadan karşılandı.`) : '';
       if (c.rng.chance(Math.min(0.9, 0.55 + b.rep / 250))) {
         b.level++;
+        b.kit = kitOf(c, b) + cost;
         c.h.stat('happiness', 5);
         const x = bizName(c);
-        return c.t(`It worked: you now run ${x}. Bigger rent, bigger dreams.`, `İşe yaradı: artık ${x} senin. Kira da büyük, hayaller de.`);
+        return c.t(`It worked: you now run ${x}. Bigger rent, bigger dreams.`, `İşe yaradı: artık ${x} senin. Kira da büyük, hayaller de.`) + tillNote + loanNote;
       }
+      // the fit-out did not pay: it is sold second-hand into the till, the loan stays
+      const back = Math.round(cost * SHOP.resale);
+      tillMove(b, back);
       b.rep = clampRep(b.rep - 5);
       c.h.stat('happiness', -4);
-      return c.t('The bigger place never quite filled up. You moved back to the old size, a little poorer and a lot wiser.', 'Büyük yer bir türlü dolmadı. Eski boyuta geri döndün; biraz daha fakir ama çok daha akıllı.');
+      return (
+        c.t(
+          `The bigger place never quite filled up. You moved back to the old size and sold the new fittings for ${c.h.fmt(back)}, a little poorer and a lot wiser.`,
+          `Büyük yer bir türlü dolmadı. Eski boyuta döndün ve yeni demirbaşı ${c.h.fmt(back)} karşılığında sattın; biraz daha fakir ama çok daha akıllı.`,
+        ) + tillNote + loanNote
+      );
     },
   },
   {
@@ -588,4 +1473,4 @@ export const sideActivities: ActivityDef[] = [
   },
 ];
 
-export const sideEvents: EventDef[] = [START, CLOSE, ...EVENTS];
+export const sideEvents: EventDef[] = [START, CLOSE, LOSING, ...EVENTS];

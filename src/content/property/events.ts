@@ -1,3 +1,4 @@
+import { forgetBuilding, playerImprove } from '../../engine/housing';
 import { startStory } from '../../engine/home-story';
 import type { EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
@@ -36,7 +37,7 @@ function renovate(c: Ctx): void {
   if (landlord(c)) {
     c.h.flag('prop_reno');
     for (const id of ['flat', 'flat2', 'auction'] as HoldingId[]) revalue(c, id, 1.05);
-  } else c.p.home.value = Math.round(c.p.home.value * 1.05);
+  } else playerImprove(c.p, c.s.year, { major: true }); // housing V2: a major renovation (condition, effective age)
 }
 
 /**
@@ -51,6 +52,7 @@ function downsize(c: Ctx): void {
   if (!home.owned || home.value <= price) return;
   c.h.money(Math.round((home.value - price) * 0.95), 'assetSale');
   home.value = price;
+  forgetBuilding(home); // housing V2: another home, its building is derived again
   home.name = c.t('Flat', 'Daire');
   (c.p.ext ??= {}).house = { ...((c.p.ext.house as object | undefined) ?? {}), tier: 'flat' };
   startStory(c.p, c.s.year); // living homes: another home, its own story
@@ -94,7 +96,10 @@ const PROPERTY: QuickEvent[] = [
     text: ['A builder walks through with a clipboard and the cheerful face of someone who has found a great deal of work.', 'Bir müteahhit, elinde bir dosya ve çok iş bulmuş birinin neşeli yüzüyle geziyor.'],
     options: [
       { id: 'do', label: ['Renovate it properly', 'Düzgünce yenile'], requires: (c) => c.p.money >= renoBase(c) * 0.08, apply: renovate, stats: { happiness: 4 }, legacy: 10, tone: 'good', result: ['Six weeks of dust and a kitchen where the drawers close by themselves. The rent went up, and the tenant said it was worth it.', 'Altı hafta toz ve çekmeceleri kendiliğinden kapanan bir mutfak. Kira arttı ve kiracı buna değdiğini söyledi.'] },
-      { id: 'paint', label: ['Just repaint and mend what leaks', 'Sadece boya ve sızanı onar'], requires: (c) => c.p.money >= renoBase(c) * 0.01, apply: (c) => c.h.money(-Math.round(renoBase(c) * 0.01), 'upkeep'), stats: { happiness: 1 }, result: ['Fresh paint hides a surprising number of sins. The leak was found, and given a talking-to.', 'Taze boya şaşırtıcı sayıda günahı örter. Sızıntı bulundu ve azarlandı.'] },
+      { id: 'paint', label: ['Just repaint and mend what leaks', 'Sadece boya ve sızanı onar'], requires: (c) => c.p.money >= renoBase(c) * 0.01, apply: (c) => {
+        c.h.money(-Math.round(renoBase(c) * 0.01), 'upkeep');
+        if (!landlord(c)) playerImprove(c.p, c.s.year, { condition: 5 });
+      }, stats: { happiness: 1 }, result: ['Fresh paint hides a surprising number of sins. The leak was found, and given a talking-to.', 'Taze boya şaşırtıcı sayıda günahı örter. Sızıntı bulundu ve azarlandı.'] },
       { id: 'leave', label: ['Leave it as it is', 'Olduğu gibi bırak'], result: ['It is still tired, and still standing. Some places prefer to be old rather than redecorated.', 'Hâlâ yorgun ve hâlâ ayakta. Bazı yerler yeniden döşenmektense yaşlı kalmayı tercih eder.'] },
     ],
   },

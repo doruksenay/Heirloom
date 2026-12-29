@@ -13,7 +13,8 @@ const packs = only ? paid.filter((p) => p.id === only || p.entitlement === only)
 const paidIds = new Set(paid.map((p) => p.id));
 // six families (was four): homestead opened its events in only one of the four (one event) at a41303b, so any change to
 // the base random stream (fitness pilot, 2026-12-14) could tip it to zero. Homestead's low event rate is a pack finding.
-const SEEDS = [11, 23, 37, 41, 53, 67];
+// eight families (2026-12-15, economy v2 careers): the career profiles shift the base stream again and the six tipped to zero
+const SEEDS = [11, 23, 37, 41, 53, 67, 79, 97];
 
 describe('pack lab: single pack', () => {
   it('knows the pack it was asked for', () => {

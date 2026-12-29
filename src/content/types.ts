@@ -72,7 +72,7 @@ export interface ChoiceDef {
   badge?: string;
   requires?: (c: Ctx) => boolean;
   /** Shown as badge when `requires` fails, e.g. "Needs Smarts 80+". */
-  requiresLabel?: string;
+  requiresLabel?: string | ((c: Ctx) => string);
   /**
    * Leaves the choice out entirely (no rng; checked when the event opens). For slot choices with nothing in the slot,
    * such as the third child in a will with two children, which otherwise showed as a disabled "—".
@@ -219,6 +219,16 @@ export interface ContentPack {
    * the heir's part of the estate, so brothers and sisters get the cash beyond it. No RNG.
    */
   inKind?: (s: GameState) => number;
+  /**
+   * Econ v2 (engine/estate.ts): the inheritance tax this pack's onInherit will take from the holdings it hands over
+   * (Property: the tax on the holdings; Boss: the tax on the family stake), so the heir picker can show it. No RNG.
+   */
+  inheritTax?: (s: GameState) => number;
+  /**
+   * Econ v2: business and partnership debts that pass to the heir together with the business (already netted in
+   * netWorth): shown as a line of the settlement. No RNG.
+   */
+  inheritDebts?: (s: GameState) => number;
   /** Called when the next generation takes over; move anything that should be inherited. */
   onInherit?: (prev: Player, next: Player, s: GameState) => string | void;
   /**

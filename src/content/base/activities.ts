@@ -8,6 +8,8 @@ import { workKey, workPool } from './work-lines';
 import { JOB_BOARD_EVENT } from './job-board';
 import { addPerformance } from '../../engine/context';
 import { RANK_RULES } from '../../engine/careers';
+import { workHardDescription, workHardKind } from './work-hard';
+import { careerProgressView } from '../../engine/career-progress';
 import { inPrison, rotateIndex, say, sayWith, type Pair } from './lines';
 import { ABROAD_CITIES, aNum, isAbroad } from './events-flavour';
 import { gkAge, grandkids } from './events-elder';
@@ -20,6 +22,15 @@ import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-sc
 // life-stage buckets, and `say` (lines.ts) keeps a line from coming back until most of its bucket
 // has been seen in this life. Outdoor activities set `jailOk: false`; the gym, library, meditation
 // and doctor work in prison with their own lines.
+
+
+/**
+ * Economy V2.1 (task 7): in the year of a Türkiye retake (mezuna kalmak, culture-tr milestones.ts) the next YKS is a year
+ * away; "Go to university" opened the tercih at once and re-drew the score in the same year with the retake's bonus,
+ * so a retake took no year of study at all (the matrix bot did this every time). No RNG.
+ */
+const waitingForYks = (c: Ctx): boolean =>
+  c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr') && (c.p.ext?.culture_tr as { retake?: number } | undefined)?.retake === c.s.year;
 
 const coastal = (c: Ctx) => isCoastal(c.p.city);
 const cityTr = (c: Ctx) => cityName(c.p.city, 'tr');
@@ -1265,7 +1276,8 @@ export const baseActivities: ActivityDef[] = [
   {
     id: 'work_hard',
     label: (c) => c.t('Work extra hard', 'Canını dişine tak'),
-    description: (c) => c.t('Better promotion odds, −Health', 'Terfi şansı artar, −Sağlık'),
+    // econ v2 (interface): say what it really does for this job (work-hard.ts)
+    description: (c) => workHardDescription(c),
     group: 'Career',
     minAge: 16,
     available: (c) => !!c.p.jobId,
@@ -1285,7 +1297,15 @@ export const baseActivities: ActivityDef[] = [
           `Emeklerin karşılıksız kalmadı. ${c.h.jobTitle()} pozisyonuna terfi ettin!`,
         );
       }
-      return say(c, workKey(c), workPool(c));
+      const line = say(c, workKey(c), workPool(c));
+      // a practice path (mechanic, baker, hairdresser, engineer) is promoted through Career progress, not by hours:
+      // say where the performance now stands against the next rank's requirement
+      if (workHardKind(c) === 'practice') {
+        const need = careerProgressView(c.s)?.routes[0]?.requirements.find((r) => r.label === c.t('Job performance', 'İş performansı'));
+        if (need)
+          return `${line} ${c.t(`Job performance ${Math.round(need.value)}, the next rank asks for ${need.needed}.`, `İş performansın ${Math.round(need.value)}; bir üst kademe ${need.needed} istiyor.`)}`;
+      }
+      return line;
     },
   },
   {
@@ -1296,7 +1316,8 @@ export const baseActivities: ActivityDef[] = [
     minAge: 18,
     maxAge: 45,
     // round 7: no full-time degree alongside a full-time job (a footballer, a surgeon, a police officer): quit first
-    available: (c) => c.p.education === 'highschool' && c.p.school === null && c.p.jailYears === 0 && !atAcademy(c) && (!c.p.jobId || PART_TIME_JOBS.has(c.p.jobId)),
+    available: (c) => c.p.education === 'highschool' && c.p.school === null && c.p.jailYears === 0 && !atAcademy(c) && (!c.p.jobId || PART_TIME_JOBS.has(c.p.jobId)) && !waitingForYks(c),
+    lockReason: (c) => (waitingForYks(c) ? c.t('You sit the YKS again next year', "YKS'ye seneye yeniden gireceksin") : c.t('Not right now', 'Şu an olmaz')),
     run: (c) => {
       // in Türkiye university goes through the YKS and the tercih (culture-tr/milestones.ts)
       if (c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr')) return { event: 'tr.tercih' };

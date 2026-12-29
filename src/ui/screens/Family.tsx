@@ -11,7 +11,8 @@ import { allJobs, ribbonPack } from '../../content/registry';
 import { T, Tn, fmtInt } from '../../i18n/ui';
 import { Tip } from '../Tip';
 import { ageOf, fmtMoney } from '../../engine/context';
-import { TORCH_AGE, canPassTorch, grandchildren, passTorch, playerAge, torchDebt, torchHeirs } from '../../engine/game';
+import { TORCH_AGE, canPassTorch, estateSettlement, grandchildren, passTorch, playerAge, torchDebt, torchHeirs } from '../../engine/game';
+import { EstateBreakdown } from '../EstateBreakdown';
 import type { LifeRecord } from '../../engine/types';
 import { track } from '../../platform/analytics';
 import type { Person, Relation, RelationKind } from '../../engine/types';
@@ -356,10 +357,19 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
             {loan.remaining > 0 ? (
               <>
                 <strong>{T('Still owed to you: {amount}', { amount: fmtMoney(loan.remaining, s.player.countryId, app.lang) })}</strong>
+                {/* V2.1 (P2): what was really paid back, apart from the planned instalment below (an estimate) */}
+                {loan.principal > loan.remaining && (
+                  <div class="item-sub">
+                    {T('Paid back so far: {amount}', { amount: fmtMoney(loan.principal - loan.remaining, s.player.countryId, app.lang) })}
+                    {loan.lastPaymentYear !== undefined && loan.lastOutcome
+                      ? ` · ${loan.lastOutcome === 'paid' ? T('last paid in {year}', { year: loan.lastPaymentYear }) : loan.lastOutcome === 'short' ? T('only part paid in {year}', { year: loan.lastPaymentYear }) : T('nothing paid in {year}', { year: loan.lastPaymentYear })}`
+                      : ''}
+                  </div>
+                )}
                 <div class="item-sub">
                   {loan.fromWages
-                    ? T('Extended terms: {amount} a year from wages', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })
-                    : T('Instalment: up to {amount} a year, when the shop can pay', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })}
+                    ? T('Planned, on extended terms: {amount} a year from wages', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })
+                    : T('Planned instalment: up to {amount} a year, when the shop can pay', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })}
                 </div>
                 <div class="item-sub">{loan.state === 'failed' ? T('The repair shop closed.') : loan.state === 'growing' ? T('The repair shop expanded.') : T('The repair shop is open.')}</div>
               </>
@@ -496,6 +506,11 @@ function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
             })}
           </p>
         )}
+        {/* econ v2: the same settlement the heir will get (engine/estate.ts), before the hand-over is final */}
+        {chosen && (() => {
+          const st = estateSettlement(s, chosen.person.id);
+          return st ? <EstateBreakdown st={st} countryId={s.player.countryId} lang={app.lang} /> : null;
+        })()}
         {chosen && torchDebt(s) > 0 && (
           <div class="banner">
             {T('You owe {debt}. The debt goes to {name} with the family.', { debt: fmtMoney(torchDebt(s), s.player.countryId, app.lang), name: chosen.person.firstName })}

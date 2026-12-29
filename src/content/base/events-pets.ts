@@ -1,3 +1,4 @@
+import { playerImprove } from '../../engine/housing';
 import { GARDEN_TABLE } from './leisure';
 import { mortgagePayoff } from '../../engine/economy';
 import type { Ctx, EventDef } from '../types';
@@ -21,11 +22,12 @@ import {
   petCloser,
   petsAlive,
   pickPet,
-  tierPrice,
+  marketPrice,
   tierRent,
   tierWord,
 } from './activities-home';
 import { aliveKin } from './kin';
+import { mortgageRefusal } from './credit-reasons';
 
 // ---------------------------------------------------------------- helpers
 
@@ -769,7 +771,7 @@ function listingLabel(c: Ctx, tier: HomeTier, mode: string, loan: boolean): stri
     const r = c.h.fmt(tierRent(c, def));
     return c.t(`Rent a ${word} (${r} a year)`, `${cap(word)} kirala (yıllık ${r})`);
   }
-  const price = c.h.fmt(tierPrice(c, def));
+  const price = c.h.fmt(marketPrice(c, def));
   // an owner sells the old home to buy: the label says so (review 5 §3.7)
   if (c.p.home.owned)
     return loan ? c.t(`Sell yours, buy a ${word} with a mortgage (${price})`, `Evini sat, krediyle ${word} al (${price})`) : c.t(`Sell yours, buy a ${word} (${price})`, `Evini sat, ${word} al (${price})`);
@@ -855,7 +857,10 @@ const homeEvents: EventDef[] = [
       const tier = c.vars.loan as HomeTier | undefined;
       const quote = tier && homePurchaseQuote(c, tier);
       if (quote && tier) return c.t(`Mortgage offer for the ${tierWord(c, tier)}. `, `${cap(tierWord(c, tier))} için kredi teklifi. `) + homeQuoteTerms(c, quote);
-      return c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.');
+      const flavour = c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.');
+      // V2.1 (P2): no mortgage offer says why (credit-reasons.ts, the same tests as homePurchaseQuote)
+      const why = mortgageRefusal(c, (t) => marketPrice(c, homeTier(t)!));
+      return why ? `${flavour} ${c.t(why[0], why[1])}` : flavour;
     },
     choices: [
       listingChoice(0),
@@ -865,7 +870,8 @@ const homeEvents: EventDef[] = [
         label: (c) => (c.vars.loan ? listingLabel(c, String(c.vars.loan) as HomeTier, 'buy', true) : c.t('Buy with a mortgage', 'Krediyle ev al')),
         badge: 'Bank loan',
         requires: (c) => !!c.vars.loan,
-        requiresLabel: 'Not enough savings',
+        // V2.1 (P2): the reason is in the card's text (savings, income or the record), not always "savings"
+        requiresLabel: 'No bank offer',
         tone: 'big',
         resolve: (c) => moveOrAsk(c, String(c.vars.loan) as HomeTier, 'buy', c.vars.loanTerms),
         next: askNext,
@@ -1056,7 +1062,7 @@ const homeEvents: EventDef[] = [
         requiresLabel: 'Not enough money',
         resolve: (c) => {
           c.h.money(-amt(c));
-          c.p.home.value += Math.round(amt(c) * 0.5);
+          playerImprove(c.p, c.s.year, { condition: 6 }); // housing V2
           return c.t('The roofer fixed it in a day and told you about every roof he has ever met.', 'Çatıcı bir günde tamir etti ve tanıdığı bütün çatıları tek tek anlattı.');
         },
       },
@@ -1066,7 +1072,7 @@ const homeEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.5)) {
-            c.p.home.value = Math.max(0, c.p.home.value - amt(c));
+            playerImprove(c.p, c.s.year, { condition: -15 }); // housing V2: the damage shows in the condition and the value
             c.h.stat('happiness', -4);
             return c.t('A storm came. The ceiling came down. The house is worth less, and so is your sofa.', 'Bir fırtına koptu. Tavan çöktü. Evin değeri düştü, kanepenin de.');
           }

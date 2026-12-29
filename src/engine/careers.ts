@@ -341,6 +341,85 @@ export function promotionOdds(job: JobDef, level: number, perf: number, age: num
   return Math.max(0.01, Math.min(0.3, odds));
 }
 
+/**
+ * Economy V2 (Doruk, 2026-12-15, "her mesleğin farklı bir risk ve gelir profili olmalı"): the economic identity of a
+ * career, as data. Measured before the change (scripts/econ-v2/career-identity.ts, TR, 40 lives a job): a hard-working
+ * player reached the top rung in 75–95% of lives in nearly every job (Başhekim 90%, Bölge Müdürü barista 93%, Emniyet
+ * Müdürü 85%, Ünlü Ressam 95%), so every ladder ended in the same place and nurses and police out-earned engineers.
+ *
+ * - summit: the share of people in the job who can ever be promoted to the top rung by ordinary means (the yearly roll,
+ *   hard work, courses, events, rank exams). Drawn once per job (a stored ticket), better with job performance:
+ *   ticket < summit × performance/60 (0.7–1.5×). Structural jumps (elections, a masterpiece, the general's board, a shop
+ *   of your own) are not gated; the evidence ladders of career-paths.ts (engineer) show it as a visible requirement,
+ *   "an opening at the top", instead of a hidden refusal.
+ *   Jobs not listed: DEFAULT_SUMMIT.
+ * - risk: the yearly income profile run by content/base/career-profiles.ts:
+ *   sector  = tech: boom years pay a bonus, bust years cost months of pay between employers;
+ *   harvest = farming: the year's yield moves income up or down in proportion to pay;
+ *   uniform = police and military: duty injuries with compensation, extra service years for the pension
+ *             (yıpranma payı) and an early service pension after UNIFORM_PENSION_YEARS;
+ *   owner   = trades whose ownership rung is a real business (shopkeeping round 2: engine/income-groups.ts OWNER_JOBS,
+ *             content/base/shop-owner.ts): open, buy or join one; the owner draws no salary, the shop's books pay.
+ *   tips    = waiter, barista, hairdresser, tea house: the pay includes the usual tips; a busy year brings more, a quiet
+ *             one less (± `rate` of pay, by the customers);
+ *   fares   = taxi and dolmuş: passengers move the takings, fuel and repairs come off them (± a quarter of pay);
+ *   commission = realtor, sales: the pay includes the usual commission; a dry year without sales costs a part of it,
+ *             a year of big deals pays more;
+ *   gigs    = musician: concerts, popularity and royalties: a quiet year costs, a hit pays well.
+ * Shopkeeping round 2 (brief §5): one rng call a year (two in a notable year), all in proportion to the job's own pay.
+ */
+export type CareerRisk = 'sector' | 'harvest' | 'uniform' | 'owner' | 'tips' | 'fares' | 'commission' | 'gigs';
+export interface CareerProfile {
+  summit?: number;
+  risk?: CareerRisk;
+  /** Tips as a share of pay on the employee rungs (risk 'tips', or an owner trade whose staff get tips). */
+  tips?: number;
+}
+/** The usual tips as a share of pay, by job (risk 'tips'). */
+export const TIP_RATES: Record<string, number> = { waiter: 0.18, barista: 0.06, cayci: 0.1, hairdresser: 0.12 };
+export const DEFAULT_SUMMIT = 0.3;
+export const CAREER_PROFILES: Record<string, CareerProfile> = {
+  doctor: { summit: 0.12 },
+  surgeon: { summit: 0.12 },
+  nurse: { summit: 0.15 },
+  teacher: { summit: 0.2 },
+  lawyer: { summit: 0.25 },
+  police: { summit: 0.08, risk: 'uniform' },
+  soldier: { summit: 0.5, risk: 'uniform' },
+  // the general's star comes only from the promotion board (activities-careers militaryYear), never from an event
+  officer: { summit: 0, risk: 'uniform' },
+  firefighter: { summit: 0.15, risk: 'uniform' },
+  barista: { summit: 0.12, risk: 'tips' },
+  retail: { summit: 0.12 },
+  waiter: { summit: 0.15, risk: 'tips' },
+  cayci: { risk: 'tips' },
+  taxi: { risk: 'fares' },
+  dolmus: { risk: 'fares' },
+  realtor: { risk: 'commission' },
+  sales: { risk: 'commission' },
+  musician: { risk: 'gigs' },
+  chef: { summit: 0.2 },
+  farmer: { summit: 0.15, risk: 'harvest' },
+  // the evidence ladder's last step (Principal Architect / CTO) shows the opening as a requirement (career-progress.ts)
+  engineer: { summit: 0.3, risk: 'sector' },
+  data_scientist: { risk: 'sector' },
+  game_dev: { risk: 'sector' },
+  mechanic: { risk: 'owner' },
+  baker: { risk: 'owner' },
+  butcher: { risk: 'owner' },
+  hairdresser: { risk: 'owner', tips: 0.12 },
+  florist: { risk: 'owner' },
+  tailor: { risk: 'owner' },
+  carpenter: { risk: 'owner' },
+  jeweler: { risk: 'owner' },
+};
+export const careerProfile = (job: JobDef | string): CareerProfile => CAREER_PROFILES[typeof job === 'string' ? job : job.id] ?? {};
+/** Share of the job's people who can reach its top rung by ordinary promotion (see CAREER_PROFILES). */
+export const summitShare = (job: JobDef | string): number => careerProfile(job).summit ?? DEFAULT_SUMMIT;
+/** Whether a stored summit ticket (0–1) opens the top rung at this job performance. No RNG. */
+export const summitOpen = (job: JobDef | string, ticket: number, perf: number): boolean =>
+  ticket < summitShare(job) * Math.max(0.7, Math.min(1.5, perf / 60));
+
 /** Minimum number of title levels for a ladder to count as a "career top" (the goal and the top_job badge). */
 export const CAREER_TOP_MIN_LEVELS = 4;
 
@@ -417,6 +496,12 @@ export const MAJOR_INFO: Record<MajorId, MajorInfo> = {
 export const isMajorId = (id: unknown): id is MajorId => typeof id === 'string' && (MAJOR_IDS as readonly string[]).includes(id);
 
 export const majorName = (id: MajorId, lang: 'en' | 'tr' = 'en') => (lang === 'tr' ? MAJOR_INFO[id].tr : MAJOR_INFO[id].en);
+
+/**
+ * How far above a YKS score a private (vakıf) university still takes you (Türkiye's tercih, culture-tr/milestones.ts).
+ * Kept here so the job board can name the way to a degree without importing the culture pack.
+ */
+export const VAKIF_REACH = 60;
 
 /** Jobs that need a particular degree, as in real life. Every other job takes any graduate (or none). */
 export const JOB_MAJORS: Record<string, MajorId[]> = {
@@ -542,6 +627,9 @@ export const RANK_RULES: Record<string, RankStep[]> = {
   boxer: [],
   kickboxer: [],
   mma_fighter: [],
+  // economy v2: a painter climbs by exhibitions and a breakthrough (activities-careers artistYear), never by the yearly
+  // roll or hard work (before: 95% of hard-working painters became "Renowned Painter" by the roll)
+  artist: [],
 };
 
 /**

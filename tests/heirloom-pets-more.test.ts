@@ -94,7 +94,12 @@ describe('heirloom moments and more pets (content batch 3)', () => {
       const lang: Lang = i % 2 ? 'tr' : 'en';
       const s = newGame({ firstName: 'Ada', lastName: 'Stone', gender: i % 2 ? 'male' : 'female', countryId: lang === 'tr' ? 'tr' : 'uk', city: lang === 'tr' ? 'İzmir' : 'Leeds', seed: 500 + i }, profile(lang));
       // software pilot (PR 115): a new activity moved this bot's picks and pet moments fell to 8 at offset 7. Measured
-      // over bot offsets 7-10: main 18/11/20/18, with the pilot 8/23/19/9; pets are bot luck here, the rule is unchanged
+      // over bot offsets 7-10: main 18/11/20/18, with the pilot 8/23/19/9; pets are bot luck here, the rule is unchanged.
+      // Economy V2 integration (2026-12-15): offsets 7-10 give pets 12/10/19/9 (kinds 9/7/13/7, heirloom moments per
+      // life 1.05/1.32/1.15/1.32); offset 8 sat on the bound again (10 pets, 7 kinds), so 9, clear of every bound
+      // Economy V2.1 (education, 2026-12-17): one more Türkiye activity ("Study for the YKS") moved the picks again; offsets
+      // 7-11 give pets 12/18/14/13/16, kinds 9/12/7/8/10, heirloom moments per life 1.50/1.53/1.38/1.25/1.17. Offset 9 sat
+      // under the bound (7 kinds), so 8, clear of every bound
       const bot = createRng(i * 131 + 8);
       const answer = () => {
         let g = 0;

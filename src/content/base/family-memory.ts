@@ -5,8 +5,8 @@ import { heirJobTitle } from '../../engine/game';
 import { localizeEn } from '../../i18n/dialect';
 import { abl, dat, gen, wth } from '../../i18n/tr-grammar';
 import { decide, hhPerson, type DecisionKind, type Household } from '../../engine/households';
-import { MEMORY_KINDS, familyMemory, firstImpression, ideaOf, isKinHousehold, memoryMeeting, type FamilyMemory, type Idea, type MeetingKind } from '../../engine/family-memory';
-import { householdMeet, meetAlbumWords } from './family-meet';
+import { MEMORY_KINDS, familyMemory, firstImpression, ideaOf, isKinHousehold, isSelf, counterpartTie, memoryMeeting, type FamilyMemory, type Idea, type MeetingKind } from '../../engine/family-memory';
+import { elderWords, householdMeet, meetAlbumWords } from './family-meet';
 import { bandWord } from './households';
 import { FAMILY_SHOP_BRIDGE, TERMS_EVENT, termsOffer } from '../../engine/family-shop-bridge';
 
@@ -125,13 +125,6 @@ export function albumMemoryLine(s: GameState, hh: Household, lang: Lang): string
 const meetHh = (c: Ctx) => (c.vars.hh ? c.s.households?.list.find((h) => h.id === c.vars.hh) : undefined);
 const meetKid = (c: Ctx) => (c.vars.kid ? hhPerson(c.s, String(c.vars.kid)) : undefined);
 
-function parentWord(c: Ctx, hh: Household, kid: Person, withId?: string): string {
-  const parent = withId ? hhPerson(c.s, withId) : undefined;
-  const f = parent?.gender === 'female';
-  void hh;
-  void kid;
-  return c.t(f ? 'My mother' : 'My father', f ? 'Annem' : 'Babam');
-}
 
 /** What the player's family did later to mend it, in one short sentence ("you" when it was the current player). */
 function mendedWords(c: Ctx, y: number, kind: DecisionKind, byName: string): string {
@@ -162,22 +155,37 @@ function meetText(c: Ctx): string {
   const parent = src.withId ? hhPerson(c.s, src.withId) : undefined;
   const pf = parent?.gender === 'female';
   const kf = kid.gender === 'female';
-  const childOf = c.t(`${parentName}'s ${kf ? 'daughter' : 'son'} ${kid.firstName}`, `${gen(parentName)} ${kf ? 'kızı' : 'oğlu'} ${kid.firstName}`);
+  // Economy V2.1: the one the story was about may come in person (no grown child of theirs)
+  const self = isSelf(m, kid.id);
+  const grand = counterpartTie(c.s, hh, m, kid.id) === 'grandchild';
+  const elder = elderWords(c, pf, grand, kf);
+  const childOf = self
+    ? kid.firstName
+    : grand
+      ? c.t(`${parentName}'s grand${kf ? 'daughter' : 'son'} ${kid.firstName}`, `${gen(parentName)} torunu ${kid.firstName}`)
+      : c.t(`${parentName}'s ${kf ? 'daughter' : 'son'} ${kid.firstName}`, `${gen(parentName)} ${kf ? 'kızı' : 'oğlu'} ${kid.firstName}`);
   const head = c.t(
     `Now ${childOf} (${ageOf(c.s, kid)}${job ? `, ${job.toLowerCase()}` : ''}) wants to open ${idea[0]} and has come to talk to you. Their household is ${bandWord('en', hh.band).toLowerCase()}.`,
     `Şimdi ${childOf} (${ageOf(c.s, kid)}${job ? `, ${job.toLocaleLowerCase('tr')}` : ''}) ${idea[1]} açmak istiyor ve seninle konuşmaya geldi. Hanenin durumu: ${bandWord('tr', hh.band).toLocaleLowerCase('tr')}.`,
   );
   const mended = m.repaired && m.last ? ' ' + mendedWords(c, m.last.y, m.last.kind, m.last.byName) : '';
-  const p = parentWord(c, hh, kid, src.withId);
-  const quote =
-    m.inherited === 'grudge'
+  const p = elder.my;
+  const quote = self
+    ? m.inherited === 'grudge'
+      ? m.repaired
+        ? c.t(`"I always remembered that, and what you did later too. Shall we write the terms down from the start this time?"`, `“Bunu hep hatırladım; senin sonradan yaptığını da. Bu kez şartları baştan yazalım mı?”`)
+        : c.t(`"I always remembered that. Shall we write the terms down from the start this time?"`, `“Bunu hep hatırladım. Bu kez şartları baştan yazalım mı?”`)
+      : m.inherited === 'unpaid'
+        ? c.t(`"That debt was mine, and I have not forgotten it. Shall we write the terms down from the start this time?"`, `“O borç benimdi; unutmadım. Bu kez şartları baştan yazalım mı?”`)
+        : c.t(`"I never forgot that year. Shall we write the terms down from the start this time, so nobody owes anybody?"`, `“O yılı hiç unutmadım. Bu kez şartları baştan yazalım mı, kimse kimseye mahcup olmasın?”`)
+    : m.inherited === 'grudge'
       ? m.repaired
         ? c.t(`"${p} always remembered that, and what you did later too. Shall we write the terms down from the start this time?"`, `“${p} bu konuyu hep hatırlardı; senin sonradan yaptığını da. Bu kez şartları baştan yazalım mı?”`)
         : c.t(`"${p} always remembered that. Shall we write the terms down from the start this time?"`, `“${p} bu konuyu hep hatırlardı. Bu kez şartları baştan yazalım mı?”`)
       : m.inherited === 'unpaid'
         ? c.t(
-            `"That debt was ${pf ? 'my mother' : 'my father'}'s, and ${pf ? 'she' : 'he'} always remembered it. I have come under my own name. Shall we write the terms down from the start this time?"`,
-            `“O borç ${pf ? 'annemindi' : 'babamındı'}; bunu hep hatırlardı. Ben kendi adımla geldim. Bu kez şartları baştan yazalım mı?”`,
+            `"That debt was ${elder.was}, and ${pf ? 'she' : 'he'} always remembered it. I have come under my own name. Shall we write the terms down from the start this time?"`,
+            `“O borç ${elder.was}; bunu hep hatırlardı. Ben kendi adımla geldim. Bu kez şartları baştan yazalım mı?”`,
           )
         : c.t(`"${p} never forgot that year. Shall we write the terms down from the start this time, so nobody owes anybody?"`, `“${p} o yılı hiç unutmadı. Bu kez şartları baştan yazalım mı, kimse kimseye mahcup olmasın?”`);
   // the player's own tie to this person, if they have one: their own story, not the parents'

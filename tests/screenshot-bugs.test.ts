@@ -5,7 +5,7 @@ import { findEvent } from '../src/content/registry';
 import { makeCtx } from '../src/engine/context';
 import { BASE_JOBS } from '../src/engine/careers';
 import { jobListing } from '../src/content/base/job-board';
-import { HOME_UPKEEP, homeUpkeep, yearBudget } from '../src/engine/economy';
+import { HOME_UPKEEP, homeUpkeep, inheritanceTax, yearBudget } from '../src/engine/economy';
 import { getCountry } from '../src/engine/world';
 import { fallbackPrice, PRODUCTS, PACK_IDS } from '../src/platform/purchases';
 import { compareBundle } from '../src/ui/screens/Store';
@@ -76,11 +76,15 @@ describe('3. heirs, the home and upkeep', () => {
     const cards = heirCards(s);
     expect(cards.length).toBe(3);
     for (const card of cards) {
-      expect(card.home).toBe(true);
-      expect(card.homeValue).toBe(300_000);
-      // (30k cash + 300k home) / 3 = 110k < 300k home: the heir takes the home, the cash goes to the others;
-      // what is left is the heir's own savings (round 5)
-      expect(card.money).toBe(heirOwnSavings(s, card.person));
+      // econ v2 (engine/estate.ts): (30k cash + 300k home) / 3 = 110k < 300k home. The brothers and sisters still get
+      // their 110k each: these heirs have no job to borrow on, so the home is sold and the money shared. The card shows
+      // the same numbers the settlement applies: cash + home + business = the new net worth.
+      const st = card.settlement;
+      expect(st.siblings.map((x) => x.amount)).toEqual([st.fairShare, st.fairShare]);
+      expect(st.fairShare).toBe(Math.round((30_000 - inheritanceTax(30_000, getCountry(s.player.countryId).wageFactor) + 300_000) / 3));
+      expect(card.home).toBe(st.homeTo === 'heir');
+      expect(card.money + card.homeValue + card.estate).toBe(st.netWorth);
+      expect(st.own).toBe(heirOwnSavings(s, card.person));
     }
   });
   it('caps the value-based upkeep for an ordinary household, not for a high earner', () => {

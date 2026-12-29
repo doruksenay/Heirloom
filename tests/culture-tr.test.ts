@@ -124,7 +124,13 @@ describe('Türkiye culture pack', () => {
     // seed luck in these 200 lives and dropped out when 63 job events shifted the random stream
     // software pilot (2026-12-14): the new 'Start a software business' activity changed the bot's activity picks from
     // birth; the dorm question (tr.yurt) came in 5 of these 200 lives before and in none after. It has its own test below
-    const RARE = new Set(['tr.torun_dugun', 'tr.muhtar', 'tr.tavla_torun', 'tr.baglama_gathering', 'tr.yurt']);
+    // household income V2 (2026-12-15): the urban renewal needs an owned old building; after the budget changes (support,
+    // lifestyle, the owner's discount) it came in none of these 200 bot lives (seed luck, not a missing path). Its own test:
+    // tests/econ-v2-housing.test.ts ("tr.kentsel: offered for an old building…")
+    // Economy V2.1 (education, 2026-12-17): the new 'Study for the YKS' activity joined the tr_ list this bot draws from
+    // half the time, so every later pick moved; the görücü visit (random, single 24–38 with a mother alive) came in 3 of
+    // these 200 lives before and in none after. Seed luck: its own test is in tests/econ-v21-edu.test.ts
+    const RARE = new Set(['tr.torun_dugun', 'tr.muhtar', 'tr.tavla_torun', 'tr.baglama_gathering', 'tr.yurt', 'tr.kentsel', 'tr.gorucu']);
     const missing = cultureTrPack.events.map((e) => e.id).filter((id) => !fired.has(id) && !RARE.has(id));
     expect(missing).toEqual([]);
     const idle = (cultureTrPack.activities ?? []).map((a) => a.id).filter((id) => !ran.has(id));

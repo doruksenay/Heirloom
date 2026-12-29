@@ -191,6 +191,17 @@ export function partnershipWorth(s: GameState): number {
   return Math.round(sum);
 }
 
+/** Econ v2 (engine/estate.ts): buy-outs the family still owes the other family; they pass to the heir. No RNG. */
+export function partnershipDebts(s: GameState): number {
+  let sum = 0;
+  for (const pt of partnershipsOf(s)) {
+    if (pt.holderId !== s.player.id) continue;
+    const bo = pt.buyout;
+    if (bo && bo.remaining > 0 && bo.payer !== 'partner') sum += bo.remaining;
+  }
+  return Math.round(sum);
+}
+
 // ---------------------------------------------------------------- seeds
 
 const salt = (s: GameState) => s.households?.salt ?? 0;
@@ -568,10 +579,15 @@ export function buyOut(s: GameState, pt: Partnership): number {
   // the first instalment is paid on the day, from the player's own decision; it goes to the friend's household, not
   // into the till, so it is a deal on the book and not capital put in (both sides' capital history stays as it was)
   const first = Math.min(price, pt.buyout.instalment);
-  if (first) {
+  const hh = partnershipHousehold(s, pt);
+  if (!hh || hh.archived) {
+    // V2.1 P0-3: nobody is left to be paid (as payBuyout): nothing leaves the player's account and nothing is owed.
+    // Before, the first instalment left the account and reached no one.
+    pt.buyout.remaining = 0;
+  } else if (first) {
     changeCash(s, -first, 'companyCapital');
-    const hh = partnershipHousehold(s, pt);
-    if (hh && !hh.archived) hh.cash += first;
+    hh.cash += first;
+    hh.band = bandOf(hh.cash, col(s));
     pt.buyout.remaining -= first;
     pt.buyout.lastPaidY = s.year;
     deal(pt, s.year, 'player', first);

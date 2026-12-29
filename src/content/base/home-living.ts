@@ -5,15 +5,25 @@ import type { GameState, Player } from '../../engine/types';
 import { furniture, houseState } from '../../engine/home';
 import { ALL_WALL_FINISHES, WALL_FINISHES, familyPieces, finishWords, homeLook, liveStory, noteRenovation, type HomeStory, type WallFinish } from '../../engine/home-story';
 import { abl, gen, wage } from './util';
+import { playerImprove, previewImprove, replacementCost } from '../../engine/housing';
 
 /** Years between two renovations. */
 export const RENOVATE_EVERY = 5;
-/** Share of the cost the home's value gains (the rest is the builders' and the mess). */
+/**
+ * Kept for old callers. Housing V2 (engine/housing.ts): a renovation no longer adds a share of its cost to the value; it
+ * lifts the building's condition by RENOVATE_CONDITION and the value moves by what that condition is worth today, so it
+ * pays more on a run-down house than on one in good shape.
+ */
 export const RENOVATE_VALUE = 0.9;
+/** Condition points a renovation adds (up to the condition of a new building). */
+export const RENOVATE_CONDITION = 20;
 
+/** The price follows the building's replacement cost (not a market value that may have run away from it). */
 export function renovationCost(c: Ctx): number {
-  return Math.max(wage(c, 6000), Math.round(c.p.home.value * 0.06));
+  return Math.max(wage(c, 6000), Math.round(replacementCost(c.p, c.s.year) * 0.1));
 }
+/** What the renovation adds to the value today. */
+export const renovationGain = (c: Ctx) => previewImprove(c.p, c.s.year, { condition: RENOVATE_CONDITION });
 
 /** Why the home cannot be renovated now, or '' when it can. */
 export function renovateBlock(c: Ctx): string {
@@ -32,7 +42,7 @@ export function renovate(c: Ctx, finish: WallFinish): string {
   const cost = Number(c.vars.cost) || renovationCost(c);
   if (renovateBlock(c)) return c.t('The builders never came.', 'Ustalar hiç gelmedi.');
   c.h.money(-cost, 'assetPurchase'); // shared ledger contract: no new statement label; the value lands in the home
-  c.p.home.value += Math.round(cost * RENOVATE_VALUE);
+  playerImprove(c.p, c.s.year, { condition: RENOVATE_CONDITION });
   houseState(c.p).renovatedYear = c.s.year;
   noteRenovation(c.p, c.s.year, finish, cost);
   c.p.eventLastAge['base.renovation'] = c.age; // no kitchen crisis right after the builders leave
@@ -51,13 +61,14 @@ export const homeLivingEvents: EventDef[] = [
     scheduled: true, // opened by "Renovate your home"
     setup: (c) => {
       c.vars.cost = renovationCost(c);
+      c.vars.gain = renovationGain(c);
     },
     title: (c) => c.t('The house could do with some work.', 'Ev biraz elden geçmeyi bekliyor.'),
     text: (c) => {
       const cost = Number(c.vars.cost);
       return c.t(
-        `New paint and an oak floor would cost ${c.h.fmt(cost)}. About ${c.h.fmt(Math.round(cost * RENOVATE_VALUE))} of it shows in the house's value; the rest is dust. Or keep the money in the bank.`,
-        `Yeni boya ve meşe parke ${c.h.fmt(cost)} tutar. Bunun yaklaşık ${c.h.fmt(Math.round(cost * RENOVATE_VALUE))} kadarı evin değerine yansır, gerisi toz olur. Ya da para bankada kalsın.`,
+        `New paint and an oak floor would cost ${c.h.fmt(cost)}. The house would be worth about ${c.h.fmt(Number(c.vars.gain))} more, and the wear would stop showing. Or keep the money in the bank.`,
+        `Yeni boya ve meşe parke ${c.h.fmt(cost)} tutar. Evin değeri yaklaşık ${c.h.fmt(Number(c.vars.gain))} artar, yıpranmışlığı da geçer. Ya da para bankada kalsın.`,
       );
     },
     choices: [

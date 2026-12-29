@@ -241,3 +241,39 @@ export const wth = (name: string) => `${name}'${endsWithVowel(name) ? 'y' : ''}l
  * Returns the name with the particle: `${da(name)} öyle.` → "Gizem de öyle."
  */
 export const da = (name: string) => `${name} ${v2(name)}`.replace(/ a$/, ' da').replace(/ e$/, ' de');
+
+/**
+ * How a number is read aloud ends (its last spoken word), for the suffix after it: 49 → "dokuz", 40 → "kırk",
+ * 100 → "yüz", 12,5 → "beş" (on iki virgül beş), 2000 → "bin". Play test V2.1 (item 6): "işletmenin %49'i".
+ */
+const DIGIT_WORD = ['sıfır', 'bir', 'iki', 'üç', 'dört', 'beş', 'altı', 'yedi', 'sekiz', 'dokuz'];
+const TEN_WORD = ['', 'on', 'yirmi', 'otuz', 'kırk', 'elli', 'altmış', 'yetmiş', 'seksen', 'doksan'];
+export function lastNumberWord(n: number | string): string {
+  const str = String(n).trim().replace(/^[−-]/, '');
+  // a decimal is read "on iki virgül beş": its ending is the fraction's
+  const [whole, frac] = str.split(/[.,](?=\d+$)/);
+  const digits = (frac ?? whole).replace(/\D/g, '');
+  const v = digits === '' ? 0 : Number(digits);
+  if (v === 0) return DIGIT_WORD[0];
+  if (v % 10) return DIGIT_WORD[v % 10];
+  if (v % 100) return TEN_WORD[(v % 100) / 10];
+  if (v % 1000) return 'yüz';
+  if (v % 1e6) return 'bin';
+  if (v % 1e9) return 'milyon';
+  return 'milyar';
+}
+/** The possessive (-(s)I) after a number: 1'i, 2'si, 3'ü, 6'sı, 9'u, 10'u, 40'ı, 49'u, 50'si, 100'ü. */
+export const numPoss = (n: number | string): string => {
+  const w = lastNumberWord(n);
+  return `${n}'${VOWELS.includes(w.slice(-1)) ? 's' : ''}${v4(w)}`;
+};
+/** The possessive in the accusative (-(s)InI): %40'ını, %49'unu, %50'sini. */
+export const numPossAcc = (n: number | string): string => {
+  const w = lastNumberWord(n);
+  const v = v4(w);
+  return `${n}'${VOWELS.includes(w.slice(-1)) ? 's' : ''}${v}n${v}`;
+};
+/** A percentage with the possessive: "%49'u", "%50'si" ("işletmenin %49'u"). */
+export const pctPoss = (n: number | string): string => `%${numPoss(n)}`;
+/** A percentage with the possessive in the accusative: "%40'ını", "%49'unu". */
+export const pctPossAcc = (n: number | string): string => `%${numPossAcc(n)}`;

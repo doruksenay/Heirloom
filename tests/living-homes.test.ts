@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ageUp, buyFurniture, choose, continueAsChild, doActivity, finishLife, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { moveTo, tierPrice } from '../src/content/base/activities-home';
-import { homeStoryView, renovateBlock, renovationCost, RENOVATE_VALUE } from '../src/content/base/home-living';
+import { homeStoryView, renovateBlock, renovationCost, renovationGain } from '../src/content/base/home-living';
 import { familyPieces, homeLook, liveStory } from '../src/engine/home-story';
 import { homeTier, houseState } from '../src/engine/home';
 import { salonFrom, salonLayout } from '../src/ui/scene/Salon';
@@ -62,11 +62,14 @@ describe('living homes: three readable states', () => {
     const cost = renovationCost(makeCtx(s));
     const money = s.player.money;
     const value = s.player.home.value;
+    // housing V2: the value moves by what the condition the renovation adds is worth (engine/housing.ts)
+    const gain = renovationGain(makeCtx(s));
+    expect(gain).toBeGreaterThan(0);
     const before = debit(s, 'assetPurchase');
     renovateWith(s, 'sage');
     expect(s.player.money).toBe(money - cost);
     expect(debit(s, 'assetPurchase') - before).toBe(-cost);
-    expect(s.player.home.value).toBe(value + Math.round(cost * RENOVATE_VALUE));
+    expect(s.player.home.value).toBe(value + gain);
     expect(homeLook(s.player)).toBe('improved');
     expect(homeStoryView(s.player, 'en').state).toBe(`Done up in ${s.year}`);
     const cfg = salonFrom({ sofa: 'sofa_velvet' }, [], [], liveStory(s.player)!.finish);

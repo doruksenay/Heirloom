@@ -1,5 +1,5 @@
 import type { Lang } from '../engine/types';
-import { fmtMoneyShort } from '../engine/context';
+import { MINUS, fmtMoneyShort } from '../engine/context';
 import { getCountry } from '../engine/world';
 
 const symbols = new Map<string, string>();
@@ -19,16 +19,18 @@ const trNum = (v: number, digits: number) => new Intl.NumberFormat('tr-TR', { ma
  * Short money for tiles and pills. English keeps the engine's compact form (£957K, $1.5M);
  * Turkish reads the way people say it: "₺908 bin", "₺1,5 milyon", "₺2,3 milyar".
  */
-export function fmtShort(n: number, countryId = 'us', lang: Lang = 'en'): string {
+export function fmtShort(n: number, countryId = 'us', lang: Lang = 'en', tile = false): string {
   if (lang !== 'tr') return fmtMoneyShort(n, countryId, lang);
   const v = n * getCountry(countryId).currency.rate;
   const a = Math.abs(v);
   if (a < 10_000) return fmtMoneyShort(n, countryId, lang);
-  const sign = v < 0 ? '-' : '';
+  const sign = v < 0 ? MINUS : '';
   const sym = symbolOf(countryId);
+  // play test 2026-12-15 (item 12): a Life-screen tile has room for "₺2,3 mn", not for "₺2,3 milyon"
+  const [mn, mr] = tile ? ['mn', 'mlr'] : ['milyon', 'milyar'];
   if (Math.round(a / 1e3) < 1000) return `${sign}${sym}${trNum(Math.round(a / 1e3), 0)} bin`;
-  if (a < 1e9) return `${sign}${sym}${trNum(a / 1e6, a < 1e7 ? 1 : 0)} milyon`;
-  return `${sign}${sym}${trNum(a / 1e9, a < 1e10 ? 1 : 0)} milyar`;
+  if (a < 1e9) return `${sign}${sym}${trNum(a / 1e6, a < 1e7 ? 1 : 0)} ${mn}`;
+  return `${sign}${sym}${trNum(a / 1e9, a < 1e10 ? 1 : 0)} ${mr}`;
 }
 
 /**
@@ -42,4 +44,16 @@ export function shownMoney(n: number, countryId = 'us', lang: Lang = 'en'): numb
   const step =
     v < 10_000 ? 1 : lang !== 'tr' ? Math.pow(10, Math.floor(Math.log10(v)) - 2) : Math.round(v / 1e3) < 1000 ? 1e3 : v < 1e7 ? 1e5 : v < 1e9 ? 1e6 : v < 1e10 ? 1e8 : 1e9;
   return (Math.sign(n) * Math.round(v / step) * step) / rate;
+}
+
+/**
+ * V2.1 (P2): an amount in a sentence never breaks over two lines on a small phone ("sonuç −" at the end of one line and
+ * "₺540.000" on the next). A word joiner keeps the sign on its amount and a no-break space keeps "₺540 bin", "₺1,6 milyon"
+ * together. Display only: the saved text is not changed.
+ */
+export function glueMoney(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(/([\u2212+-])(?=[₺$€£¥])/g, '$1\u2060')
+    .replace(/([₺$€£¥][\d.,]+) (bin|milyon|milyar|mn|mlr)(?![\p{L}])/gu, '$1\u00a0$2');
 }

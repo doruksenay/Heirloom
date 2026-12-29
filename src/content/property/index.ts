@@ -18,7 +18,7 @@ const holdings = (p: Player) => holdingCount(p);
 export const rentFactor = (year: number) => 1 + 0.012 * Math.max(0, year - 2026);
 
 /**
- * Rent, upkeep and any loan every year; values grow (holdings.ts). Money P0 (2026-12-11): rent was a flat $500 a
+ * Rent, upkeep and any loan every year; values follow the market and the buildings' age (holdings.ts, V2.1). Money P0 (2026-12-11): rent was a flat $500 a
  * year for a flat that cost $8,000; it now follows the flat's value at the Home pack's scale. No RNG.
  */
 function onYear(c: Ctx): void {
@@ -134,7 +134,7 @@ function onInherit(prev: Player, next: Player, s: GameState): string | void {
   if (trust > 0) next.money += trust;
   const st = prev.ext?.prop as PropState | undefined;
   const due = st ? propertyTaxOf(prev) : 0;
-  if (st) next.ext = { ...(next.ext ?? {}), prop: structuredClone({ v: st.v, loan: st.loan, migrated: st.migrated }) };
+  if (st) next.ext = { ...(next.ext ?? {}), prop: structuredClone({ v: st.v, loan: st.loan, migrated: st.migrated, since: st.since, pr: st.pr }) };
   const paid = payPropertyTax(next, due, s.year);
   const n = holdings(next);
   const tr = s.lang === 'tr';
@@ -172,6 +172,7 @@ export const propertyPack: ContentPack = {
   onInherit,
   netWorth: (s) => propertyWorth(s.player),
   inKind: inKindOf,
+  inheritTax: (s) => propertyTaxOf(s.player),
   ribbons,
   goals,
   lifeTiles: (s) => {
