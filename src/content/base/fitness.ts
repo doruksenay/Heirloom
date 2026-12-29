@@ -5,6 +5,7 @@ import { getCountry } from '../../engine/world';
 import { rotate, type Pair } from './lines';
 import { wage } from './util';
 import { opt, tt } from './young-kit';
+import { acuteIllness, condTitle } from '../health/state';
 import {
   addTraining,
   conditioning,
@@ -33,6 +34,12 @@ const RACE_PRIZE_USD = 400;
 const PHYSIO_USD = 200;
 
 const free = (c: Ctx) => c.p.jailYears === 0;
+/** Playtest round 5 (#12): no hard session and no race while seriously ill (acute, level 2 or 3). Resting stays open. */
+const wellEnough = (c: Ctx) => !acuteIllness(c.p);
+const illReason = (c: Ctx) => {
+  const name = condTitle(c, acuteIllness(c.p)!.id);
+  return c.t(`${name}: get better first`, `${name}: önce iyileşmen gerekir`);
+};
 /** A gain for a label: whole numbers from 1, one decimal below (comma in Turkish). */
 const n1 = (c: Ctx, x: number) => (x >= 1 || x === 0 ? String(Math.round(x)) : c.t(x.toFixed(1), x.toFixed(1).replace('.', ',')));
 const kondNow = (c: Ctx) => Math.round(conditioning(c.p, c.s.year).value);
@@ -132,6 +139,8 @@ export const fitnessActivities: ActivityDef[] = [
     minAge: 14,
     maxAge: 80,
     jailOk: false,
+    available: wellEnough,
+    lockReason: illReason,
     run: () => ({ event: 'base.fit_hard' }),
   },
   {
@@ -159,7 +168,8 @@ export const fitnessActivities: ActivityDef[] = [
     minAge: 12,
     maxAge: 80,
     jailOk: false,
-    available: (c) => c.age < 18 || c.p.money >= wage(c, RACE_USD),
+    available: (c) => wellEnough(c) && (c.age < 18 || c.p.money >= wage(c, RACE_USD)),
+    lockReason: (c) => (wellEnough(c) ? c.t('Not enough money', 'Para yetmiyor') : illReason(c)),
     run: (c) => {
       if (c.age >= 18) {
         const fee = wage(c, RACE_USD);

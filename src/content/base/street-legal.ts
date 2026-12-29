@@ -8,6 +8,7 @@ import { free, juvenile, petty, streetAct } from './street-law';
 import { cite } from './street-crime';
 import { hasCar, hasLicence } from './street-cars';
 import { hasPet } from './activities-home';
+import { because, locks } from '../locks';
 
 // Law in everyday life and light crime (content plan batch 4, free). The citizen's side of the law: jury duty,
 // tickets, small claims, being sued, a will, scams, found money, a bribe. Plus four grey-area street activities.
@@ -742,6 +743,7 @@ export const legalActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 25,
     available: (c) => free(c) && c.p.money >= wage(c, 250) && c.s.year - (peekLegal(c.p)?.will ?? -99) >= 5,
+    lockReason: locks((c) => c.s.year - (peekLegal(c.p)?.will ?? -99) < 5 && inYears(c, 5 - (c.s.year - (peekLegal(c.p)?.will ?? 0)))),
     run: (c) => {
       const l = legalOf(c.p);
       const first = !l.will;
@@ -809,6 +811,7 @@ export const legalActivities: ActivityDef[] = [
     minAge: 15,
     maxAge: 17,
     available: (c) => free(c) && !c.h.has('lg_fake_id'),
+    lockReason: because('You have had one already', 'Bir kez edindin zaten'),
     run: (c) => {
       streetAct(c);
       c.h.flag('lg_fake_id');

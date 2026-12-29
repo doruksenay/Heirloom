@@ -7,6 +7,7 @@ import { acc, dat, gen, wth } from '../../i18n/tr-grammar';
 import { wage } from './util';
 import { pickFrom, say, type Pair } from './lines';
 import { dateGender } from './events-scheduled';
+import { locks, needFriend, needPartner, needSingle, when } from '../locks';
 
 // Love and nightlife (content plan batch 6, free). The Love tab had four actions (date, partner time, propose,
 // baby); this adds the ways people actually meet and keep each other: a dating app, a blind date set up by a
@@ -432,6 +433,7 @@ const PARTY_GOOD: Pair[] = [
 
 const fmtNeed = (c: Ctx, usd: number) => c.p.money >= wage(c, usd);
 const quietYear = (c: Ctx) => !inMourning(c.s);
+const mourning = when((c) => !quietYear(c), 'You are in mourning', 'Yas tutuyorsun');
 
 export const loveNightActivities: ActivityDef[] = [
   {
@@ -442,6 +444,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 18,
     jailOk: false,
     available: (c) => single(c) && quietYear(c),
+    lockReason: locks(needSingle, mourning),
     run: () => ({ event: 'lv.app' }),
   },
   {
@@ -452,6 +455,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 18,
     jailOk: false,
     available: (c) => single(c) && quietYear(c) && c.h.relatives('friend').length > 0,
+    lockReason: locks(needSingle, mourning, needFriend),
     run: () => ({ event: 'lv.blind' }),
   },
   {
@@ -462,6 +466,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 16,
     jailOk: false,
     available: (c) => single(c) && quietYear(c),
+    lockReason: locks(needSingle, mourning),
     run: (c) => {
       if (c.rng.chance(clicks(c, 0.15))) {
         const q = c.h.newPerson({ gender: dateGender(c), age: Math.max(16, c.age + c.rng.int(-3, 3)) });
@@ -481,6 +486,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 16,
     jailOk: false,
     available: (c) => !!partnerOf(c),
+    lockReason: locks(needPartner),
     run: () => ({ event: 'lv.date_night' }),
   },
   {
@@ -491,6 +497,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 16,
     jailOk: false,
     available: (c) => !!partnerOf(c),
+    lockReason: locks(needPartner),
     run: () => ({ event: 'lv.gift' }),
   },
   {
@@ -501,6 +508,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 18,
     jailOk: false,
     available: (c) => !!partnerOf(c) && fmtNeed(c, 500),
+    lockReason: locks(needPartner),
     run: (c) => {
       const p = partnerOf(c)!;
       c.vars.pid = p.person.id;
@@ -522,6 +530,7 @@ export const loveNightActivities: ActivityDef[] = [
       const p = partnerOf(c);
       return !!p && p.rel.closeness < 60 && fmtNeed(c, 300);
     },
+    lockReason: locks(needPartner, when((c) => c.h.partner()!.rel.closeness >= 60, 'You two are doing fine', 'Aranız iyi, gerek yok')),
     run: (c) => {
       const p = partnerOf(c)!;
       c.h.money(-wage(c, 300));
@@ -544,6 +553,7 @@ export const loveNightActivities: ActivityDef[] = [
     maxAge: 55,
     jailOk: false,
     available: (c) => quietYear(c) && fmtNeed(c, 50),
+    lockReason: locks(mourning),
     run: (c) => {
       c.h.money(-wage(c, 50));
       const roll = c.rng.next();
@@ -570,6 +580,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 13,
     jailOk: false,
     available: (c) => quietYear(c) && fmtNeed(c, 70),
+    lockReason: locks(mourning),
     run: (c) => {
       c.h.money(-wage(c, 70));
       c.h.stat('happiness', 6);
@@ -584,6 +595,7 @@ export const loveNightActivities: ActivityDef[] = [
     minAge: 16,
     jailOk: false,
     available: (c) => quietYear(c) && c.p.money >= wage(c, 15), // playtest round 2 (#27): it took money it never checked
+    lockReason: locks(mourning),
     run: (c) => {
       c.h.money(-wage(c, 15));
       c.h.stat('happiness', 4);
@@ -600,6 +612,7 @@ export const loveNightActivities: ActivityDef[] = [
     jailOk: false,
     // "with friends" needs a friend (playtest round 2, #27)
     available: (c) => quietYear(c) && c.h.relatives('friend').length > 0,
+    lockReason: locks(mourning, needFriend),
     run: (c) => {
       c.h.stat('smarts', 1);
       if (c.rng.chance(Math.min(0.6, 0.1 + c.p.stats.smarts / 200))) {
@@ -619,6 +632,7 @@ export const loveNightActivities: ActivityDef[] = [
     maxAge: 70,
     jailOk: false,
     available: (c) => quietYear(c) && fmtNeed(c, 150) && c.h.relatives(['friend', 'sibling', 'partner', 'spouse']).length > 0,
+    lockReason: locks(mourning, when((c) => c.h.relatives(['friend', 'sibling', 'partner', 'spouse']).length === 0, 'Nobody to invite', 'Çağıracak kimsen yok')),
     run: (c) => {
       c.h.money(-wage(c, 150));
       for (const f of c.h.relatives('friend')) c.h.closeness(f.person.id, 4);

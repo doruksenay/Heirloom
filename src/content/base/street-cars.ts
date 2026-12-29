@@ -7,6 +7,7 @@ import { getCountry } from '../../engine/world';
 import { addPerformance, fmtMoney } from '../../engine/context';
 import { annuity, bookYearLine, mortgagePayoff, mortgageRate, NET_PAY } from '../../engine/economy';
 import type { Mortgage } from '../../engine/types';
+import { locks, when } from '../locks';
 
 // Cars (round 4): a driving test, buying a car by budget, selling it, and the car's life: the first car, breakdowns,
 // a small accident, a road trip, a teenager who wants the keys. The car lives in p.ext.car (one car at a time) and
@@ -186,6 +187,7 @@ export const carActivities: ActivityDef[] = [
     minAge: 17,
     maxAge: 85,
     available: (c) => free(c) && !hasLicence(c),
+    onlyWhere: (c) => !hasLicence(c),
     run: (c) => {
       c.h.money(-wage(c, 150));
       if (c.rng.chance(0.5 + c.p.stats.smarts / 300)) {
@@ -204,6 +206,7 @@ export const carActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => free(c) && hasLicence(c) && !hasCar(c) && c.p.money >= Math.round(priceOf(c, 0) * CAR_LOAN_DOWN),
+    lockReason: locks(when((c) => hasCar(c), 'You already have a car', 'Zaten araban var'), when((c) => !hasLicence(c), 'Needs a driving licence', 'Önce ehliyet al')),
     run: () => ({ event: 'base.car_shop' }),
   },
   {
@@ -213,6 +216,7 @@ export const carActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => free(c) && hasCar(c),
+    lockReason: locks(when((c) => !hasCar(c), 'No car', 'Araban yok')),
     run: (c) => {
       const car = carOf(c.p)!;
       c.h.stat('happiness', c.rng.int(2, 5));
@@ -257,6 +261,7 @@ export const carActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 18,
     available: (c) => free(c) && hasCar(c),
+    lockReason: locks(when((c) => !hasCar(c), 'No car', 'Araban yok')),
     run: () => ({ event: 'base.car_sell_offer' }),
   },
 ];

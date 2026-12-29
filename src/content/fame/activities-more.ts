@@ -4,6 +4,8 @@ import { say } from '../base/lines';
 import { fameState, gainFans, isPath, loseFans, peekFame } from './state';
 import { compact, fameOf, free, grandmaAlive, hasPath, motherAlive } from './util';
 import { aliveKin } from '../base/kin';
+import { because, locks, when } from '../locks';
+import { needFame, needFans, needMusic, needPath, needSocial } from './util';
 
 // Fame v0.7: six more things to do with your fame.
 
@@ -24,6 +26,7 @@ export const moreFameActivities: ActivityDef[] = [
     group: 'Fame',
     minAge: 14,
     available: (c) => isPath(c, 'music') && free(c) && fameState(c.p).songs.some((s) => s.released),
+    lockReason: locks(needMusic, because('Release a song first', 'Önce bir şarkı yayımla')),
     run: (c) => {
       const f = fameState(c.p);
       const song = f.songs.filter((s) => s.released).reduce((a, b) => (b.year >= a.year ? b : a));
@@ -64,6 +67,7 @@ export const moreFameActivities: ActivityDef[] = [
     group: 'Fame',
     minAge: 16,
     available: (c) => hasPath(c) && free(c),
+    lockReason: locks(needPath),
     run: (c) => {
       const f = fameState(c.p);
       if (!f.podcast) {
@@ -113,6 +117,7 @@ export const moreFameActivities: ActivityDef[] = [
     group: 'Fame',
     minAge: 13,
     available: (c) => isPath(c, 'social') && free(c),
+    lockReason: locks(needSocial),
     run: (c) => {
       const f = fameState(c.p);
       const home = c.p.countryId === 'tr';
@@ -147,6 +152,7 @@ export const moreFameActivities: ActivityDef[] = [
     group: 'Fame',
     minAge: 13,
     available: (c) => (isPath(c, 'music') || isPath(c, 'acting')) && free(c) && fameState(c.p).fans >= 2000,
+    lockReason: locks(when((c) => !isPath(c, 'music') && !isPath(c, 'acting'), 'Needs a music or acting career', 'Müzik ya da oyunculuk kariyeri gerekir'), needFans(2000)),
     run: (c) => {
       const f = fameState(c.p);
       const music = f.path === 'music';
@@ -177,6 +183,7 @@ export const moreFameActivities: ActivityDef[] = [
     group: 'Fame',
     minAge: 12,
     available: (c) => hasPath(c) && free(c) && fameOf(c) >= 15,
+    lockReason: locks(needPath, needFame(15)),
     run: (c) => {
       const f = fameState(c.p);
       c.h.stat('happiness', 5);
@@ -197,6 +204,7 @@ export const moreFameActivities: ActivityDef[] = [
     group: 'Fame',
     minAge: 15,
     available: (c) => hasPath(c) && free(c),
+    lockReason: locks(needPath),
     run: (c) => {
       const cost = wage(c, 2000);
       c.h.money(-cost);

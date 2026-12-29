@@ -1931,7 +1931,7 @@ const activities: ActivityDef[] = [
     group: 'Mind & Body',
     minAge: 8,
     available: (c) => free(c) && !isFighter(c) && c.p.stats.health >= 25 && (c.age < 18 || c.p.money >= wage(c, 300)),
-    lockReason: (c) => (c.p.stats.health < 25 ? c.t('Needs Health 25+', 'Sağlık 25+ gerekir') : c.t('Not enough money', 'Para yetmiyor')),
+    lockReason: (c) => (isFighter(c) ? c.t('You train for your fights already', 'Zaten maçların için çalışıyorsun') : c.p.stats.health < 25 ? c.t('Needs Health 25+', 'Sağlık 25+ gerekir') : c.t('Not enough money', 'Para yetmiyor')),
     run: (c) => {
       const st = f(c);
       if (!st.disc) return { event: 'base.fx_pick' };

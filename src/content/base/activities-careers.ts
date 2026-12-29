@@ -1,12 +1,13 @@
 import type { ActivityDef, Ctx } from '../types';
 import { rankPromote } from '../../engine/context';
-import { PART_TIME_JOBS, atAcademy, careersExt, inYears, kpssStatus, trRules, wage, workKind, wth } from './util';
+import { PART_TIME_JOBS, atAcademy, careersExt, inYears, kpssStatus, trRules, wage, workKind, wth, canHaveJob } from './util';
 import { RANK_RULES, majorOf } from '../../engine/careers';
 import { say, sayWith } from './lines';
 import { addPerformance, promoteAnyway, yearsAtLevel } from '../../engine/context';
 import { isCoastal, seaName } from '../../engine/places';
 import { careerProfileYear } from './career-profiles';
 import { courseDescription } from './work-hard';
+import { locks, needJob } from '../locks';
 
 // v0.7 careers: activities for getting and growing a career, plus the yearly logic for the
 // jobs that need more than the engine's salary-and-promotion tick (athletes, the military,
@@ -202,6 +203,7 @@ export const careerActivities: ActivityDef[] = [
     available: (c) => working(c) && c.p.money >= wage(c, 1200) && c.s.year - (c.p.flags.career_course ?? -99) >= 3,
     // playtest round 3 (Y7): say why, instead of "Not right now"
     lockReason: (c) => (!working(c) ? c.t('Needs a job', 'Bir iş gerekir') : c.s.year - (c.p.flags.career_course ?? -99) < 3 ? inYears(c, 3 - (c.s.year - (c.p.flags.career_course ?? 0))) : c.t('Not enough money', 'Para yetmiyor')),
+    onlyWhere: canHaveJob,
     run: (c) => {
       c.p.flags.career_course = c.s.year;
       c.h.money(-wage(c, 1200));
@@ -234,6 +236,8 @@ export const careerActivities: ActivityDef[] = [
     minAge: 20,
     maxAge: 64,
     available: (c) => working(c),
+    onlyWhere: canHaveJob,
+    lockReason: locks(needJob),
     run: (c) => {
       c.h.money(-wage(c, 150));
       const roll = c.rng.next();

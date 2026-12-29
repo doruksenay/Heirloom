@@ -1,5 +1,5 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
-import { abl, acc, cap, dat, gen, kin, kinWord, loc, nm, wage, wth } from '../base/util';
+import { abl, acc, cap, dat, gen, kin, kinWord, loc, nm, wage, wth, inYears } from '../base/util';
 import { getCountry } from '../../engine/world';
 import { cityName } from '../../engine/places';
 import { fameLevel, peekFame } from '../base/fame-state';
@@ -21,7 +21,11 @@ import {
   saleShare,
   type Company,
   type Industry,
+  canHaveCompany,
+  needCash,
+  needCompany,
 } from './state';
+import { because, locks, when } from '../locks';
 
 // Boss v0.7: running the company day to day, one story per industry, and the family-business dynasty.
 
@@ -1679,6 +1683,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.employees >= 2 && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, because('Needs two employees', 'En az iki çalışan gerekir')),
     run: (c) => {
       const comp = co(c)!;
       const [d, en, tr] = ALLHANDS[pickIndex(c, 'boss_allhands', ALLHANDS.length)];
@@ -1693,6 +1699,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.cash >= 0 && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, needCash),
     run: (c) => {
       const comp = co(c)!;
       // each launch is the next product in the industry's list, so a company never launches the same thing twice in a row
@@ -1721,6 +1729,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.cash > 0 && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany, needCash, because('The company account is empty', 'Şirketin kasası boş')),
     run: (c) => {
       const comp = co(c)!;
       const cost = Math.max(wage(c, 2000), Math.round(comp.cash * 0.05));
@@ -1739,6 +1749,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany),
     run: (c) => {
       const comp = co(c)!;
       comp.cash -= wage(c, 3000);
@@ -1757,6 +1769,8 @@ export const moreActivities: ActivityDef[] = [
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && c.p.jailYears === 0,
+    onlyWhere: canHaveCompany,
+    lockReason: locks(needCompany),
     run: (c) => {
       c.h.money(-wage(c, 1200));
       c.h.stat('health', 5);
@@ -1778,6 +1792,13 @@ export const moreActivities: ActivityDef[] = [
       if (comp.heirAsked !== undefined && c.s.year - comp.heirAsked < SUCCESSOR_ASK_GAP) return false;
       return c.h.relatives('child').some((k) => k.person.deathYear === undefined && c.h.ageOf(k.person) >= 18);
     },
+    onlyWhere: canHaveCompany,
+    lockReason: locks(
+      needCompany,
+      when((c) => heirNamed(c), 'Your successor is named', 'Varisin belli'),
+      when((c) => !c.h.relatives('child').some((k) => k.person.deathYear === undefined && c.h.ageOf(k.person) >= 18), 'No grown-up child', 'Yetişkin çocuğun yok'),
+      (c) => inYears(c, SUCCESSOR_ASK_GAP - (c.s.year - (co(c)!.heirAsked ?? 0))),
+    ),
     run: () => ({ event: 'boss.successor' }),
   },
 ];

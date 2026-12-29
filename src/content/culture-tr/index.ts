@@ -18,6 +18,7 @@ import { homeSince, placeOf, renew, renewalBlock, renewalTerms, RENEWAL_RISKY_CO
 import { bayramLine, FERRY_IST, FERRY_IZMIR, HALISAHA, HALISAHA_HURT, kahveLine, pazarLines, sayBand, TAVLA, teaLine } from './lines';
 import { bandOf } from './common';
 import { baglamaEvents } from './baglama';
+import { because } from '../locks';
 
 // "Türkiye" culture pack: everyday Turkish life moments for characters living in Türkiye.
 // The life milestones (sünnet, LGS, YKS and the tercih, askerlik, the wedding, the tapu) are scheduled: milestones.ts.
@@ -1804,6 +1805,7 @@ const activities: ActivityDef[] = [
     minAge: 6,
     jailOk: false,
     available: (c) => inTR(c) && (isIstanbul(c) || isIzmir(c)),
+    lockReason: because('Only in Istanbul and Izmir', 'Yalnızca İstanbul ve İzmir\'de'),
     run: (c) => {
       c.h.stat('happiness', 5);
       return isIzmir(c) ? sayBand(c, 'tr_ferry.izmir', FERRY_IZMIR) : sayBand(c, 'tr_ferry', FERRY_IST);
@@ -1889,6 +1891,7 @@ const activities: ActivityDef[] = [
     minAge: 5,
     jailOk: false,
     available: (c) => inTR(c) && c.p.jailYears === 0 && family(c).length > 0,
+    lockReason: because('No family left to visit', 'Ziyaret edecek yakının yok'),
     run: (c) => {
       family(c).forEach((r) => c.h.closeness(r.person.id, 3));
       c.h.stat('happiness', 2);

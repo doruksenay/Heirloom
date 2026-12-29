@@ -157,10 +157,15 @@ export interface ActivityDef {
   available?: (c: Ctx) => boolean;
   /** Hide the activity (instead of greying it out) while `available` is false, e.g. prison-only activities. */
   hideWhenUnavailable?: boolean;
-  /** Why it is greyed out, shown under it (playtest round 2, #9). Default: "Not enough money" when that is the gap. */
+  /**
+   * Why it is greyed out, shown under it (playtest round 2, #9). Every activity that can be locked for anything but
+   * money needs one (round 5, #13: tests/fix-activities-r5.test.ts); the helpers are in content/locks.ts. Unset or
+   * empty: "Not enough money" when that is the gap.
+   */
   lockReason?: (c: Ctx) => string;
   /** Where the activity exists at all (Türkiye's tea house): elsewhere it is left off the list, not greyed out
-   * (playtest round 3, Y7: a prisoner in the US saw "Play tavla · Not in prison"). */
+   * (playtest round 3, Y7: a prisoner in the US saw "Play tavla · Not in prison"). The same for a life it no longer
+   * fits (round 5, #13: the Campus tab at 70). Must be true whenever `available` is. */
   onlyWhere?: (c: Ctx) => boolean;
   /**
    * Whether the activity can be done in prison. When set, it decides; when unset, the old

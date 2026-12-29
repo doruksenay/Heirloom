@@ -709,11 +709,14 @@ const TRIP_FAR: ((x: [string, string]) => Pair)[] = [
   (x) => [`A week in ${x[0]}. You sat in the same café every morning, and on the last day they had your order ready.`, `${loc(x[1])} bir hafta. Her sabah aynı kafede oturdun; son gün siparişini hazır etmişlerdi.`],
 ];
 
+/** The nearby weekend, the cheapest trip there is. */
+const TRIP_NEAR_USD = 250;
+
 /** Staying home after all (no RNG call: rotated per family). */
 const TRIP_HOME: Pair[] = [
   ['You looked at flights for an hour and then made pasta. Travelling is mostly about wanting to.', 'Bir saat uçak biletlerine baktın, sonra makarna yaptın. Seyahatin çoğu zaten gitmek istemekten ibaret.'],
   ['You packed a bag, looked at it, and unpacked it. A week at home with the phone off was a holiday too.', 'Bir çanta hazırladın, ona baktın ve geri boşalttın. Telefonu kapalı, evde bir hafta da bir tatildi.'],
-  ['You spent the trip money on a good chair and a stack of books. You travelled further than most people.', 'Gezi parasını güzel bir koltuğa ve bir yığın kitaba harcadın. Çoğu insandan daha uzağa gittin.'],
+  ['The trip money stayed in the bank and you spent the week in an armchair with a stack of books. You travelled further than most people.', 'Gezi parası bankada kaldı; haftayı koltukta, bir yığın kitapla geçirdin. Çoğu insandan daha uzağa gittin.'],
   ['You planned the whole trip in detail, then decided the planning had been the fun part.', 'Bütün geziyi en ince ayrıntısına kadar planladın, sonra asıl eğlencenin plan yapmak olduğuna karar verdin.'],
   ['You stayed home and finally visited the places tourists come to your city for. They were right.', 'Evde kaldın ve sonunda turistlerin şehrine gelme sebebi olan yerleri gezdin. Haklılarmış.'],
   ['You saved the money for a bigger trip next year. You put a map on the wall to keep you honest.', 'Parayı seneye daha büyük bir gezi için biriktirdin. Sözünü tutmak için duvara bir harita astın.'],
@@ -729,6 +732,9 @@ export const lifeActivities: ActivityDef[] = [
     group: 'Money',
     minAge: 22,
     jailOk: false,
+    // playtest round 5 (#17): without the price of the nearby weekend the only choice inside was to stay home
+    available: (c) => afford(c, wage(c, TRIP_NEAR_USD)),
+    lockReason: (c) => c.t('Not enough money', 'Para yetmiyor'),
     run: () => ({ event: 'base.ad_trip' }),
   },
   ...leisureActivities,
@@ -741,7 +747,7 @@ export const tripEvents: EventDef[] = [
     scheduled: true,
     setup: (c) => {
       c.vars.tc = c.rng.int(0, TRIPS.length - 1);
-      c.vars.near = wage(c, 250);
+      c.vars.near = wage(c, TRIP_NEAR_USD);
       c.vars.far = wage(c, 1800);
     },
     title: T('Where to?', 'Nereye?'),

@@ -4,6 +4,7 @@ import { wage } from '../base/util';
 import { dietYear, healthEvents } from './events';
 import { careUsd, conds, hasAny, hasKind, healthOf, healthSchedule, healthTiles, healthYear, shiftCond } from './state';
 import { condDef } from './conditions';
+import { because } from '../locks';
 
 /**
  * Body & Mind (free, always on). Conditions that stay with a life until they are treated or outgrown: 10 that pass,
@@ -108,6 +109,7 @@ const activities: ActivityDef[] = [
     minAge: 4,
     jailOk: true,
     available: (c) => hasAny(c.p),
+    lockReason: because('Nothing to treat', 'Tedavi gerektiren bir hastalığın yok'),
     run: () => ({ event: 'hl.treat' }),
   },
   {

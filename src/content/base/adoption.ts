@@ -1,7 +1,8 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
-import { wage } from './util';
+import { wage, inYears } from './util';
 import { rotate, rotateWith, type Pair } from './lines';
 import { minigameActivities, minigameEvents } from './minigames';
+import { because, locks, when } from '../locks';
 
 // Adoption as a real way to start a family (playtest 3 §2.11: the only option was to read about it, and one life in
 // seven ended the dynasty). An adopted child is a child in every way: an heir, a "parent" goal, a family-tree entry.
@@ -148,6 +149,11 @@ export const adoptionActivities: ActivityDef[] = [
     minAge: 25,
     maxAge: ADOPT_MAX_AGE,
     available: canAdopt,
+    lockReason: locks(
+      when((c) => adoptedCount(c) >= 2, 'You have adopted two children', 'Zaten iki çocuk evlat edindin'),
+      (c) => c.p.flags.adopt_try !== undefined && c.s.year - c.p.flags.adopt_try < 2 && inYears(c, 2 - (c.s.year - c.p.flags.adopt_try)),
+      because('Three children at home already', 'Evde zaten üç çocuk var'),
+    ),
     run: () => ({ event: 'base.adopt' }),
   },
 ];

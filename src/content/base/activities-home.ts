@@ -26,6 +26,7 @@ import { pickIndex, say } from './lines';
 import { kinNamesTr } from './kin-names';
 import { clearStory, inheritStory, notePieces, startStory, syncStory } from '../../engine/home-story';
 import { inheritHomeLine, renovateBlock } from './home-living';
+import { because, locks, when } from '../locks';
 
 // ---------------------------------------------------------------- helpers shared with the pet and home events
 
@@ -879,6 +880,7 @@ export const homeActivities: ActivityDef[] = [
     group: 'Pets',
     minAge: 18,
     available: (c) => c.p.jailYears === 0 && petsAlive(c).length < MAX_PETS && !shelterResting(c),
+    lockReason: locks(when((c) => petsAlive(c).length >= MAX_PETS, 'No room for another pet', 'Evde yeni bir hayvana yer yok'), when((c) => shelterResting(c), 'Again next year', 'Seneye yeniden')),
     run: () => ({ event: 'base.pet_adopt' }),
   },
   {
@@ -915,6 +917,7 @@ export const homeActivities: ActivityDef[] = [
     group: 'Pets',
     minAge: 16,
     available: (c) => hasPet(c) && c.p.jailYears === 0,
+    lockReason: locks(when((c) => !hasPet(c), 'No pets', 'Evcil hayvanın yok')),
     run: (c) => {
       const pets = petsAlive(c);
       c.h.money(-wage(c, 90 * pets.length));
@@ -953,6 +956,7 @@ export const homeActivities: ActivityDef[] = [
     group: 'Pets',
     minAge: 8,
     available: (c) => hasPet(c, TRICK_KINDS),
+    lockReason: locks(when((c) => !hasPet(c), 'No pets', 'Evcil hayvanın yok'), because('Your pets do not learn tricks', 'Hayvanların numara öğrenmez')),
     run: (c) => {
       const pets = petsAlive(c, TRICK_KINDS);
       const pet = [...pets].sort((a, b) => (a.tricks ?? 0) - (b.tricks ?? 0))[0];
