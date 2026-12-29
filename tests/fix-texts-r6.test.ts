@@ -33,6 +33,7 @@ function card(s: GameState, id: string, age: number, vars: Record<string, string
   Object.assign(c.vars, vars);
   const out = [words(c, def.title), words(c, def.text)];
   for (const ch of def.choices ?? []) {
+    if (ch.hidden?.(c)) continue;
     out.push(words(c, ch.label));
     if (ch.requires && !ch.requires(c)) continue;
     const copy: GameState = JSON.parse(JSON.stringify(s));
@@ -193,5 +194,83 @@ describe('#35 the garden stays in its own country', () => {
     delete next.ext;
     expect(homesteadPack.onInherit!(s.player, next, s)).toContain('uzaktaki bahçe artık senin');
     expect(s.dynasty.plotCountry).toBe('tr');
+  });
+});
+
+describe('#32 a player whose whole family has died', () => {
+  const FAMILY = /\b(aile(?! tarihi| fotoğraf)\p{L}*|torun\p{L}*|kuzen\p{L}*|akraba\p{L}*|hala(n|nın)|amca\p{L}*|çocukların|family(?! history)|grandchild\p{L}*|cousin\p{L}*|relatives?|aunt|uncle|your children)(?!\p{L})/iu;
+  /** Relatives who speak or act in the stories about the ancestors (the family name and the family's past may stay). */
+  const KIN = /kuzen|amca|halan|aile (buluşma|önünden)|ailenin hafızasında|cousin|uncle|aunt|family (reunion|walks|still)/i;
+  /** Everybody in the family has died; one old friend may be left. */
+  function alone(lang: Lang, friend: boolean, age = 90): GameState {
+    const s = life(lang);
+    const c = at(s, age);
+    if (friend) c.h.addRelation(c.h.newPerson({ age: age - 1 }), 'friend', 70);
+    for (const r of s.player.relations) if (r.kind !== 'friend') s.people[r.personId].deathYear = s.year - 1;
+    if (!friend) s.player.relations = s.player.relations.filter((r) => r.kind !== 'friend');
+    s.player.stats.health = 45;
+    return s;
+  }
+  const files = PACKS.flatMap((p) => p.events).filter((e) => /^(base\.ad_old_|care\.)/.test(e.id) && e.id !== 'base.ad_old_friend_funeral'); // the friend's own family
+
+  it('no card for the old speaks of a family that is gone, in either language', () => {
+    for (const lang of ['tr', 'en'] as const)
+      for (const friend of [true, false])
+        for (const age of [66, 82, 90]) {
+          const seen: string[] = [];
+          for (const def of files) {
+            const s = alone(lang, friend, age);
+            const c = at(s, age);
+            if (age < (def.minAge ?? 0) || age > (def.maxAge ?? 200) || (def.when && !def.when(c))) continue;
+            def.setup?.(c);
+            seen.push(def.id);
+            expect(card(s, def.id, age, c.vars as Record<string, string | number>).match(FAMILY)?.[0], `${lang} ${def.id} ${age}`).toBeUndefined();
+          }
+          if (age === 90) expect(seen).toEqual(expect.arrayContaining(['base.ad_old_90', 'care.hearing', 'care.tech', 'base.ad_old_one_more_day', 'base.ad_old_last_trip']));
+        }
+  });
+
+  it('friends if there are any, else the neighbours; with family the family', () => {
+    expect(card(alone('tr', true), 'base.ad_old_90', 90)).toMatch(/Arkadaşların sürpriz bir parti planladı.*eski bir arkadaşın sevinçten/s);
+    expect(card(alone('tr', false), 'base.ad_old_90', 90)).toMatch(/Komşuların sürpriz bir parti planladı.*komşunun küçük kızı sevinçten/s);
+    const s = life('tr'); // the parents are alive
+    const kept = card(s, 'base.ad_old_90', 90);
+    expect(kept).toContain('Aile sürpriz bir parti planladı');
+    expect(kept).toContain('aileden biri sevinçten');
+    expect(kept).not.toContain('torun');
+    expect(card(s, 'care.hearing', 90)).toContain('aile bağırmaya başladı');
+  });
+
+  it('a grandchild is named only when there is one, even after the child in between has died', () => {
+    const s = life('tr');
+    const c = at(s, 90);
+    const child = c.h.newPerson({ age: 60 });
+    c.h.addRelation(child, 'child', 70);
+    const grandchild = c.h.newPerson({ age: 30 });
+    child.childIds = [grandchild.id];
+    child.kids = 1;
+    for (const r of s.player.relations) s.people[r.personId].deathYear = s.year - 1;
+    expect(card(s, 'care.hearing', 90)).toContain('aile bağırmaya başladı');
+    s.player.ext = { ...s.player.ext, base_elder: { gk: [{ n: grandchild.firstName, g: 'female', by: s.year - 30, p: child.id, id: grandchild.id }], memoir: 0 } };
+    expect(card(s, 'base.ad_old_90', 90)).toContain('bir torunun sevinçten');
+    grandchild.deathYear = s.year - 1;
+    expect(card(s, 'base.ad_old_90', 90)).not.toMatch(FAMILY);
+  });
+
+  it('the founder’s story is told by the player when nobody else is left', () => {
+    for (const lang of ['tr', 'en'] as const)
+      for (const friend of [true, false])
+        for (const id of ['base.anc_founder', 'base.anc_grave', 'base.anc_saying', 'base.anc_rich_name']) {
+          const s = alone(lang, friend, 70);
+          s.dynasty.generation = 2;
+          s.dynasty.lives = [
+            { personId: 'x1', name: 'Ali Baba', gender: 'male', birthYear: s.year - 160, deathYear: s.year - 90, age: 70, city: 'İzmir', career: 'Teacher', cause: 'old age', generation: 1, children: 1, grandchildren: 1, netWorth: 9_000_000, legacy: 0, finalWords: 'Keep the kettle on.' },
+          ];
+          for (const v of [0, 1])
+            for (let n = 0; n < 6; n++) {
+              s.rng = 1000 * n + 7; // both sides of the risky choice
+              expect(card(s, id, 70, { ai: 0, fv: v, nt: v, sy: n % 3, pv: 2 }).match(KIN)?.[0], `${lang} ${id} ${v}`).toBeUndefined();
+            }
+        }
   });
 });

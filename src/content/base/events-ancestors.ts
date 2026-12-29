@@ -3,6 +3,7 @@ import type { LifeRecord } from '../../engine/types';
 import { inMourning } from '../../engine/context';
 import { aOrAn, cap, dat, gen, loc, wage, earn } from './util';
 import { hlCaseTr } from './heirloom-words';
+import { byCircle, circle } from './kin';
 import {
   careerOf,
   cityEn,
@@ -162,7 +163,9 @@ const richName = anc({
   title: (c) => c.t('The family name has a price', 'Soyadının bir fiyatı var'),
   text: (c) => {
     const r = recAt(c);
-    const [pe, ptr] = PEOPLE[Number(c.vars.pv)];
+    const who = PEOPLE[Number(c.vars.pv)];
+    // the cousin only while there is family left (kin.ts circle)
+    const [pe, ptr] = who === PEOPLE[2] ? byCircle(c, who, ['An old neighbour', 'Eski bir komşun']) : who;
     const f = firstName(r);
     const broke = money(c) < wage(c, 20_000);
     return broke
@@ -375,8 +378,8 @@ const graveVisit = anc({
       ? `Eski mezarlıkta ${grave} ziyaret ediyorsun (${years(r)}). Taş yıllara fazla dayanmış, adı hâlâ okunuyor.`
       : `${dat(cityTr(r))} gidip ${grave} ziyaret ediyorsun (${years(r)}). Taş yıllara fazla dayanmış, adı hâlâ okunuyor.`;
     return c.t(
-      w ? `${en} The family still quotes ${f}'s last words: "${w}"` : en,
-      w ? `${tr} Ailenin hafızasında ${gen(f)} son sözleri kalmış: "${w}"` : tr,
+      w ? `${en} ${circle(c) === 'family' ? 'The family still quotes' : 'You still remember'} ${f}'s last words: "${w}"` : en,
+      w ? `${tr} ${circle(c) === 'family' ? 'Ailenin hafızasında' : 'Senin aklında'} ${gen(f)} son sözleri kalmış: "${w}"` : tr,
     );
   },
   choices: [
@@ -452,6 +455,18 @@ const founder = anc({
     const f = firstName(r);
     const item = founderItem(c);
     const nm = itemName(c);
+    if (circle(c) !== 'family') {
+      // nobody else is left to tell it: the player does, to friends or neighbours
+      const [toEn, toTr] = byCircle(c, ['', ''], ['friends', 'arkadaşlarına'], ['neighbours', 'komşularına']);
+      const table = Number(c.vars.fv) === 0;
+      const en = table
+        ? `Over dinner you tell your ${toEn} how ${f} ${surname(r)} started it all in ${cityEn(r)}. The story is longer than last year's.`
+        : `You take down the portrait of ${r.name} nobody remembers hanging and show it to your ${toEn}. The caption is wrong, the frown is right.`;
+      const tr = table
+        ? `Akşam yemeğinde ${toTr} ${refTr(c, r)} ile her şeyin ${loc(cityTr(r))} nasıl başladığını anlatıyorsun. Hikâye geçen yılkinden uzun.`
+        : `Kimsenin ne zaman asıldığını hatırlamadığı ${genTr(c, r)} portresini duvardan indirip ${toTr} gösteriyorsun. Altyazı yanlış, somurtma doğru.`;
+      return c.t(item ? `${en} ${cap(nm)} goes round the table, hand to hand.` : en, item ? `${tr} ${cap(nm)} elden ele dolaşıyor.` : tr);
+    }
     const en = Number(c.vars.fv) === 0
       ? `At the family reunion an uncle stands on a chair to tell how ${f} ${surname(r)} started it all in ${cityEn(r)}. The story is longer than last year's.`
       : `A cousin takes down the portrait of ${r.name} nobody remembers hanging. The caption is wrong, the frown is right.`;
@@ -467,7 +482,13 @@ const founder = anc({
       resolve: (c) => {
         c.h.stat('happiness', 4);
         legacy(c, 10);
-        return c.t('You stand, say "to the one who started it" and the whole table drinks, even the cousin who is driving.', 'Ayağa kalkıp "Başlatana" diyorsun ve bütün sofra içiyor, arabayla gelen kuzen bile.');
+        return c.t(
+          ...byCircle(
+            c,
+            ['You stand, say "to the one who started it" and the whole table drinks, even the cousin who is driving.', 'Ayağa kalkıp "Başlatana" diyorsun ve bütün sofra içiyor, arabayla gelen kuzen bile.'],
+            ['You stand, say "to the one who started it" and the whole table drinks, even the guest who is driving.', 'Ayağa kalkıp "Başlatana" diyorsun ve bütün sofra içiyor, arabayla gelen misafir bile.'],
+          ),
+        );
       },
       tone: 'good',
     },
@@ -482,7 +503,13 @@ const founder = anc({
           return c.t('You add a storm, a stolen mule and a wedding. Nobody checks. By dessert it is the official version.', 'Bir fırtına, çalınmış bir katır ve bir düğün ekliyorsun. Kimse kontrol etmiyor. Tatlıya kadar resmî versiyon oluyor.');
         }
         c.h.stat('happiness', -3);
-        return c.t('Your aunt has the actual version and a better memory. The mule is quietly removed from the record.', 'Halanın elinde gerçek versiyon ve daha iyi bir hafıza var. Katır sessizce kayıtlardan siliniyor.');
+        return c.t(
+          ...byCircle(
+            c,
+            ['Your aunt has the actual version and a better memory. The mule is quietly removed from the record.', 'Halanın elinde gerçek versiyon ve daha iyi bir hafıza var. Katır sessizce kayıtlardan siliniyor.'],
+            ['An old neighbour has the actual version and a better memory. The mule is quietly removed from the record.', 'Eski bir komşunun elinde gerçek versiyon ve daha iyi bir hafıza var. Katır sessizce kayıtlardan siliniyor.'],
+          ),
+        );
       },
     },
     {
@@ -497,6 +524,11 @@ const founder = anc({
         legacy(c, 25);
         c.h.flag('anc_plaque');
         const r = recAt(c);
+        if (circle(c) !== 'family')
+          return c.t(
+            `The engraver gets the dates right and the name wrong on the first try. The second plaque hangs in the hall: "${r.name}, ${years(r)}". You walk past it straighter.`,
+            `Hakkâk ilk denemede tarihleri doğru, adı yanlış yazıyor. İkinci plaket koridora asılıyor: "${r.name}, ${years(r)}". Önünden biraz dik geçiyorsun.`,
+          );
         return c.t(
           `The engraver gets the dates right and the name wrong on the first try. The second plaque hangs in the hall: "${r.name}, ${years(r)}". The family walks past it straighter.`,
           `Hakkâk ilk denemede tarihleri doğru, adı yanlış yazıyor. İkinci plaket koridora asılıyor: "${r.name}, ${years(r)}". Aile önünden biraz dik geçiyor.`,
@@ -691,6 +723,11 @@ const saying = anc({
     const r = recAt(c);
     const f = firstName(r);
     const [sen, str] = SAYINGS[Number(c.vars.sy)];
+    if (Number(c.vars.nt) === 0 && circle(c) !== 'family')
+      return c.t(
+        `"${sen}" Out of your mouth again. It was ${r.name}'s line, handed down like a bad knee.`,
+        `"${str}" Yine ağzından çıktı. Bu ${gen(firstName(r))} sözüydü; nesilden nesile geçen bir diz ağrısı gibi sana kadar geldi.`,
+      );
     if (Number(c.vars.nt) === 0)
       return c.t(
         `"${sen}" Out of your mouth again. A cousin says it was ${r.name}'s line, handed down like a bad knee.`,

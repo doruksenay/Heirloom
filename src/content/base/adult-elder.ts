@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { dat, wage, wth } from './util';
 import { inTr } from './events-flavour';
+import { byCircle, circle } from './kin';
 import { ensureGrandkids, gkAge, grandkids, type Grandkid } from './events-elder';
 import { T, ch, num, nmv, noMourn, all, afford, partnered, setPartner, married, kidsAged } from './adult-kit';
 
@@ -24,6 +25,10 @@ const gkParent = (c: Ctx, d: number) => {
   const p = gk(c).p;
   if (p) c.h.closeness(p, d);
 };
+
+/** A label, title or text by who is left around the player (kin.ts): the family, else friends, else the neighbours. */
+const around = (family: [string, string], friends: [string, string], neighbours?: [string, string]) => (c: Ctx) => c.t(...byCircle(c, family, friends, neighbours));
+const anyGk = hasGk(0, 120);
 
 const old = (lo: number, hi?: number) => ({ minAge: lo, maxAge: hi });
 
@@ -75,14 +80,19 @@ export const elderMoreEvents: EventDef[] = [
     setup: (c) => {
       c.vars.pid = c.h.relatives('child')[0]?.person.id ?? '';
     },
-    title: T('Living alone is getting harder. The family is talking about what comes next.', 'Yalnız yaşamak zorlaşıyor. Aile bundan sonrasını konuşuyor.'),
+    title: around(
+      ['Living alone is getting harder. The family is talking about what comes next.', 'Yalnız yaşamak zorlaşıyor. Aile bundan sonrasını konuşuyor.'],
+      ['Living alone is getting harder. Your friends are talking about what comes next.', 'Yalnız yaşamak zorlaşıyor. Arkadaşların bundan sonrasını konuşuyor.'],
+      ['Living alone is getting harder. The neighbours have started to ask what comes next.', 'Yalnız yaşamak zorlaşıyor. Komşuların bundan sonra ne yapacağını sormaya başladı.'],
+    ),
     text: T('The stairs are steeper than they used to be. So is everything.', 'Merdivenler eskisinden dik. Her şey öyle.'),
     choices: [
       ch('child', 'Move in with one of your children', 'Çocuklarından birinin yanına taşın', (c) => {
         c.h.relatives('child').forEach((k) => c.h.closeness(k.person.id, 4));
         c.h.stat('happiness', 3);
+        if (!anyGk(c)) return c.t('You took the small room at the back. You tell the old stories in the evenings and supervise the cooking from a chair.', 'Arka taraftaki küçük odayı aldın. Akşamları eski hikâyeleri anlatıyor, yemekleri bir sandalyeden denetliyorsun.');
         return c.t('You took the small room at the back. You tell the grandchildren stories at bedtime and supervise the cooking from a chair.', 'Arka taraftaki küçük odayı aldın. Yatmadan önce torunlara hikâye anlatıyor, yemekleri bir sandalyeden denetliyorsun.');
-      }, { tone: 'good', requires: (c) => c.h.relatives('child').length > 0, requiresLabel: 'No opening' }),
+      }, { tone: 'good', hidden: (c) => !c.h.relatives('child').length }),
       ch('home', 'Move to a good care home', 'İyi bir bakımevine taşın', (c) => {
         c.h.money(-wage(c, 6000));
         c.h.stat('health', 4);
@@ -237,6 +247,7 @@ export const elderMoreEvents: EventDef[] = [
         c.h.money(-wage(c, 2000));
         c.h.stat('happiness', 2);
         c.h.relatives('child').forEach((k) => c.h.closeness(k.person.id, 2));
+        if (!c.h.relatives('child').length) return c.t('Simple, paid for and written down. Nobody will ever have to guess. That is the gift.', 'Basit, parası ödenmiş ve yazıya geçirilmiş. Kimse tahmin etmek zorunda kalmayacak. Hediye bu.');
         return c.t('Simple, paid for and written down. Your children will never have to guess. That is the gift.', 'Basit, parası ödenmiş ve yazıya geçirilmiş. Çocukların asla tahmin etmek zorunda kalmayacak. Hediye bu.');
       }),
       ch('later', 'Put it off', 'Ertele', (c) => c.t('You got as far as choosing the first song, then went to make tea. It can wait. Probably.', 'İlk şarkıyı seçmeye kadar geldin, sonra çay demlemeye gittin. Bekleyebilir. Muhtemelen.')),
@@ -261,12 +272,20 @@ export const elderMoreEvents: EventDef[] = [
       ch('go', 'Go, with family', 'Aileyle git', (c) => {
         c.h.money(-num(c));
         c.h.stat('happiness', 7);
+        if (circle(c) !== 'family')
+          return c.t('Everything was smaller and exactly the same. You pointed out the tree you fell out of, the wall you climbed, the spot where you were happiest. Your companion listened to all of it.', 'Her şey daha küçüktü ve tamamen aynıydı. Düştüğün ağacı, tırmandığın duvarı, en mutlu olduğun yeri gösterdin. Yol arkadaşın hepsini dinledi.');
         c.h.relatives('child').forEach((k) => c.h.closeness(k.person.id, 4));
         return c.t('Everything was smaller and exactly the same. You showed them the tree you fell out of, the wall you climbed, the spot where you were happiest. They listened to all of it.', 'Her şey daha küçüktü ve tamamen aynıydı. Onlara düştüğün ağacı, tırmandığın duvarı, en mutlu olduğun yeri gösterdin. Hepsini dinlediler.');
-      }, { tone: 'good', requires: (c) => afford(c, num(c)), requiresLabel: 'Not enough money' }),
+      }, { label: around(['Go, with family', 'Aileyle git'], ['Go, with a friend', 'Bir arkadaşınla git'], ['Go, with a neighbour', 'Bir komşunla git']), tone: 'good', requires: (c) => afford(c, num(c)), requiresLabel: 'Not enough money' }),
       ch('photos', 'Ask someone to send photos', 'Birinden fotoğraf göndermesini iste', (c) => {
         c.h.stat('happiness', 3);
-        return c.t('A cousin sent forty photos. You looked at each one for a long time, and could smell it.', 'Bir kuzen kırk fotoğraf gönderdi. Her birine uzun uzun baktın ve kokusunu duyabildin.');
+        return c.t(
+          ...byCircle(
+            c,
+            ['A cousin sent forty photos. You looked at each one for a long time, and could smell it.', 'Bir kuzen kırk fotoğraf gönderdi. Her birine uzun uzun baktın ve kokusunu duyabildin.'],
+            ['Someone who still lives there sent forty photos. You looked at each one for a long time, and could smell it.', 'Hâlâ orada yaşayan biri kırk fotoğraf gönderdi. Her birine uzun uzun baktın ve kokusunu duyabildin.'],
+          ),
+        );
       }),
     ],
   },
@@ -285,8 +304,9 @@ export const elderMoreEvents: EventDef[] = [
       }, { tone: 'good' }),
       ch('talk', 'Talk it through with the family', 'Aileyle konuş', (c) => {
         c.h.relatives(['child', 'spouse', 'partner']).forEach((r) => c.h.closeness(r.person.id, 5));
+        if (circle(c) === 'neighbours') return c.t('A long, honest Sunday conversation over a pot of tea. Now somebody knows what you want.', 'Bir demlik çay eşliğinde uzun, dürüst bir pazar sohbeti. Artık ne istediğini bilen biri var.');
         return c.t('A long, honest Sunday conversation. Somebody cried, somebody made a joke, and everybody knows now.', 'Uzun, dürüst bir pazar sohbeti. Biri ağladı, biri espri yaptı ve artık herkes biliyor.');
-      }, { tone: 'good' }),
+      }, { label: around(['Talk it through with the family', 'Aileyle konuş'], ['Talk it through with your friends', 'Arkadaşlarınla konuş'], ['Talk it through with a neighbour you trust', 'Güvendiğin bir komşunla konuş']), tone: 'good' }),
       ch('not', 'Not yet', 'Henüz değil', (c) => c.t('Not yet, you said. The doctor nodded. The form stays in your drawer, under the good scissors.', '"Henüz değil" dedin. Doktor başını salladı. Form çekmecende, iyi makasın altında duruyor.')),
     ],
   },
@@ -331,7 +351,17 @@ export const elderMoreEvents: EventDef[] = [
       c.vars.amt = wage(c, 400);
     },
     title: T('For your birthday, you want to jump out of a plane.', 'Doğum günün için bir uçaktan atlamak istiyorsun.'),
-    text: T('Your children have formed a committee to stop you.', 'Çocukların seni durdurmak için bir komite kurdu.'),
+    text: (c) =>
+      c.h.relatives('child').length
+        ? c.t('Your children have formed a committee to stop you.', 'Çocukların seni durdurmak için bir komite kurdu.')
+        : c.t(
+            ...byCircle(
+              c,
+              ['Your family has formed a committee to stop you.', 'Ailen seni durdurmak için bir komite kurdu.'],
+              ['Your friends have formed a committee to stop you.', 'Arkadaşların seni durdurmak için bir komite kurdu.'],
+              ['The neighbours have formed a committee to stop you.', 'Komşuların seni durdurmak için bir komite kurdu.'],
+            ),
+          ),
     choices: [
       ch('jump', 'Jump', 'Atla', (c) => {
         c.h.money(-num(c));
@@ -343,7 +373,14 @@ export const elderMoreEvents: EventDef[] = [
         c.h.stat('happiness', 4);
         return c.t('You flew in a wind tunnel, cheeks flapping. The committee watched through the glass and cheered.', 'Rüzgâr tünelinde, yanakların dalgalanarak uçtun. Komite camın arkasından izledi ve alkışladı.');
       }),
-      ch('committee', 'Let the committee win', 'Komitenin kazanmasına izin ver', (c) => c.t('The committee won. They took you for cake instead. You mention the plane at every family dinner.', 'Komite kazandı. Onun yerine seni pastaya götürdüler. Her aile yemeğinde uçağı hatırlatıyorsun.')),
+      ch('committee', 'Let the committee win', 'Komitenin kazanmasına izin ver', (c) =>
+        c.t(
+          ...byCircle(
+            c,
+            ['The committee won. They took you for cake instead. You mention the plane at every family dinner.', 'Komite kazandı. Onun yerine seni pastaya götürdüler. Her aile yemeğinde uçağı hatırlatıyorsun.'],
+            ['The committee won. They took you for cake instead. You mention the plane every time you see them.', 'Komite kazandı. Onun yerine seni pastaya götürdüler. Onları her gördüğünde uçağı hatırlatıyorsun.'],
+          ),
+        )),
     ],
   },
   {
@@ -353,15 +390,24 @@ export const elderMoreEvents: EventDef[] = [
     once: true,
     weight: 40,
     title: T('You are ninety.', 'Doksan yaşındasın.'),
-    text: T('The family has planned a surprise party. You heard about it in March.', 'Aile sürpriz bir parti planladı. Martta duydun.'),
+    text: around(
+      ['The family has planned a surprise party. You heard about it in March.', 'Aile sürpriz bir parti planladı. Martta duydun.'],
+      ['Your friends have planned a surprise party. You heard about it in March.', 'Arkadaşların sürpriz bir parti planladı. Martta duydun.'],
+      ['The neighbours have planned a surprise party. You heard about it in March.', 'Komşuların sürpriz bir parti planladı. Martta duydun.'],
+    ),
     choices: [
       ch('surprised', 'Act very surprised', 'Çok şaşırmış gibi yap', (c) => {
         c.h.stat('happiness', 6);
         c.h.relatives(['child', 'sibling']).forEach((k) => c.h.closeness(k.person.id, 4));
-        return c.t('You acted so surprised that a great-grandchild burst into tears of joy. Ninety candles were not attempted. Nine were.', 'O kadar şaşırmış gibi yaptın ki bir torun çocuğu sevinçten ağlamaya başladı. Doksan mum denenmedi. Dokuz tane yakıldı.');
+        // the game keeps no great-grandchildren: the one in tears is somebody who is really there
+        const [en, tr] = anyGk(c)
+          ? ['a grandchild', 'bir torunun']
+          : byCircle(c, ['somebody in the family', 'aileden biri'], ['an old friend', 'eski bir arkadaşın'], ["the neighbour's little girl", 'komşunun küçük kızı']);
+        return c.t(`You acted so surprised that ${en} burst into tears of joy. Ninety candles were not attempted. Nine were.`, `O kadar şaşırmış gibi yaptın ki ${tr} sevinçten ağlamaya başladı. Doksan mum denenmedi. Dokuz tane yakıldı.`);
       }, { tone: 'good' }),
       ch('speech', 'Give a speech', 'Bir konuşma yap', (c) => {
         c.h.stat('happiness', 5);
+        if (circle(c) !== 'family') return c.t('"I have no regrets. Well, two." You told them both. It was the best speech anyone in the room had ever heard.', '"Hiçbir pişmanlığım yok. Yani iki tane var." İkisini de anlattın. Odadaki kimse bu kadar güzel bir konuşma duymamıştı.');
         return c.t('"I have no regrets. Well, two." You told them both. It was the best speech anyone in the family has heard.', '"Hiçbir pişmanlığım yok. Yani iki tane var." İkisini de anlattın. Ailede kimsenin duymadığı kadar güzel bir konuşmaydı.');
       }, { tone: 'good' }),
     ],
@@ -519,7 +565,7 @@ export const elderMoreEvents: EventDef[] = [
         c.h.stat('happiness', 5);
         gkParent(c, 3);
         return c.t(`${gkn(c)} scanned while you talked. They now know more about the family than anyone alive. They asked for more.`, `Sen anlattıkça ${gkn(c)} taradı. Artık aile hakkında hayattaki herkesten fazla şey biliyor. Daha fazlasını istedi.`);
-      }, { requires: hasGk(8, 30), requiresLabel: 'No opening' }),
+      }, { hidden: (c) => !anyGk(c), requires: hasGk(8, 30), requiresLabel: 'No opening' }),
       ch('later', 'Close the box again', 'Kutuyu yeniden kapat', (c) => c.t('You looked at the first photo for an hour, then closed the box. Another day.', 'İlk fotoğrafa bir saat baktın, sonra kutuyu kapattın. Başka bir gün.')),
     ],
   },
@@ -544,8 +590,9 @@ export const elderMoreEvents: EventDef[] = [
       ch('family', 'Share the care with the children', 'Bakımı çocuklarla paylaş', (c) => {
         c.h.closeness(String(c.vars.pid), 6);
         c.h.relatives('child').forEach((k) => c.h.closeness(k.person.id, 4));
+        if (!c.h.relatives('child').length) return c.t('A rota, a group chat and a lot of love. Nobody carries it alone.', 'Bir nöbet çizelgesi, bir mesaj grubu ve bolca sevgi. Kimse yükü tek başına taşımıyor.');
         return c.t('A rota, a family group chat and a lot of love. Nobody carries it alone.', 'Bir nöbet çizelgesi, bir aile grubu ve bolca sevgi. Kimse yükü tek başına taşımıyor.');
-      }, { tone: 'good' }),
+      }, { label: (c) => (c.h.relatives('child').length ? c.t('Share the care with the children', 'Bakımı çocuklarla paylaş') : c.t('Share the care with the people around you', 'Bakımı çevrendekilerle paylaş')), tone: 'good' }),
       ch('home', 'Find a specialist care home nearby', 'Yakında uzman bir bakımevi bul', (c) => {
         c.h.money(-wage(c, 5000));
         c.h.closeness(String(c.vars.pid), 3);
@@ -560,7 +607,12 @@ export const elderMoreEvents: EventDef[] = [
     ...old(85),
     once: true,
     weight: 6,
-    title: T('A great-grandchild asks: "If you could live one day again, which would it be?"', 'Bir torununun çocuğu soruyor: "Bir günü yeniden yaşayabilsen hangisi olurdu?"'),
+    title: (c) => {
+      const [en, tr] = anyGk(c)
+        ? ['A grandchild', 'Bir torunun']
+        : byCircle(c, ['Someone in the family', 'Aileden biri'], ['An old friend', 'Eski bir arkadaşın'], ["The neighbour's little girl", 'Komşunun küçük kızı']);
+      return c.t(`${en} asks: "If you could live one day again, which would it be?"`, `${tr} soruyor: "Bir günü yeniden yaşayabilsen hangisi olurdu?"`);
+    },
     text: T('The whole table goes quiet to hear the answer.', 'Bütün sofra cevabı duymak için susuyor.'),
     choices: [
       ch('ordinary', 'An ordinary Sunday, long ago', 'Çok eskiden, sıradan bir pazar', (c) => {
