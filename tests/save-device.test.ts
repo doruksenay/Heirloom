@@ -104,7 +104,7 @@ describe('save on a phone (localStorage + Preferences mirror)', () => {
 
   it('every stored key is restored, not only the family save', () => {
     expect([...storage.STORED_KEYS].sort()).toEqual(
-      ['heirloom.daily.v1', 'heirloom.mode.v1', 'heirloom.profile.v1', 'heirloom.save.v1', 'heirloom.save.v1.backup', 'heirloom.save.v1.broken'].sort(),
+      ['heirloom.daily.v1', 'heirloom.mode.v1', 'heirloom.profile.v1', 'heirloom.save.v1', 'heirloom.save.v1.backup', 'heirloom.save.v1.broken', 'heirloom.save.v1.kept'].sort(),
     );
   });
 });

@@ -1,5 +1,5 @@
 import type { GameState } from '../engine/types';
-import { checkGame } from './save-guard';
+import { SAVE_VERSION, checkGame } from './save-guard';
 
 /**
  * Family save as a file (launch P1, Doruk 2026-12-10): the player can keep a copy of the family outside the app
@@ -7,10 +7,12 @@ import { checkGame } from './save-guard';
  * file from another app or a damaged file is refused with a reason, never half-loaded.
  */
 export const FAMILY_FILE_KIND = 'heirloom-family';
+/** The file format this version writes. Files up to it load; a higher one comes from a newer game and is refused. */
+export const FAMILY_FILE_VERSION = 1;
 
 export interface FamilyFile {
   kind: typeof FAMILY_FILE_KIND;
-  v: 1;
+  v: typeof FAMILY_FILE_VERSION;
   exportedAt: string;
   family: GameState;
 }
@@ -21,13 +23,13 @@ export function familyFileName(g: GameState, now = new Date()): string {
 }
 
 export function toFamilyFile(g: GameState, now = new Date()): string {
-  const file: FamilyFile = { kind: FAMILY_FILE_KIND, v: 1, exportedAt: now.toISOString(), family: g };
+  const file: FamilyFile = { kind: FAMILY_FILE_KIND, v: FAMILY_FILE_VERSION, exportedAt: now.toISOString(), family: g };
   return JSON.stringify(file);
 }
 
 export type ReadFamilyFile =
   | { ok: true; game: GameState; summary: { familyName: string; generation: number; player: string; year: number } }
-  | { ok: false; reason: 'not-json' | 'not-a-family-file' | 'damaged'; problems?: string[] };
+  | { ok: false; reason: 'not-json' | 'not-a-family-file' | 'newer' | 'damaged'; problems?: string[] };
 
 /** Reads a family file. A bare save (the raw JSON the game stores) is accepted too. Runs the same checks as a load. */
 export function readFamilyFile(text: string): ReadFamilyFile {
@@ -38,8 +40,11 @@ export function readFamilyFile(text: string): ReadFamilyFile {
     return { ok: false, reason: 'not-json' };
   }
   const env = raw as Partial<FamilyFile> | null;
-  const save = env && typeof env === 'object' && env.kind === FAMILY_FILE_KIND ? env.family : raw;
+  const isFile = !!env && typeof env === 'object' && env.kind === FAMILY_FILE_KIND;
+  if (isFile && Number(env.v) > FAMILY_FILE_VERSION) return { ok: false, reason: 'newer' };
+  const save = isFile ? env.family : raw;
   if (!save || typeof save !== 'object' || !('dynasty' in save) || !('player' in save)) return { ok: false, reason: 'not-a-family-file' };
+  if (Number((save as Partial<GameState>).version) > SAVE_VERSION) return { ok: false, reason: 'newer' };
   const c = checkGame(save);
   if (!c.ok) return { ok: false, reason: 'damaged', problems: c.problems };
   if (c.game.daily) return { ok: false, reason: 'not-a-family-file' }; // a Daily Challenge life is not a family

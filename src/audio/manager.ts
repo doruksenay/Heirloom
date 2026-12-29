@@ -133,13 +133,14 @@ class AudioManager {
   }
 
   private syncMusic(): void {
+    // every call outdates a load still under way, also the ones that end in silence (round 5: music came on after it was switched off)
+    const token = ++this.musicToken;
     const target = this.prefs.music ? this.wanted : null;
     if (this.playing?.id === target) return;
     if (this.playing) this.fadeOut(this.playing);
     this.playing = null;
     const ctx = this.ctx;
     if (!target || !ctx || !this.musicBus) return;
-    const token = ++this.musicToken;
     void this.load(musicUrl(target)).then((buf) => {
       // a later change (another screen, music turned off) wins over a slow load
       if (!buf || token !== this.musicToken || !this.musicBus || this.playing) return;

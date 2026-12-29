@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { CODE_LENGTH, appUserIdOf, formatCode, newRecoveryCode, parseCode } from '../src/platform/recovery';
 import { FAMILY_FILE_KIND, familyFileName, readFamilyFile, toFamilyFile } from '../src/platform/family-file';
+import { SAVE_VERSION } from '../src/platform/save-guard';
 import { ageUp, choose, newGame } from '../src/engine/game';
 import { newDailyGame } from '../src/engine/daily';
 import type { GameState, Profile } from '../src/engine/types';
@@ -37,6 +38,19 @@ describe('purchase recovery code', () => {
 });
 
 describe('family file', () => {
+  it('refuses a file from a newer version and says so; current and older files still load (round 5, #14)', () => {
+    const file = JSON.parse(toFamilyFile(game(9)));
+    expect(readFamilyFile(JSON.stringify({ ...file, v: 2 }))).toEqual({ ok: false, reason: 'newer' });
+    // a newer format may keep the family somewhere else, and a newer save may sit in a current envelope or bare
+    expect(readFamilyFile(JSON.stringify({ kind: FAMILY_FILE_KIND, v: 2, families: [] }))).toEqual({ ok: false, reason: 'newer' });
+    const newerSave = { ...file.family, version: SAVE_VERSION + 1 };
+    expect(readFamilyFile(JSON.stringify({ ...file, family: newerSave }))).toEqual({ ok: false, reason: 'newer' });
+    expect(readFamilyFile(JSON.stringify(newerSave))).toEqual({ ok: false, reason: 'newer' });
+    expect(readFamilyFile(JSON.stringify(file)).ok).toBe(true);
+    const { v: _v, ...noVersion } = file;
+    expect(readFamilyFile(JSON.stringify(noVersion)).ok).toBe(true);
+  });
+
   it('round-trips a family that has lived a while', () => {
     const g = game();
     for (let i = 0; i < 12; i++) {

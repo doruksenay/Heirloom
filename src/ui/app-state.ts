@@ -2,7 +2,7 @@ import { WEB_PUBLIC } from '../platform/channel';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { GameState, Profile } from '../engine/types';
 import { refreshPacks } from '../engine/game';
-import { loadDaily, loadFamily, loadMode, loadProfile, restoreBackup, saveDaily, saveGame, saveMode, saveProfile, setBrokenAside } from '../platform/storage';
+import { dropKept, loadDaily, loadFamily, loadMode, loadProfile, restoreBackup, saveDaily, saveGame, saveMode, saveProfile, setBrokenAside, type KeptFamily } from '../platform/storage';
 import { newDailyGame, todayKey, trackDaily } from '../engine/daily';
 import { applyTheme, getTheme, isThemeOwned, type ThemeDef } from '../themes/registry';
 import { applyA11y } from './a11y';
@@ -60,6 +60,8 @@ export interface AppApi {
   abandonBrokenSave(): void;
   /** Loads a family from a file (platform/family-file.ts) in place of the current one, after the player confirmed. */
   importFamily(g: GameState): void;
+  /** Goes back to a family kept from the rescue screen (platform/storage.ts), after the player confirmed. */
+  restoreKept(k: KeptFamily): void;
   /**
    * Recovery code: moves this install to the store customer of that code and syncs the packs. 'ok' with the number
    * of active purchases, or why it did not work.
@@ -298,12 +300,17 @@ export function useApp(): AppApi {
       } catch {
         /* the file passed the checks; packs are refreshed again on the next change */
       }
+      if (rescue) setBrokenAside(); // the family that did not open keeps its backup, as with a new family
       track('family_import', { gen: g.dynasty.generation });
       saveGame(g);
       setFamily(g);
       setRescue(null);
       setMode('family');
       setTab('life');
+    },
+    restoreKept(k) {
+      api.importFamily(k.game);
+      dropKept(k);
     },
     async recoverPurchases(code) {
       if (purchases.kind !== 'store') return { ok: false, reason: 'no-store' };

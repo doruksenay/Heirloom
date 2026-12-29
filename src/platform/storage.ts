@@ -14,6 +14,8 @@ const MODE_KEY = 'heirloom.mode.v1';
 const BACKUP_KEY = 'heirloom.save.v1.backup';
 /** A family save that failed the checks, kept as it was and never overwritten by the game. */
 const BROKEN_KEY = 'heirloom.save.v1.broken';
+/** Good backups of families left behind on the rescue screen (a list of saves), until the player goes back to them. */
+const KEPT_KEY = 'heirloom.save.v1.kept';
 
 /** First launch follows the phone's language: Turkish phones start in Turkish. */
 function deviceLang(): 'en' | 'tr' {
@@ -108,7 +110,7 @@ export function pickCopy(local: string | null, mirror: string | null): string | 
   return local;
 }
 
-export const STORED_KEYS = [GAME_KEY, PROFILE_KEY, DAILY_KEY, MODE_KEY, BACKUP_KEY, BROKEN_KEY] as const;
+export const STORED_KEYS = [GAME_KEY, PROFILE_KEY, DAILY_KEY, MODE_KEY, BACKUP_KEY, BROKEN_KEY, KEPT_KEY] as const;
 
 /**
  * On phones, bring localStorage and the Preferences mirror into step before the game reads them. The OS may clear
@@ -227,11 +229,55 @@ export function restoreBackup(): GameState | null {
   return b;
 }
 
-/** Gives up on a save that will not open: it is kept aside (BROKEN_KEY) and the family slot is emptied. */
+/**
+ * Gives up on a save that will not open: it is kept aside (BROKEN_KEY), the family slot is emptied, and the good
+ * backup moves to the kept families, where the next family's saves cannot replace it (round 5, #1).
+ */
 export function setBrokenAside(): void {
   const raw = readRaw(GAME_KEY);
   if (raw && readRaw(BROKEN_KEY) !== raw) write(BROKEN_KEY, raw, true);
   write(GAME_KEY, null);
+  keepBackup();
+}
+
+const keptRaw = (): unknown[] => {
+  const list = read<unknown>(KEPT_KEY);
+  return Array.isArray(list) ? list : [];
+};
+
+function keepBackup() {
+  const raw = readRaw(BACKUP_KEY);
+  const b = read<unknown>(BACKUP_KEY);
+  if (!raw || !b) return;
+  const list = JSON.stringify([...keptRaw(), b]);
+  write(KEPT_KEY, list, true);
+  const kept = readRaw(KEPT_KEY) === list;
+  write(BACKUP_KEY, null);
+  backedUp = '';
+  if (kept) return;
+  // storage is full: without the backup there is room for the same save on the list. If not even that, it goes back
+  write(KEPT_KEY, list, true);
+  if (readRaw(KEPT_KEY) !== list) write(BACKUP_KEY, raw, true);
+}
+
+export interface KeptFamily {
+  /** The save as it is stored, to find it again. */
+  raw: string;
+  game: GameState;
+}
+
+/** The kept families that open, oldest first. */
+export const keptFamilies = (): KeptFamily[] =>
+  keptRaw().flatMap((b) => {
+    const c = checkGame(b);
+    return c.ok ? [{ raw: JSON.stringify(b), game: c.game }] : [];
+  });
+
+/** Takes a kept family off the list after the player went back to it, but only once it is stored as the family save. */
+export function dropKept(k: KeptFamily): void {
+  if (readRaw(GAME_KEY) !== JSON.stringify(k.game)) return;
+  const rest = keptRaw().filter((b) => JSON.stringify(b) !== k.raw);
+  write(KEPT_KEY, rest.length ? rest : null);
 }
 
 export const loadProfile = (): Profile => cleanProfile(read<unknown>(PROFILE_KEY), DEFAULT_PROFILE);

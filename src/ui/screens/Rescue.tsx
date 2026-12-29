@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { T } from '../../i18n/ui';
 import { ConfirmEnd } from '../ConfirmEnd';
-import { FamilyImport } from './Backup';
+import { abandonText, FamilyImport } from './Backup';
 
 /**
  * Playtest round 4 (P0): shown instead of a blank page when the family save cannot be opened. The save itself is
@@ -30,7 +30,7 @@ export function Rescue({ app }: { app: AppApi }) {
         {confirmNew ? (
           <ConfirmEnd
             title={T('Start a new family?')}
-            body={T('The damaged save stays kept aside on this device, but you will not be able to play it.')}
+            body={abandonText(!!b)}
             yes={T('Yes, start a new family')}
             onYes={app.abandonBrokenSave}
             onNo={() => setConfirmNew(false)}

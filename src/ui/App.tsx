@@ -6,6 +6,7 @@ import { Life } from './screens/Life';
 import { Activities } from './screens/Activities';
 import { Home } from './screens/Home';
 import { Family } from './screens/Family';
+import { abandonText } from './screens/Backup';
 import { Summary } from './screens/Summary';
 import { Store } from './screens/Store';
 import { Settings } from './screens/Settings';
@@ -76,7 +77,7 @@ class Boundary extends Component<BoundaryProps, { failed: boolean; tries: number
             (confirm ? (
               <ConfirmEnd
                 title={T('Start a new family?')}
-                body={T('The damaged save stays kept aside on this device, but you will not be able to play it.')}
+                body={abandonText(!!this.props.onRestore)}
                 yes={T('Yes, start a new family')}
                 onYes={() => { clear(); this.props.onNewFamily(); }}
                 onNo={() => this.setState({ confirm: false })}
@@ -220,7 +221,7 @@ export class RootBoundary extends Component<{ children: ComponentChildren }, { f
             {this.state.confirm ? (
               <ConfirmEnd
                 title={T('Start a new family?')}
-                body={T('The damaged save stays kept aside on this device, but you will not be able to play it.')}
+                body={abandonText(hasBackup)}
                 yes={T('Yes, start a new family')}
                 onYes={() => { setBrokenAside(); reload(); }}
                 onNo={() => this.setState({ confirm: false })}
