@@ -258,9 +258,10 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
     );
   }
   const price = quote?.price ?? 0;
+  const fee = quote?.fee ?? 0;
   const mortgage = quote?.loan;
   if (quote) {
-    c.h.money(-quote.down - (quote.fee ?? 0), 'assetPurchase');
+    c.h.money(-quote.down - fee, 'assetPurchase');
     c.h.achieve('homeowner');
   }
   const furniture = def.garden ? p.home.furniture : p.home.furniture.filter((f) => !FURNITURE.some((x) => x.id === f && x.slot === 'garden'));
@@ -282,10 +283,13 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
     mode === 'buy'
       ? mortgage
         ? c.t(
-            `You bought the ${where} with a mortgage: ${c.h.fmt(mortgage.payment)} a year for ${mortgage.term} years. The keys are yours; the bank keeps a spare.`,
-            `${cap1(TIER_ACC[tier])} krediyle satın aldın: ${mortgage.term} yıl boyunca yılda ${c.h.fmt(mortgage.payment)} taksit. Anahtarlar sende, yedeği bankada.`,
+            `You bought the ${where} with a mortgage. Price ${c.h.fmt(price)}: ${c.h.fmt(quote!.down)} down today plus ${c.h.fmt(fee)} buying costs, then ${c.h.fmt(mortgage.payment)} a year for ${mortgage.term} years. The keys are yours; the bank keeps a spare.`,
+            `${cap1(TIER_ACC[tier])} krediyle satın aldın. Fiyatı ${c.h.fmt(price)}: bugün ${c.h.fmt(quote!.down)} peşinat ve ${c.h.fmt(fee)} alım masrafı, sonra ${mortgage.term} yıl boyunca yılda ${c.h.fmt(mortgage.payment)} taksit. Anahtarlar sende, yedeği bankada.`,
           )
-        : c.t(`You bought the ${where} outright for ${c.h.fmt(price)}. No landlord, ever again.`, `${cap1(TIER_ACC[tier])} peşin parayla aldın, tam ${c.h.fmt(price)}. Artık ev sahibi derdi yok.`)
+        : c.t(
+            `You bought the ${where} outright: ${c.h.fmt(price)} plus ${c.h.fmt(fee)} buying costs. No landlord, ever again.`,
+            `${cap1(TIER_ACC[tier])} peşin parayla aldın: ${c.h.fmt(price)} fiyat, ${c.h.fmt(fee)} alım masrafı. Artık ev sahibi derdi yok.`,
+          )
       : rentLine(c, where);
   return [...parts, main].join(' ');
 }

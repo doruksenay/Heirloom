@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { choose, continueAsChild, finishLife, newGame, openEvent } from '../src/engine/game';
+import { makeCtx } from '../src/engine/context';
+import { findEvent } from '../src/content/registry';
+import { homePurchaseQuote, moveTo } from '../src/content/base/activities-home';
+import { homeStoryView, renovate, renovateBlock } from '../src/content/base/home-living';
+import { houseState } from '../src/engine/home';
+import { checkGame } from '../src/platform/save-guard';
+import type { GameState, Lang } from '../src/engine/types';
+
+// Playtest round 6, package 7: buying costs are said before and after a purchase (#27), a new home has no renovation
+// wait from the old one (#39), "the family's first home" only once (#41), the fight card tells the real purse (#44).
+
+function adult(lang: Lang = 'tr', money = 50_000_000, seed = 1): GameState {
+  const s = newGame(
+    { firstName: 'Ayşe', lastName: 'Yılmaz', gender: 'female', countryId: 'tr', city: 'İzmir', seed },
+    { entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } },
+  );
+  s.player.birthYear = s.year - 35;
+  s.player.money = money;
+  return s;
+}
+const digits = (t: string) => Number(t.replace(/\D/g, ''));
+/** Every money amount in a text, in order. */
+const amounts = (t: string) => (t.match(/₺[\d.,]*\d/g) ?? []).map(digits);
+const reload = (s: GameState): GameState => {
+  const r = checkGame(JSON.parse(JSON.stringify(s)));
+  if (!r.ok) throw new Error(r.problems.join(', '));
+  return r.game;
+};
+/** A worker who can only buy with a loan. */
+function borrower(lang: Lang): GameState {
+  const s = adult(lang, 40_000);
+  s.player.education = 'university';
+  s.player.major = 'engineering';
+  makeCtx(s).h.setJob('engineer');
+  expect(homePurchaseQuote(makeCtx(s), 'flat')?.loan).toBeTruthy();
+  return s;
+}
+
+describe('#27 buying costs', () => {
+  for (const lang of ['tr', 'en'] as const) {
+    it(`a cash purchase: the log's price and costs are what left the account (${lang})`, () => {
+      const s = adult(lang);
+      const quote = homePurchaseQuote(makeCtx(s), 'flat')!;
+      const before = s.player.money;
+      const line = moveTo(makeCtx(s), 'flat', 'buy');
+      expect(quote.fee).toBeGreaterThan(0);
+      // the lira shown is rounded, so compare the total the same way
+      const [price, fee] = amounts(line);
+      const paid = amounts(makeCtx(s).h.fmt(before - s.player.money))[0];
+      expect(Math.abs(price + fee - paid)).toBeLessThanOrEqual(40);
+      expect(amounts(line)).toEqual([...amounts(makeCtx(s).h.fmt(quote.price)), ...amounts(makeCtx(s).h.fmt(quote.fee!))]);
+    });
+
+    it(`an owner who sells to buy reads the sale, the price and the costs (${lang})`, () => {
+      const s = adult(lang);
+      moveTo(makeCtx(s), 'flat', 'buy');
+      const quote = homePurchaseQuote(makeCtx(s), 'house')!;
+      const before = s.player.money;
+      const line = moveTo(makeCtx(s), 'house', 'buy');
+      const [sale, price, fee] = amounts(line);
+      const net = amounts(makeCtx(s).h.fmt(before - s.player.money))[0];
+      expect(Math.abs(price + fee - sale - net)).toBeLessThanOrEqual(60);
+      expect(line).toContain(makeCtx(s).h.fmt(quote.fee!));
+    });
+
+    it(`a purchase on a loan says the down payment and the costs (${lang})`, () => {
+      const s = borrower(lang);
+      const quote = homePurchaseQuote(makeCtx(s), 'flat')!;
+      const before = s.player.money;
+      const line = moveTo(makeCtx(s), 'flat', 'buy');
+      expect(before - s.player.money).toBe(quote.down + quote.fee!);
+      for (const x of [quote.price, quote.down, quote.fee!, quote.loan!.payment]) expect(line).toContain(makeCtx(s).h.fmt(x));
+    });
+  }
+
+  it('every listing that buys shows the costs on its button, before anything is paid', () => {
+    let first = 0;
+    let owner = 0;
+    let loan = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const s = seed % 3 === 0 ? borrower('tr') : adult('tr', 50_000_000, seed);
+      s.rng = seed * 7919;
+      if (seed % 3 === 1) moveTo(makeCtx(s), 'flat', 'buy');
+      openEvent(s, findEvent('base.home_listings')!.def);
+      for (const [id, key] of [['l0', 't0'], ['l1', 't1'], ['loan', 'loan']]) {
+        const tier = s.pending!.vars[key] as 'flat' | undefined;
+        if (!tier || (id !== 'loan' && s.pending!.vars[`m${id[1]}`] !== 'buy')) continue;
+        const quote = homePurchaseQuote(makeCtx(s), tier)!;
+        const label = s.pending!.choices.find((x) => x.id === id)!.label;
+        expect(label).toContain(`${makeCtx(s).h.fmt(quote.price)} + ${makeCtx(s).h.fmt(quote.fee!)} masraf`);
+        if (id === 'loan') loan++;
+        else if (s.player.home.owned) owner++;
+        else first++;
+      }
+    }
+    expect(Math.min(first, owner, loan)).toBeGreaterThan(0);
+  });
+});
