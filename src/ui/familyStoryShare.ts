@@ -9,6 +9,7 @@ import { renderFamilyStoryCard, type FamilyStoryCardData, type StoryPortrait } f
 import { shareImage, type ShareResult } from '../platform/share';
 import { WEB_ALPHA_URL } from '../platform/channel';
 import { cardLink, cardShortLink } from '../platform/campaign';
+import { capsName, capsText } from './caps';
 import { trackFamilyLoan } from './playlog';
 
 /**
@@ -17,14 +18,16 @@ import { trackFamilyLoan } from './playlog';
  * (share sheet, or a download where the device cannot share pictures).
  */
 
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => w[0])
-    .slice(0, 2)
-    .join('')
-    .toLocaleUpperCase();
+const initials = (name: string, lang: 'en' | 'tr') =>
+  capsText(
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((w) => w[0])
+      .slice(0, 2)
+      .join(''),
+    lang,
+  );
 
 const ageAt = (s: GameState, q: Person) => (q.deathYear ?? s.year) - q.birthYear;
 
@@ -50,7 +53,7 @@ async function portraitImage(s: GameState, q: Person | undefined): Promise<HTMLI
 /** The card's words, without pictures (tests and the preview use the same). */
 export function familyStoryCardData(s: GameState, story: FamilyStory, lang: 'en' | 'tr'): FamilyStoryCardData {
   const g = story.generation;
-  const pic = (name: string, label: string, accent = false): StoryPortrait => ({ name, label, initials: initials(name), accent });
+  const pic = (name: string, label: string, accent = false): StoryPortrait => ({ name, label, initials: initials(name, lang), accent });
   return {
     eyebrow: T('Family story'),
     title: T('The {name} family', { name: story.familyName }),
@@ -59,8 +62,8 @@ export function familyStoryCardData(s: GameState, story: FamilyStory, lang: 'en'
     kin: pic(story.names.kin, story.kinWord),
     heir: pic(story.names.heir, T('Gen {n}', { n: g.heir }), true),
     blocks: [
-      { label: `${T('Gen {n}', { n: g.first })} · ${story.names.decider}`, text: story.first },
-      { label: `${T('Gen {n}', { n: g.heir })} · ${story.names.heir}`, text: story.heir },
+      { label: `${T('Gen {n}', { n: g.first })} · ${capsName(story.names.decider, lang)}`, text: story.first },
+      { label: `${T('Gen {n}', { n: g.heir })} · ${capsName(story.names.heir, lang)}`, text: story.heir },
     ],
     tag: story.tag,
     facts: story.facts,

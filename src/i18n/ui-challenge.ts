@@ -22,5 +22,6 @@ export const TR_CHALLENGE: Record<string, string> = {
   'grandchildren {n}': 'torunlar {n} puan',
   'goals {n}': 'hedefler {n} puan',
   'heirlooms {n}': 'yadigârlar {n} puan',
-  'climbed out {n}': 'yoksulluktan çıkış {n} puan',
+  // playtest round 6 (#51): the 300 points are for the money a life ends with, so an heir born rich gets them too
+  'wealth threshold {n}': 'servet eşiği {n} puan',
 };

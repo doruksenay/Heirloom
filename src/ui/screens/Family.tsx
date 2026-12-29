@@ -101,7 +101,7 @@ export function Family({ app }: { app: AppApi }) {
 
   const shareBookCard = async () => {
     track('share_card', { kind: 'family', gen: d.generation });
-    const ok = await shareCardImage(app, familyCardData(s), `heirloom-${d.familyName.toLowerCase()}-family.png`, `${T('The {name} family', { name: d.familyName })} · #HeirloomLifeSim`);
+    const ok = await shareCardImage(app, familyCardData(s, app.lang), `heirloom-${d.familyName.toLowerCase()}-family.png`, `${T('The {name} family', { name: d.familyName })} · #HeirloomLifeSim`);
     if (!ok) await shareBook();
   };
   const shareBook = async () => {
