@@ -58,7 +58,7 @@ export const jobEventsD: EventDef[] = [
     weight: 14,
     maxPerLife: 1,
     when: onAny('nurse'),
-    title: L('A colleague begs you to take her holiday shift on the ward.', 'Bir meslektaşın bayram nöbetini senin tutmanı rica ediyor.'),
+    title: (c) => c.t('A colleague begs you to take her holiday shift on the ward.', inTr(c) ? 'Bir meslektaşın bayram nöbetini senin tutmanı rica ediyor.' : 'Bir meslektaşın resmî tatildeki nöbetini senin tutmanı rica ediyor.'),
     text: L('Her parents live six hours away and she has not seen them in a year. You had plans too.', 'Annesiyle babası altı saat uzakta oturuyor ve onları bir yıldır görmemiş. Senin de planların vardı.'),
     choices: [
       {
@@ -426,7 +426,10 @@ export const jobEventsD: EventDef[] = [
         resolve: (c) => {
           const amt = cash(c, -300);
           c.h.stat('happiness', 7);
-          return c.t(`The clinic ate ${amt} of it and so did your bonus. The cat lived four more years. Every bayram he brings you lokum.`, `${amt} kadarını klinik, o kadarını da senin primin karşıladı. Kedi dört yıl daha yaşadı. Adam her bayram sana lokum getiriyor.`);
+          return c.t(
+            `The clinic ate ${amt} of it and so did your bonus. The cat lived four more years. ${inTr(c) ? 'Every bayram he brings you lokum.' : 'Every New Year he brings you a box of chocolates.'}`,
+            `${amt} kadarını klinik, o kadarını da senin primin karşıladı. Kedi dört yıl daha yaşadı. ${inTr(c) ? 'Adam her bayram sana lokum getiriyor.' : 'Adam her yılbaşı sana bir kutu çikolata getiriyor.'}`,
+          );
         },
         tone: 'good',
       },

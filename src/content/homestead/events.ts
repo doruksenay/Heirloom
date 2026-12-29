@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { wage } from '../base/util';
+import { keepsPlot, plotHere } from '../shared/homestead-plot';
 
 // "Homestead": a plot of earth, the seasons, animals and a village that notices everything. Mostly gentle, sometimes
 // hard. Quick events (base/quick-event.ts): no rng, so nobody's seed shifts. Every event keeps at least one free option.
@@ -10,7 +11,8 @@ const R = { category: 'random' } as const;
 const FM = { category: 'family' } as const;
 const MN = { category: 'money' } as const;
 
-const grows = (c: Ctx) => since(c, 'home_plot') >= 0 && since(c, 'home_sold') < 0;
+/** Keeps a plot in the country they live in; a plot left behind in another country waits (a neighbour looks after it). */
+const grows = (c: Ctx) => plotHere(c.s);
 const afford = (c: Ctx, usd: number) => c.p.money >= wage(c, usd);
 const hasHens = (c: Ctx) => grows(c) && since(c, 'home_hens') >= 0;
 const hasCow = (c: Ctx) => grows(c) && since(c, 'home_cow') >= 0;
@@ -20,11 +22,11 @@ const hasAnimals = (c: Ctx) => hasHens(c) || hasCow(c);
 const HOME: QuickEvent[] = [
   // ---------------------------------------------------------------- the first plot
   {
-    ...R, id: 'hs.plot', ages: [20, 70], once: true, when: (c) => !grows(c) && since(c, 'home_sold') < 0,
+    ...R, id: 'hs.plot', ages: [20, 70], once: true, when: (c) => !keepsPlot(c.p) && since(c, 'home_sold') < 0,
     title: ['An old neighbour offers you the use of his vegetable plot.', 'Yaşlı bir komşu sebze bahçesini kullanmanı öneriyor.'],
     text: ['“My knees have retired,” he says. The plot has a shed, a rusty fork and a scarecrow he calls Hasan.', '“Dizlerim emekli oldu” diyor. Bahçenin bir kulübesi, paslı bir çatalı ve ona Hasan dediği bir korkuluğu var.'],
     options: [
-      { id: 'take', label: ['Take it on', 'Üstlen'], flags: ['home_plot'], stats: { happiness: 3, health: 1 }, tone: 'good', result: ['The first morning you stood in the middle of the soil and did not know where to begin. The neighbour watched from his window, nodding at each of your mistakes.', 'İlk sabah toprağın ortasında durup nereden başlayacağını bilemedin. Komşu penceresinden izledi ve her hatana başını salladı.'] },
+      { id: 'take', label: ['Take it on', 'Üstlen'], flags: ['home_plot'], apply: (c) => void (c.s.dynasty.plotCountry = c.p.countryId), stats: { happiness: 3, health: 1 }, tone: 'good', result: ['The first morning you stood in the middle of the soil and did not know where to begin. The neighbour watched from his window, nodding at each of your mistakes.', 'İlk sabah toprağın ortasında durup nereden başlayacağını bilemedin. Komşu penceresinden izledi ve her hatana başını salladı.'] },
       { id: 'visit', label: ['Offer to help now and then instead', 'Onun yerine ara sıra yardım etmeyi öner'], stats: { happiness: 1 }, result: ['You helped with the heavy digging twice. He gave you a bag of beans each time, which was a better rate than most jobs.', 'Ağır kazma işinde iki kez yardım ettin. Her seferinde bir torba fasulye verdi; çoğu işten daha iyi bir ücret.'] },
     ],
   },
@@ -116,8 +118,8 @@ const HOME: QuickEvent[] = [
     title: ['One of your animals is ill in the night.', 'Hayvanlarından biri gece hastalandı.'],
     text: ['She is lying down, which is not like her. The vet is twelve kilometres away. The torch has one weak battery.', 'Yatıyor ve bu onun yaptığı bir şey değil. Veteriner on iki kilometre uzakta. Fenerin bir zayıf pili var.'],
     options: [
-      { id: 'vet', label: ['Phone the vet and wait with her', 'Veterineri ara ve yanında bekle'], usd: -150, stats: { health: -1, happiness: 2 }, tone: 'good', result: ['The vet came at dawn with a bag and a calm voice. You held the lamp and the cow’s head. By breakfast she was standing and eating, and so were you.', 'Veteriner şafakta çanta ve sakin bir sesle geldi. Lambayı ve ineğin başını tuttun. Kahvaltıya kadar ayaktaydı ve yiyordu, sen de öyle.'] },
-      { id: 'neighbour', label: ['Wake the old neighbour who knows animals', 'Hayvanları bilen yaşlı komşuyu uyandır'], stats: { smarts: 2, happiness: 1 }, result: ['He arrived in slippers, felt her flank and said a single word. Six hours and a lot of tea later, she was better. You owe him a favour you will happily pay.', 'Terlikle geldi, böğrünü yokladı ve tek bir kelime söyledi. Altı saat ve çok çay sonra daha iyiydi. Memnuniyetle ödeyeceğin bir iyilik borçlusun.'] },
+      { id: 'vet', label: ['Phone the vet and wait with her', 'Veterineri ara ve yanında bekle'], usd: -150, stats: { health: -1, happiness: 2 }, tone: 'good', result: (c) => hasCow(c) ? ['The vet came at dawn with a bag and a calm voice. You held the lamp and the cow’s head. By breakfast she was standing and eating, and so were you.', 'Veteriner şafakta çanta ve sakin bir sesle geldi. Lambayı ve ineğin başını tuttun. Kahvaltıya kadar ayaktaydı ve yiyordu, sen de öyle.'] : ['The vet came at dawn with a bag and a calm voice. You held the lamp and the hen, wrapped in a towel. By breakfast she was standing and eating, and so were you.', 'Veteriner şafakta çanta ve sakin bir sesle geldi. Bir elinde lambayı, öbüründe havluya sarılı tavuğu tuttun. Kahvaltıya kadar ayaktaydı ve yiyordu, sen de öyle.'] },
+      { id: 'neighbour', label: ['Wake the old neighbour who knows animals', 'Hayvanları bilen yaşlı komşuyu uyandır'], stats: { smarts: 2, happiness: 1 }, result: (c) => hasCow(c) ? ['He arrived in slippers, felt her flank and said a single word. Six hours and a lot of tea later, she was better. You owe him a favour you will happily pay.', 'Terlikle geldi, böğrünü yokladı ve tek bir kelime söyledi. Altı saat ve çok çay sonra daha iyiydi. Memnuniyetle ödeyeceğin bir iyilik borçlusun.'] : ['He arrived in slippers, felt under her wing and said a single word. Six hours and a lot of tea later, she was better. You owe him a favour you will happily pay.', 'Terlikle geldi, kanadının altını yokladı ve tek bir kelime söyledi. Altı saat ve çok çay sonra tavuk daha iyiydi. Memnuniyetle ödeyeceğin bir iyilik borçlusun.'] },
     ],
   },
   {
@@ -162,7 +164,7 @@ const HOME: QuickEvent[] = [
     title: ['Something is eating your cabbages.', 'Lahanaları bir şey yiyor.'],
     text: ['The leaves look like lace. You find a fat green caterpillar who is not even embarrassed.', 'Yapraklar dantel gibi. Utanmayan şişman yeşil bir tırtıl buluyorsun.'],
     options: [
-      { id: 'hand', label: ['Pick them off by hand and plant marigolds', 'Elle topla ve kadife çiçeği dik'], stats: { smarts: 1, happiness: 2 }, tone: 'good', result: ['A tin of caterpillars, delivered to the hens. The marigolds took care of the rest, at least in theory. The cabbages recovered, and the hens never looked better.', 'Bir teneke tırtıl, tavuklara teslim edildi. Gerisini, en azından kuramda, kadife çiçekleri hallederdi. Lahanalar toparlandı, tavuklar hiç bu kadar iyi görünmedi.'] },
+      { id: 'hand', label: ['Pick them off by hand and plant marigolds', 'Elle topla ve kadife çiçeği dik'], stats: { smarts: 1, happiness: 2 }, tone: 'good', result: (c) => hasHens(c) ? ['A tin of caterpillars, delivered to the hens. The marigolds took care of the rest, at least in theory. The cabbages recovered, and the hens never looked better.', 'Bir teneke tırtıl, tavuklara teslim edildi. Gerisini, en azından kuramda, kadife çiçekleri hallederdi. Lahanalar toparlandı, tavuklar hiç bu kadar iyi görünmedi.'] : ['A tin of caterpillars, delivered to the neighbour’s hens. The marigolds took care of the rest, at least in theory. The cabbages recovered, and the hens now greet you by the fence.', 'Bir teneke tırtıl, komşunun tavuklarına teslim edildi. Gerisini, en azından kuramda, kadife çiçekleri hallederdi. Lahanalar toparlandı, tavuklar da artık seni çitin önünde karşılıyor.'] },
       { id: 'spray', label: ['Buy a strong spray', 'Güçlü bir ilaç al'], usd: -30, stats: { happiness: -1 }, result: ['It worked in an unsettling way. The cabbages were saved. The bees, you suspect, were not entirely delighted.', 'Tedirgin edici biçimde işe yaradı. Lahanalar kurtuldu. Arıların, düşünüyorsun, hiç de memnun olmadığı.'] },
     ],
   },
@@ -244,7 +246,7 @@ const HOME: QuickEvent[] = [
     title: ['The village school may close for lack of pupils.', 'Köy okulu öğrenci azlığından kapanabilir.'],
     text: ['There are nine children and one teacher who also drives the bus. The notice from the authority is two lines long and extremely calm.', 'Dokuz çocuk ve aynı zamanda servisi süren bir öğretmen var. Yetkili kurumun bildirimi iki satır uzunluğunda ve son derece sakin.'],
     options: [
-      { id: 'fight', label: ['Organise a petition and a school open day', 'Dilekçe ve okul açık kapı günü düzenle'], stats: { smarts: 2, happiness: 3 }, tone: 'good', result: ['Four hundred signatures, a tray of pastries and a roomful of cheerful children singing slightly out of tune. A letter came: “Under review”, which in that office means “for now, yes”.', 'Dört yüz imza, bir tepsi poğaça ve hafif sapık şarkı söyleyen neşeli çocuklarla dolu bir oda. Bir mektup geldi: “İnceleme altında”; o dairede bu “şimdilik, evet” demek.'] },
+      { id: 'fight', label: ['Organise a petition and a school open day', 'Dilekçe ve okul açık kapı günü düzenle'], stats: { smarts: 2, happiness: 3 }, tone: 'good', result: ['Four hundred signatures, a tray of pastries and a roomful of cheerful children singing slightly out of tune. A letter came: “Under review”, which in that office means “for now, yes”.', 'Dört yüz imza, bir tepsi poğaça ve biraz detone şarkı söyleyen neşeli çocuklarla dolu bir oda. Bir mektup geldi: “İnceleme altında”; o dairede bu “şimdilik, evet” demek.'] },
       { id: 'accept', label: ['Accept that it is what it is', 'Olacağı olacak de'], stats: { happiness: -2 }, result: ['The school closed in June. The bell was given to the village hall. Now, in the mornings, the village is quieter than it ought to be.', 'Okul haziranda kapandı. Zil köy odasına verildi. Şimdi sabahları köy olması gerekenden daha sessiz.'] },
     ],
   },

@@ -1,11 +1,16 @@
 /**
  * The share card: a 4:5 picture of a life (or of the whole family) that a player can post.
  * Drawn on a canvas in the Heirloom Dusk palette, with no stock art. The module knows no language: the caller
- * passes every string already translated (see chronicle.ts), so the same code draws EN and TR cards.
+ * passes every string already translated (see chronicle.ts), so the same code draws EN and TR cards. `locale` only picks
+ * the rules for capitals.
  */
 
+import { capsText } from './caps';
+
 export interface ShareCardData {
-  /** Small line on top, e.g. "WHITAKER FAMILY · GEN 3". */
+  /** For capitals: Turkish needs its own (i → İ). */
+  locale: 'en' | 'tr';
+  /** Small line on top, e.g. "WHITAKER FAMILY · GEN 3"; the card writes it in capitals. */
   eyebrow: string;
   name: string;
   /** Two letters in the badge. */
@@ -19,7 +24,7 @@ export interface ShareCardData {
   ribbon?: { name: string; desc: string };
   /** Up to 4 short lines (career, family, one line per life for the family card). */
   facts: string[];
-  /** One dot per generation, in order; the life the card is about is `current`. */
+  /** Every generation, in order; the life the card is about is `current`. A long family is shortened (dynastyLine). */
   generations: { label: string; current?: boolean }[];
   legacy: string;
   footer: string;
@@ -128,6 +133,29 @@ export function stars(g: Ctx2D, w: number, h: number) {
   g.globalAlpha = 1;
 }
 
+/** Up to this many generations every one has its dot; a longer family shows LINE_DOTS of them. */
+const LINE_FULL = 9;
+const LINE_DOTS = 8;
+
+/**
+ * The generations the card draws. A line longer than LINE_FULL keeps the first one, the one the card is about and the
+ * latest; `null` marks a stretch left out. (Playtest round 6, #28: only 1-8 were drawn, so generation 10 had no dot.)
+ */
+export function dynastyLine<G extends { current?: boolean }>(gens: G[]): (G | null)[] {
+  if (gens.length <= LINE_FULL) return gens;
+  const keep = new Set([0, gens.length - 1]);
+  const cur = gens.findIndex((x) => x.current);
+  if (cur >= 0) keep.add(cur);
+  for (let i = gens.length - 1; keep.size < LINE_DOTS; i--) keep.add(i);
+  const out: (G | null)[] = [];
+  gens.forEach((gen, i) => {
+    // a gap of one would take the room of the dot it hides
+    if (keep.has(i) || (keep.has(i - 1) && keep.has(i + 1))) out.push(gen);
+    else if (out[out.length - 1] !== null) out.push(null);
+  });
+  return out;
+}
+
 /** Draws the whole card. Returns nothing; `g` must be CARD_W × CARD_H. */
 export function drawShareCard(g: Ctx2D, d: ShareCardData): void {
   const W = CARD_W;
@@ -157,7 +185,7 @@ export function drawShareCard(g: Ctx2D, d: ShareCardData): void {
   // eyebrow
   g.font = `700 28px ${BODY}`;
   g.fillStyle = CORAL;
-  const eyebrow = wrapText(fit(`700 28px ${BODY}`), d.eyebrow.toUpperCase(), W - PAD * 2, 1)[0] ?? '';
+  const eyebrow = wrapText(fit(`700 28px ${BODY}`), capsText(d.eyebrow, d.locale), W - PAD * 2, 1)[0] ?? '';
   g.fillText(eyebrow, PAD, 110);
 
   // badge with the initials
@@ -173,7 +201,7 @@ export function drawShareCard(g: Ctx2D, d: ShareCardData): void {
   g.fillStyle = DEEP;
   g.font = `800 64px ${DISPLAY}`;
   g.textAlign = 'center';
-  g.fillText(d.initials.slice(0, 2).toUpperCase(), bx, by + 22);
+  g.fillText(capsText(d.initials.slice(0, 2), d.locale), bx, by + 22);
   g.textAlign = 'left';
 
   // name and years, to the right of the badge
@@ -246,22 +274,33 @@ export function drawShareCard(g: Ctx2D, d: ShareCardData): void {
     y += 50;
   }
 
-  // the family line: one dot per generation
-  const n = Math.max(1, d.generations.length);
+  // the family line: one dot per generation, three small dots where generations are left out
+  const line = dynastyLine(d.generations);
+  const n = Math.max(1, line.length);
   const left = PAD + 30;
   const right = W - PAD - 30;
   const step = n > 1 ? Math.min(150, (right - left) / (n - 1)) : 0;
   const x0 = W / 2 - (step * (n - 1)) / 2;
   g.strokeStyle = 'rgba(255, 244, 236, 0.28)';
   g.lineWidth = 3;
-  if (n > 1) {
+  for (let i = 1; i < n; i++) {
+    if (!line[i - 1] || !line[i]) continue;
     g.beginPath();
-    g.moveTo(x0, ty);
-    g.lineTo(x0 + step * (n - 1), ty);
+    g.moveTo(x0 + step * (i - 1), ty);
+    g.lineTo(x0 + step * i, ty);
     g.stroke();
   }
-  d.generations.slice(0, 8).forEach((gen, i) => {
+  line.forEach((gen, i) => {
     const cx = x0 + step * i;
+    if (!gen) {
+      g.fillStyle = 'rgba(255, 244, 236, 0.55)';
+      for (const dx of [-18, 0, 18]) {
+        g.beginPath();
+        g.arc(cx + dx, ty, 4, 0, Math.PI * 2);
+        g.fill();
+      }
+      return;
+    }
     g.fillStyle = gen.current ? CORAL : 'rgba(255, 244, 236, 0.55)';
     g.beginPath();
     g.arc(cx, ty, gen.current ? 17 : 11, 0, Math.PI * 2);
@@ -287,12 +326,22 @@ export function drawShareCard(g: Ctx2D, d: ShareCardData): void {
   g.fillText(d.footer, PAD, H - 56);
 }
 
+/**
+ * The fonts are bundled, but a canvas does not wait for them: every weight the card uses is loaded first, for the
+ * letters it is about to write. Without the text only the basic Latin file came, and "İ" was drawn in another font.
+ */
+export async function loadCardFonts(text: string): Promise<void> {
+  if (!document.fonts) return;
+  // the capitals the card makes itself
+  const all = `${text}${text.toLocaleUpperCase('tr')}`;
+  await Promise.all([`800 64px ${DISPLAY}`, ...[500, 600, 700].map((w) => `${w} 32px ${BODY}`)].map((f) => document.fonts.load(f, all)));
+}
+
 /** Renders the card to a PNG. Resolves null where there is no canvas (an old WebView, a test). */
 export async function renderShareCard(d: ShareCardData): Promise<Blob | null> {
   if (typeof document === 'undefined') return null;
   try {
-    // the fonts are bundled, but a canvas does not wait for them
-    await Promise.all([document.fonts?.load(`800 64px ${DISPLAY}`), document.fonts?.load(`500 32px ${BODY}`)]);
+    await loadCardFonts(JSON.stringify(d));
   } catch {
     /* draw with the fallback fonts */
   }

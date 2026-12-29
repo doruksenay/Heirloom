@@ -33,6 +33,26 @@ export function aliveKin(c: Ctx, kind: KinKind, gender?: Gender): boolean {
   }
 }
 
+/** A living grandchild on record, also through a child who has died. No RNG. */
+const livingGrandkid = (c: Ctx): boolean =>
+  c.p.relations.some((r) => {
+    const k = r.kind === 'child' ? c.s.people[r.personId] : undefined;
+    return !!k && (k.childIds ? k.childIds.some((id) => c.s.people[id] && c.s.people[id].deathYear === undefined) : (k.kids ?? 0) > 0);
+  });
+
+/**
+ * Who is left around the player (playtest round 6, #32: a 90-year-old whose whole family had died got a family party):
+ * 'family' while a relative or partner is alive (the wider family counts until 40), else 'friends', else 'neighbours'.
+ */
+export function circle(c: Ctx): 'family' | 'friends' | 'neighbours' {
+  if (c.age < 40 || c.h.relatives(['mother', 'father', 'sibling', 'spouse', 'partner', 'child', 'grandparent', 'aunt']).length > 0 || livingGrandkid(c)) return 'family';
+  return c.h.relatives('friend').length > 0 ? 'friends' : 'neighbours';
+}
+
+/** The [English, Turkish] pair for the people who are left. Without a third pair the friends' words also fit neighbours. */
+export const byCircle = (c: Ctx, family: [string, string], friends: [string, string], neighbours: [string, string] = friends): [string, string] =>
+  ({ family, friends, neighbours })[circle(c)];
+
 /** Both parents alive (for lines about the two of them together). */
 export const bothParents = (c: Ctx) => c.h.relatives('mother').length > 0 && c.h.relatives('father').length > 0;
 

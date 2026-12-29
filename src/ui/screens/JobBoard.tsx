@@ -10,6 +10,7 @@ const partTimeNow = (s: GameState) => !!allJobs(s.enabledPacks).find((j) => j.id
 import { Icon } from '../icons';
 import { CareerArt } from '../art/CareerArt';
 import { T, Tn } from '../../i18n/ui';
+import { Modal } from '../Modal';
 
 const ODDS: Record<JobListing['odds'], [string, string]> = {
   high: ['Good odds', 'good'],
@@ -42,44 +43,42 @@ export function JobBoard({ app }: { app: AppApi }) {
   const later = () => app.act((g) => (trackChoice(g, 'none'), choose(g, 'none')));
 
   return (
-    <div class="sheet-backdrop">
-      <div class="sheet jobs" role="dialog" aria-modal="true" aria-labelledby="jobs-title">
-        <div class="row between">
-          <div>
-            <h2 id="jobs-title" class="title-l" style={{ fontSize: 'calc(24px * var(--fs, 1))' }}>
-              {T('Job listings')}
-            </h2>
-            <div class="muted small">{Tn(rows.filter((r) => r.qualifies).length, '{n} opening you can apply for. Salaries are per year.', '{n} openings you can apply for. Salaries are per year.')}</div>
-            {kpssNote && <div class="muted small">{kpssNote}</div>}
-            {/* round 5: the part-time nudge explains why the board opened; that text never reached the screen */}
-            {s.player.jobId && s.pending?.eventId === 'base.job_board' && partTimeNow(s) && <div class="banner small" style={{ marginTop: '6px' }}>{s.pending.body}</div>}
-          </div>
-          <button type="button" class="btn small ghost" style={{ border: 'none' }} onClick={later}>
-            {T('Later')}
-          </button>
+    <Modal labelledby="jobs-title" class="jobs">
+      <div class="row between">
+        <div>
+          <h2 id="jobs-title" class="title-l" style={{ fontSize: 'calc(24px * var(--fs, 1))' }}>
+            {T('Job listings')}
+          </h2>
+          <div class="muted small">{Tn(rows.filter((r) => r.qualifies).length, '{n} opening you can apply for. Salaries are per year.', '{n} openings you can apply for. Salaries are per year.')}</div>
+          {kpssNote && <div class="muted small">{kpssNote}</div>}
+          {/* round 5: the part-time nudge explains why the board opened; that text never reached the screen */}
+          {s.player.jobId && s.pending?.eventId === 'base.job_board' && partTimeNow(s) && <div class="banner small" style={{ marginTop: '6px' }}>{s.pending.body}</div>}
         </div>
-        <div class="chip-row" role="tablist" aria-label={T('Fields')}>
-          {[['all', T('All')] as [string, string], ...fields].map(([id, label]) => (
-            <button type="button" role="tab" key={id} aria-selected={field === id} class={`chip-tab ${field === id ? 'on' : ''}`} onClick={() => setField(id)}>
-              {label}
-              <span class="num">{(id === 'all' ? rows : rows.filter((r) => r.field === id)).filter((r) => r.qualifies).length}</span>
-            </button>
-          ))}
-        </div>
-        <div class="job-list">
-          {open.map((r) => (
-            <JobRow key={r.id} r={r} onApply={() => apply(r.id)} />
-          ))}
-          {open.length === 0 && <div class="card tight muted">{T('Nothing here you can apply for yet.')}</div>}
-          {locked.length > 0 && (
-            <button type="button" class="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setShowLocked(!showLocked)}>
-              {showLocked ? T("Hide jobs you can't get yet") : Tn(locked.length, "{n} job you can't get yet", "{n} jobs you can't get yet")}
-            </button>
-          )}
-          {showLocked && locked.map((r) => <JobRow key={r.id} r={r} />)}
-        </div>
+        <button type="button" class="btn small ghost" style={{ border: 'none' }} onClick={later}>
+          {T('Later')}
+        </button>
       </div>
-    </div>
+      <div class="chip-row" role="tablist" aria-label={T('Fields')}>
+        {[['all', T('All')] as [string, string], ...fields].map(([id, label]) => (
+          <button type="button" role="tab" key={id} aria-selected={field === id} class={`chip-tab ${field === id ? 'on' : ''}`} onClick={() => setField(id)}>
+            {label}
+            <span class="num">{(id === 'all' ? rows : rows.filter((r) => r.field === id)).filter((r) => r.qualifies).length}</span>
+          </button>
+        ))}
+      </div>
+      <div class="job-list">
+        {open.map((r) => (
+          <JobRow key={r.id} r={r} onApply={() => apply(r.id)} />
+        ))}
+        {open.length === 0 && <div class="card tight muted">{T('Nothing here you can apply for yet.')}</div>}
+        {locked.length > 0 && (
+          <button type="button" class="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setShowLocked(!showLocked)}>
+            {showLocked ? T("Hide jobs you can't get yet") : Tn(locked.length, "{n} job you can't get yet", "{n} jobs you can't get yet")}
+          </button>
+        )}
+        {showLocked && locked.map((r) => <JobRow key={r.id} r={r} />)}
+      </div>
+    </Modal>
   );
 }
 

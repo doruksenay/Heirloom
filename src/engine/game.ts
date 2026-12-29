@@ -701,7 +701,8 @@ function yearlyTick(c: Ctx): string | null {
     // a pushed-back bank letter only comes if the debt is still there (an inheritance that year may have cleared it:
     // "You owe -$90,692")
     const stillOwes = -p.money - homeEquity(p.home) > 0;
-    if ((d !== 'base.retirement' || (job && !p.retired)) && (d !== 'base.debt_letter' || stillOwes)) scheduled = d;
+    // playtest round 6 (#30): nor a pushed-back baby once the couple that was trying is over
+    if ((d !== 'base.retirement' || (job && !p.retired)) && (d !== 'base.debt_letter' || stillOwes) && (d !== 'base.baby_name' || h.has('trying'))) scheduled = d;
   }
 
   // --- a charge waiting for court takes the scheduled slot, so nudges and life events can't starve it year after year
@@ -771,6 +772,8 @@ function yearlyTick(c: Ctx): string | null {
       h.log(rotateWith(c, 'relative_died', RELATIVE_DIED, { L: labelTr, l: labelTr.toLocaleLowerCase('tr'), label, N: person.firstName, a: pa, He: f ? 'She' : 'He' }, s.year), 'bad');
       claimClosedByDeath(c, person); // play test round 5 (#10): a claim on them closes here, in words
       h.stat('happiness', -Math.round(rel.closeness / 6));
+      // playtest round 6 (#30): the plan for a baby was made with them (as in setKind for a separation)
+      if (rel.kind === 'spouse' || rel.kind === 'partner') h.unflag('trying');
       // a child or a partner: the year belongs to the loss (playtest 3: a class reunion right after a daughter died)
       if (rel.kind === 'child' && loss?.kind !== 'child') loss = { person, kind: 'child' };
       else if ((rel.kind === 'spouse' || rel.kind === 'partner') && (!loss || loss.kind === 'parent')) loss = { person, kind: 'spouse' };
@@ -2049,6 +2052,19 @@ export function heirOptions(s: GameState, minChildAge = 0): HeirOption[] {
     .map(({ person, parent }): HeirOption => ({ person, kind: 'nibling', parent }));
 }
 
+/**
+ * Who gets what is left when nobody carries the family on (playtest round 6, #42: the summary never said): the closest
+ * living relative, or undefined for the state. For the closing words only; nothing is paid.
+ */
+export function estateTaker(s: GameState): Person | undefined {
+  for (const kind of ['spouse', 'child', 'mother', 'father', 'sibling', 'partner'] as const)
+    for (const r of s.player.relations) {
+      const q = s.people[r.personId];
+      if (r.kind === kind && !r.step && q && q.deathYear === undefined) return q;
+    }
+  return undefined;
+}
+
 /** Heirs offered on the summary screen. After a hand-over, only the heir who was chosen. */
 export function heirs(s: GameState): Person[] {
   if (s.dead?.handedOver) {
@@ -2338,6 +2354,20 @@ function educationForAge(age: number, smarts: number, rngChance: (p: number) => 
   return 'none';
 }
 
+/**
+ * Last words that name the heir, said to the one who carries on (playtest round 6, #33: they were written at the death
+ * for the likeliest heir and kept that name when another was picked). Words that name nobody come back unchanged.
+ * Matched against the lines themselves, so a save waiting on the summary screen is put right too.
+ */
+export function wordsForHeir(words: string, name: string, countryId: string): string {
+  for (const [en, tr] of Object.values(HEIRLOOM_WORDS))
+    for (const line of [en, localizeEn(en, countryId), tr]) {
+      const [before, after] = line.split('{heir}');
+      if (after !== undefined && words.length > before.length + after.length && words.startsWith(before) && words.endsWith(after)) return before + name + after;
+    }
+  return words;
+}
+
 export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeChoice): void {
   if (!s.dead) return;
   const prev = s.player;
@@ -2536,6 +2566,7 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
     lastLife.heirloomItem = s.dynasty.heirlooms[0].name;
     lastLife.heirName = child.firstName;
   }
+  if (lastLife && !handedOver) lastLife.finalWords = wordsForHeir(lastLife.finalWords, child.firstName, prev.countryId);
   for (const item of s.dynasty.heirlooms) {
     item.generations++;
     item.story.push(

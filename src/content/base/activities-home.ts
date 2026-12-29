@@ -247,6 +247,8 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const quote = mode === 'buy' ? homePurchaseQuote(c, tier) : undefined;
   if (!def || (mode === 'buy' && !quote)) return c.t('The purchase did not go ahead.', 'Satın alma gerçekleşmedi.');
   const parts: string[] = [];
+  // an older save may not record an earlier home: the one sold now, or one this life bought and sold, still counts
+  const hadHome = p.home.owned || p.achievements.includes('homeowner');
   if (p.home.owned) {
     const sale = Math.round(p.home.value * 0.95);
     const owed = mortgagePayoff(p.home.loan); // round 7 balance: the loan's payoff today, not every future instalment
@@ -258,9 +260,10 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
     );
   }
   const price = quote?.price ?? 0;
+  const fee = quote?.fee ?? 0;
   const mortgage = quote?.loan;
   if (quote) {
-    c.h.money(-quote.down - (quote.fee ?? 0), 'assetPurchase');
+    c.h.money(-quote.down - fee, 'assetPurchase');
     c.h.achieve('homeowner');
   }
   const furniture = def.garden ? p.home.furniture : p.home.furniture.filter((f) => !FURNITURE.some((x) => x.id === f && x.slot === 'garden'));
@@ -273,8 +276,9 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const st = houseState(p);
   st.tier = tier;
   st.movedYear = c.s.year;
+  delete st.renovatedYear; // playtest round 6 (#39): the wait between renovations belonged to the old home
   // living homes: a bought home starts its own story; a rented one has none (the sold home's story is gone)
-  if (mode === 'buy') startStory(p, c.s.year);
+  if (mode === 'buy') startStory(p, c.s.year, 'bought', hadHome);
   else clearStory(p);
   c.h.stat('happiness', tier === 'room' ? -2 : 5);
   const where = tierWord(c, tier);
@@ -282,10 +286,13 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
     mode === 'buy'
       ? mortgage
         ? c.t(
-            `You bought the ${where} with a mortgage: ${c.h.fmt(mortgage.payment)} a year for ${mortgage.term} years. The keys are yours; the bank keeps a spare.`,
-            `${cap1(TIER_ACC[tier])} krediyle satın aldın: ${mortgage.term} yıl boyunca yılda ${c.h.fmt(mortgage.payment)} taksit. Anahtarlar sende, yedeği bankada.`,
+            `You bought the ${where} with a mortgage. Price ${c.h.fmt(price)}: ${c.h.fmt(quote!.down)} down today plus ${c.h.fmt(fee)} buying costs, then ${c.h.fmt(mortgage.payment)} a year for ${mortgage.term} years. The keys are yours; the bank keeps a spare.`,
+            `${cap1(TIER_ACC[tier])} krediyle satın aldın. Fiyatı ${c.h.fmt(price)}: bugün ${c.h.fmt(quote!.down)} peşinat ve ${c.h.fmt(fee)} alım masrafı, sonra ${mortgage.term} yıl boyunca yılda ${c.h.fmt(mortgage.payment)} taksit. Anahtarlar sende, yedeği bankada.`,
           )
-        : c.t(`You bought the ${where} outright for ${c.h.fmt(price)}. No landlord, ever again.`, `${cap1(TIER_ACC[tier])} peşin parayla aldın, tam ${c.h.fmt(price)}. Artık ev sahibi derdi yok.`)
+        : c.t(
+            `You bought the ${where} outright: ${c.h.fmt(price)} plus ${c.h.fmt(fee)} buying costs. No landlord, ever again.`,
+            `${cap1(TIER_ACC[tier])} peşin parayla aldın: ${c.h.fmt(price)} fiyat, ${c.h.fmt(fee)} alım masrafı. Artık ev sahibi derdi yok.`,
+          )
       : rentLine(c, where);
   return [...parts, main].join(' ');
 }

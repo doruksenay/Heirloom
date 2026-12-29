@@ -96,7 +96,8 @@ function formatter(countryId: string, compact: boolean, lang: Lang = 'en'): Intl
   return f;
 }
 
-const symbolOf = (countryId: string) =>
+/** The one source of a country's money symbol ("₺", "R$", "MX$"): long and short amounts start with the same one. */
+export const currencySymbol = (countryId: string): string =>
   formatter(countryId, false, 'tr').formatToParts(0).find((x) => x.type === 'currency')?.value ?? '';
 
 /** Formats game money (US-baseline dollars) in the player's local currency. */
@@ -120,7 +121,7 @@ export function fmtMoneyShort(n: number, countryId = 'us', lang: Lang = 'en'): s
   if (a < 10000) return minus(formatter(countryId, false, lang).format(Math.round(v)));
   if (lang !== 'tr') return minus(formatter(countryId, true).format(v));
   const sign = v < 0 ? MINUS : '';
-  const sym = symbolOf(countryId);
+  const sym = currencySymbol(countryId);
   if (Math.round(a / 1e3) < 1000) return `${sign}${sym}${trNum(Math.round(a / 1e3), 0)} bin`;
   if (a < 1e9) return `${sign}${sym}${trNum(a / 1e6, a < 1e7 ? 1 : 0)} milyon`;
   return `${sign}${sym}${trNum(a / 1e9, a < 1e10 ? 1 : 0)} milyar`;
@@ -434,8 +435,11 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     setKind(personId, kind: RelationKind) {
       const r = p.relations.find((x) => x.personId === personId);
       if (r) {
+        if (r.kind === 'spouse' && kind === 'ex') r.married = true; // the album says "ex-wife", not "ex" (playtest round 6, #45)
         r.kind = kind;
         r.sinceYear = s.year;
+        // playtest round 6 (#30): a couple's plan for a baby ends with the couple, it does not pass to the next partner
+        if (kind === 'ex') delete p.flags.trying;
       }
     },
     newPerson({ gender, age: personAge, lastName }) {

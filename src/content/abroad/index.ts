@@ -46,7 +46,7 @@ const COOK: Pair[] = [
   ['You cooked too much, as always. A colleague took the leftovers and brought the dish back washed, with a note that said “again, please”.', 'Her zamanki gibi fazla yaptın. Bir iş arkadaşı artanı aldı, kabı yıkanmış getirdi; üstünde “bir daha lütfen” yazan bir not vardı.'],
   ['The ingredients were nearly right. The substitute for the cheese was a scandal, and delicious.', 'Malzemeler neredeyse doğruydu. Peynirin yerine koyduğun şey skandaldı ve lezzetliydi.'],
   ['You cooked slowly, on purpose, with the radio playing the songs of your childhood. The flat felt briefly like two places at once.', 'Bile bile yavaş pişirdin; radyoda çocukluğunun şarkıları çalıyordu. Ev kısa bir süre iki yer birden gibi geldi.'],
-  ['You made the festival dish on an ordinary Tuesday, just because. It was, for the length of the meal, a festival.', 'Bayram yemeğini sıradan bir salı günü, sırf öyle istediğin için yaptın. Yemek boyunca bayramdı.'],
+  ['You made the festival dish on an ordinary Tuesday, just because. It was, for the length of the meal, a festival.', 'Özel gün yemeğini sıradan bir salı günü, sırf canın istediği için yaptın. Sofra kalkana kadar o salı da özel bir gündü.'],
 ];
 const SEND: Pair[] = [
   ['You sent money home. A message came back with eleven blessings and a photograph of a cat.', 'Eve para gönderdin. Geri on bir dua ve bir kedi fotoğrafı içeren bir mesaj geldi.'],

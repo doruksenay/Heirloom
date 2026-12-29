@@ -28,6 +28,7 @@ body {
 button { font: inherit; color: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[aria-modal]:focus { outline: none; } /* a window that just opened holds the focus itself; its buttons show the ring */
 h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 
 .shell {
@@ -84,8 +85,10 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .family-start button { min-height: 48px; }
 .family-start-note a { color: inherit; text-decoration: underline; }
 
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.tile { background: var(--surface); border-radius: var(--radius-m); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* playtest round 6 (#49): three equal tiles, but a tile is never narrower than its longest word ("GENERATION / S" at
+   390 px); when the three do not fit, the last one goes to a second row */
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.tile { flex: 1 1 28%; min-width: min-content; background: var(--surface); border-radius: var(--radius-m); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
 .tile .v { font-family: var(--font-figures); font-size: calc(18px * var(--fs, 1)); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .k { font-size: calc(11px * var(--fs, 1)); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 
@@ -180,7 +183,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .icon-box { width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--accent-soft); color: var(--text-accent); display: flex; align-items: center; justify-content: center; }
 .item-title { font-weight: 700; font-size: calc(15px * var(--fs, 1)); }
 .item-sub { font-size: calc(13px * var(--fs, 1)); color: var(--muted); }
-.section-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.section-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
 
 /* family tree */
 .tree { display: flex; flex-direction: column; }
@@ -196,6 +199,9 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .field label { font-size: calc(13px * var(--fs, 1)); font-weight: 600; color: var(--muted); }
 .field textarea { border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 12px 14px; font: inherit; font-size: calc(16px * var(--fs, 1)); resize: none; line-height: 1.4; }
 .field input, .field select { min-height: 48px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 0 14px; font: inherit; font-size: calc(16px * var(--fs, 1)); }
+/* a dropdown outside a form field (the Bank's year): the theme's colours instead of the browser's grey */
+.pick { min-height: 44px; max-width: 100%; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); padding: 0 12px; font: inherit; font-weight: 600; }
+.pick option { background: var(--surface-2); color: var(--text); }
 .seg { display: flex; gap: 6px; background: var(--surface); border-radius: var(--radius-m); padding: 4px; }
 .seg button { flex: 1; min-height: 44px; border: none; border-radius: calc(var(--radius-m) - 4px); background: transparent; color: var(--muted); font-weight: 600; }
 .seg button[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
@@ -482,7 +488,20 @@ html[data-motion='reduce'] *, html[data-motion='reduce'] *::before, html[data-mo
 html[data-contrast='high'] .muted, html[data-contrast='high'] .item-sub, html[data-contrast='high'] .log-age, html[data-contrast='high'] .tile .k, html[data-contrast='high'] .ledger-item .k, html[data-contrast='high'] .chip { color: var(--text); opacity: 1; }
 html[data-contrast='high'] .card, html[data-contrast='high'] .item, html[data-contrast='high'] .tile, html[data-contrast='high'] .btn, html[data-contrast='high'] .chip, html[data-contrast='high'] .seg button { border: 1px solid var(--text); }
 html[data-contrast='high'] :focus-visible { outline-width: 3px; }
+/* playtest round 6 (#38): white on the accent is 2.7:1 (Dusk) to 4.1:1 (Bloom), and 1.8:1 on the light end of the primary
+   gradient. High contrast writes in dark ink instead (4.7:1 or better everywhere). !important: themes set tokens inline. */
+html[data-contrast='high'] { --accent-ink: #0C0B26 !important; }
+html[data-contrast='high'] .btn.primary { text-shadow: none; }
+html[data-contrast='high'] .chip-tab.on { color: var(--accent-ink); }
+html[data-contrast='high'] .chip-tab .num { opacity: 1; }
 html[data-text='xlarge'] .tile .v, html[data-text='xlarge'] .ledger-item .v { white-space: normal; overflow-wrap: anywhere; }
+/* playtest round 6 (#49): a name and a job wrap instead of ending in "…" with big text or on a 320 px phone */
+html[data-text='xlarge'] .life-name, html[data-text='xlarge'] .life-meta { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 339px) { .life-name, .life-meta { white-space: normal; overflow-wrap: anywhere; } }
+html[data-text='xlarge'] .fam-name { white-space: normal; overflow-wrap: anywhere; }
+html[data-text='xlarge'] .swatches { flex-wrap: wrap; width: 40px; }
+html[data-text='xlarge'] .books-rows { grid-template-columns: minmax(0, 1fr); }
+html[data-text='xlarge'] .books-rows dd { white-space: normal; }
 
 /* ---- family album (screens/Family.tsx) ---- */
 .album { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; padding: 6px 2px 10px; }
@@ -497,6 +516,10 @@ html[data-text='xlarge'] .tile .v, html[data-text='xlarge'] .ledger-item .v { wh
 .keepsake { flex: none; width: 92px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; background: var(--surface); border-radius: var(--radius-m, 14px); padding: 10px 6px; }
 html[data-text='xlarge'] .album { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 339px) { .album { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- families around you (ui/Households.tsx): one person to a line (playtest round 6, #48) ---- */
+.hh-people { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.hh-people b { color: var(--text-soft); font-weight: 700; }
 
 /* ---- card view for hard choices (ui/EventCards.tsx) ---- */
 .dilemma { display: flex; flex-direction: column; gap: 14px; }
@@ -516,7 +539,6 @@ html[data-text='xlarge'] .album { grid-template-columns: minmax(0, 1fr); }
 html[data-text='xlarge'] .dilemma-actions.two { flex-direction: column; }
 
 .polaroid .chip { white-space: normal; max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
-.tile .k { overflow-wrap: anywhere; hyphens: auto; } /* playtest round 3: "GENERATION / S" at 390px */
 html[data-text='xlarge'] .polaroid .photo { aspect-ratio: 16 / 10; }
 html[data-text='xlarge'] .tile .k, html[data-text='large'] .tile .k { letter-spacing: 0.02em; }
 @media (max-width: 339px) {

@@ -1,28 +1,19 @@
 import type { ActivityDef, ContentPack } from '../types';
 import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
-import type { Player } from '../../engine/types';
+import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
 import { careEvents } from './events';
+import { setCareCallLines } from '../shared/care-call';
+import { CARE_CALL } from './call-lines';
+
+setCareCallLines(CARE_CALL);
 
 // "Care" expansion: looking after the people who looked after you, and the slower years of your own body.
 export const CARE_ENTITLEMENT = 'pack.care';
 
 const flag = (p: Player, name: string) => p.flags[name] !== undefined;
 
-const CALL: Pair[] = [
-  ['You rang and heard about the neighbour’s hip, the price of eggs and a dream with a goat in it. It was lovely.', 'Aradın; komşunun kalçasını, yumurta fiyatını ve içinde keçi olan bir rüyayı dinledin. Çok güzeldi.'],
-  ['A long call. The best part was the pause before “Well. Look after yourself.”', 'Uzun bir görüşme. En güzel kısmı “Neyse. Kendine iyi bak” öncesindeki duraklamaydı.'],
-  ['You asked what they had for lunch and got an answer that went back to 1964.', 'Öğle yemeğinde ne yediklerini sordun ve 1964’e kadar uzanan bir cevap aldın.'],
-  ['You rang during their programme. They talked over it, which was the programme’s fault.', 'Programlarının tam ortasında aradın. Programın üstüne konuştular; suç programdaydı.'],
-  ['They answered on the ninth ring, breathless, and had been in the garden the whole time.', 'Dokuzuncu çalışta nefes nefese açtılar; bütün vakit bahçedeymişler.'],
-  ['A short call. They said “Eat something” four times and “I love you” once, in the same tone.', 'Kısa bir görüşme. Dört kez “Bir şey ye”, bir kez “Seni seviyorum” dediler; ikisini de aynı sesle.'],
-  ['You called to ask a recipe. You came away with the recipe and a verdict on your haircut.', 'Bir tarifi sormak için aradın. Tarifle birlikte saç modeline dair bir hüküm de aldın.'],
-  ['They told you about a wedding you had not been invited to, in forensic detail.', 'Davet edilmediğin bir düğünü adli tıp titizliğiyle anlattılar.'],
-  ['The line crackled, and neither of you minded. It was mostly the sound of someone being there.', 'Hat çıtırdadı ve ikiniz de takmadınız. Çoğu, birinin orada olmasının sesiydi.'],
-  ['You asked how they slept. Forty minutes later you knew about the whole street’s night.', 'Nasıl uyudukları sordun. Kırk dakika sonra bütün sokağın gecesini öğrenmiştin.'],
-  ['They put the phone down by accident and you listened to their kitchen for a minute. It was lovely.', 'Telefonu yanlışlıkla bıraktılar ve bir dakika mutfaklarını dinledin. Çok güzeldi.'],
-];
 const SIT: Pair[] = [
   ['You sat with them and did nothing at all. It was the most useful thing you did all week.', 'Yanlarında oturup hiçbir şey yapmadın. Haftanın en yararlı işiydi.'],
   ['You went through a box of photographs together. They knew every face. You pretended to know them too.', 'Birlikte bir kutu fotoğrafa baktınız. Her yüzü tanıdılar. Sen de tanıyormuş gibi yaptın.'],
@@ -50,21 +41,9 @@ const MOVE: Pair[] = [
   ['You did your exercises in front of a window and a cat watched, unimpressed.', 'Egzersizlerini bir pencerenin önünde yaptın ve bir kedi etkilenmeden izledi.'],
 ];
 
+// Calling a parent is the base game's activity (activities.ts call_parents): with this pack on it also does what the
+// pack's own call did, so the Family tab lists it once (playtest round 6, #47; content/shared/care-call.ts).
 const activities: ActivityDef[] = [
-  {
-    id: 'care_call',
-    label: (c) => c.t('Call your parent', 'Ebeveynini ara'),
-    description: (c) => c.t('+Happiness, closer', '+Mutluluk, yakınlık'),
-    group: 'Family',
-    minAge: 16,
-    available: (c) => c.h.relatives(['mother', 'father']).length > 0,
-    hideWhenUnavailable: true,
-    run: (c) => {
-      c.h.stat('happiness', 2);
-      for (const r of c.h.relatives(['mother', 'father'])) c.h.closeness(r.person.id, 2);
-      return say(c, 'care_call', CALL);
-    },
-  },
   {
     id: 'care_sit',
     label: (c) => c.t('Spend an afternoon with your parent', 'Ebeveynine bir öğleden sonra ayır'),
@@ -112,9 +91,15 @@ const ribbons: RibbonDef[] = [
   },
 ];
 
+/** A living mother or father (a step-parent counts, as in c.h.relatives). */
+const livingParent = (s: GameState) =>
+  s.player.relations.some((r) => (r.kind === 'mother' || r.kind === 'father') && s.people[r.personId] && s.people[r.personId].deathYear === undefined);
+
+// Playtest round 6 (#34): both goals need a living parent. An orphan never draws them, and an open one is swapped for
+// another goal once the last parent is gone (goals.ts, replaceMissed).
 const goals: GoalDef[] = [
-  { id: 'care_parent', label: 'Look after a parent as they grow old', labelTr: 'Yaşlanan bir ebeveyne bak', check: (s) => flag(s.player, 'care_parent') },
-  { id: 'care_recorded', label: 'Record a parent’s life story', labelTr: 'Bir ebeveynin hayat hikâyesini kaydet', check: (s) => flag(s.player, 'care_recorded') },
+  { id: 'care_parent', label: 'Look after a parent as they grow old', labelTr: 'Yaşlanan bir ebeveyne bak', available: livingParent, missed: (s) => !livingParent(s), check: (s) => flag(s.player, 'care_parent') },
+  { id: 'care_recorded', label: 'Record a parent’s life story', labelTr: 'Bir ebeveynin hayat hikâyesini kaydet', available: livingParent, missed: (s) => !livingParent(s), check: (s) => flag(s.player, 'care_recorded') },
 ];
 
 export const carePack: ContentPack = {

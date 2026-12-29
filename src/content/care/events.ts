@@ -1,5 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
+import { byCircle, circle } from '../base/kin';
 
 // "Care": looking after the people who looked after you, and the slower years of your own body. Gentle, practical,
 // sometimes funny. Quick events (base/quick-event.ts): no rng, so nobody's seed shifts. Every event keeps a free option.
@@ -223,10 +224,17 @@ const CARE: QuickEvent[] = [
   },
   {
     ...H, id: 'care.hearing', ages: [50, 95], once: true,
-    title: ['You keep saying “pardon?” and the family has started to shout.', 'Sürekli “efendim?” diyorsun ve aile bağırmaya başladı.'],
-    text: ['A grandchild-age cousin says, “It is not that you are deaf, it is that I mumble.” Nobody is fooled.', 'Torun yaşında bir kuzen “Sen sağır değilsin, ben mırıldanıyorum” diyor. Kimse kanmıyor.'],
+    title: (c) => byCircle(c,
+      ['You keep saying “pardon?” and the family has started to shout.', 'Sürekli “efendim?” diyorsun ve aile bağırmaya başladı.'],
+      ['You keep saying “pardon?” and your friends have started to shout.', 'Sürekli “efendim?” diyorsun ve arkadaşların bağırarak konuşmaya başladı.'],
+      ['You keep saying “pardon?” and the neighbours have started to shout.', 'Sürekli “efendim?” diyorsun ve komşuların bağırarak konuşmaya başladı.']),
+    text: (c) => byCircle(c,
+      ['A grandchild-age cousin says, “It is not that you are deaf, it is that I mumble.” Nobody is fooled.', 'Torun yaşında bir kuzen “Sen sağır değilsin, ben mırıldanıyorum” diyor. Kimse kanmıyor.'],
+      ['One of them says, “It is not that you are deaf, it is that I mumble.” Nobody is fooled.', 'İçlerinden biri “Sen sağır değilsin, ben mırıldanıyorum” diyor. Kimse kanmıyor.']),
     options: [
-      { id: 'aid', label: ['Have your hearing tested and get an aid', 'Kulağını test ettir ve cihaz tak'], usd: -500, stats: { happiness: 4, health: 1 }, tone: 'good', result: ['On the first day you heard a bird outside the window and stood stock still. The family speaks at a normal volume again. They sound wonderful.', 'İlk gün pencerenin dışında bir kuş sesi duydun ve kımıldamadan durdun. Aile yine normal sesle konuşuyor. Harika duyuluyorlar.'] },
+      { id: 'aid', label: ['Have your hearing tested and get an aid', 'Kulağını test ettir ve cihaz tak'], usd: -500, stats: { happiness: 4, health: 1 }, tone: 'good', result: (c) => byCircle(c,
+        ['On the first day you heard a bird outside the window and stood stock still. The family speaks at a normal volume again. They sound wonderful.', 'İlk gün pencerenin dışında bir kuş sesi duydun ve kımıldamadan durdun. Aile yine normal sesle konuşuyor. Harika duyuluyorlar.'],
+        ['On the first day you heard a bird outside the window and stood stock still. Everyone speaks at a normal volume again. They sound wonderful.', 'İlk gün pencerenin dışında bir kuş sesi duydun ve kımıldamadan durdun. Herkes yine normal sesle konuşuyor. Sesleri harika geliyor.']) },
       { id: 'cope', label: ['Sit nearer the speaker at gatherings', 'Toplantılarda konuşana yakın otur'], stats: { happiness: -1 }, result: ['A system that works at small dinners and falls apart at large ones. You nod a great deal and smile at the right moments, more or less.', 'Küçük yemeklerde işleyen, büyüklerde çöken bir sistem. Çok başını sallıyor ve doğru zamanlarda, kabaca, gülümsüyorsun.'] },
     ],
   },
@@ -263,7 +271,7 @@ const CARE: QuickEvent[] = [
     text: ['You think twice before going up for a cardigan. You are starting to keep a spare cardigan downstairs.', 'Hırka için yukarı çıkmadan önce iki kez düşünüyorsun. Aşağıda yedek bir hırka tutmaya başlıyorsun.'],
     options: [
       { id: 'rail', label: ['Fit a second rail and move the bedroom down', 'İkinci bir tırabzan tak ve yatak odasını aşağı taşı'], usd: -700, stats: { health: 2, happiness: 2 }, tone: 'good', result: ['Your old study is now a bedroom and the stairs are optional, which feels like a small victory. You still go up, but when you choose to.', 'Eski çalışma odan artık yatak odası ve merdivenler isteğe bağlı; bu küçük bir zafer gibi. Hâlâ çıkıyorsun ama istediğinde.'] },
-      { id: 'carry', label: ['Carry on, one step at a time', 'Bir basamak bir basamak devam et'], stats: { health: -1, happiness: 1 }, result: ['You counted all fourteen steps. The cardigan stays downstairs. It is the family’s best-travelled garment.', 'On dört basamağın hepsini saydın. Hırka aşağıda kalıyor. Ailenin en çok gezmiş giysisi.'] },
+      { id: 'carry', label: ['Carry on, one step at a time', 'Bir basamak bir basamak devam et'], stats: { health: -1, happiness: 1 }, result: ['You counted all fourteen steps. The cardigan stays downstairs. It has retired from travelling.', 'On dört basamağın hepsini saydın. Hırka aşağıda kalıyor. O artık yolculuklardan emekli.'] },
     ],
   },
   {
@@ -298,7 +306,9 @@ const CARE: QuickEvent[] = [
     title: ['You decide to write down how you would like to be looked after.', 'Nasıl bakılmak istediğini yazıya dökmeye karar veriyorsun.'],
     text: ['It is not a morbid thing. It is a list: who should decide, what you would hate, and which music you would like on.', 'Ürkütücü bir şey değil. Bir liste: kim karar versin, nelerden nefret edersin ve hangi müzik çalsın.'],
     options: [
-      { id: 'write', label: ['Write it down and share it with the family', 'Yaz ve aileyle paylaş'], stats: { happiness: 3, smarts: 1 }, closeness: { kinds: ['child', 'sibling'], delta: 4 }, tone: 'good', result: ['They went quiet for a moment when you read it out. Then someone said, “And the music?” and the evening went on, with some laughter and a surprising amount of relief.', 'Yüksek sesle okuduğunda bir an sustular. Sonra biri “Peki ya müzik?” dedi ve akşam biraz gülüşme ve şaşırtıcı bir rahatlamayla devam etti.'] },
+      { id: 'write', label: (c) => byCircle(c, ['Write it down and share it with the family', 'Yaz ve aileyle paylaş'], ['Write it down and share it with your friends', 'Yaz ve arkadaşlarınla paylaş'], ['Write it down and share it with a neighbour', 'Yaz ve bir komşunla paylaş']), stats: { happiness: 3, smarts: 1 }, closeness: { kinds: ['child', 'sibling'], delta: 4 }, tone: 'good', result: (c) => circle(c) !== 'neighbours'
+        ? ['They went quiet for a moment when you read it out. Then someone said, “And the music?” and the evening went on, with some laughter and a surprising amount of relief.', 'Yüksek sesle okuduğunda bir an sustular. Sonra biri “Peki ya müzik?” dedi ve akşam biraz gülüşme ve şaşırtıcı bir rahatlamayla devam etti.']
+        : ['Your neighbour went quiet for a moment when you read it out, then said, “And the music?” The evening went on, with some laughter and a surprising amount of relief.', 'Yüksek sesle okuduğunda komşun bir an sustu, sonra “Peki ya müzik?” dedi. Akşam biraz gülüşme ve şaşırtıcı bir rahatlamayla devam etti.'] },
       { id: 'private', label: ['Keep it in a sealed envelope', 'Mühürlü bir zarfta sakla'], stats: { happiness: 1 }, result: ['You told one person where to find it. Having done it, you were surprised to feel taller.', 'Bir kişiye nerede bulacağını söyledin. Yaptıktan sonra daha uzun hissettiğine şaşırdın.'] },
     ],
   },
@@ -323,10 +333,12 @@ const CARE: QuickEvent[] = [
   },
   {
     ...H, id: 'care.tech', ages: [60, 100], once: true,
-    title: ['A young relative offers to teach you to video call.', 'Genç bir akraba sana görüntülü aramayı öğretmeyi teklif ediyor.'],
+    title: (c) => byCircle(c, ['A young relative offers to teach you to video call.', 'Genç bir akraba sana görüntülü aramayı öğretmeyi teklif ediyor.'], ['A young neighbour offers to teach you to video call.', 'Genç bir komşun sana görüntülü aramayı öğretmeyi teklif ediyor.']),
     text: ['“It is easy,” they say, which is what everyone says before watching you press the wrong button four times.', '“Kolay” diyorlar; yanlış düğmeye dört kez basmanı izlemeden önce herkesin söylediği şey bu.'],
     options: [
-      { id: 'learn', label: ['Learn it, slowly, with notes', 'Notlar alarak yavaşça öğren'], stats: { smarts: 2, happiness: 4 }, closeness: { kinds: ['child', 'sibling'], delta: 3 }, tone: 'good', result: ['It took an afternoon and a very patient cousin. The first time you saw the faces of far-away people in your own kitchen, you put your hand to your mouth.', 'Bir öğleden sonra ve çok sabırlı bir kuzen gerekti. Uzaktaki insanların yüzlerini kendi mutfağında ilk gördüğünde elini ağzına götürdün.'] },
+      { id: 'learn', label: ['Learn it, slowly, with notes', 'Notlar alarak yavaşça öğren'], stats: { smarts: 2, happiness: 4 }, closeness: { kinds: ['child', 'sibling'], delta: 3 }, tone: 'good', result: (c) => byCircle(c,
+        ['It took an afternoon and a very patient cousin. The first time you saw the faces of far-away people in your own kitchen, you put your hand to your mouth.', 'Bir öğleden sonra ve çok sabırlı bir kuzen gerekti. Uzaktaki insanların yüzlerini kendi mutfağında ilk gördüğünde elini ağzına götürdün.'],
+        ['It took an afternoon and a very patient neighbour. The first time you saw the faces of far-away people in your own kitchen, you put your hand to your mouth.', 'Bir öğleden sonra ve çok sabırlı bir komşu gerekti. Uzaktaki insanların yüzlerini kendi mutfağında ilk gördüğünde elini ağzına götürdün.']) },
       { id: 'phone', label: ['Stick to ordinary phone calls', 'Normal telefon görüşmelerine sadık kal'], stats: { happiness: 1 }, result: ['The old telephone has served you faithfully. People can hear your smile on it, you insist, which is more than a screen can say.', 'Eski telefon sana sadakatle hizmet etti. İnsanlar gülümsemeni onunla duyabiliyor, diye ısrar ediyorsun; bir ekran bunu söyleyemez.'] },
     ],
   },

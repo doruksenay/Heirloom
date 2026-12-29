@@ -31,12 +31,22 @@ export function HouseholdsSection({ app }: { app: AppApi }) {
   );
 }
 
+/** How many people of a family show before the "Show {n} more people" button; it always hides three or more. */
+export const shownPeople = (n: number): number => (n <= 8 ? n : 6);
+
 function HouseholdCard({ app, hh }: { app: AppApi; hh: Household }) {
   const s = app.game!;
   const lang = app.lang;
   const [open, setOpen] = useState(false);
+  const [everyone, setEveryone] = useState(false);
   const money = (n: number) => fmtMoney(n, s.player.countryId, lang);
   const people = livingMembers(s, hh).sort((a, z) => a.birthYear - z.birthYear);
+  // playtest round 6 (#48): sixty relatives were one paragraph; a long family starts folded
+  const shown = shownPeople(people.length);
+  const moreText = everyone ? T('Show fewer people') : T('Show {n} more people', { n: people.length - shown });
+  // and seven buttons in a row were called "Their story": a screen reader hears whose (families can share a surname)
+  const whose = `${T('The {name} family', { name: hh.name })}, ${householdLabel(s, hh, lang)}`;
+  const storyText = open ? T('Hide their story') : T('Their story');
   const cl = hh.claim;
   const history = [...hh.log].reverse();
   // the family's memory of them: source and outcome, read from the decisions (reading never changes the save)
@@ -49,14 +59,21 @@ function HouseholdCard({ app, hh }: { app: AppApi; hh: Household }) {
       </div>
       <span class="item-sub">{householdLabel(s, hh, lang)}{hh.far && !hh.archived ? ` · ${T('Far away: news every few years')}` : ''}</span>
       {people.length > 0 && (
-        <span class="item-sub">
-          {people
-            .map((q) => {
-              const job = q.jobId ? heirJobTitle(s, q) : undefined;
-              return `${q.firstName} ${ageOf(s, q)}${job ? ` · ${job}` : ''}`;
-            })
-            .join(', ')}
-        </span>
+        <ul class="hh-people item-sub">
+          {(everyone ? people : people.slice(0, shown)).map((q) => {
+            const job = q.jobId ? heirJobTitle(s, q) : undefined;
+            return (
+              <li key={q.id}>
+                <b>{q.firstName}</b> {ageOf(s, q)}{job ? ` · ${job}` : ''}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {people.length > shown && (
+        <button type="button" class="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setEveryone(!everyone)} aria-expanded={everyone} aria-label={`${moreText}: ${whose}`}>
+          {moreText}
+        </button>
       )}
       {cl?.state === 'open' && cl.lenderId === s.player.id && (
         <strong>{T('Owes you {amount} · {inst} a year when they can', { amount: money(cl.remaining), inst: money(cl.instalment) })}</strong>
@@ -88,8 +105,8 @@ function HouseholdCard({ app, hh }: { app: AppApi; hh: Household }) {
       )}
       {history.length > 0 && (
         <>
-          <button type="button" class="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(!open)} aria-expanded={open}>
-            {open ? T('Hide their story') : T('Their story')}
+          <button type="button" class="btn small ghost" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${storyText}: ${whose}`}>
+            {storyText}
           </button>
           {open && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>

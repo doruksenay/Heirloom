@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from './app-state';
 import { T } from '../i18n/ui';
+import { Modal } from './Modal';
 import { familyStoryPerson } from '../content/base/family-loan';
 import { familyStoryImage, shareFamilyStory } from './familyStoryShare';
 import { trackFamilyLoan } from './playlog';
@@ -62,22 +63,20 @@ export function FamilyStoryPrompt({ app, blocked }: { app: AppApi; blocked: bool
   }, [open, app.lang]);
   if (!open) return null;
   return (
-    <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
-      <div class="sheet family-story-sheet" role="dialog" aria-modal="true" aria-labelledby="family-story-title">
-        <h2 id="family-story-title" class="event-title">
-          {T('Your family story is ready')}
-        </h2>
-        <p class="item-sub" style={{ margin: 0 }}>
-          {T('A year after your decision, here is how it turned out. Share it as a card.')}
-        </p>
-        <div class="family-story-preview">{preview ? <img src={preview} alt={T('Family story card')} /> : <div class="family-story-wait" />}</div>
-        <div class="list" style={{ gap: '10px' }}>
-          <FamilyStoryShareButton app={app} surface="life" />
-          <button type="button" class="btn ghost" onClick={() => setOpen(false)}>
-            {T('Not now')}
-          </button>
-        </div>
+    <Modal labelledby="family-story-title" class="family-story-sheet" onClose={() => setOpen(false)} tapOutside>
+      <h2 id="family-story-title" class="event-title">
+        {T('Your family story is ready')}
+      </h2>
+      <p class="item-sub" style={{ margin: 0 }}>
+        {T('A year after your decision, here is how it turned out. Share it as a card.')}
+      </p>
+      <div class="family-story-preview">{preview ? <img src={preview} alt={T('Family story card')} /> : <div class="family-story-wait" />}</div>
+      <div class="list" style={{ gap: '10px' }}>
+        <FamilyStoryShareButton app={app} surface="life" />
+        <button type="button" class="btn ghost" onClick={() => setOpen(false)}>
+          {T('Not now')}
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 }

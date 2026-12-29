@@ -190,6 +190,8 @@ export interface Relation {
   sinceYear: number;
   /** A step-parent (kind 'mother' or 'father'): a parent's later spouse, not the biological parent. Content helpers skip them. */
   step?: boolean;
+  /** They were married: an ex with this is a former husband or wife. Older saves lack it. */
+  married?: boolean;
   /** A grandparent: on the mother's or the father's side (anneanne / babaanne in Turkish). Older saves lack it. */
   side?: 'mother' | 'father';
 }
@@ -397,6 +399,8 @@ export interface Dynasty {
    * are locals. Older saves have none.
    */
   roots?: { countryId: string; city: string; generation: number };
+  /** The country the Homestead pack's plot is in (content/shared/homestead-plot.ts). Older saves work it out from the move abroad. */
+  plotCountry?: string;
   /**
    * Round 6 (naming): first names of each generation's close family (parents, grandparents, siblings, partners,
    * children, living or dead), by generation, so a new person is never named after a relative from the last two

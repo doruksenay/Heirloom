@@ -44,6 +44,7 @@ function fakeCtx() {
 }
 
 const sample: ShareCardData = {
+  locale: 'en',
   eyebrow: 'Whitaker family · Gen 3',
   name: 'Lucy Whitaker-Montgomery-Featherstonehaugh the Third',
   initials: 'LW',
@@ -97,7 +98,7 @@ describe('share card data from a real life', () => {
       expect(d.big.value).toBe(String(s.dead!.age));
       expect(d.generations.some((x) => x.current)).toBe(true);
       expect(d.facts.length).toBeGreaterThan(0);
-      const f = familyCardData(s);
+      const f = familyCardData(s, lang);
       expect(f.generations.length).toBeGreaterThan(0);
       const { g } = fakeCtx();
       expect(() => drawShareCard(g, d)).not.toThrow();

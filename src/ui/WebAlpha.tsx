@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from './app-state';
 import { T } from '../i18n/ui';
+import { Modal } from './Modal';
 import { Icon } from './icons';
 import { familyNudge } from '../platform/web-alpha';
 import { saveFamilyFile } from './screens/Backup';
@@ -18,20 +19,18 @@ export function AlphaWelcome({ app }: { app: AppApi }) {
   if (app.profile.alphaNoticeSeen || !app.profile.introSeen) return null;
   const close = () => app.updateProfile((p) => ({ ...p, alphaNoticeSeen: true }));
   return (
-    <div class="sheet-backdrop" style={{ alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.7)', zIndex: 900 }}>
-      <div class="card" role="dialog" aria-modal="true" aria-labelledby="alpha-title" style={{ width: 'min(92%, 400px)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div class="eyebrow">{T('Web alpha')}</div>
-        <h2 id="alpha-title" class="title-l">{T('Welcome to the Heirloom alpha')}</h2>
-        <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>{T('The game is free and still being finished, so you may meet a bug or two. Tell us about them in Settings.')}</p>
-        <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>{T('Your family is kept in this browser only. Save it to a file now and then (Settings → Family file) so it can never get lost.')}</p>
-        <button type="button" class="btn primary" onClick={close}>
-          {T('Got it')}
-        </button>
-        <a class="btn small ghost" href="./privacy.html" target="_blank" rel="noopener" style={{ alignSelf: 'center', textDecoration: 'none' }}>
-          {T('Privacy policy')}
-        </a>
-      </div>
-    </div>
+    <Modal card labelledby="alpha-title" onClose={close} backdropStyle={{ background: 'rgba(0,0,0,0.7)', zIndex: 900 }} style={{ width: 'min(92%, 400px)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <div class="eyebrow">{T('Web alpha')}</div>
+      <h2 id="alpha-title" class="title-l">{T('Welcome to the Heirloom alpha')}</h2>
+      <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>{T('The game is free and still being finished, so you may meet a bug or two. Tell us about them in Settings.')}</p>
+      <p class="muted" style={{ margin: 0, lineHeight: 1.5 }}>{T('Your family is kept in this browser only. Save it to a file now and then (Settings → Family file) so it can never get lost.')}</p>
+      <button type="button" class="btn primary" onClick={close}>
+        {T('Got it')}
+      </button>
+      <a class="btn small ghost" href="./privacy.html" target="_blank" rel="noopener" style={{ alignSelf: 'center', textDecoration: 'none' }}>
+        {T('Privacy policy')}
+      </a>
+    </Modal>
   );
 }
 

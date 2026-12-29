@@ -46,6 +46,8 @@ export interface HomeStory {
   since: number;
   owners: HomeOwner[];
   changes: HomeChange[];
+  /** The first home this family ever owned. Unset for a later home, and in a save from before it was recorded. */
+  first?: true;
   /** The renovation's wall paint (the living room draws it, with an oak floor). */
   finish?: WallFinish;
 }
@@ -64,7 +66,12 @@ interface StoryHolder {
   ext?: Record<string, unknown>;
 }
 
-type StoryState = { story?: HomeStory; pieces?: Record<string, PieceNote> };
+type StoryState = {
+  story?: HomeStory;
+  pieces?: Record<string, PieceNote>;
+  /** The family has owned a home, this one or an earlier one. Goes to the heir, also when the home does not. */
+  owned?: true;
+};
 const st = (p: StoryHolder) => houseState(p) as ReturnType<typeof houseState> & StoryState;
 
 /** The story of the home the player owns now; undefined for a rented place, or one the story does not describe. */
@@ -81,17 +88,26 @@ export function homeLook(p: StoryHolder): HomeLook {
   return liveStory(p)?.finish ? 'improved' : 'owned';
 }
 
-/** A home was just bought (or a family flat moved into): its story starts with this owner. */
-export function startStory(p: StoryHolder, year: number, kind: 'bought' | 'inherited' = 'bought'): HomeStory {
+/**
+ * A home was just bought (or a family flat moved into): its story starts with this owner. `hadHome`: the caller knows of
+ * an earlier home the state does not record (older saves).
+ */
+export function startStory(p: StoryHolder, year: number, kind: 'bought' | 'inherited' = 'bought', hadHome = false): HomeStory {
+  const h = st(p);
+  const first = !hadHome && !h.owned && !h.story;
   const story: HomeStory = { tier: currentTier(p), since: year, owners: [{ id: p.id, name: p.firstName, from: year }], changes: [{ year, kind, by: p.firstName }] };
-  st(p).story = story;
+  if (first) story.first = true;
+  h.story = story;
+  h.owned = true;
   return story;
 }
 
 /** The home is no longer the family's (sold, or swapped for a rented place): its story goes with it. */
 export function clearStory(p: StoryHolder): void {
   const h = p.ext?.house as StoryState | undefined;
-  if (h) delete h.story;
+  if (!h?.story) return;
+  h.owned = true;
+  delete h.story;
 }
 
 /**
@@ -101,7 +117,7 @@ export function clearStory(p: StoryHolder): void {
 export function syncStory(p: StoryHolder, year: number): void {
   const h = p.ext?.house as StoryState | undefined;
   const stale = !!h?.story && !liveStory(p);
-  if (stale) delete h!.story;
+  if (stale) clearStory(p);
   if (p.home.owned && !liveStory(p)) {
     // an older save: the home has been theirs since the last move; a home that changed under the story: from now
     const moved = (p.ext?.house as { movedYear?: number } | undefined)?.movedYear;
@@ -136,6 +152,7 @@ export function inheritStory(prev: StoryHolder, next: StoryHolder, year: number)
   const prevSt = prev.ext?.house as StoryState | undefined;
   const story = liveStory(prev);
   const nextSt = st(next);
+  if (prevSt?.owned || prevSt?.story) nextSt.owned = true;
   if (prevSt?.pieces) {
     const keep = new Set([...next.home.furniture, ...(next.home.stored ?? [])]);
     nextSt.pieces = Object.fromEntries(Object.entries(prevSt.pieces).filter(([id]) => keep.has(id)).map(([id, n]) => [id, { ...n }]));

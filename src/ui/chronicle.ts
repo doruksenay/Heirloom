@@ -4,6 +4,7 @@ import { cityName } from '../engine/places';
 import { getRibbon, ribbonDesc, ribbonName } from '../engine/ribbons';
 import { renderShareCard, type ShareCardData } from './shareCard';
 import { shareImage } from '../platform/share';
+import { capsName } from './caps';
 import type { AppApi } from './app-state';
 
 /**
@@ -61,7 +62,8 @@ export function lifeCardData(s: GameState, r: LifeRecord, lang: 'en' | 'tr'): Sh
   const ribbon = getRibbon(r.ribbon);
   const family = Tn(r.children, '{n} child', '{n} children') + (r.grandchildren ? `, ${Tn(r.grandchildren, '{n} grandchild', '{n} grandchildren')}` : '');
   return {
-    eyebrow: T('{name} family · Gen {n}', { name: s.dynasty.familyName, n: r.generation }),
+    locale: lang,
+    eyebrow: T('{name} family · Gen {n}', { name: capsName(s.dynasty.familyName, lang), n: r.generation }),
     name: r.name,
     initials: initialsOf(r.name),
     years: handed ? T('Born {year} · lives in {city}', { year: r.birthYear, city: cityName(r.city, lang) }) : `${r.birthYear} – ${r.deathYear} · ${cityName(r.city, lang)}`,
@@ -76,12 +78,13 @@ export function lifeCardData(s: GameState, r: LifeRecord, lang: 'en' | 'tr'): Sh
 }
 
 /** The card for the whole family (the Family screen): the line of generations and the latest words. */
-export function familyCardData(s: GameState): ShareCardData {
+export function familyCardData(s: GameState, lang: 'en' | 'tr'): ShareCardData {
   const d = s.dynasty;
   const lives = d.lives;
   const last = lives[lives.length - 1];
   const from = Math.min(d.startYear, ...lives.map((l) => l.birthYear));
   return {
+    locale: lang,
     eyebrow: T('Family book'),
     name: T('The {name} family', { name: d.familyName }),
     initials: initialsOf(d.familyName),

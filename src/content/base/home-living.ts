@@ -99,7 +99,7 @@ const pieceName = (id: string, tr: boolean) => {
 
 export interface HomeStoryView {
   look: ReturnType<typeof homeLook>;
-  /** Short state label: "Rented", "First family home", "Done up in 2031". */
+  /** Short state label: "Rented", "First family home", "Your own home", "Done up in 2031". */
   state: string;
   lines: string[];
 }
@@ -117,7 +117,7 @@ export function homeStoryView(p: Player, lang: 'en' | 'tr' | undefined): HomeSto
     lines.push(tr ? 'Duvarlar ev sahibinin: boya ve parke ancak kendi evinde değişir.' : 'The walls are the landlord’s: paint and floors change only in a home of your own.');
   } else if (story) {
     const done = [...story.changes].reverse().find((c) => c.kind === 'renovated');
-    state = done ? (tr ? `${done.year} yılında yenilendi` : `Done up in ${done.year}`) : story.owners.length > 1 ? (tr ? 'Aile evi' : 'Family home') : tr ? 'İlk aile evi' : 'First family home';
+    state = done ? (tr ? `${done.year} yılında yenilendi` : `Done up in ${done.year}`) : story.owners.length > 1 ? (tr ? 'Aile evi' : 'Family home') : story.first ? (tr ? 'İlk aile evi' : 'First family home') : tr ? 'Kendi evin' : 'Your own home';
     lines.push(ownersLine(story, p, tr));
     if (done) lines.push(tr ? `${done.by}, ${done.year} yılında ${finishWords(done.finish!, 'tr')} ve meşe parke yaptırdı.` : `${done.by} had it done up in ${done.year}: ${finishWords(done.finish!, 'en')} and an oak floor.`);
     else lines.push(tr ? 'Duvarlar ilk günkü gibi. Tadilat yapılırsa salonda görünür.' : 'The walls are as they were on day one. A renovation would show in the living room.');
@@ -144,7 +144,10 @@ export function homeStoryView(p: Player, lang: 'en' | 'tr' | undefined): HomeSto
 function ownersLine(story: HomeStory, p: Player, tr: boolean): string {
   const first = story.owners[0];
   const before = story.owners.filter((o) => o.id !== p.id).map((o) => o.name);
-  if (story.owners.length === 1) return tr ? `${story.since} yılında aldın. Ailenin ilk kendi evi.` : `You bought it in ${story.since}. The family’s first home of its own.`;
+  if (story.owners.length === 1) {
+    const bought = tr ? `${story.since} yılında aldın.` : `You bought it in ${story.since}.`;
+    return story.first ? `${bought} ${tr ? 'Ailenin ilk kendi evi.' : 'The family’s first home of its own.'}` : bought;
+  }
   if (before.length === 1) return tr ? `${first.name} ${story.since} yılında aldı. Ev artık sende.` : `${first.name} bought it in ${story.since}. Now it is yours.`;
   return tr
     ? `${first.name} ${story.since} yılında aldı. Senden önce ${names(before, true)} burada yaşadı.`
