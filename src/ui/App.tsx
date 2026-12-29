@@ -12,6 +12,7 @@ import { Store } from './screens/Store';
 import { Settings } from './screens/Settings';
 import { AdOverlay } from './AdOverlay';
 import { T } from '../i18n/ui';
+import { Modal } from './Modal';
 import { Intro } from './screens/Intro';
 import { Daily, DailyEnd } from './screens/Daily';
 import { Component, type ComponentChildren } from 'preact';
@@ -178,15 +179,13 @@ function StaleTab() {
   useEffect(() => onTabStale(() => setStale(true)), []);
   if (!stale) return null;
   return (
-    <div class="sheet-backdrop" style={{ alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.8)', zIndex: 1000 }}>
-      <div class="card" role="alertdialog" aria-modal="true" aria-labelledby="stale-tab-title" style={{ width: 'min(90%, 380px)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <h2 id="stale-tab-title" class="title-l">{T('Heirloom is open in another tab')}</h2>
-        <p class="muted" style={{ margin: 0 }}>{T('To keep your family safe, only one tab saves at a time. This tab has paused.')}</p>
-        <button type="button" class="btn primary" onClick={() => window.location.reload()}>
-          {T('Continue in this tab')}
-        </button>
-      </div>
-    </div>
+    <Modal card alert labelledby="stale-tab-title" backdropStyle={{ background: 'rgba(0,0,0,0.8)', zIndex: 1000 }} style={{ width: 'min(90%, 380px)', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      <h2 id="stale-tab-title" class="title-l">{T('Heirloom is open in another tab')}</h2>
+      <p class="muted" style={{ margin: 0 }}>{T('To keep your family safe, only one tab saves at a time. This tab has paused.')}</p>
+      <button type="button" class="btn primary" onClick={() => window.location.reload()}>
+        {T('Continue in this tab')}
+      </button>
+    </Modal>
   );
 }
 

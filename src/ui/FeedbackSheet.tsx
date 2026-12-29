@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from './app-state';
 import { Icon } from './icons';
 import { T } from '../i18n/ui';
+import { Modal } from './Modal';
 import { FEEDBACK_CATS, FEEDBACK_MAX_CHARS, buildFeedback, deliverFeedback, withEntry, type FeedbackCat } from '../platform/feedback';
 
 const LABEL: Record<FeedbackCat, () => string> = {
@@ -50,32 +51,30 @@ function FeedbackSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
   };
 
   return (
-    <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="fb-title">
-        <div class="row between">
-          <h2 id="fb-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('What should we add?')}</h2>
-          <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>✕</button>
-        </div>
-        <p class="muted" style={{ margin: 0 }}>{T('Pick what you would like most. You can pick more than one.')}</p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-          {FEEDBACK_CATS.map((c) => (
-            <button key={c} type="button" class={`chip ${cats.includes(c) ? 'accent' : ''}`} aria-pressed={cats.includes(c)} onClick={() => toggle(c)} style={{ minHeight: '40px', padding: '8px 14px' }}>
-              {cats.includes(c) ? '✓ ' : ''}{LABEL[c]()}
-            </button>
-          ))}
-        </div>
-        <div class="field">
-          <label for="fb-text">{T('Anything else? In your own words')}</label>
-          <textarea id="fb-text" rows={3} maxLength={FEEDBACK_MAX_CHARS} value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder={T('A feature, a country, a story…')} />
-          <span class="muted num" style={{ fontSize: 'calc(12px * var(--fs, 1))', alignSelf: 'flex-end' }}>{text.length}/{FEEDBACK_MAX_CHARS}</span>
-        </div>
-        <p class="muted" style={{ margin: 0, fontSize: 'calc(12px * var(--fs, 1))', lineHeight: 1.4 }}>
-          {T('Sent anonymously with the app version and language. No name, no save.')}
-        </p>
-        <button type="button" class="btn primary" disabled={!entry || busy} onClick={send}>
-          {T('Send')}
-        </button>
+    <Modal labelledby="fb-title" onClose={onClose} tapOutside>
+      <div class="row between">
+        <h2 id="fb-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('What should we add?')}</h2>
+        <button type="button" class="btn small ghost" onClick={onClose} aria-label={T('Close')}>✕</button>
       </div>
-    </div>
+      <p class="muted" style={{ margin: 0 }}>{T('Pick what you would like most. You can pick more than one.')}</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        {FEEDBACK_CATS.map((c) => (
+          <button key={c} type="button" class={`chip ${cats.includes(c) ? 'accent' : ''}`} aria-pressed={cats.includes(c)} onClick={() => toggle(c)} style={{ minHeight: '40px', padding: '8px 14px' }}>
+            {cats.includes(c) ? '✓ ' : ''}{LABEL[c]()}
+          </button>
+        ))}
+      </div>
+      <div class="field">
+        <label for="fb-text">{T('Anything else? In your own words')}</label>
+        <textarea id="fb-text" rows={3} maxLength={FEEDBACK_MAX_CHARS} value={text} onInput={(e) => setText(e.currentTarget.value)} placeholder={T('A feature, a country, a story…')} />
+        <span class="muted num" style={{ fontSize: 'calc(12px * var(--fs, 1))', alignSelf: 'flex-end' }}>{text.length}/{FEEDBACK_MAX_CHARS}</span>
+      </div>
+      <p class="muted" style={{ margin: 0, fontSize: 'calc(12px * var(--fs, 1))', lineHeight: 1.4 }}>
+        {T('Sent anonymously with the app version and language. No name, no save.')}
+      </p>
+      <button type="button" class="btn primary" disabled={!entry || busy} onClick={send}>
+        {T('Send')}
+      </button>
+    </Modal>
   );
 }

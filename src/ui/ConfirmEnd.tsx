@@ -1,16 +1,21 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { GameState } from '../engine/types';
 import { T, Tn, fmtInt } from '../i18n/ui';
+import { openLayer } from './modal-layers';
 
 /**
  * The one question asked before a family is deleted (round 5: the summary, Settings, the rescue screen and the error
  * screens asked it in four different strengths). "Cancel" is the big, focused button; the delete is a small red one.
+ * It can sit inside a window: Escape then cancels the question first and leaves the window open (modal-layers.ts).
  */
 export function ConfirmEnd({ title, body, yes, onYes, onNo }: { title: string; body: string; yes: string; onYes: () => void; onNo: () => void }) {
   const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => cancel.current?.focus(), []);
+  const box = useRef<HTMLDivElement>(null);
+  const no = useRef(onNo);
+  no.current = onNo;
+  useLayoutEffect(() => openLayer({ el: box.current!, modal: false, onEscape: () => no.current }, () => cancel.current?.focus()), []);
   return (
-    <div class="card confirm-end" role="alertdialog" aria-labelledby="confirm-end-q" aria-describedby="confirm-end-body">
+    <div ref={box} class="card confirm-end" role="alertdialog" aria-labelledby="confirm-end-q" aria-describedby="confirm-end-body">
       <strong id="confirm-end-q">{title}</strong>
       <span class="muted" id="confirm-end-body">{body}</span>
       <button type="button" class="btn primary" ref={cancel} onClick={onNo}>
