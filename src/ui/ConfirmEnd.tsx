@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'preact/hooks';
 import type { GameState } from '../engine/types';
-import { T, fmtInt } from '../i18n/ui';
+import { T, Tn, fmtInt } from '../i18n/ui';
 
 /**
  * The one question asked before a family is deleted (round 5: the summary, Settings, the rescue screen and the error
@@ -27,10 +27,12 @@ export function ConfirmEnd({ title, body, yes, onYes, onNo }: { title: string; b
 export function familyLoss(s: GameState | null, heirsShown = false): string {
   if (!s) return T('This cannot be undone.');
   const d = s.dynasty;
-  const vars = { name: d.familyName, n: fmtInt(d.heirlooms.length), g: fmtInt(Math.max(d.generation, d.lives.length)) };
+  const h = d.heirlooms.length;
+  const g = Math.max(d.generation, d.lives.length);
+  const vars = { name: d.familyName, h: Tn(h, '{n} heirloom', '{n} heirlooms', { n: fmtInt(h) }), g: Tn(g, '{n} generation', '{n} generations', { n: fmtInt(g) }) };
   if (heirsShown)
-    return T('This deletes the {name} family: the album, {n} heirlooms and {g} generations. Your heirs above are lost too. This cannot be undone.', vars);
+    return T('This deletes the {name} family: the album, {h} and {g}. Your heirs above are lost too. This cannot be undone.', vars);
   if (d.lives.length || d.generation > 1)
-    return T('This deletes the {name} family: the album, {n} heirlooms and {g} generations. This cannot be undone.', vars);
-  return T('This deletes the {name} family album and its {n} heirlooms. This cannot be undone.', vars);
+    return T('This deletes the {name} family: the album, {h} and {g}. This cannot be undone.', vars);
+  return Tn(h, 'This deletes the {name} family album and its {n} heirloom. This cannot be undone.', 'This deletes the {name} family album and its {n} heirlooms. This cannot be undone.', { name: d.familyName, n: fmtInt(h) });
 }

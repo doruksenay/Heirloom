@@ -1,10 +1,13 @@
 // Play test round 5, package 5 (2026-12-29): the first screen and single texts. The story opens at its first line at age 0;
 // a priced choice names its price; small Turkish and English text fixes; the web alpha speaks of no purchases; every pack
 // card lists what is in the pack, and only things the pack really has.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { PACKS } from '../src/content/registry';
+import { setUiLang } from '../src/i18n/ui';
+import { familyLoss } from '../src/ui/ConfirmEnd';
 import { logScrollTop } from '../src/ui/skins';
 import type { Txt } from '../src/content/types';
 import type { GameState, Lang, Profile } from '../src/engine/types';
@@ -12,6 +15,9 @@ import type { GameState, Lang, Profile } from '../src/engine/types';
 const profile = (language: Lang): Profile => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: false, language } });
 const life = (lang: Lang, seed = 11): GameState => newGame({ firstName: 'Gül', lastName: 'Baba', gender: 'female', city: 'İstanbul', countryId: 'tr', seed }, profile(lang));
 const event = (id: string) => PACKS.flatMap((p) => p.events).find((e) => e.id === id)!;
+const src = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
+
+afterEach(() => setUiLang('en'));
 
 describe('#20 the life story of a newborn opens at its first line', () => {
   it('top when the screen opens at age 0, the newest line otherwise', () => {
@@ -33,5 +39,36 @@ describe('#22 the taxi home names its price', () => {
     taxi.resolve(c);
     expect(s.player.money).toBeLessThan(0);
     expect(label).toBe(`${lang === 'tr' ? 'Taksiye bin' : 'Take a taxi'} (${c.h.fmt(-s.player.money)})`);
+  });
+});
+
+describe('#23 single texts', () => {
+  it('the confirm text counts one heirloom and one generation in the singular', () => {
+    const s = life('en');
+    s.dynasty.familyName = 'Baba';
+    const loss = (heirlooms: number, generation: number, heirs = false) => {
+      s.dynasty.heirlooms = Array.from({ length: heirlooms }, () => ({ ...life('en').dynasty.heirlooms[0] }));
+      s.dynasty.generation = generation;
+      s.dynasty.lives = generation > 1 || heirs ? [{} as never] : [];
+      return familyLoss(s, heirs);
+    };
+    expect(loss(1, 1)).toBe('This deletes the Baba family album and its 1 heirloom. This cannot be undone.');
+    expect(loss(2, 1)).toBe('This deletes the Baba family album and its 2 heirlooms. This cannot be undone.');
+    expect(loss(1, 2)).toBe('This deletes the Baba family: the album, 1 heirloom and 2 generations. This cannot be undone.');
+    expect(loss(3, 1, true)).toBe('This deletes the Baba family: the album, 3 heirlooms and 1 generation. Your heirs above are lost too. This cannot be undone.');
+    setUiLang('tr');
+    expect(loss(1, 1)).toBe('Baba ailesinin albümü ve 1 yadigârı silinecek. Bu geri alınamaz.');
+    expect(loss(1, 2)).toBe('Baba ailesi silinecek: albüm, 1 yadigâr ve 2 kuşak. Bu geri alınamaz.');
+    expect(loss(3, 1, true)).toBe('Baba ailesi silinecek: albüm, 3 yadigâr ve 1 kuşak. Yukarıdaki varislerin de gider. Bu geri alınamaz.');
+  });
+
+  it('informal "sen", no word-for-word translations, no "kasaba" for a player in a big city', () => {
+    const early = src('content/base/events-early-r8.ts');
+    expect(early).not.toContain('Aileniz');
+    expect(early).not.toContain('sanki kapı zili');
+    expect(src('content/eras/events.ts')).not.toMatch(/kasaba/i);
+    const scheduled = src('content/base/events-scheduled.ts');
+    expect(scheduled).toContain('yanına oturtuldun.`');
+    expect(scheduled).not.toContain('} evet dedin.');
   });
 });
