@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { wage } from '../base/util';
+import { keepsPlot, plotHere } from '../shared/homestead-plot';
 
 // "Homestead": a plot of earth, the seasons, animals and a village that notices everything. Mostly gentle, sometimes
 // hard. Quick events (base/quick-event.ts): no rng, so nobody's seed shifts. Every event keeps at least one free option.
@@ -10,7 +11,8 @@ const R = { category: 'random' } as const;
 const FM = { category: 'family' } as const;
 const MN = { category: 'money' } as const;
 
-const grows = (c: Ctx) => since(c, 'home_plot') >= 0 && since(c, 'home_sold') < 0;
+/** Keeps a plot in the country they live in; a plot left behind in another country waits (a neighbour looks after it). */
+const grows = (c: Ctx) => plotHere(c.s);
 const afford = (c: Ctx, usd: number) => c.p.money >= wage(c, usd);
 const hasHens = (c: Ctx) => grows(c) && since(c, 'home_hens') >= 0;
 const hasCow = (c: Ctx) => grows(c) && since(c, 'home_cow') >= 0;
@@ -20,11 +22,11 @@ const hasAnimals = (c: Ctx) => hasHens(c) || hasCow(c);
 const HOME: QuickEvent[] = [
   // ---------------------------------------------------------------- the first plot
   {
-    ...R, id: 'hs.plot', ages: [20, 70], once: true, when: (c) => !grows(c) && since(c, 'home_sold') < 0,
+    ...R, id: 'hs.plot', ages: [20, 70], once: true, when: (c) => !keepsPlot(c.p) && since(c, 'home_sold') < 0,
     title: ['An old neighbour offers you the use of his vegetable plot.', 'Yaşlı bir komşu sebze bahçesini kullanmanı öneriyor.'],
     text: ['“My knees have retired,” he says. The plot has a shed, a rusty fork and a scarecrow he calls Hasan.', '“Dizlerim emekli oldu” diyor. Bahçenin bir kulübesi, paslı bir çatalı ve ona Hasan dediği bir korkuluğu var.'],
     options: [
-      { id: 'take', label: ['Take it on', 'Üstlen'], flags: ['home_plot'], stats: { happiness: 3, health: 1 }, tone: 'good', result: ['The first morning you stood in the middle of the soil and did not know where to begin. The neighbour watched from his window, nodding at each of your mistakes.', 'İlk sabah toprağın ortasında durup nereden başlayacağını bilemedin. Komşu penceresinden izledi ve her hatana başını salladı.'] },
+      { id: 'take', label: ['Take it on', 'Üstlen'], flags: ['home_plot'], apply: (c) => void (c.s.dynasty.plotCountry = c.p.countryId), stats: { happiness: 3, health: 1 }, tone: 'good', result: ['The first morning you stood in the middle of the soil and did not know where to begin. The neighbour watched from his window, nodding at each of your mistakes.', 'İlk sabah toprağın ortasında durup nereden başlayacağını bilemedin. Komşu penceresinden izledi ve her hatana başını salladı.'] },
       { id: 'visit', label: ['Offer to help now and then instead', 'Onun yerine ara sıra yardım etmeyi öner'], stats: { happiness: 1 }, result: ['You helped with the heavy digging twice. He gave you a bag of beans each time, which was a better rate than most jobs.', 'Ağır kazma işinde iki kez yardım ettin. Her seferinde bir torba fasulye verdi; çoğu işten daha iyi bir ücret.'] },
     ],
   },

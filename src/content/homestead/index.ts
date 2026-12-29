@@ -5,17 +5,19 @@ import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
 import { wage, earn } from '../base/util';
 import { homesteadEvents } from './events';
+import { keepsPlot, plotCatchUp, plotCountry, plotHere } from '../shared/homestead-plot';
 
 // "Homestead" expansion: a plot of earth, the seasons, animals and a village that notices everything.
 // The garden pays a small harvest every year while you keep it.
 export const HOMESTEAD_ENTITLEMENT = 'pack.homestead';
 
 const flag = (p: Player, name: string) => p.flags[name] !== undefined;
-const keepsPlot = (p: Player) => flag(p, 'home_plot') && !flag(p, 'home_sold');
 
 /** Yearly harvest: the produce the plot, the market stall and the hens bring in. No rng, so no seed shifts. */
 function onYear(c: Ctx): void {
-  if (!keepsPlot(c.p)) return;
+  const away = plotCatchUp(c);
+  if (away) c.h.log(away);
+  if (!plotHere(c.s)) return;
   const usd = 100 + (flag(c.p, 'home_market') ? 150 : 0) + (flag(c.p, 'home_hens') ? 30 : 0) + (flag(c.p, 'home_orchard') ? 60 : 0) + (flag(c.p, 'home_bees') ? 80 : 0);
   const income = wage(c, usd);
   c.h.money(income, 'business');
@@ -68,7 +70,7 @@ const activities: ActivityDef[] = [
     group: 'Mind & Body',
     minAge: 10,
     jailOk: false,
-    available: (c) => keepsPlot(c.p),
+    available: (c) => plotHere(c.s),
     hideWhenUnavailable: true,
     run: (c) => {
       c.h.stat('health', 2);
@@ -82,7 +84,7 @@ const activities: ActivityDef[] = [
     description: (c) => c.t('Earn a little, meet people', 'Biraz kazan, insanlarla tanış'),
     group: 'Money',
     minAge: 14,
-    available: (c) => keepsPlot(c.p) && flag(c.p, 'home_market'),
+    available: (c) => plotHere(c.s) && flag(c.p, 'home_market'),
     hideWhenUnavailable: true,
     run: (c) => {
       c.h.money(earn(c, 70), 'business');
@@ -96,7 +98,7 @@ const activities: ActivityDef[] = [
     description: (c) => c.t('+Happiness, closer family', '+Mutluluk, yakın aile'),
     group: 'Family',
     minAge: 16,
-    available: (c) => keepsPlot(c.p),
+    available: (c) => plotHere(c.s),
     hideWhenUnavailable: true,
     run: (c) => {
       c.h.stat('happiness', 4);
@@ -131,8 +133,13 @@ const goals: GoalDef[] = [
 ];
 
 /** The plot stays in the family: a plot that was kept (not sold) goes to the heir (the engine carries the flags, see engine/dynasty.ts). */
-function onInherit(prev: Player, _next: Player, s: GameState): string | void {
+function onInherit(prev: Player, next: Player, s: GameState): string | void {
   if (!keepsPlot(prev)) return;
+  s.dynasty.plotCountry ??= plotCountry(s, prev); // an older save: only the one who moved knows from where
+  if (!plotHere(s, next))
+    return s.lang === 'tr'
+      ? 'Toprak ailede kaldı: uzaktaki bahçe artık senin. Ona hâlâ bir komşu bakıyor.'
+      : 'The plot stays in the family: the garden far away is yours now. A neighbour still looks after it.';
   return s.lang === 'tr'
     ? 'Toprak ailede kaldı: bahçe artık senin. Çitlerin nerede çürüdüğünü zaten biliyorsun.'
     : 'The plot stays in the family, and now it is yours. You already know where the fence is rotten.';

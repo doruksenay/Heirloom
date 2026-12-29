@@ -9,6 +9,8 @@ import { choose } from '../src/engine/game';
 import { MEETING_MIX, type MeetingKind } from '../src/engine/family-memory';
 import { MEMORY_RETURN } from '../src/engine/households';
 import { PARTNERSHIPS } from '../src/engine/partnership';
+import { homesteadPack } from '../src/content/homestead';
+import { emig, relocate } from '../src/content/base/abroad';
 import { albumMemoryLine } from '../src/content/base/family-memory';
 import { playMemory } from '../scripts/family-memory-demo';
 
@@ -99,5 +101,97 @@ describe('#41 lines that read wrong', () => {
         expect(line).not.toMatch(/onardı|mended by/);
         if (kind === 'reminder') expect(line).toMatch(lang === 'tr' ? /konuşup arayı düzeltti\.$/ : /and put things right\.$/);
       }
+  });
+});
+
+describe('#35 the garden stays in its own country', () => {
+  const GARDEN = homesteadPack.events.map((e) => e.id).filter((id) => id !== 'hs.plot');
+  const FLAGS = ['home_plot', 'home_hens', 'home_cow', 'home_bees', 'home_orchard', 'home_market'];
+  const open = (s: GameState) => GARDEN.filter((id) => event(id).when!(makeCtx(s)));
+  const shown = (s: GameState) => homesteadPack.activities!.filter((a) => a.available!(makeCtx(s))).map((a) => a.id);
+  /** A Turkish life with a garden that is `years` old. */
+  function gardener(lang: Lang = 'tr', years = 6): GameState {
+    const s = life(lang);
+    at(s, 40);
+    for (const f of FLAGS) s.player.flags[f] = s.year - years;
+    return s;
+  }
+  const harvest = (s: GameState) => {
+    const before = s.player.money;
+    const n = s.player.log.length;
+    homesteadPack.onYear!(makeCtx(s));
+    return { paid: s.player.money - before, lines: s.player.log.slice(n).map((l) => l.text) };
+  };
+
+  it('a move abroad stops the events, the harvest and the activities, says so once, and a move back resumes them', () => {
+    for (const lang of ['tr', 'en'] as const) {
+      const s = gardener(lang);
+      expect(open(s).length).toBeGreaterThan(20);
+      expect(harvest(s).paid).toBeGreaterThan(0);
+      const flags = { ...s.player.flags };
+
+      const line = relocate(makeCtx(s), 'de', 'Berlin', 0);
+      expect(line).toMatch(lang === 'tr' ? /Sen dönene kadar bahçeye bir komşu bakacak\./ : /A neighbou?r will look after the garden until you are back\./);
+      s.year += 1;
+      expect(open(s)).toEqual([]);
+      expect(shown(s)).toEqual([]);
+      expect(event('hs.plot').when!(makeCtx(s))).toBe(false); // it is still theirs: no second plot
+      expect(harvest(s)).toEqual({ paid: 0, lines: [] });
+      expect(s.player.flags).toMatchObject(flags); // nothing sold, nothing lost
+      // on to a third country: the garden has already been spoken for
+      expect(relocate(makeCtx(s), 'nl', 'Amsterdam', 0)).not.toMatch(/bahçe|garden/);
+      expect(open(s)).toEqual([]);
+
+      expect(relocate(makeCtx(s), 'tr', 'İzmir', 0)).toContain(lang === 'tr' ? 'Bahçe yerinde duruyordu' : 'The garden was still there');
+      expect(open(s).length).toBeGreaterThan(20);
+      expect(shown(s)).toHaveLength(3);
+      expect(harvest(s).paid).toBeGreaterThan(0);
+    }
+  });
+
+  it('a garden taken on abroad belongs to that country', () => {
+    const s = life('tr');
+    at(s, 40);
+    relocate(makeCtx(s), 'de', 'Berlin', 0);
+    event('hs.plot').choices!.find((x) => x.id === 'take')!.resolve(makeCtx(s));
+    expect(harvest(s).paid).toBeGreaterThan(0);
+    expect(relocate(makeCtx(s), 'tr', 'İzmir', 0)).toContain('Sen dönene kadar bahçeye bir komşu bakacak.');
+    expect(harvest(s).paid).toBe(0);
+  });
+
+  it('an older save knows the country from the move: a garden older than the move is back home, any other is here', () => {
+    const moved = (years: number) => {
+      const s = gardener('tr', years);
+      relocate(makeCtx(s), 'de', 'Berlin', 0);
+      emig(makeCtx(s))!.first = s.year - 2;
+      emig(makeCtx(s))!.year = s.year - 2;
+      delete s.dynasty.plotCountry;
+      return s;
+    };
+    const old = moved(3);
+    expect(open(old)).toEqual([]);
+    expect(harvest(old)).toEqual({ paid: 0, lines: ['Artık başka bir ülkede yaşıyorsun; geride bıraktığın bahçeye bir komşu bakıyor.'] });
+    expect(harvest(old)).toEqual({ paid: 0, lines: [] });
+    for (const years of [2, 1]) {
+      const s = moved(years);
+      expect(open(s).length).toBeGreaterThan(20);
+      expect(harvest(s).paid).toBeGreaterThan(0);
+      expect(s.dynasty.plotCountry).toBe('de');
+    }
+    // no move at all
+    const home = gardener();
+    expect(harvest(home).paid).toBeGreaterThan(0);
+    expect(home.dynasty.plotCountry).toBe('tr');
+  });
+
+  it('an heir abroad is told where the garden is, also from an older save', () => {
+    const s = gardener('tr', 9);
+    relocate(makeCtx(s), 'de', 'Berlin', 0);
+    emig(makeCtx(s))!.first = s.year - 2;
+    delete s.dynasty.plotCountry;
+    const next = JSON.parse(JSON.stringify(s.player)) as GameState['player'];
+    delete next.ext;
+    expect(homesteadPack.onInherit!(s.player, next, s)).toContain('uzaktaki bahçe artık senin');
+    expect(s.dynasty.plotCountry).toBe('tr');
   });
 });

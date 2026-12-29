@@ -10,6 +10,7 @@ import { alivePets } from '../../engine/pets';
 import { rotateWith } from './lines';
 import { NOT_HOME_YET, STAY_PUT } from './repeat-lines';
 import { hasGrandkids, isAbroad, keepsYouHere } from './events-flavour';
+import { plotOnMove } from '../shared/homestead-plot';
 
 // Round 6: moving abroad (free). An adult can move the family to another country: the partner and the children under
 // 18 come along, an owned home is sold, a job tied to the old country is lost. Money stays in US-baseline dollars;
@@ -152,6 +153,7 @@ export function relocate(c: Ctx, dest: string, city: string, cost: number): stri
   const fromCity = p.city;
   const home = homeland(c);
   const going = movers(c);
+  const garden = plotOnMove(c, dest);
   c.h.money(-cost);
   const ext = (p.ext ??= {});
   const returning = dest === home;
@@ -218,7 +220,7 @@ export function relocate(c: Ctx, dest: string, city: string, cost: number): stri
         : going.length
           ? c.t(`You and ${going[0].firstName} moved to ${cityEn}, ${cnEn(dest)}, with four suitcases and one shared plan.`, `${wth(going[0].firstName)} birlikte ${placeTr} taşındınız. Dört bavul, ortak bir plan.`)
           : c.t(`You packed two suitcases and moved to ${cityEn}, ${cnEn(dest)}.`, `İki bavul toplayıp ${placeTr} taşındın.`);
-  return [main, ...parts, housing].join(' ');
+  return [main, ...parts, housing, ...(garden ? [garden] : [])].join(' ');
 }
 
 // ---------------------------------------------------------------- activities
