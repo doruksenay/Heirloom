@@ -1,7 +1,8 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player, StatKey } from '../../engine/types';
-import { wage } from './util';
-import { say, type Pair } from './lines';
+import { wage, earnOrPay } from './util';
+import { rotateIndex, say, type Pair } from './lines';
+import { stableSeed } from '../../engine/rng';
 
 // Holidays, hobbies and nice things (content plan batch 9, free).
 // - Holidays: a beach, the snow, a cruise, a trek, a tent, or the whole family to a resort. One roll for a twist.
@@ -43,6 +44,12 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['A week of sun, salt and nothing to do. You read three books and remember none of them, in the best way.', 'Bir hafta güneş, tuz ve yapacak hiçbir şey. Üç kitap okudun ve hiçbirini hatırlamıyorsun; en güzel anlamda.'],
       ['Turquoise water, a hammock and grilled fish every night. You came home browner and slower.', 'Turkuaz deniz, bir hamak ve her akşam ızgara balık. Daha esmer ve daha yavaş döndün.'],
+      ['Seven days of swimming before breakfast. By the end you had a favourite rock and a nodding friendship with a fisherman.', 'Yedi gün boyunca kahvaltıdan önce yüzdün. Sonunda en sevdiğin bir kaya ve bir balıkçıyla selamlaşacak kadar bir dostluğun vardı.'],
+      ['The hotel was nothing special, the sea was everything. You came back with sand in places sand should not be.', 'Otel sıradandı, deniz her şeydi. Kumun olmaması gereken yerlerde kumla döndün.'],
+      ['You took a boat to a beach with no road. Three hours there, a picnic and the long blue way back.', 'Yolu olmayan bir plaja tekneyle gittiniz. Orada üç saat, bir piknik ve uzun, masmavi bir dönüş yolu.'],
+      ['Afternoon naps, evening walks along the harbour, ice cream twice a day. Your phone stayed in the drawer.', 'Öğleden sonra şekerlemeleri, akşamları limanda yürüyüşler, günde iki dondurma. Telefonun çekmecede kaldı.'],
+      ['A storm rolled in on the third day and you watched it from the balcony with a blanket. It was the best night of the week.', 'Üçüncü gün bir fırtına geldi ve battaniyeye sarınıp balkondan izledin. Haftanın en güzel gecesiydi.'],
+      ['You learned to snorkel and saw a fish the colour of a highlighter. You told everyone about it, at length.', 'Şnorkelle yüzmeyi öğrendin ve fosforlu kalem renginde bir balık gördün. Herkese uzun uzun anlattın.'],
     ],
   },
   {
@@ -56,6 +63,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['You fell over forty times on the first day and twice on the last. That is progress.', 'İlk gün kırk kere, son gün iki kere düştün. Buna ilerleme denir.'],
       ['Fresh snow, blue sky and hot chocolate at the top. Your legs complained for a week afterwards.', 'Taze kar, masmavi gökyüzü ve tepede sıcak çikolata. Bacakların bir hafta boyunca şikâyet etti.'],
+      ['You took a lesson with a group of six-year-olds. They were better than you and kind about it.', 'Altı yaşındaki çocuklardan oluşan bir grupla ders aldın. Senden iyiydiler ve buna rağmen nazik davrandılar.'],
+      ['Fog all week, except one perfect morning when the whole valley shone. That morning paid for everything.', 'Bütün hafta sis, yalnızca bir sabah hariç; o sabah bütün vadi parlıyordu. O sabah her şeye değdi.'],
+      ['You spent more time in the mountain café than on the slopes. The soup there was famous for a reason.', 'Pistten çok dağdaki kafede vakit geçirdin. Oranın çorbası boşuna ünlü değildi.'],
+      ['You finally made it down a red run without stopping. Nobody saw, so you did it again for witnesses.', 'Sonunda kırmızı pisti durmadan inebildin. Kimse görmedi; sen de şahitler için bir kez daha indin.'],
+      ['A week of cold cheeks, warm socks and a chalet that smelled of wood smoke. You slept ten hours every night.', 'Bir hafta soğuk yanaklar, sıcak çoraplar ve odun dumanı kokan bir dağ evi. Her gece on saat uyudun.'],
     ],
   },
   {
@@ -68,6 +80,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['Six ports in ten days and a buffet that never closed. You waved at the shore every morning like royalty.', 'On günde altı liman ve hiç kapanmayan bir açık büfe. Her sabah kıyıya bir kral gibi el salladın.'],
       ['A ship the size of a town. You got lost on it twice, and found a quiet deck that became yours.', 'Bir kasaba büyüklüğünde bir gemi. İki kere kayboldun ve sonunda sana ait olan sessiz bir güverte buldun.'],
+      ['You ate dinner at the captain\'s table once, by mistake. The captain was very nice about it.', 'Bir kere yanlışlıkla kaptanın masasında akşam yemeği yedin. Kaptan buna çok nazik davrandı.'],
+      ['The sea was rough for two days and calm for eight. You remember the two days better.', 'Deniz iki gün dalgalı, sekiz gün sakindi. O iki günü daha iyi hatırlıyorsun.'],
+      ['Every evening there was a show, and every evening you said you would skip it. You went to all of them.', 'Her akşam bir gösteri vardı ve her akşam gitmeyeceğini söyledin. Hepsine gittin.'],
+      ['You woke up in a new city every morning. By the end they blurred together into one long, sunny street.', 'Her sabah yeni bir şehirde uyandın. Sonunda hepsi uzun, güneşli tek bir sokakta birbirine karıştı.'],
+      ['You made friends with a retired couple from the next cabin. You still send each other postcards.', 'Yan kamaradaki emekli bir çiftle arkadaş oldun. Hâlâ birbirinize kartpostal yolluyorsunuz.'],
     ],
   },
   {
@@ -81,6 +98,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['Ten days on foot through valleys you had only seen on screens. Your boots did not survive. You did.', 'Sadece ekranlarda gördüğün vadilerde on gün yürüdün. Botların dayanmadı. Sen dayandın.'],
       ['Mountain huts, strangers who became friends and a view at the top you will describe for the rest of your life.', 'Dağ evleri, dosta dönüşen yabancılar ve hayatın boyunca anlatacağın bir zirve manzarası.'],
+      ['A guide who never stopped singing, a mule called Captain and a sunrise from a pass so high your ears popped.', 'Hiç susmadan şarkı söyleyen bir rehber, Kaptan adında bir katır ve kulaklarını tıkayacak kadar yüksek bir geçitte gün doğumu.'],
+      ['You carried too much and threw half of it away by day three. You have never felt lighter.', 'Fazla yük taşıdın ve üçüncü gün yarısını bıraktın. Hiç bu kadar hafif hissetmemiştin.'],
+      ['Rain, mud and a blister the size of a coin. On the last day the clouds opened and you forgot all of it.', 'Yağmur, çamur ve madeni para büyüklüğünde bir su toplaması. Son gün bulutlar açıldı ve hepsini unuttun.'],
+      ['You slept in a village house where the family cooked for you like a son or daughter come home.', 'Bir köy evinde kaldın; aile sana, eve dönen bir evladı gibi yemek pişirdi.'],
+      ['Twelve days without a mirror. You came back thinner, browner and much quieter inside.', 'On iki gün aynasız. Daha zayıf, daha esmer ve içinde çok daha sessiz döndün.'],
     ],
   },
   {
@@ -93,6 +115,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['A tent, a fire, burnt sausages and more stars than you knew existed.', 'Bir çadır, bir ateş, yanmış sosisler ve var olduğunu bilmediğin kadar çok yıldız.'],
       ['It rained on the second night and the tent leaked. You will tell this story for years and laugh every time.', 'İkinci gece yağmur yağdı ve çadır su aldı. Bunu yıllarca anlatıp her seferinde güleceksin.'],
+      ['You forgot the tent pegs and used spoons. It held. You are now an expert.', 'Çadır kazıklarını unuttun ve kaşık kullandın. Dayandı. Artık uzmansın.'],
+      ['A lake, a fishing rod and nothing biting. You did not mind at all.', 'Bir göl, bir olta ve hiç vurmayan balıklar. Hiç dert etmedin.'],
+      ['You heard something big outside the tent at night. In the morning there were hoofprints and no sleep behind you.', 'Gece çadırın dışında büyük bir şey duydun. Sabah ortada toynak izleri, arkanda da uykusuz bir gece vardı.'],
+      ['Coffee on a little stove at dawn, mist on the water and not a sound. You stood still for a long time.', 'Şafakta küçük bir ocakta kahve, suyun üstünde sis ve tek bir ses yok. Uzun süre kıpırdamadan durdun.'],
+      ['You cooked everything on the fire and burnt everything a little. It was the best food of the year.', 'Her şeyi ateşte pişirdin ve her şeyi biraz yaktın. Yılın en güzel yemekleriydi.'],
     ],
   },
   {
@@ -105,6 +132,11 @@ const HOLIDAYS: HolidayDef[] = [
     lines: [
       ['Kids club, a waterslide and ice cream at every hour. The children say it was the best week of their lives. They may be right.', 'Çocuk kulübü, bir su kaydırağı ve her saat dondurma. Çocuklar hayatlarının en güzel haftası olduğunu söylüyor. Haklı olabilirler.'],
       ['You spent the week counting heads at the pool. They spent it in the pool. Everyone came home happy and sunburnt.', 'Haftayı havuz başında kafa sayarak geçirdin. Onlar havuzda geçirdi. Herkes mutlu ve güneşten kızarmış döndü.'],
+      ['The kids made friends with half the hotel by the second day. You made friends with a sunbed.', 'Çocuklar ikinci gün otelin yarısıyla arkadaş olmuştu. Sen de bir şezlongla arkadaş oldun.'],
+      ['A week of buffets. Everyone ate pudding for breakfast at least once, including you.', 'Bir hafta açık büfe. Herkes en az bir kere kahvaltıda puding yedi; sen de dahil.'],
+      ['The evening disco was terrible and the kids loved it. You were made to dance every night.', 'Akşam diskosu berbattı ve çocuklar bayıldı. Her gece dans etmek zorunda bırakıldın.'],
+      ['Someone lost a shoe in the pool, someone lost a tooth at dinner, and everyone came home happy.', 'Biri havuzda ayakkabısını, biri akşam yemeğinde dişini kaybetti; herkes mutlu döndü.'],
+      ['You read one whole book while the children were at the kids club. It felt like a miracle.', 'Çocuklar çocuk kulübündeyken koca bir kitap okudun. Mucize gibi geldi.'],
     ],
   },
 ];
@@ -160,7 +192,7 @@ const HOLIDAY: EventDef = {
           const tw = TWISTS[Math.floor(r * 4 * TWISTS.length) % TWISTS.length];
           if (r < 0.25 && (h.abroad || !tw.abroad)) {
             stats(c, tw.stats);
-            if (tw.usd) c.h.money(wage(c, tw.usd));
+            if (tw.usd) c.h.money(earnOrPay(c, tw.usd));
             return `${line} ${c.t(...tw.line)}`;
           }
           return line;
@@ -172,11 +204,32 @@ const HOLIDAY: EventDef = {
       label: (c) => c.t('A week off at home instead', 'Onun yerine evde bir hafta izin'),
       resolve: (c) => {
         c.h.stat('happiness', 2);
-        return c.t('You took the week off and went nowhere. You slept, cooked, walked, and felt like a tourist in your own street.', 'Bir hafta izin aldın ve hiçbir yere gitmedin. Uyudun, yemek yaptın, yürüdün; kendi sokağında turist gibi hissettin.');
+        return rotLine(c, 'lz.home', HOME_WEEK);
       },
     },
   ],
 };
+
+const rotLine = (c: Ctx, key: string, lines: Pair[]): string => {
+  const [en, tr] = lines[rotateIndex(c, key, lines.length, c.s.year)];
+  return c.t(en, tr);
+};
+const HOME_WEEK: Pair[] = [
+  ['You took the week off and went nowhere. You slept, cooked, walked, and felt like a tourist in your own street.', 'Bir hafta izin aldın ve hiçbir yere gitmedin. Uyudun, yemek yaptın, yürüdün; kendi sokağında turist gibi hissettin.'],
+  ['You stayed home and fixed the squeaky door, the dripping tap and the drawer that never closed. Oddly restful.', 'Evde kalıp gıcırdayan kapıyı, damlayan musluğu ve hiç kapanmayan çekmeceyi tamir ettin. Garip bir şekilde dinlendirici.'],
+  ['A week at home with the curtains open and no alarm. You read on the sofa until the light went orange.', 'Perdeler açık, alarm yok, evde bir hafta. Işık turuncuya dönene kadar kanepede kitap okudun.'],
+  ['You visited the museum in your own town that you had walked past for years. It was better than you expected.', 'Yıllardır önünden geçtiğin, kendi şehrindeki müzeye gittin. Beklediğinden güzeldi.'],
+  ['You spent the week cooking things that take all day. The house smelled wonderful and nobody complained.', 'Haftayı bütün gün süren yemekler pişirerek geçirdin. Ev mis gibi koktu ve kimse şikâyet etmedi.'],
+  ['Long walks, short naps and an afternoon in the park with a newspaper. Cheaper than a plane and almost as good.', 'Uzun yürüyüşler, kısa şekerlemeler ve parkta gazeteyle bir öğleden sonra. Uçaktan ucuz, neredeyse onun kadar iyi.'],
+  ['You turned your phone off on Monday and back on on Friday. Nothing important had happened. You felt new.', 'Telefonunu pazartesi kapattın, cuma açtın. Önemli hiçbir şey olmamıştı. Yenilenmiş hissettin.'],
+  ['You took day trips to places an hour away and came home every night to your own bed. A good compromise.', 'Bir saat uzaklıktaki yerlere günübirlik gittin ve her gece kendi yatağına döndün. İyi bir orta yol.'],
+  ['You spent the week sorting old photos into albums. You laughed, cried a little and labelled everything.', 'Haftayı eski fotoğrafları albümlere yerleştirerek geçirdin. Güldün, biraz ağladın ve hepsini etiketledin.'],
+  ['A week of breakfasts on the balcony, each one longer than the last.', 'Balkonda kahvaltılarla geçen bir hafta; her biri bir öncekinden uzun.'],
+  ['You took the week off and finally read the thick book on your shelf. It was worth the wait.', 'Bir hafta izin aldın ve sonunda rafındaki kalın kitabı okudun. Beklemeye değdi.'],
+  ['You spent the week visiting relatives in the same city. Lots of tea, lots of food, lots of advice.', 'Haftayı aynı şehirdeki akrabaları ziyaret ederek geçirdin. Bol çay, bol yemek, bol nasihat.'],
+  ['You stayed home and learned to bake bread. By Friday it was edible. By Sunday it was good.', 'Evde kalıp ekmek yapmayı öğrendin. Cumaya kadar yenir oldu. Pazara kadar güzel oldu.'],
+  ['A week of sleeping late and going to bed early. Your body said thank you in a language you had forgotten.', 'Geç kalkıp erken yattığın bir hafta. Vücudun unuttuğun bir dilde teşekkür etti.'],
+];
 
 // ------------------------------------------------------------------ hobbies
 
@@ -196,10 +249,10 @@ export const HOBBIES: Record<HobbyId, HobbyDef> = {
   piano: { name: ['the piano', 'piyano'], stat: 'smarts', minAge: 6, did: [['Scales every morning on the piano. Boring, then less boring, then something like music.', 'Her sabah piyanoda gamlar. Önce sıkıcı, sonra daha az sıkıcı, sonra müziğe benzer bir şey.'], ['You learned a whole piece on the piano by heart and played it for anyone who sat still.', 'Piyanoda koca bir parçayı ezberledin ve yerinde duran herkese çaldın.']] },
   painting: { name: ['painting', 'resim'], stat: 'happiness', minAge: 6, did: [['You painted the same bowl of fruit eleven times. The eleventh was good.', 'Aynı meyve tabağını on bir kere çizdin. On birincisi güzeldi.'], ['Weekends with watercolours by the window. The kitchen table is permanently a little blue.', 'Hafta sonları pencere kenarında suluboya. Mutfak masası artık hep biraz mavi.']] },
   chess: { name: ['chess', 'satranç'], stat: 'smarts', minAge: 7, did: [['Chess puzzles every night. You now see knights moving when you close your eyes.', 'Her gece satranç problemleri. Gözlerini kapatınca atların hareket ettiğini görüyorsun.'], ['You played chess in the park against the old men. You lost to all of them and learned from each.', 'Parkta yaşlı amcalarla satranç oynadın. Hepsine yenildin ve her birinden bir şey öğrendin.']] },
-  running: { name: ['running', 'koşu'], stat: 'health', minAge: 10, did: [['You ran three mornings a week, even in the rain. Especially in the rain, by the end.', 'Haftada üç sabah koştun, yağmurda bile. Sonlara doğru özellikle yağmurda.'], ['A little further every week. Your first long run ended with you lying on the grass, grinning.', 'Her hafta biraz daha uzağa. İlk uzun koşun çimlere uzanıp sırıtmanla bitti.']] },
+  running: { name: ['running', 'koşu'], stat: 'health', minAge: 10, did: [['You ran three mornings a week, even in the rain. Especially in the rain, by the end.', 'Haftada üç sabah koştun, yağmurda bile. Sonlara doğru özellikle yağmurda.'], ['A little further every week. Your longest run yet ended with you lying on the grass, grinning.', 'Her hafta biraz daha uzağa. Şimdiye kadarki en uzun koşun çimlere uzanıp sırıtmanla bitti.']] },
   cooking: { name: ['cooking', 'yemek'], stat: 'happiness', minAge: 10, did: [['You cooked your way through half a cookbook. The other half is stuck together with sauce.', 'Bir yemek kitabının yarısını pişirdin. Diğer yarısının sayfaları sosla yapışmış.'], ['A new dish every Sunday. Most were a triumph; one is not spoken of.', 'Her pazar yeni bir yemek. Çoğu zaferdi; biri hakkında konuşulmuyor.']] },
   photo: { name: ['photography', 'fotoğrafçılık'], stat: 'smarts', minAge: 10, did: [['You took two thousand photos this year and kept forty. The forty are good.', 'Bu yıl iki bin fotoğraf çektin ve kırkını sakladın. O kırkı güzel.'], ['Early mornings chasing the light. You now notice shadows everywhere.', 'Işığın peşinde sabahın köründe kalkmalar. Artık her yerde gölgeleri fark ediyorsun.']] },
-  garden: { name: ['gardening', 'bahçecilik'], stat: 'health', minAge: 10, did: [['Tomatoes, beans and one stubborn lemon tree in a pot. You talk to all of them.', 'Domates, fasulye ve saksıda inatçı bir limon ağacı. Hepsiyle konuşuyorsun.'], ['Your hands smelled of soil all summer. The first ripe strawberry was a small ceremony.', 'Bütün yaz ellerin toprak koktu. İlk olgun çilek küçük bir törendi.']] },
+  garden: { name: ['gardening', 'bahçecilik'], stat: 'health', minAge: 10, did: [['Tomatoes, beans and one stubborn lemon tree in a pot. You talk to all of them.', 'Domates, fasulye ve saksıda inatçı bir limon ağacı. Hepsiyle konuşuyorsun.'], ['Your hands smelled of soil all summer. Every ripe strawberry was a small ceremony.', 'Bütün yaz ellerin toprak koktu. Olgunlaşan her çilek küçük bir törendi.']] },
   knitting: { name: ['knitting', 'örgü'], stat: 'happiness', minAge: 8, did: [['A scarf, then a hat, then a jumper with one arm slightly longer. Everyone got one anyway.', 'Önce bir atkı, sonra bir bere, sonra bir kolu biraz uzun bir kazak. Yine de herkese bir tane düştü.'], ['You knitted on the bus, in queues and during films. Your bag is mostly wool now.', 'Otobüste, kuyruklarda ve film izlerken ördün. Çantan artık çoğunlukla yün.']] },
   fishing: { name: ['fishing', 'balıkçılık'], stat: 'happiness', minAge: 8, did: [['Dawns by the water with a rod and a flask. You caught little and minded less.', 'Elinde bir olta ve termosla su kenarında şafaklar. Az tuttun, hiç dert etmedin.'], ['You learned knots, tides and patience. Mostly patience.', 'Düğümleri, gelgitleri ve sabrı öğrendin. Çoğunlukla sabrı.']] },
   dance: { name: ['dancing', 'dans'], stat: 'looks', minAge: 6, did: [['Two evenings a week at a dance class. You stopped counting the steps out loud in spring.', 'Haftada iki akşam dans dersi. Baharda adımları sesli saymayı bıraktın.'], ['You danced in the kitchen, in the hall and once, unwisely, in a supermarket.', 'Mutfakta, koridorda ve bir kere de, pek akıllıca olmasa da, markette dans ettin.']] },
@@ -217,22 +270,80 @@ const LEVEL_LINES: [number, Pair][] = [
   [30, ['You are getting decent at {n}. People have stopped wincing.', '{n} konusunda fena değilsin artık. İnsanlar yüzünü buruşturmayı bıraktı.']],
 ];
 
-/** Practise one hobby: the skill grows by 5–9 (more when sharp), with a line when it crosses 30, 60 or 90. */
+/**
+ * Lines for every hobby by how far along you are (friend playtest, 2026-12-10: gardening said the same thing every
+ * third time, because each hobby had two lines). A beginner gets the hobby's own two lines and eight more; each later
+ * stage has eight of its own (repetition batch 5). No line comes back within a stage, and the words move on as the skill grows. {n} is the
+ * hobby's name.
+ */
+const STAGE_LINES: Pair[][] = [
+  [
+    ['You are still at the stage of {n} where every small thing is a discovery. You discovered several.', '{n} işinde hâlâ her küçük şeyin bir keşif olduğu aşamadasın. Birkaç tane keşfettin.'],
+    ['A beginner\'s year of {n}: more mistakes than results, and you enjoyed both.', '{n} için bir acemi yılı: sonuçtan çok hata, ikisinden de keyif aldın.'],
+    ['You watched people who are good at {n} and stole one trick from each of them.', '{n} konusunda iyi olanları izledin ve her birinden bir numara aşırdın.'],
+    ['{N} took up most of your Sundays. Your hands are learning faster than your head.', '{N} pazarlarının çoğunu aldı. Ellerin kafandan hızlı öğreniyor.'],
+    ['You spent more on {n} this year than you will admit. Some of it was even useful.', 'Bu yıl {n} için itiraf edeceğinden fazlasını harcadın. Bir kısmı işe bile yaradı.'],
+    ['Every week of {n} brought one small win and two small disasters. The wins are growing.', 'Her hafta {n} konusunda bir küçük başarı ve iki küçük felaket getirdi. Başarılar büyüyor.'],
+    ['You found a group of other beginners at {n}. Being bad together is much more fun.', '{n} konusunda başka acemilerden oluşan bir grup buldun. Birlikte kötü olmak çok daha eğlenceli.'],
+    ['You nearly gave up on {n} in March. By April you were glad you had not.', 'Martta neredeyse {n} işini bırakıyordun. Nisanda bırakmadığına sevindin.'],
+  ],
+  [
+    ['You can now do things in {n} that you could not do last year. You checked, twice.', 'Artık {n} işinde geçen yıl yapamadığın şeyleri yapabiliyorsun. İki kez kontrol ettin.'],
+    ['Somebody asked you a question about {n} and you knew the answer. You enjoyed that far too much.', 'Biri sana {n} hakkında bir şey sordu ve cevabı biliyordun. Bundan fazlasıyla keyif aldın.'],
+    ['You set yourself a harder goal in {n} this year, and only half failed.', 'Bu yıl {n} işinde kendine daha zor bir hedef koydun ve sadece yarısında çuvalladın.'],
+    ['{N} has become the quiet part of your week that keeps the rest in place.', '{N} haftanın geri kalanını yerinde tutan sessiz kısmı oldu.'],
+    ['You had a bad month at {n} and then, suddenly, a very good week.', '{n} konusunda kötü bir ay geçirdin, sonra birden çok iyi bir hafta.'],
+    ['You bought better equipment for {n}. It made less difference than you hoped and more than you admit.', '{n} için daha iyi malzeme aldın. Umduğundan az, itiraf ettiğinden fazla fark yarattı.'],
+    ['A friend watched you at {n} and asked when you got good. You did not know either.', 'Bir arkadaşın {n} konusunda seni izledi ve ne zaman bu kadar iyi olduğunu sordu. Sen de bilmiyordun.'],
+    ['{N} filled the long winter evenings. By spring you were better at it, and calmer.', '{N} kışın uzun akşamlarını doldurdu. Bahar geldiğinde hem daha ustaydın hem daha sakin.'],
+  ],
+  [
+    ['People who know about {n} have started to take you seriously. You pretend not to notice.', '{n} işinden anlayanlar seni ciddiye almaya başladı. Fark etmemiş gibi yapıyorsun.'],
+    ['You taught a beginner the basics of {n} and saw yourself ten years ago.', 'Bir acemiye {n} işinin temellerini gösterdin ve on yıl önceki kendini gördün.'],
+    ['This year in {n} you made something you are proud of. It is in a place where you can see it.', 'Bu yıl {n} işinde gurur duyduğun bir şey yaptın. Görebileceğin bir yerde duruyor.'],
+    ['{N} no longer feels like effort. It feels like coming home.', '{N} artık çaba gibi gelmiyor. Eve dönmek gibi geliyor.'],
+    ['Someone offered to pay you for {n}. You said no, and felt ten feet tall.', 'Biri {n} için sana para teklif etti. Hayır dedin ve kendini dev gibi hissettin.'],
+    ['You spent a whole weekend on {n} and did not once notice the time passing.', 'Bütün bir hafta sonunu {n} ile geçirdin ve zamanın geçtiğini bir kez bile fark etmedin.'],
+    ['Other people\'s mistakes at {n} jump out at you now. Yours too, which is the useful part.', 'Başkalarının {n} konusundaki hataları artık gözüne batıyor. Seninkiler de; işin faydalı kısmı da bu.'],
+    ['You made a plan for the next level of {n} and stuck to it. Mostly.', '{n} konusunda bir sonraki seviye için plan yaptın ve ona uydun. Çoğunlukla.'],
+  ],
+  [
+    ['At this point, {n} is part of who you are. Strangers can tell.', 'Bu noktada {n} kim olduğunun bir parçası. Yabancılar bile anlıyor.'],
+    ['You no longer practise {n} to get better. You do it because the day is wrong without it.', '{n} işini artık daha iyi olmak için yapmıyorsun. Onsuz gün eksik kalıyor diye yapıyorsun.'],
+    ['Someone called you a master of {n}. You laughed, and then kept thinking about it all evening.', 'Biri sana {n} ustası dedi. Güldün, sonra bütün akşam bunu düşündün.'],
+    ['You found a new corner of {n} you had never explored. After all these years, it is still surprising you.', '{n} içinde hiç keşfetmediğin yeni bir köşe buldun. Bunca yıldan sonra hâlâ seni şaşırtıyor.'],
+    ['You were asked to teach {n} to a small group. Nervous at the start, happy for the rest.', 'Küçük bir gruba {n} öğretmen istendi. Başta heyecanlıydın, sonrası hep keyifti.'],
+    ['Young people who take up {n} come to you for advice now. You try very hard not to say "in my day".', '{n} ile uğraşan gençler artık sana akıl danışmaya geliyor. "Bizim zamanımızda" dememek için çok uğraşıyorsun.'],
+    ['Some days, even now, {n} goes wrong. You have learned to enjoy those days too.', 'Bazı günler {n} hâlâ ters gidiyor. O günlerden de keyif almayı öğrendin.'],
+    ['You looked back at what you did at {n} years ago and smiled at how far you have come.', 'Yıllar önce {n} konusunda yaptıklarına baktın ve ne kadar yol aldığına gülümsedin.'],
+  ],
+];
+const stageOf = (skillNow: number) => (skillNow >= 90 ? 3 : skillNow >= 60 ? 2 : skillNow >= 30 ? 1 : 0);
+
+/** Practise one hobby: the skill grows by 7–11 (more when sharp), with a line when it crosses 30, 60 or 90. */
 export function practise(c: Ctx, id: HobbyId): string {
   const h = HOBBIES[id];
   const all = ((c.p.ext ??= {}).hobby ??= {}) as Partial<Record<HobbyId, number>>;
   const before = all[id] ?? 0;
-  const gain = 5 + c.rng.int(0, 4) + Math.floor(c.p.stats.smarts / 40);
+  // friend playtest: "gıdım gıdım ilerliyorum"; a hobby practised once a year now reaches "decent" in about three
+  // years and the top in about ten (was 5–9 a year)
+  const gain = 7 + c.rng.int(0, 4) + Math.floor(c.p.stats.smarts / 40);
   const now = Math.min(100, before + gain);
   all[id] = now;
   c.h.stat(h.stat, 2);
   if (h.stat !== 'happiness') c.h.stat('happiness', 1);
-  const line = say(c, `lz_hobby.${id}`, h.did);
-  const lvl = LEVEL_LINES.find(([n]) => before < n && now >= n);
-  if (!lvl) return line;
   const name = c.t(h.name[0], h.name[1]);
+  const capName = name.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en') + name.slice(1);
+  const stage = stageOf(before);
+  // the hobby's own lines belong to the first stage; each later stage has its own eight, never repeated within the stage
+  const pool: Pair[] = [...(stage === 0 ? h.did : []), ...STAGE_LINES[stage].map(([en, tr]): Pair => [en.replace('{n}', h.name[0]).replace('{N}', cap(c, h.name[0])), tr.replace('{n}', h.name[1]).replace('{N}', h.name[1].charAt(0).toLocaleUpperCase('tr') + h.name[1].slice(1))])];
+  const line = say(c, `lz_hobby.${id}.${stage}`, pool, pool.length - 1);
+  const lvl = LEVEL_LINES.find(([n]) => before < n && now >= n);
+  // the skill is shown after every practice, so the progress is visible
+  const tag = ` (${capName} ${now}/100)`;
+  if (!lvl) return line + tag;
   const extra = c.t(...lvl[1]).replace('{n}', name);
-  return `${line} ${extra.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en')}${extra.slice(1)}`;
+  return `${line} ${extra.charAt(0).toLocaleUpperCase(c.lang === 'tr' ? 'tr' : 'en')}${extra.slice(1)}${tag}`;
 }
 
 const HOBBY: EventDef = {
@@ -263,9 +374,15 @@ const HOBBY: EventDef = {
           return s > 0 ? `${cap} (${s}/100)` : c.t(`Try ${en.replace(/^the /, '')}`, `${cap} dene`);
         },
         resolve: (c) => practise(c, (c.vars[`h${i}`] as HobbyId) ?? 'running'),
+        // a keen gardener with the Homestead pack hears of a plot (the "take on a vegetable plot" goal had no way in
+        // but a rare random event; a friend gardened for years waiting for it)
+        next: (c) =>
+          c.vars[`h${i}`] === 'garden' && c.s.enabledPacks.includes('homestead') && skill(c, 'garden') >= 20 && c.age >= 20 && !('home_plot' in c.p.flags) && c.p.eventLastAge['hs.plot'] === undefined
+            ? 'hs.plot'
+            : undefined,
       }),
     ),
-    { id: 'rest', label: (c) => c.t('Not this year', 'Bu yıl değil'), resolve: (c) => c.t('You meant to start something. You started a series on the sofa instead.', 'Bir şeye başlamayı düşünüyordun. Onun yerine koltukta bir diziye başladın.') },
+    { id: 'rest', label: (c) => c.t('Not this year', 'Bu yıl değil'), resolve: (c) => rotLine(c, 'lz.hobby.rest', HOBBY_REST) },
   ],
 };
 
@@ -314,18 +431,217 @@ export interface Asset {
   /** Its own name (a market find), instead of the kind's, and its Turkish object form. */
   name?: Pair;
   acc?: string;
+  /**
+   * Standard-collection cap (Tur 3 economy, Doruk 2026-12-15), both optional so older saves load as they are.
+   * capSeen: the cap has met this thing. held: an old thing that was already above the cap when the cap first met it
+   * keeps that value (no cut on an old save); it only stops growing.
+   */
+  capSeen?: 1;
+  held?: number;
+  /**
+   * Category valuation (Economy V2 "things", Doruk 2026-12-15), both optional so older saves load as they are.
+   * cat: the category model has met this thing (every kind; set when it is bought, or at the start of the first year
+   * for an old or inherited thing). cv: an old thing whose value on the old formula (v) differed from the model's (m)
+   * in the year the model met it (y); the difference fades by CONVERGE a year (no one-year cut).
+   */
+  cat?: 1;
+  cv?: { v: number; m: number; y: number };
 }
 /** The name of one owned thing. */
 export const assetPair = (a: Asset): Pair => a.name ?? ASSETS[a.kind].name;
 export const assets = (p: Player) => (p.ext?.assets ?? []) as Asset[];
 
-/** What it would sell for this year: drift since the purchase, a fixed swing per item and year, and any event. */
+/**
+ * Standard collections (records, stamps, coins, market finds: the 'collect' group) stop growing at THING_CAP × the
+ * price paid (Tur 3 economy v2, 1,000-seed sim: a record box reached ₺134,454 billion by generation 10 on the old
+ * formula). The cap is a fixed number from the list price, never from the revalued thing; the yearly swing still moves
+ * the price under it, and event multipliers (an appraisal, a lucky market find) come on top. Every other kind has its
+ * own category model (thingModel below).
+ */
+export const THING_CAP = 3;
+export const isStandardCollection = (kind: AssetKind) => ASSETS[kind].group === 'collect';
+
+/**
+ * What it would sell for this year. A thing the category model has not met yet (an old save, before its first new
+ * year) keeps the old formula; after that its category decides (thingModel), and an old thing's own number fades into
+ * the model's over the years (cv).
+ */
 export function assetValue(a: Asset, year: number): number {
+  if (!a.cat) return legacyValue(a, year);
+  let v = thingModel(a, year) * Math.min(a.mult ?? 1, MULT_MAX);
+  if (a.cv) {
+    // above the model: a fixed sum that fades (it does not ride the gold or art market); below it: a share that fades
+    const fade = Math.pow(CONVERGE, Math.max(0, year - a.cv.y));
+    v = a.cv.v >= a.cv.m ? v + (a.cv.v - a.cv.m) * fade : v * (1 + (a.cv.v / a.cv.m - 1) * fade);
+  }
+  return Math.max(1, Math.round(v));
+}
+/** The formula before Economy V2 "things": drift since the purchase, the swing, the collection cap, every event. */
+export function legacyValue(a: Asset, year: number): number {
+  return Math.max(1, Math.round(assetBase(a, year) * (a.mult ?? 1)));
+}
+/** The value before event multipliers: drift and swing, under the cap for a standard collection. */
+function assetBase(a: Asset, year: number): number {
+  const raw = driftValue(a, year);
+  if (!isStandardCollection(a.kind) || !a.capSeen) return raw;
+  const cap = THING_CAP * a.price;
+  return Math.min(raw, a.held !== undefined ? Math.max(cap, a.held) : cap);
+}
+/** A fixed 0..1 number per thing and year: the year-to-year swing of its price (no game RNG). */
+const swingHash = (a: Asset, years: number) => Math.abs(Math.sin(a.seed * 12.9898 + years * 78.233) * 43758.5453) % 1;
+function driftValue(a: Asset, year: number): number {
   const d = ASSETS[a.kind];
   const years = Math.max(0, year - a.year);
-  const h = Math.abs(Math.sin(a.seed * 12.9898 + years * 78.233) * 43758.5453) % 1;
-  const swing = years === 0 ? 0.85 : 1 + (h - 0.5) * d.spread;
-  return Math.max(1, Math.round(a.price * Math.pow(d.drift, years) * swing * (a.mult ?? 1)));
+  const swing = years === 0 ? FRESH : 1 + (swingHash(a, years) - 0.5) * d.spread;
+  return a.price * Math.pow(d.drift, years) * swing;
+}
+
+// ------------------------------------------------------------------ category valuation (Economy V2 "things")
+//
+// Before-sim 2026-12-15: gold (×1.04 a year), art (×1.02–1.03) and watches (×1.01) compounded with no end and passed
+// to the heir with their purchase year; 55% of all net worth was things, a 45K TL gold necklace was worth 885M TL
+// after ~280 years. Each kind now has its category's model, every number relative to the price paid (so it works in
+// every country) and none of it from the game's dice (stableSeed): nothing can grow without limit.
+//  gold      one world gold price, mean-reverting around its long-run real level and bounded (×0.5–×2): the necklace
+//            is the same gold, so it is worth what was paid (less the jeweller's margin) × the index since then.
+//  art       the artist's tier, fixed per piece: most end up worth a fraction of the price, a few climb (a recognised
+//            or breakout artist). The value converges to the tier's level; an art-market index moves it a little.
+//  luxury    watches and bags lose value toward a floor; a collectible piece (a classic watch, a vintage bag) climbs
+//            slowly to its collector price and stays there.
+//  standard  records, stamps, coins, market finds: the 3× cap of #122, unchanged.
+//  boat      as before (they lose value every year).
+// Event multipliers (appraisal, a famous artist, damage) still apply, at most MULT_MAX in all.
+
+export type ThingCategory = 'gold' | 'art' | 'luxury' | 'standard' | 'boat';
+export const THING_CATEGORY: Record<AssetKind, ThingCategory> = {
+  gold: 'gold',
+  print: 'art',
+  painting: 'art',
+  watch: 'luxury',
+  bag: 'luxury',
+  records: 'standard',
+  stamps: 'standard',
+  coins: 'standard',
+  find: 'standard',
+  sailboat: 'boat',
+  motorboat: 'boat',
+};
+/** What a thing resells for the year it is bought (the shop's and the jeweller's margin), as before. */
+export const FRESH = 0.85;
+/** Event multipliers on a thing (appraisals, a famous artist, damage) count at most this much in all. */
+export const MULT_MAX = 9;
+/** An old thing's own number (from before this model) fades into the model's: the gap keeps 80% a year (89% gone in
+ * 10 years, 99% in 20). */
+export const CONVERGE = 0.8;
+
+/** Tier of a piece: the chance (shares add up to 1) and the multiple of the price paid it settles at. */
+interface Tier {
+  share: number;
+  at: number;
+}
+interface CategoryCurve {
+  /** Years over which the value moves most of the way (63%) from FRESH to the tier's level. */
+  tau: number;
+  /** Share of the old yearly swing (ASSETS spread) kept around the curve. */
+  swing: number;
+  tiers: Tier[];
+}
+/**
+ * Art and luxury curves (proposals; expected long-run multiple in brackets). Most pieces lose value, a few gain.
+ * painting [0.89]: unknown 0.25 · local name 0.8 · recognised 2.5 · breakout 8
+ * print [0.57]: 0.2 · 0.6 · 1.5 · 4
+ * watch [0.53]: ordinary 0.3 · good brand 0.7 · collectible 1.6
+ * bag [0.27]: 0.15 · 0.5 · 1.2
+ */
+export const CURVES: Record<'painting' | 'print' | 'watch' | 'bag', CategoryCurve> = {
+  painting: { tau: 12, swing: 0.5, tiers: [{ share: 0.6, at: 0.25 }, { share: 0.25, at: 0.8 }, { share: 0.12, at: 2.5 }, { share: 0.03, at: 8 }] },
+  print: { tau: 12, swing: 0.5, tiers: [{ share: 0.65, at: 0.2 }, { share: 0.25, at: 0.6 }, { share: 0.09, at: 1.5 }, { share: 0.01, at: 4 }] },
+  watch: { tau: 15, swing: 0.5, tiers: [{ share: 0.6, at: 0.3 }, { share: 0.3, at: 0.7 }, { share: 0.1, at: 1.6 }] },
+  bag: { tau: 8, swing: 0.5, tiers: [{ share: 0.75, at: 0.15 }, { share: 0.2, at: 0.5 }, { share: 0.05, at: 1.2 }] },
+};
+/** A fixed 0..1 number for a key: stableSeed, then a full avalanche (murmur3 fmix32), so near keys spread evenly. */
+export function unitHash(key: string): number {
+  let h = stableSeed(key);
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
+}
+/** The level a piece settles at (its tier), fixed by its kind and seed. */
+export function thingTier(a: Asset): number {
+  const curve = CURVES[a.kind as keyof typeof CURVES];
+  if (!curve) return 1;
+  const u = unitHash(`thing:${a.kind}:${a.seed}`);
+  let acc = 0;
+  for (const t of curve.tiers) if (u < (acc += t.share)) return t.at;
+  return curve.tiers[curve.tiers.length - 1].at;
+}
+
+/** A bounded, mean-reverting price index: a latent AR(1) walk squeezed into ×e^−band … ×e^band (tanh). */
+interface IndexDef {
+  key: string;
+  keep: number;
+  vol: number;
+  band: number;
+}
+/** Gold: one world price; long-run sd of the latent ≈ 0.23, bounded ×0.5–×2 around the long-run real price. */
+export const GOLD_INDEX: IndexDef = { key: 'gold', keep: 0.9, vol: 0.1, band: Math.log(2) };
+/** Art market demand: calmer, bounded ×0.7–×1.42. */
+export const ART_INDEX: IndexDef = { key: 'art', keep: 0.85, vol: 0.06, band: 0.35 };
+/** First year of every index: the game's first year (engine/game.ts START_YEAR); in it and before it the level is 1. */
+const INDEX_FROM = 2026;
+const indexMemo = new Map<string, number[]>();
+/** A fixed normal draw for (key, year), from stableSeed: no game RNG. */
+function shock(key: string, year: number): number {
+  const u1 = unitHash(`${key}:${year}:a`) + 0.5 / 2 ** 32;
+  const u2 = unitHash(`${key}:${year}:b`);
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+export function indexLevel(def: IndexDef, year: number): number {
+  if (year <= INDEX_FROM) return 1;
+  let xs = indexMemo.get(def.key);
+  if (!xs) indexMemo.set(def.key, (xs = [0]));
+  for (let y = INDEX_FROM + xs.length; y <= year; y++) xs.push(def.keep * xs[xs.length - 1] + def.vol * shock(def.key, y));
+  return Math.exp(def.band * Math.tanh(xs[year - INDEX_FROM] / def.band));
+}
+export const goldIndex = (year: number) => indexLevel(GOLD_INDEX, year);
+export const artIndex = (year: number) => indexLevel(ART_INDEX, year);
+
+/** The category model's value (before event multipliers and an old thing's fading gap). */
+export function thingModel(a: Asset, year: number): number {
+  const cat = THING_CATEGORY[a.kind];
+  const years = Math.max(0, year - a.year);
+  if (cat === 'standard') return assetBase(a, year);
+  if (cat === 'boat') return driftValue(a, year);
+  if (cat === 'gold') return a.price * FRESH * (goldIndex(year) / goldIndex(a.year));
+  const curve = CURVES[a.kind as keyof typeof CURVES];
+  const at = thingTier(a);
+  const level = at + (FRESH - at) * Math.exp(-years / curve.tau);
+  const swing = years === 0 ? 1 : 1 + (swingHash(a, years) - 0.5) * ASSETS[a.kind].spread * curve.swing;
+  const market = cat === 'art' ? artIndex(year) / artIndex(a.year) : 1;
+  return a.price * level * swing * market;
+}
+
+/**
+ * Once a year before anything is valued (engine/game.ts ageUp) and when a thing is bought: the standard-collection
+ * cap (#122) and the category model meet each thing once. A thing bought this year joins the model as it is (the same
+ * number). An older one (an old save, an inherited thing from an old save) keeps this year's old number and the gap to
+ * the model fades by CONVERGE a year (cv): no sale, no cut, no RNG.
+ */
+export function capThings(p: Player, year: number): void {
+  for (const a of assets(p)) {
+    if (!a.capSeen && isStandardCollection(a.kind)) {
+      const raw = driftValue(a, year);
+      if (raw > THING_CAP * a.price) a.held = raw;
+      a.capSeen = 1;
+    }
+    if (a.cat) continue;
+    if (a.year < year) {
+      const m = thingModel(a, year) * Math.min(a.mult ?? 1, MULT_MAX);
+      const v = legacyValue(a, year);
+      if (m > 0 && Math.abs(v - m) > 0.5) a.cv = { v, m, y: year };
+    }
+    a.cat = 1;
+  }
 }
 const assetName = (c: Ctx, a: Asset | undefined, fallback: Pair = ['it', 'onu']) => (a ? c.t(...assetPair(a)) : c.t(...fallback));
 const stripArticle = (s: string) => s.replace(/^(a|an) /, '');
@@ -361,11 +677,12 @@ const SHOP: EventDef = {
           c.h.money(-price);
           c.h.stat('happiness', ASSETS[k].happy);
           (((c.p.ext ??= {}).assets ??= []) as Asset[]).push({ kind: k, price, year: c.s.year, seed: c.rng.int(1, 9999) });
+          capThings(c.p, c.s.year);
           return cap(c, say(c, `lz_shop.${ASSETS[k].group}`, BUY_LINES[ASSETS[k].group]).replace('{x}', c.t(...ASSETS[k].name)));
         },
       }),
     ),
-    { id: 'none', label: (c) => c.t('Keep the money', 'Para cepte kalsın'), resolve: (c) => c.t('You looked, you touched, you walked away. Your bank account sent a silent thank-you.', 'Baktın, dokundun, çekip gittin. Banka hesabın sessizce teşekkür etti.') },
+    { id: 'none', label: (c) => c.t('Keep the money', 'Para cepte kalsın'), resolve: (c) => rotLine(c, 'lz.shopnone', SHOP_NONE) },
   ],
 };
 
@@ -373,25 +690,57 @@ const BUY_LINES: Record<AssetDef['group'], Pair[]> = {
   wear: [
     ['You bought {x}. You checked it in every shop window on the way home.', '{x} aldın. Eve dönerken her vitrinde ona baktın.'],
     ['You bought {x}, and wore it to dinner the same night.', '{x} aldın ve aynı akşam onunla yemeğe çıktın.'],
+    ['You bought {x}. Someone at work asked where it came from, and you pretended not to remember.', '{x} aldın. İşte biri nereden aldığını sordu; hatırlamıyormuş gibi yaptın.'],
+    ['You bought {x} and kept the box, just in case. The box is in a cupboard, being admired.', '{x} aldın ve kutusunu da sakladın, ne olur ne olmaz. Kutu bir dolapta takdir edilmeyi bekliyor.'],
+    ['You bought {x}. It felt like a reward for a year nobody else saw.', '{x} aldın. Başka kimsenin görmediği bir yılın ödülü gibi geldi.'],
+    ['You bought {x} on the way home from a hard day. It fixed nothing and helped anyway.', 'Zor bir günün sonunda eve dönerken {x} aldın. Hiçbir şeyi düzeltmedi ama yine de iyi geldi.'],
   ],
   art: [
     ['You bought {x} and spent a whole evening choosing the right wall.', '{x} aldın ve doğru duvarı seçmek için koca bir akşam harcadın.'],
     ['You bought {x}. Guests now stand in front of it and nod.', '{x} aldın. Misafirler artık önünde durup başını sallıyor.'],
+    ['You bought {x}. Every morning it looks slightly different, depending on the light.', '{x} aldın. Her sabah ışığa göre biraz farklı görünüyor.'],
+    ['You bought {x} and moved it to four rooms before it found its home.', '{x} aldın ve yerini bulana kadar dört odada gezdirdin.'],
+    ['You bought {x}. The artist wrote a short thank-you note on the back. You read it more than you look at the front.', '{x} aldın. Sanatçı arkasına kısa bir teşekkür notu yazmış. Önüne baktığından çok o notu okuyorsun.'],
   ],
   collect: [
     ['You bought {x} and catalogued it the same night, with gloves on.', '{x} aldın ve aynı gece eldivenle tek tek kayda geçirdin.'],
     ['You bought {x}. It is the start of something, you can feel it.', '{x} aldın. Bir şeyin başlangıcı bu, hissediyorsun.'],
+    ['You bought {x} from a dealer who talked about it for an hour. You would have paid for the talk alone.', '{x} bir saat boyunca ondan bahseden bir satıcıdan aldın. Sırf o sohbet için bile öderdin.'],
+    ['You bought {x} and found a shelf for it that was clearly waiting.', '{x} aldın ve belli ki onu bekleyen bir raf buldun.'],
+    ['You bought {x}. Your family does not understand, and that is part of the pleasure.', '{x} aldın. Ailen anlamıyor; zevkin bir kısmı da bu.'],
   ],
   boat: [
     ['You bought {x}. You named it after someone you love, and painted the name on yourself, a little crooked.', '{x} aldın. Ona sevdiğin birinin adını verdin ve adı kendin, biraz yamuk yazdın.'],
-    ['You bought {x}. The first time you took it out, you laughed out loud at nothing.', '{x} aldın. İlk kez denize açıldığında, hiçbir şeye yüksek sesle güldün.'],
+    ['You bought {x}. The day you took it out, you laughed out loud at nothing.', '{x} aldın. Denize açıldığın gün hiçbir şeye yüksek sesle güldün.'],
   ],
 };
 
+const SHOP_NONE: Pair[] = [
+  ['You looked, you touched, you walked away. Your bank account sent a silent thank-you.', 'Baktın, dokundun, çekip gittin. Banka hesabın sessizce teşekkür etti.'],
+  ['You tried everything on and bought nothing. The shop assistant was not surprised.', 'Her şeyi denedin ve hiçbir şey almadın. Tezgâhtar hiç şaşırmadı.'],
+  ['You put it in the basket, walked around the shop twice and put it back. Willpower, this year.', 'Sepete koydun, dükkânı iki kere dolaştın ve geri bıraktın. Bu yıl irade kazandı.'],
+  ['You decided to wait for the sales. By the sales you had forgotten what you wanted.', 'İndirimleri beklemeye karar verdin. İndirimler geldiğinde ne istediğini unutmuştun.'],
+  ['You walked out with nothing but a coffee. It was a very good coffee.', 'Elinde yalnızca bir kahveyle çıktın. Çok güzel bir kahveydi.'],
+  ['You asked yourself if you really needed it. The honest answer saved you a lot of money.', 'Gerçekten ihtiyacın var mı diye kendine sordun. Dürüst cevap sana epey para kazandırdı.'],
+  ['Window shopping only. You picked out a whole new life and left it behind the glass.', 'Yalnızca vitrin gezdin. Koca bir yeni hayat seçtin ve camın arkasında bıraktın.'],
+  ['You found the perfect thing, checked the price tag and found the perfect reason not to buy it.', 'Mükemmel şeyi buldun, etikete baktın ve onu almamak için mükemmel bir sebep buldun.'],
+  ['You left the shop with a bag. It held the receipt for something you returned.', 'Dükkândan bir poşetle çıktın. İçinde iade ettiğin bir şeyin fişi vardı.'],
+  ['You talked yourself out of it in the queue. The person behind you bought it instead.', 'Kuyrukta kendini vazgeçirdin. Onun yerine arkandaki kişi aldı.'],
+  ['You browsed for an hour, bought a pair of socks and called it a successful day.', 'Bir saat dolaştın, bir çift çorap aldın ve buna başarılı bir gün dedin.'],
+  ['The shop was too crowded and the music too loud. You left and went for a walk instead.', 'Dükkân çok kalabalık, müzik çok yüksekti. Çıkıp onun yerine yürüyüşe gittin.'],
+];
+const KEEP_LINES: Pair[] = [
+  ['You thanked the dealer and kept it all. Some things are not for sale, at least not this year.', 'Alım satımcıya teşekkür edip hepsini sakladın. Bazı şeyler satılık değil; en azından bu yıl.'],
+  ['The dealer named a price and you heard yourself say no before you had thought about it.', 'Alım satımcı bir fiyat söyledi ve daha düşünmeden hayır dediğini duydun.'],
+  ['You kept everything. Each thing came with a memory, and the memories were not on the price list.', 'Hepsini sakladın. Her eşyanın bir anısı vardı ve anılar fiyat listesinde yoktu.'],
+  ['You said you would think about it. You both knew you would not sell.', 'Düşüneceğini söyledin. İkiniz de satmayacağını biliyordunuz.'],
+  ['You put everything back where it was and dusted it while you were there.', 'Her şeyi yerine koydun ve hazır elin değmişken tozunu da aldın.'],
+  ['The offer was fair. You kept it all anyway. Money is easier to find than these things.', 'Teklif adildi. Yine de hepsini sakladın. Para bulmak bu eşyaları bulmaktan kolay.'],
+];
 const KEEP_ALL: ChoiceDef = {
   id: 'keep',
   label: (c) => c.t('Keep everything', 'Hepsi kalsın'),
-  resolve: (c) => c.t('You thanked the dealer and kept it all. Some things are not for sale, at least not this year.', 'Alım satımcıya teşekkür edip hepsini sakladın. Bazı şeyler satılık değil; en azından bu yıl.'),
+  resolve: (c) => rotLine(c, 'lz.keepall', KEEP_LINES),
 };
 const SELL: EventDef = {
   id: 'base.lz_sell',
@@ -438,7 +787,7 @@ function sold(c: Ctx, name: string, v: number, price: number): string {
 
 const stake = (c: Ctx, o: Opt) => {
   stats(c, o.stats);
-  if (o.usd) c.h.money(wage(c, o.usd));
+  if (o.usd) c.h.money(earnOrPay(c, o.usd));
   return c.t(...o.result);
 };
 
@@ -918,4 +1267,44 @@ export const leisureActivities: ActivityDef[] = [
   },
 ];
 
+/**
+ * Doruk (friend playtest, 2026-12-10): vegetables from your own garden now and then do you good. A gardener
+ * (gardening 20+), a home with a garden, or a Homestead plot: a small health and happiness lift, every few years.
+ */
+const GARDEN_TABLE_LINES: Pair[] = [
+  ['A whole summer of eating from your own garden. Your doctor asked what you had changed.', 'Bütün bir yaz kendi bahçenden yedin. Doktorun neyi değiştirdiğini sordu.'],
+  ['Tomatoes still warm from the sun, straight from the plant. You have not been ill all year.', 'Güneşten hâlâ ılık domatesler, doğrudan dalından. Bütün yıl hasta olmadın.'],
+  ['Salads from the garden every evening. You feel lighter, and you sleep better.', 'Her akşam bahçeden salata. Daha hafif hissediyorsun, daha iyi uyuyorsun.'],
+  ['You made a big pot of soup from things you grew yourself. It tasted of the whole year.', 'Kendi yetiştirdiklerinden kocaman bir tencere çorba yaptın. Bütün yılın tadı vardı.'],
+  ['Beans, peppers, courgettes: the kitchen smells of the garden. Your body seems to have noticed.', 'Fasulye, biber, kabak: mutfak bahçe kokuyor. Vücudun bunu fark etmiş gibi.'],
+  ['You pickled, dried and froze the harvest. All winter you ate summer.', 'Hasadı turşu yaptın, kuruttun, dondurdun. Bütün kış yazı yedin.'],
+];
+export const GARDEN_TABLE: EventDef = {
+  id: 'base.garden_table',
+  category: 'random',
+  minAge: 14,
+  cooldown: 4,
+  weight: 6,
+  when: (c) => out(c) && (skill(c, 'garden') >= 20 || 'home_plot' in c.p.flags),
+  text: '',
+  apply: (c) => {
+    c.h.stat('health', 3);
+    c.h.stat('happiness', 2);
+    return say(c, 'garden_table', GARDEN_TABLE_LINES);
+  },
+  tone: 'good',
+};
+
 export const leisureEvents: EventDef[] = [HOLIDAY, HOBBY, SHOP, SELL, ...HOBBY_EVENTS, ...ASSET_EVENTS];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const HOBBY_REST: Pair[] = [
+  ['You meant to start something. You started a series on the sofa instead.', 'Bir şeye başlamayı düşünüyordun. Onun yerine koltukta bir diziye başladın.'],
+  ['You bought a beginner\'s book and put it on the shelf, where it looks very hopeful.', 'Yeni başlayanlar için bir kitap aldın ve rafa koydun; orada çok umutlu görünüyor.'],
+  ['You watched a lot of videos of other people doing hobbies. Almost the same thing.', 'Başkalarının hobilerini yaptığı bir sürü video izledin. Neredeyse aynı şey.'],
+  ['Not this year. This year your hobby was sleeping in on Sundays, and you were excellent at it.', 'Bu yıl değil. Bu yılki hobin pazar günleri geç kalkmaktı ve bu işte çok iyiydin.'],
+  ['You signed up for a class, went once, and kept the receipt as a souvenir.', 'Bir kursa yazıldın, bir kez gittin ve makbuzu hatıra olarak sakladın.'],
+  ['You said "next year" with real conviction. You almost believed it.', '"Seneye" dedin, gerçekten inanarak. Neredeyse sen de inandın.'],
+  ['You had no free evenings this year. The hobby can wait; it is patient.', 'Bu yıl hiç boş akşamın olmadı. Hobi bekleyebilir; sabırlıdır.'],
+  ['You tidied the cupboard where the old hobby things live. That counts as something.', 'Eski hobi malzemelerinin durduğu dolabı topladın. Bu da bir şey sayılır.'],
+];

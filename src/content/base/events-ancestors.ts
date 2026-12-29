@@ -1,7 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import type { LifeRecord } from '../../engine/types';
 import { inMourning } from '../../engine/context';
-import { aOrAn, cap, dat, gen, loc, wage } from './util';
+import { aOrAn, cap, dat, gen, loc, wage, earn } from './util';
 import { hlCaseTr } from './heirloom-words';
 import {
   careerOf,
@@ -124,7 +124,7 @@ const oldTimer = anc({
       resolve: (c) => {
         const f = firstName(recAt(c));
         if (c.rng.chance(0.5)) {
-          c.h.money(wage(c, 120));
+          c.h.money(earn(c, 120));
           c.h.stat('happiness', 3);
           return c.t(
             `"A ${c.p.lastName}? Take the good tomatoes." He waves away your money and adds a bag of walnuts. ${f} would have been proud.`,
@@ -182,7 +182,7 @@ const richName = anc({
       badge: 'Risky',
       resolve: (c) => {
         if (c.rng.chance(0.5)) {
-          c.h.money(wage(c, 100));
+          c.h.money(earn(c, 100));
           c.h.stat('happiness', 4);
           return c.t(
             'You wave a hand and murmur "later". Doors open, a dessert arrives, and an upgrade you did not ask for. Someone calls you "sir" or "madam" with real feeling.',
@@ -554,7 +554,7 @@ const tradeEcho = anc({
       resolve: (c) => {
         if (c.rng.chance(0.5)) {
           c.h.stat('smarts', 3);
-          c.h.money(wage(c, 80));
+          c.h.money(earn(c, 80));
           return c.t('The old way is slower, annoying and somehow better. A client notices and tips you. You pretend it was your idea.', 'Eski yöntem yavaş, sinir bozucu ve nedense daha iyi. Bir müşteri fark edip bahşiş bırakıyor. Kendi fikrinmiş gibi davranıyorsun.');
         }
         c.h.money(-wage(c, 60));
@@ -567,7 +567,7 @@ const tradeEcho = anc({
       label: (c) => c.t('Do it your own way', 'Kendi yolundan git'),
       resolve: (c) => {
         if (c.rng.chance(0.4)) {
-          c.h.money(wage(c, 150));
+          c.h.money(earn(c, 150));
           c.h.stat('happiness', 3);
           return c.t('Your way is quicker and someone upstairs notices. A small bonus arrives with a note that says "keep it up". You frame the note.', 'Senin yöntemin daha hızlı ve yukarıdan biri fark ediyor. Küçük bir ikramiye, "böyle devam" yazan bir notla geliyor. Notu çerçeveletiyorsun.');
         }

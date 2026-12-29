@@ -1,3 +1,4 @@
+import { WEB_PUBLIC } from '../platform/channel';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { GameState, Profile } from '../engine/types';
 import { refreshPacks } from '../engine/game';
@@ -11,12 +12,18 @@ import { isNative, syncStatusBar } from '../platform/native';
 import { setUiLang } from '../i18n/ui';
 import { configureAnalytics, setAnalyticsContext, track } from '../platform/analytics';
 import { playContext } from './playlog';
+import { resendPending } from '../platform/survey';
 import { bindCloudHost, cloudTick, startCloudSync, type CloudHost } from '../platform/cloud';
-import { purchases, setStoreUser, syncStoreEntitlements } from '../platform/purchases';
+import { purchases, setStoreUser, syncStoreEntitlements, STAGING_GRANTS, STAGING_OWNS_ALL, PACK_IDS } from '../platform/purchases';
+import { PACKS } from '../content/registry';
 import { newRecoveryCode } from '../platform/recovery';
 import type { Lang } from '../engine/types';
 import { afterAct, applyAudioSettings, beforeAct, installAudio, pauseAudio, playCue, playMusic, resumeAudio } from '../audio';
 import { musicFor } from '../audio/cues';
+
+/** Entitlements of packs in this build that the store does not sell yet (beta/lab packs in staging and lab builds). */
+export const unsoldPackEntitlements = (): string[] =>
+  PACKS.flatMap((pk) => (pk.entitlement && !(PACK_IDS as readonly string[]).includes(pk.entitlement) ? [pk.entitlement] : []));
 
 export type Tab = 'life' | 'activities' | 'home' | 'family' | 'store' | 'settings' | 'daily';
 
@@ -81,6 +88,13 @@ function loadOwned(): Profile {
     saveProfile(p);
   }
   setStoreUser(p.purchaseCode);
+  // the friends' test link (staging) owns everything from the start; saved once so it also survives a reload
+  // pack lab: a pack in beta or lab is shipped to staging/lab builds but is not in bundle.all yet, so it is granted by name
+  const grants = [...STAGING_GRANTS, ...unsoldPackEntitlements()];
+  if (STAGING_OWNS_ALL && grants.some((id) => !p.entitlements.includes(id))) {
+    p = { ...p, entitlements: [...new Set([...p.entitlements, ...grants])] };
+    saveProfile(p);
+  }
   return { ...p, entitlements: expandEntitlements(p.entitlements) };
 }
 
@@ -125,6 +139,10 @@ export function useApp(): AppApi {
   const lang: Lang = profile.settings.language ?? deviceLang();
   setUiLang(lang); // before any screen renders this frame
   useEffect(() => configureAnalytics({ consent: profile.settings.analytics, lang }), [profile.settings.analytics, lang]);
+  // survey answers and wishes that could not be sent last time (offline, blocked): one more try per launch
+  useEffect(() => {
+    void resendPending(profile, lang).then((fix) => fix && cloudHost.current?.updateProfile(fix));
+  }, []);
   // opt-in cloud save (platform/cloud.ts): reads the newest render through this ref; inert while CLOUD_URL is empty
   const cloudHost = useRef<CloudHost | null>(null);
   bindCloudHost(() => cloudHost.current);
@@ -189,6 +207,9 @@ export function useApp(): AppApi {
     daily,
     mode,
     playDaily() {
+      if (WEB_PUBLIC && !family && !profile.alphaNoticeSeen) {
+        api.updateProfile((p) => ({ ...p, alphaNoticeSeen: true }));
+      }
       const today = todayKey();
       if (daily && daily.daily?.date === today) {
         setMode('daily');
@@ -217,6 +238,9 @@ export function useApp(): AppApi {
     act,
     start(g) {
       playCue('life_new_family');
+      if (WEB_PUBLIC && !family && !profile.alphaNoticeSeen) {
+        api.updateProfile((p) => ({ ...p, alphaNoticeSeen: true }));
+      }
       track('life_start', { country: g.player.countryId, packs: g.enabledPacks.length, pack_ids: g.enabledPacks.join(','), first_family: !(profile.tips ?? []).length });
       saveGame(g);
       setFamily(g);

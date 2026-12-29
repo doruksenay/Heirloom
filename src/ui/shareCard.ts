@@ -28,15 +28,15 @@ export interface ShareCardData {
 export const CARD_W = 1080;
 export const CARD_H = 1350;
 
-const NIGHT = '#1B1446';
-const DEEP = '#0C0B26';
-const CORAL = '#FF6B8B';
-const AMBER = '#FFB347';
-const TEAL = '#00E5D1';
-const CREAM = '#FFF4EC';
-const MUTED = 'rgba(255, 244, 236, 0.62)';
-const DISPLAY = '"Bricolage Grotesque Variable", "Bricolage Grotesque", "Figtree", system-ui, sans-serif';
-const BODY = '"Figtree", system-ui, -apple-system, sans-serif';
+export const NIGHT = '#1B1446';
+export const DEEP = '#0C0B26';
+export const CORAL = '#FF6B8B';
+export const AMBER = '#FFB347';
+export const TEAL = '#00E5D1';
+export const CREAM = '#FFF4EC';
+export const MUTED = 'rgba(255, 244, 236, 0.62)';
+export const DISPLAY = '"Bricolage Grotesque Variable", "Bricolage Grotesque", "Figtree", system-ui, sans-serif';
+export const BODY = '"Figtree", system-ui, -apple-system, sans-serif';
 
 /** The part of CanvasRenderingContext2D the card uses, so a test can draw on a recording stand-in. */
 export type Ctx2D = Pick<
@@ -98,7 +98,7 @@ export function wrapText(measure: (s: string) => number, text: string, maxW: num
   });
 }
 
-function roundRect(g: Ctx2D, x: number, y: number, w: number, h: number, r: number) {
+export function roundRect(g: Ctx2D, x: number, y: number, w: number, h: number, r: number) {
   g.beginPath();
   g.moveTo(x + r, y);
   g.lineTo(x + w - r, y);
@@ -112,7 +112,7 @@ function roundRect(g: Ctx2D, x: number, y: number, w: number, h: number, r: numb
   g.closePath();
 }
 
-function stars(g: Ctx2D, w: number, h: number) {
+export function stars(g: Ctx2D, w: number, h: number) {
   let x = 7919;
   g.fillStyle = CREAM;
   for (let i = 0; i < 70; i++) {

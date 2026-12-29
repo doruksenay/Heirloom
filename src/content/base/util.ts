@@ -1,8 +1,9 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
-import { EDUCATION_RANK, EVENT_ONLY, KPSS_JOBS, MAJOR_INFO, PART_TIME_IDS, jobMajors, majorAllows, majorOf, type JobDef } from '../../engine/careers';
+import { EDUCATION_RANK, EVENT_ONLY, KPSS_JOBS, MAJOR_INFO, PART_TIME_JOBS, jobMajors, majorAllows, majorOf, type JobDef } from '../../engine/careers';
 import { allJobs } from '../registry';
 import { getCountry } from '../../engine/world';
+import { pocketMoney, varyUsd } from '../../engine/vary';
 import { familyFirstNames as familyNamesOf, inMourning } from '../../engine/context';
 export { gen, acc, dat, loc, abl, wth, da } from '../../i18n/tr-grammar';
 
@@ -49,8 +50,7 @@ export const single = (c: Ctx) => !c.h.partner();
 
 /** Nobody hires through listings, headhunters or tips past this age. */
 export const MAX_HIRE_AGE = 62;
-/** Jobs a high-school student (or anyone under 18) can do after class: barista, retail and every part-time job. */
-export const PART_TIME_JOBS = new Set(['barista', 'retail', ...PART_TIME_IDS]);
+export { PART_TIME_JOBS };
 
 /** Below this age (or while at university) part-time jobs still come up in offers; later only through the job board. */
 const PART_TIME_OFFER_AGE = 23;
@@ -98,6 +98,17 @@ export function kpssScore(c: Ctx): number | undefined {
   const ev = c.p.eventLastAge['tr.kpss'];
   if (ev !== undefined && c.age - ev <= KPSS_VALID_YEARS) return Math.min(100, Math.round(40 + c.p.stats.smarts * 0.5));
   return undefined;
+}
+
+/**
+ * Friend playtest (2026-12-10, "KPSS 73 but no bekçi post"): the last KPSS score the player sat through the activity,
+ * and whether it still counts. A lapsed score kept every KPSS post off the board without saying why. No rng.
+ */
+export function kpssStatus(c: Ctx): { score: number; year: number; until: number; valid: boolean } | undefined {
+  const ext = peekCareers(c);
+  if (ext?.kpss === undefined || ext.kpssYear === undefined) return undefined;
+  const until = ext.kpssYear + KPSS_VALID_YEARS;
+  return { score: ext.kpss, year: ext.kpssYear, until, valid: c.s.year <= until };
 }
 
 /** At the two-year police school (PMYO): a full-time student. */
@@ -312,3 +323,15 @@ export function quietInMourning(defs: EventDef[]): EventDef[] {
 
 /** "Again in 2 years" for an activity on a cooldown (playtest round 3, Y7: the wait was never said). */
 export const inYears = (c: Ctx, n: number) => (n <= 1 ? c.t('Again next year', 'Seneye yeniden') : c.t(`Again in ${n} years`, `${n} yıl sonra yeniden`));
+
+/**
+ * Earnings from a gig, prize or stall vary around the local rate. Pocket money uses whole coins with a minimum
+ * payout of one game unit. Other earnings use the usual ±40% spread (engine/vary.ts).
+ * Uses a side counter, not the game's rng. Not for prices, fines, salaries or amounts already shown on a button.
+ */
+export function earn(c: Ctx, usd: number): number {
+  if (Number.isInteger(usd) && usd > 0 && usd <= 5) return pocketMoney(c.s, usd * getCountry(c.p.countryId).wageFactor);
+  return wage(c, varyUsd(c.s, usd));
+}
+/** A written `usd` effect: a gain varies like earn(), a cost (negative) stays exact, as the button promised. */
+export const earnOrPay = (c: Ctx, usd: number) => (usd > 0 ? earn(c, usd) : wage(c, usd));

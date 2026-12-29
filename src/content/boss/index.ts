@@ -44,6 +44,7 @@ import { say, sayWith, type Pair } from '../base/lines';
 import { inTr } from '../base/events-flavour';
 import { kinNamesTr } from '../base/kin-names';
 import { bossExtraEvents } from './events-extra';
+import { pctPossAcc } from '../../i18n/tr-grammar';
 
 // "Boss" expansion: start a company, grow it, raise money, sell it, take it public, or lose everything.
 export const BOSS_ENTITLEMENT = 'pack.boss';
@@ -63,7 +64,7 @@ function industryChoice(id: Industry): ChoiceDef {
     resolve: (c) => {
       const cost = wage(c, ind.startCost);
       const loan = c.p.money < cost;
-      c.h.money(-cost); // without savings this becomes a bank loan (negative balance)
+      c.h.money(-cost, 'companyCapital'); // without savings this becomes a bank loan (negative balance)
       // one RNG call picks the row; Turkish flavour (Rize, tavşan kanı) only for lives in Türkiye
       const names = companyNames(id, c.p.countryId);
       const [nameEn, nameTr] = names[c.rng.int(0, names.length - 1)];
@@ -152,7 +153,7 @@ function bankrupt(c: Ctx, reason: string, reasonTr: string): string {
   // round 5 (P2): the title of a company that no longer exists
   if (!c.p.jobId && comp) c.p.jobTitle = undefined;
   if (owed > 0) {
-    c.h.money(-owed);
+    c.h.money(-owed, 'loan');
     const rest = written > 0 ? c.t(` The bank wrote off the other ${c.h.fmt(written)}.`, ` Kalan ${c.h.fmt(written)} bankanın zararı oldu.`) : '';
     return c.t(
       `${name} ${reason}. You declared bankruptcy, and the bank called in the credit you had guaranteed: ${c.h.fmt(owed)} is now your own debt.${rest}`,
@@ -307,7 +308,7 @@ const events: EventDef[] = [
           const b = bossState(c.p);
           const comp = b.company!;
           const payout = saleShare(Number(c.vars.price), comp.ownership, comp.cash);
-          c.h.money(payout);
+          c.h.money(payout, 'companySale');
           endCompany(c.p, c.s.year);
           b.exits++;
           c.h.achieve('exit');
@@ -348,7 +349,7 @@ const events: EventDef[] = [
           const b = bossState(c.p);
           const comp = b.company!;
           const payout = saleShare(Number(c.vars.price), comp.ownership, comp.cash);
-          c.h.money(payout);
+          c.h.money(payout, 'companySale');
           endCompany(c.p, c.s.year);
           b.exits++;
           c.h.achieve('exit');
@@ -391,7 +392,7 @@ const events: EventDef[] = [
         requiresLabel: 'Not enough savings',
         resolve: (c) => {
           const comp = co(c)!;
-          c.h.money(comp.cash);
+          c.h.money(comp.cash, 'companyDistribution');
           comp.cash = 0;
           c.h.stat('happiness', -6);
           return c.t(
@@ -408,7 +409,7 @@ const events: EventDef[] = [
           const pct = Math.round(t.stake * 100);
           return c.t(
             `Emergency bank loan: your guarantee rises to ${c.h.fmt(t.guarantee)}, the bank takes ${pct}% of the company, and it may say no`,
-            `Acil banka kredisi: kefaletin ${c.h.fmt(t.guarantee)} olur, banka şirketin %${pct}'ini alır, kredi reddedilebilir`,
+            `Acil banka kredisi: kefaletin ${c.h.fmt(t.guarantee)} olur, banka şirketin ${pctPossAcc(pct)} alır, kredi reddedilebilir`,
           );
         },
         resolve: (c) => {
@@ -912,7 +913,7 @@ const activities: ActivityDef[] = [
       comp.cash -= take;
       // your share, after dividend tax (the lines show what actually lands in your account)
       const net = Math.round(take * comp.ownership * (1 - DIVIDEND_TAX));
-      c.h.money(net);
+      c.h.money(net, 'companyDistribution');
       return sayWith(c, 'boss_dividend', DIVIDEND, { name: comp.name, x: c.h.fmt(net) });
     },
   },
@@ -926,7 +927,7 @@ const activities: ActivityDef[] = [
     run: (c) => {
       const comp = co(c)!;
       const amt = Math.round(c.p.money * 0.5);
-      c.h.money(-amt);
+      c.h.money(-amt, 'companyCapital');
       comp.cash += amt;
       return sayWith(c, 'boss_invest', INVEST, { name: comp.name, x: c.h.fmt(amt) });
     },
@@ -1100,6 +1101,15 @@ export const bossPack: ContentPack = {
     const short = -worthOf(comp);
     return short > 0 ? (comp.guarantee ? -Math.min(short, comp.guarantee) : 0) : equity(comp);
   },
+  // econ v2 (engine/estate.ts): what onInherit below will take in tax, and the company debt that goes with the company
+  inheritTax: (s) => {
+    const comp = companyOf(s.player);
+    return comp ? Math.round(inheritanceTax(Math.max(0, worthOf(comp) * comp.ownership), getCountry(s.player.countryId).wageFactor) * 0.5) : 0;
+  },
+  inheritDebts: (s) => {
+    const comp = companyOf(s.player);
+    return comp ? debtOf(comp) : 0;
+  },
   onInherit: (prev, next, s) => {
     const comp = companyOf(prev);
     if (!comp) return;
@@ -1111,7 +1121,10 @@ export const bossPack: ContentPack = {
     // round 5 (P2): a guarantee is a personal signature and ends with the person; the heir signs the bank's standard
     // credit line, never the emergency loan a parent guaranteed
     const line = Math.round(CREDIT_LINE_YEARS * getCountry(next.countryId).costOfLiving);
-    nb.company = { ...comp, gen: g, cofounderId: undefined, heirId: undefined, heirAsked: undefined, marks: [...(comp.marks ?? [])], guarantee: line };
+    // econ v2: a hand-over is not a death. The old boss is alive and the bank keeps the signature the family gave: the
+    // heir takes on the guarantee as it stood (at least the standard line), so passing the torch cannot shrink it.
+    const kept = s.dead?.handedOver ? Math.max(line, comp.guarantee ?? 0) : line;
+    nb.company = { ...comp, gen: g, cofounderId: undefined, heirId: undefined, heirAsked: undefined, marks: [...(comp.marks ?? [])], guarantee: kept };
     nb.peakValuation = comp.valuation;
     // an heir owns and runs it; only the founder is "Kurucusu" (same title the yearly tick keeps)
     if (!next.jobId) next.jobTitle = tr ? `${comp.name} Sahibi ve CEO'su` : `Owner & CEO of ${comp.name}`;
@@ -1133,8 +1146,8 @@ export const bossPack: ContentPack = {
         : sold ? ` ${tax} of inheritance tax was paid from company cash and a small share sale.` : ` ${tax} of inheritance tax was paid from company cash.`;
     }
     taxLine += tr
-      ? ` Banka şirketin kredi hesabı için senin kefaletini istedi: ${fmtMoneyShort(line, next.countryId, s.lang)}.`
-      : ` The bank asked you to sign for the company's credit line: ${fmtMoneyShort(line, next.countryId, s.lang)}.`;
+      ? ` Banka şirketin kredi hesabı için senin kefaletini istedi: ${fmtMoneyShort(kept, next.countryId, s.lang)}.`
+      : ` The bank asked you to sign for the company's credit line: ${fmtMoneyShort(kept, next.countryId, s.lang)}.`;
     bossState(prev).company = null;
     const extra = (g >= 3 ? (tr ? ` Şirketi yöneten ${g}. kuşak sensin.` : ` You are generation ${g} to run it.`) : '') + taxLine;
     return tidy(tr

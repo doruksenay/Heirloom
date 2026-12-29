@@ -15,8 +15,9 @@ import { healthPack } from './health';
  * require the player to opt in to adult content (with an 18+ confirmation).
  * New expansions: create a folder next to base/ and crime/, export a ContentPack, add it here.
  */
-// The paid packs come from ./paid-packs. The public web build (`vite build --mode web`) swaps that module for
-// ./paid-packs.web.ts, so their events, jobs and texts are not in the files a browser downloads (scripts/web-guard.mjs).
+// The paid packs come from ./paid-packs. Channel builds swap that module for a generated list of the packs the channel
+// ships (src/content/pack-status.ts): the public web build gets none, so their events, jobs and texts are not in the
+// files a browser downloads (scripts/web-guard.mjs, scripts/pack-graph.mjs).
 export const PACKS: ContentPack[] = [basePack, ...PAID_EARLY, cultureTrPack, cultureEnPack, cultureWorldPack, ...PAID_LATE, healthPack]; // health last: its schedule() only takes a slot nobody else wanted
 
 export function getPack(id: string): ContentPack | undefined {
@@ -78,8 +79,23 @@ export function packNetWorth(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.netWorth ? p.netWorth(s) : 0), 0);
 }
 
+/** What the packs hand to the heir in kind (ContentPack.inKind). */
+export function packInKind(s: GameState): number {
+  return enabled(s.enabledPacks).reduce((sum, p) => sum + (p.inKind ? p.inKind(s) : 0), 0);
+}
+
+/** The inheritance tax the packs' onInherit hooks will take from the holdings they hand over (ContentPack.inheritTax). */
+export function packInheritTax(s: GameState): number {
+  return enabled(s.enabledPacks).reduce((sum, p) => sum + Math.max(0, p.inheritTax ? p.inheritTax(s) : 0), 0);
+}
+
+/** Business and partnership debts that go to the heir with the business (ContentPack.inheritDebts). */
+export function packInheritDebts(s: GameState): number {
+  return enabled(s.enabledPacks).reduce((sum, p) => sum + Math.max(0, p.inheritDebts ? p.inheritDebts(s) : 0), 0);
+}
+
 export function packPanels(s: GameState): PackPanel[] {
-  return enabled(s.enabledPacks).flatMap((p) => (p.panel ? [p.panel(s)].filter((x): x is PackPanel => !!x) : []));
+  return enabled(s.enabledPacks).flatMap((p) => (p.panel ? [p.panel(s)].flat().filter((x): x is PackPanel => !!x) : []));
 }
 
 export function packTiles(s: GameState): { label: string; value: string }[] {

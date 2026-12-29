@@ -8,9 +8,11 @@ import { carActivities, carEvents, carOf, carsOnYear, carValue, CAR_TIERS } from
 import { datingEvents } from './dating';
 import { peekCrime } from './street-law';
 import { legalActivities, legalEvents } from './street-legal';
+import { streetEchoEvents } from './street-echo';
 import { fightActivities, fightEvents, fightOnYear, fightTiles } from './fight';
+import { garageEvents, garageOnYear } from './garage';
 
-export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents, ...fightEvents];
+export const streetEvents: EventDef[] = [...streetCrimeEvents, ...streetFameEvents, ...carEvents, ...datingEvents, ...legalEvents, ...fightEvents, ...streetEchoEvents, ...garageEvents];
 export const streetActivities: ActivityDef[] = [...streetCrimeActivities, ...streetFameActivities, ...carActivities, ...legalActivities, ...fightActivities];
 
 export function streetOnYear(c: Ctx): void {
@@ -27,6 +29,7 @@ export function streetOnYear(c: Ctx): void {
   if (post) c.h.log(post, 'bad');
   streetFameOnYear(c);
   carsOnYear(c);
+  garageOnYear(c);
   fightOnYear(c);
 }
 
@@ -49,7 +52,10 @@ export function streetTiles(s: GameState): { label: string; value: string }[] {
   if (car) {
     const t = CAR_TIERS[car.tier];
     const name = (tr ? t.tr.replace(/ bir /, ' ').replace(/^bir /, '') : t.en.replace(/^an? /, ''));
-    out.push({ label: tr ? 'Araba' : 'Car', value: name.charAt(0).toLocaleUpperCase(tr ? 'tr' : 'en') + name.slice(1) });
+    const label = name.charAt(0).toLocaleUpperCase(tr ? 'tr' : 'en') + name.slice(1);
+    // cars age (street-cars.ts): a classic says so, a scrap car too
+    const note = car.classic ? (tr ? ' · klasik' : ' · classic') : car.scrap ? (tr ? ' · hurda' : ' · scrap') : '';
+    out.push({ label: tr ? 'Araba' : 'Car', value: label + note });
   }
   return out;
 }

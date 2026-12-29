@@ -2,6 +2,7 @@ import type { Ctx } from '../types';
 import type { Pair } from './lines';
 import { PART_TIME_JOBS, isPupil, ownsWork, workKind, type WorkKind } from './util';
 import { COMMUNITY, COMMUNITY_JOBS, JOB_R4, PART_TIME } from './work-lines-r4';
+import { JOB_MORE } from './work-lines-more';
 import { trHome } from './events-flavour';
 
 // Work lines by the kind of working day (playtest 3, problem 1: a miner answering emails on a Sunday, a fire
@@ -410,7 +411,7 @@ const noBayram = (l: Pair): Pair => (NO_BAYRAM[l[1]] ? [l[0], NO_BAYRAM[l[1]]] :
 
 function workPoolAll(c: Ctx): Pair[] {
   const id = c.p.jobId ?? '';
-  const extra = JOB[id] ?? JOB_R4[id] ?? [];
+  const extra = [...(JOB[id] ?? JOB_R4[id] ?? []), ...(JOB_MORE[id] ?? [])];
   if (ownsWork(c)) return [...OWNER, ...extra];
   if (CREW_JOBS.has(id)) return [...CREW, ...COMMON, ...extra];
   if (COMMUNITY_JOBS.has(id)) return [...COMMUNITY, ...extra];

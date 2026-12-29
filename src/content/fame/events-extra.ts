@@ -1,6 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
-import { cap, kin, wage } from '../base/util';
+import { cap, kin, wage, earn } from '../base/util';
 import { fameState, gainFans, isPath, loseFans, peekFame, type FameState } from './state';
 import { compact, fameOf, free, hasPath } from './util';
 
@@ -399,7 +399,7 @@ export const fameExtraEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.55)) {
-            c.h.money(wage(c, 2000));
+            c.h.money(earn(c, 2000));
             c.h.stat('happiness', 3);
             return c.t('You settled for five points more, with a promise of better hotels. A good deal, a cold handshake.', 'Beş puan fazlaya, daha iyi oteller sözüyle anlaştınız. İyi bir anlaşma, soğuk bir tokalaşma.');
           }

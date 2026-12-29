@@ -1014,7 +1014,7 @@ export const bossExtraEvents: EventDef[] = [
           const b = bossState(c.p);
           const comp = b.company!;
           const payout = saleShare(Math.round(comp.valuation * 0.85), comp.ownership, comp.cash);
-          c.h.money(payout);
+          c.h.money(payout, 'companySale');
           endCompany(c.p, c.s.year);
           b.exits++;
           c.h.achieve('exit');
@@ -1032,7 +1032,7 @@ export const bossExtraEvents: EventDef[] = [
         resolve: (c) => {
           const comp = co(c)!;
           const cash = saleShare(comp.valuation, comp.ownership * 0.1);
-          c.h.money(cash);
+          c.h.money(cash, 'companySale');
           comp.ownership *= 0.9;
           morale(comp, 15);
           grow(c, comp, 1.04);
@@ -1139,7 +1139,8 @@ export const bossExtraEvents: EventDef[] = [
           // round 5: saleShare pays the cash out to the owners now; an account in the red calls the guarantee in
           const payout = saleShare(Math.round(comp.valuation * 0.55), comp.ownership, comp.cash);
           const short = Math.max(0, -(comp.valuation * 0.55 * SALE_KEEP + comp.cash));
-          c.h.money(payout - Math.min(short, comp.guarantee ?? 0));
+          const guarantee = Math.min(short, comp.guarantee ?? 0);
+          c.h.money(payout - guarantee, [{ key: 'companySale', amount: payout }, { key: 'loan', amount: -guarantee }]);
           endCompany(c.p, c.s.year);
           b.exits++;
           c.h.stat('happiness', 4);
@@ -1159,7 +1160,7 @@ export const bossExtraEvents: EventDef[] = [
           comp.employees = Math.floor(comp.employees * 0.4);
           shrink(comp, 0.55);
           comp.cash = Math.round(comp.cash * 0.6);
-          c.h.money(dividend);
+          c.h.money(dividend, 'companyDistribution');
           c.h.stat('happiness', 3);
           return c.t(
             `${comp.name} got smaller and calmer. You took ${c.h.fmt(dividend)} out and the firm now closes for lunch.`,
@@ -1199,7 +1200,7 @@ export const bossExtraEvents: EventDef[] = [
           const amount = Math.round(comp.cash * 0.3);
           const net = Math.round(amount * comp.ownership * (1 - DIVIDEND_TAX));
           comp.cash -= amount;
-          c.h.money(net);
+          c.h.money(net, 'companyDistribution');
           c.h.stat('happiness', 3);
           return c.t(`${c.h.fmt(net)} reached your own account after tax. It feels strange to hold your own money.`, `Vergiden sonra kendi hesabına ${c.h.fmt(net)} geçti. Kendi paranı tutmak tuhaf hissettiriyor.`);
         },

@@ -38,6 +38,13 @@ export function createRng(seed: number, onAdvance?: (state: number) => void): Rn
   };
 }
 
+/** A repeatable 32-bit value for identity-based schedules, independent of the gameplay random stream. */
+export function stableSeed(key: string): number {
+  let hash = 2166136261;
+  for (const ch of key) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+  return hash >>> 0;
+}
+
 export function randomSeed(): number {
   return (Math.random() * 2 ** 32) >>> 0;
 }

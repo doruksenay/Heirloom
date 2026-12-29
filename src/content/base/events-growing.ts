@@ -1,5 +1,6 @@
 import type { EventDef } from '../types';
 import { quickEvent, type QuickEvent } from './quick-event';
+import { hadLemonade } from './lemonade';
 
 // Childhood moments for the thin years (0 to 13): first steps, a wobbly tooth, a bike without training wheels.
 // All are quick events (quick-event.ts): no rng, so they shift nobody's seed.
@@ -149,6 +150,7 @@ const GROWING: QuickEvent[] = [
     category: 'money',
     ages: [8, 12],
     once: true,
+    when: (c) => !hadLemonade(c),
     title: ['You set up a lemonade stand on the pavement.', 'Kaldırıma bir limonata tezgâhı kurdun.'],
     text: ['A cardboard sign, a jug and a strong belief in your own prices.', 'Bir karton tabela, bir sürahi ve kendi fiyatlarına güçlü bir inanç.'],
     options: [

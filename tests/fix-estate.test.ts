@@ -106,17 +106,27 @@ describe('Property leads somewhere', () => {
     s.player.money = 100;
     expect(ev.when!(makeCtx(s))).toBe(false);
   });
-  it('rents follow the calendar', () => {
-    expect(rentFactor(2026)).toBe(1);
-    expect(rentFactor(2076)).toBeCloseTo(1.6, 5);
-    const income = (year: number) => {
-      const s = owner(year);
-      s.player.flags.prop_flat = year - 2;
+  it('rents follow the city’s market rent, not the calendar or a grown value (V2.1 task 6)', () => {
+    expect(rentFactor(2026)).toBe(1); // kept for old callers
+    const s = owner(2030);
+    s.player.flags.prop_flat = 2028;
+    const income = () => {
       const before = s.player.money;
       propertyPack.onYear!(makeCtx(s));
       return s.player.money - before;
     };
-    expect(income(2076)).toBeGreaterThan(income(2030) * 1.4);
+    // the same year again and again: nothing compounds (only the tax on the value settles as it reaches the market)
+    const first = income();
+    for (let i = 0; i < 48; i++) income();
+    expect(Math.abs(income() - first)).toBeLessThan(0.05 * Math.abs(first));
+    // year by year the rent moves with the city's market (booms and slumps), within its band
+    const rents: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      s.year++;
+      rents.push(income());
+    }
+    expect(Math.max(...rents)).toBeLessThan(Math.abs(first) * 3 + 1);
+    expect(new Set(rents).size).toBeGreaterThan(10);
   });
   it('has money sinks for the rich and old, each with a free way out', () => {
     const s = owner(2040);

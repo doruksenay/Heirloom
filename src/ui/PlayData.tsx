@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from './app-state';
 import { T } from '../i18n/ui';
 import { configureAnalytics, playedMs, track } from '../platform/analytics';
+import { ALWAYS_COLLECT, ALWAYS_COLLECT_MARK } from '../platform/playtest-data';
 import { SOUND_WISH, SURVEY_RATINGS, SURVEY_TEXT_MAX, buildSurvey, sendSurvey, shouldAsk, type SurveyAnswers, type SurveyRating } from '../platform/survey';
 
 /**
@@ -22,7 +23,41 @@ export function DataNotice({ compact = false }: { compact?: boolean }) {
           <span class="muted">{v}</span>
         </div>
       ))}
-      <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))' }}>{T('Fully anonymous. You can turn it off any time in Settings.')}</div>
+      <div class="muted" style={{ fontSize: 'calc(12px * var(--fs, 1))' }}>
+        {ALWAYS_COLLECT ? T('Fully anonymous. This test version always collects it and it cannot be turned off.') : T('Fully anonymous. You can turn it off any time in Settings.')}
+      </div>
+    </div>
+  );
+}
+
+/** Friends' test build only: what the notice says above the what/why/never rows (intro page and the one-time sheet). */
+export function PlaytestLead() {
+  return (
+    <p class="muted" data-notice={ALWAYS_COLLECT_MARK} style={{ margin: 0, lineHeight: 1.55, fontSize: 'calc(17px * var(--fs, 1))' }}>
+      {T('This is a test version for friends. It always collects anonymous play data, so we can see what works and fix what does not.')}
+    </p>
+  );
+}
+
+/**
+ * Friends' test build only: shown once to a player who got past the intro before this build (some said no to the old
+ * question). It tells them that this version collects anonymous data; there is nothing to choose, so one button.
+ */
+export function PlaytestNotice({ app }: { app: AppApi }) {
+  const ok = () => {
+    app.updateProfile((p) => ({ ...p, playtestNoticeSeen: true }));
+    track('playtest_notice_seen');
+  };
+  return (
+    <div class="sheet-backdrop">
+      <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="playtest-title">
+        <h2 id="playtest-title" class="title-l" style={{ fontSize: 'calc(22px * var(--fs, 1))' }}>{T('About this test version')}</h2>
+        <PlaytestLead />
+        <DataNotice />
+        <button type="button" class="btn primary" onClick={ok}>
+          {T('Got it')}
+        </button>
+      </div>
     </div>
   );
 }
@@ -99,8 +134,11 @@ function SurveySheet({ app, trigger, onClose }: { app: AppApi; trigger: string; 
   const send = async () => {
     if (!props || busy) return;
     setBusy(true);
-    await sendSurvey(props, { lang: app.lang, gens: app.family?.dynasty.generation ?? 0, playedMin: Math.round(playedMs() / 60000), trigger });
-    app.toast(T('Thank you! We read every one.'));
+    const extra = { gens: app.family?.dynasty.generation ?? 0, played_min: Math.round(playedMs() / 60000), trigger };
+    const ok = await sendSurvey(props, { lang: app.lang, gens: extra.gens, playedMin: extra.played_min, trigger });
+    // not delivered (offline, or an ad blocker): kept on the phone and sent again on a later launch
+    if (!ok) app.updateProfile((p) => ({ ...p, survey: { asks: p.survey?.asks ?? 0, ...p.survey, pending: { ...props, ...extra } } }));
+    app.toast(ok ? T('Thank you! We read every one.') : T('Thanks! Saved on this device; we will send it when we can.'));
     onClose(true);
   };
   const text = (k: 'liked' | 'disliked' | 'idea', label: string) => (

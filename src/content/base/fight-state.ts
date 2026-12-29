@@ -26,8 +26,15 @@ export const RANK_MAX = 15;
 export const TITLE_RANK = 3;
 
 export type BoutKind = 'am' | 'pro' | 'rematch' | 'title' | 'defense' | 'unify';
-/** Fighting styles of an opponent; each is beaten by one tactic (BEATS in fight.ts). */
+/**
+ * An opponent's profile (boxer pilot 2026-12-14; older saves keep the same numbers): 0 fast and technical, 1 durable
+ * but slow, 2 a heavy puncher with a short tank. Each wants a different plan (MATCHUP in fight.ts), and the plan can
+ * change by round.
+ */
 export type Style = 0 | 1 | 2;
+export const FAST: Style = 0;
+export const TANK: Style = 1;
+export const PUNCHER: Style = 2;
 export type Tactic = 'press' | 'box' | 'guard' | 'allin';
 
 export interface Opp {
@@ -58,6 +65,46 @@ export interface Bout {
   note: number;
   /** Signed for the fight after calling the opponent out (bigger purse, more fans). */
   callout?: boolean;
+  /** How you prepared (boxer pilot): a camp built for this opponent, a conditioning camp, or the usual. Older saves: none. */
+  prep?: Prep;
+  /** Your gas tank in this fight (starts at your conditioning; tactics spend it). Older saves: none (read as 60). */
+  gas?: number;
+  /** Why each round went the way it did (indices into REASON in fight.ts), for the explanation after the fight. */
+  why?: number[];
+  /** The reason behind the last round, shown before the next one. */
+  lastWhy?: number;
+  /** Was behind on the cards at some point (a win then is a comeback). */
+  down?: boolean;
+}
+
+export type Prep = 'std' | 'spar' | 'cardio';
+
+/** The night of a career a family keeps telling about (boxer pilot). */
+export interface FightNight {
+  year: number;
+  kind: BoutKind;
+  nick: number;
+  sur: number;
+  style: Style;
+  /** koW, decW, draw, decL, koL. */
+  out: string;
+  /** Came from behind on the cards to win. */
+  comeback?: boolean;
+  /** How memorable (higher replaces lower). */
+  score: number;
+}
+
+/** A fighter of an earlier generation, as the heir's family remembers them (p.ext.fightLegacy, set by onInherit). */
+export interface FightLegacy {
+  name: string;
+  disc: Disc;
+  peak: number;
+  record: string;
+  titles: number;
+  belt?: string;
+  night?: FightNight;
+  /** The year the story was handed down. */
+  year: number;
 }
 
 export interface FightExt {
@@ -112,6 +159,8 @@ export interface FightExt {
   declined?: number;
   /** National amateur team (boxing and kickboxing). */
   national?: boolean;
+  /** The most memorable fight of the career (boxer pilot). */
+  night?: FightNight;
 }
 
 export function fightOf(p: Player): FightExt {
@@ -153,3 +202,6 @@ export function recordLine(f: FightExt, tr: boolean): string {
 export const hasFought = (f: FightExt | undefined) => !!f && f.amW + f.amL + f.w + f.l + f.d > 0;
 
 export const fightState = (s: GameState) => peekFight(s.player);
+
+/** The family's fighters of earlier generations, oldest first. Older saves: none. */
+export const fightLegacyOf = (p: Player): FightLegacy[] => ((p.ext as Record<string, unknown> | undefined)?.fightLegacy as FightLegacy[] | undefined) ?? [];

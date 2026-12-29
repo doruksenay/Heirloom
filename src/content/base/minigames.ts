@@ -1,7 +1,7 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player } from '../../engine/types';
 import { wage } from './util';
-import { type Pair } from './lines';
+import { rotate, type Pair } from './lines';
 import { SCHOOL_GROUP, inSchool, nudgeGrades } from './young-kit';
 import { assets, MAX_ASSETS, type Asset } from './leisure';
 
@@ -114,22 +114,57 @@ const QUIZ: EventDef = {
   ),
 };
 
+const QUIZ_3: Pair[] = [
+  ['Three out of three in the quick quiz. The teacher wrote "Excellent!" and underlined it twice.', 'Hızlı sınavda üçte üç. Öğretmen "Mükemmel!" yazdı ve altını iki kez çizdi.'],
+  ['Three out of three. You finished first and spent the rest of the lesson pretending to check your work.', 'Üçte üç. İlk sen bitirdin ve dersin geri kalanında kontrol ediyormuş gibi yaptın.'],
+  ['Full marks in the quick quiz. The teacher read your name out and you went pink.', 'Hızlı sınavda tam puan. Öğretmen adını yüksek sesle okudu ve yanakların kızardı.'],
+  ['Three right. Your desk mate copied your last answer and also got three. You let it go.', 'Üç doğru. Sıra arkadaşın son cevabını kopyaladı ve o da üç aldı. Üstelemedin.'],
+  ['All three right, and you did the last one in your head. You walked home feeling very clever.', 'Üçü de doğru; sonuncusunu kafadan yaptın. Eve çok zeki hissederek yürüdün.'],
+  ['A perfect quiz. The teacher gave you a sticker that you are far too old for. You kept it anyway.', 'Kusursuz bir sınav. Öğretmen sana artık çok büyük olduğun bir çıkartma verdi. Yine de sakladın.'],
+];
+const QUIZ_2: Pair[] = [
+  ['Two out of three in the quick quiz. You knew the third one the moment you handed it in.', 'Hızlı sınavda üçte iki. Üçüncüsünü kâğıdı verdiğin an hatırladın.'],
+  ['Two right. You rushed the last one and carried a one that was not there.', 'İki doğru. Sonuncusunda acele ettin ve olmayan bir eldeyi taşıdın.'],
+  ['Two out of three. The teacher said "nearly" in the voice that means it.', 'Üçte iki. Öğretmen "az kaldı" dedi, gerçekten öyle olduğunu belli eden bir sesle.'],
+  ['Two right and one rubbed out so many times there was a hole in the paper.', 'İki doğru, bir de kâğıtta delik açılana kadar silinmiş bir cevap.'],
+  ['Two out of three, which is better than last time, which is what counts.', 'Üçte iki; geçen seferden iyi ve önemli olan da bu.'],
+  ['Two right. You checked the wrong one twice and still did not see it.', 'İki doğru. Yanlış olanı iki kere kontrol ettin ve yine de göremedin.'],
+];
+const QUIZ_1: Pair[] = [
+  ['One out of three in the quick quiz. Your brain arrived about a minute after the bell.', 'Hızlı sınavda üçte bir. Beynin zil çaldıktan bir dakika sonra geldi.'],
+  ['One right. You were thinking about lunch for the other two.', 'Bir doğru. Diğer ikisinde öğle yemeğini düşünüyordun.'],
+  ['One out of three. The teacher drew a small sad face and then, kindly, rubbed it out.', 'Üçte bir. Öğretmen küçük üzgün bir surat çizdi, sonra iyi niyetle sildi.'],
+  ['One right, and that one was a guess. You decided not to mention it.', 'Bir doğru, o da tahmindi. Bunu söylememeye karar verdin.'],
+  ['One out of three. You promised yourself to practise your times tables. You did, for a day.', 'Üçte bir. Kendine çarpım tablosunu çalışacağına söz verdin. Çalıştın da, bir gün boyunca.'],
+  ['Just one right. The numbers swam around the page and would not sit still.', 'Yalnızca bir doğru. Rakamlar sayfada yüzüp durdu, bir türlü yerinde durmadı.'],
+];
+const QUIZ_0: Pair[] = [
+  ['Nothing right in the quick quiz. You stared at the numbers and they stared back.', 'Hızlı sınavda hiç doğru yok. Rakamlara baktın, onlar da sana baktı.'],
+  ['Zero out of three. You wrote very neatly, at least.', 'Üçte sıfır. En azından çok düzgün yazdın.'],
+  ['None right. The teacher asked if you were feeling well. You said yes, which was the fourth wrong answer.', 'Hiç doğru yok. Öğretmen iyi olup olmadığını sordu. Evet dedin; bu da dördüncü yanlış cevaptı.'],
+  ['A blank. Your mind went white the moment the paper landed on your desk.', 'Bomboş. Kâğıt sırana konduğu an zihnin bembeyaz oldu.'],
+  ['Nothing right. On the bus home you worked out all three correctly, too late.', 'Hiç doğru yok. Eve giderken otobüste üçünü de doğru çözdün; çok geç.'],
+  ['Zero. You had been sure of every one, which made it worse.', 'Sıfır. Hepsinden emindin; bu da işi daha kötü yaptı.'],
+];
+/** Result lines by number of right answers (index = score). */
+export const QUIZ_LINES: readonly Pair[][] = [QUIZ_0, QUIZ_1, QUIZ_2, QUIZ_3];
+
 function quizResult(c: Ctx, right: number): string {
   if (right === QUIZ_ROUNDS) {
     nudgeGrades(c, 4);
     c.h.stat('smarts', 2);
     c.h.stat('happiness', 3);
-    return c.t(`Three out of three in the quick quiz. The teacher wrote "Excellent!" and underlined it twice.`, 'Hızlı sınavda üçte üç. Öğretmen "Mükemmel!" yazdı ve altını iki kez çizdi.');
+    return rotate(c, 'mg.quiz.3', QUIZ_3, c.s.year);
   }
   if (right === 2) {
     nudgeGrades(c, 2);
     c.h.stat('smarts', 1);
-    return c.t('Two out of three in the quick quiz. You knew the third one the moment you handed it in.', 'Hızlı sınavda üçte iki. Üçüncüsünü kâğıdı verdiğin an hatırladın.');
+    return rotate(c, 'mg.quiz.2', QUIZ_2, c.s.year);
   }
-  if (right === 1) return c.t('One out of three in the quick quiz. Your brain arrived about a minute after the bell.', 'Hızlı sınavda üçte bir. Beynin zil çaldıktan bir dakika sonra geldi.');
+  if (right === 1) return rotate(c, 'mg.quiz.1', QUIZ_1, c.s.year);
   nudgeGrades(c, -2);
   c.h.stat('happiness', -2);
-  return c.t('Nothing right in the quick quiz. You stared at the numbers and they stared back.', 'Hızlı sınavda hiç doğru yok. Rakamlara baktın, onlar da sana baktı.');
+  return rotate(c, 'mg.quiz.0', QUIZ_0, c.s.year);
 }
 
 // ------------------------------------------------------------------ haggle

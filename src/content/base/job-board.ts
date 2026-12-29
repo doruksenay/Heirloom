@@ -1,11 +1,17 @@
-import type { ChoiceDef, Ctx, EventDef } from '../types';
+import type { ChoiceDef, Ctx, EventDef, PackPanel } from '../types';
+import { PHYSICAL_JOBS, conditioning, physicalEdge } from './fitness-state';
+import { uniYearLabel } from '../../engine/degree';
 import type { GameState } from '../../engine/types';
-import { EDUCATION_RANK, KPSS_JOBS, MAJOR_INFO, jobMajors, majorOf, majorReason, salaryFor, sameTrack, titleFor, type JobDef } from '../../engine/careers';
+import { EDUCATION_RANK, KPSS_JOBS, MAJOR_INFO, VAKIF_REACH, jobMajors, majorOf, majorReason, salaryFor, sameTrack, titleFor, type JobDef } from '../../engine/careers';
 import { lastJobOf, makeCtx } from '../../engine/context';
 import { getCountry } from '../../engine/world';
 import { allJobs } from '../registry';
-import { aOrAn, careersExt, jobGaps, jobKind, jobShown, kpssScore, MAX_HIRE_AGE, PART_TIME_JOBS, trRules, type JobGap } from './util';
+import { aOrAn, careersExt, jobGaps, jobKind, jobShown, kpssScore, kpssStatus, MAX_HIRE_AGE, PART_TIME_JOBS, trRules, type JobGap } from './util';
 import { sayWith, type Pair } from './lines';
+import { INTERVIEW, startInterview, takesInterview } from './software';
+import { peekSw } from './software-state';
+import { REENTRY_SCAR_YEARS, econOf, reentryOffer, type ReentryOffer } from '../../engine/econ-status';
+import { serviceYears } from '../../engine/economy';
 
 // Round 4 job board (review item 9: "the listing shows 3 random jobs, no salary, no requirements").
 //
@@ -41,6 +47,8 @@ export interface JobListing {
   level: number;
   /** Yearly salary at that rung, in game money (format with c.h.fmt or fmtMoney). */
   salary: number;
+  /** Economy V2: the share of pay this employer takes off for the first years after a long gap (0: none). */
+  reentryCut?: number;
   /** The same, formatted for the player's country and language. */
   salaryText: string;
   /** Title and salary at the top of the ladder. */
@@ -108,6 +116,21 @@ export function jobRequirements(c: Ctx, j: JobDef): string[] {
   return out;
 }
 
+/**
+ * Economy V2.1 (task 7): "Needs a medicine degree.", and under Türkiye's rules how to get one: the YKS score a state
+ * university takes and the lower one a private (vakıf) university takes for a fee. No RNG.
+ */
+export function degreeRoute(c: Ctx, j: JobDef): string {
+  const m = jobMajors(j)[0];
+  const base = `${majorReason(j, c.lang)}`;
+  if (!m || !trRules(c)) return `${base}.`;
+  const min = MAJOR_INFO[m].minScore;
+  return c.t(
+    `${base}: a YKS score of ${min} for a state university, ${min - VAKIF_REACH} for a private one.`,
+    `${base}: devlet üniversitesi için YKS'den ${min}, vakıf üniversitesi için ${min - VAKIF_REACH} puan.`,
+  );
+}
+
 /** The localized "why not" for the first gap. */
 export function gapReason(c: Ctx, j: JobDef, gap: JobGap): string {
   const r = j.req ?? {};
@@ -126,6 +149,12 @@ export function gapReason(c: Ctx, j: JobDef, gap: JobGap): string {
           : c.t('Not while you are still at school.', 'Okul sürerken olmaz.');
     case 'kpss': {
       const have = kpssScore(c);
+      const old = kpssStatus(c);
+      if (have === undefined && old && !old.valid)
+        return c.t(
+          `Needs a KPSS score of ${KPSS_JOBS[j.id]}+. Your ${old.score} from ${old.year} has expired (a score counts for two years); sit the KPSS again.`,
+          `En az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor. ${old.year} yılında aldığın ${old.score} puanın süresi doldu (puan iki yıl geçerli); KPSS'ye yeniden gir.`,
+        );
       return have === undefined
         ? c.t(`Needs a KPSS score of ${KPSS_JOBS[j.id]}+ from the last two years.`, `Son iki yılda alınmış en az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor.`)
         : c.t(`Your KPSS score (${have}) is below the ${KPSS_JOBS[j.id]} this post takes.`, `Bu kadro için en az ${KPSS_JOBS[j.id]} KPSS puanı gerekiyor; seninki ${have}.`);
@@ -135,12 +164,14 @@ export function gapReason(c: Ctx, j: JobDef, gap: JobGap): string {
     case 'askerlik':
       return c.t('Do your military service first, or get it postponed.', 'Önce askerliğini yapmalı ya da tecil ettirmelisin.');
     case 'education': {
+      // Economy V2.1 (task 7): a job that needs one degree names it, and in Türkiye the YKS score that opens it
+      if (jobMajors(j).length) return degreeRoute(c, j);
       const e = EDU_LABEL[j.education] ?? EDU_LABEL.primary;
       const en = j.education === 'university' ? 'a university degree' : j.education === 'highschool' ? 'a high school diploma' : 'primary school';
       return c.t(`Needs ${en}.`, `${e[1]} gerekiyor.`);
     }
     case 'major':
-      return `${majorReason(j, c.lang)}.`;
+      return degreeRoute(c, j);
     case 'smarts':
       return c.t(`Needs Smarts ${Math.max(r.smarts ?? 0, j.minSmarts - 10)}+.`, `Zekâ ${Math.max(r.smarts ?? 0, j.minSmarts - 10)}+ gerekiyor.`);
     case 'health':
@@ -189,6 +220,8 @@ export function hireChance(c: Ctx, j: JobDef): number {
   // Türkiye: a KPSS post goes by the score's margin over the post's minimum
   const need = KPSS_JOBS[j.id];
   if (need !== undefined && trRules(c)) x = 0.25 + ((kpssScore(c) ?? 0) - need) / 25;
+  // fitness pilot (2026-12-14): uniformed and athletic intakes have a physical test; conditioning moves the odds ±12 points
+  if (PHYSICAL_JOBS.has(j.id)) x += physicalEdge(p, c.s.year);
   return Math.max(0.05, Math.min(0.9, x));
 }
 
@@ -218,10 +251,11 @@ export function jobListing(c: Ctx): JobListing[] {
   const rows: JobListing[] = [];
   for (const j of allJobs(c.s.enabledPacks)) {
     if (!jobShown(c, j) || j.id === c.p.jobId) continue;
-    const level = hireLevel(j, c.age);
+    const offer = reentryFor(c, j, hireLevel(j, c.age));
+    const level = offer.level;
     const gaps = jobGaps(c, j);
     const top = j.titles.length - 1;
-    const salary = salaryFor(j, level, factor);
+    const salary = Math.round(salaryFor(j, level, factor) * (1 - offer.cut));
     const topSalary = salaryFor(j, top, factor);
     const fl = FIELD_LABEL[j.field];
     rows.push({
@@ -230,6 +264,7 @@ export function jobListing(c: Ctx): JobListing[] {
       title: titleFor(j, level, c.lang),
       level,
       salary,
+      ...(offer.cut > 0 && { reentryCut: offer.cut }),
       salaryText: c.h.fmt(salary),
       topTitle: titleFor(j, top, c.lang),
       topSalary,
@@ -255,8 +290,33 @@ export function jobListing(c: Ctx): JobListing[] {
   });
 }
 
+/**
+ * Economy V2 (P0, re-entry): after a long gap an employer may start the player a rung lower and on less pay for the
+ * first years. The risk grows with the gap and falls with experience in the same line of work and a degree
+ * (econ-status.ts reentryRisk). Fixed for the year and the job (stableSeed), so the board shows what the hire gives.
+ * Part-time jobs never ask.
+ */
+export function reentryFor(c: Ctx, j: JobDef, level: number): ReentryOffer {
+  if (j.partTime) return { level, cut: 0, risk: 0 };
+  const last = lastJobOf(c.p);
+  const peak = (c.p.ext?.engine as { peakJob?: { id: string } } | undefined)?.peakJob;
+  const same = !!((last && sameTrack(last.id, j)) || (peak && sameTrack(peak.id, j)));
+  return reentryOffer(c.p, c.s.year, j.id, level, serviceYears(c.p, c.age), same, c.p.education === 'university');
+}
+
 /** jobListing for a game state (for the UI). */
 export const jobListingFor = (s: GameState): JobListing[] => jobListing(makeCtx(s, s.pending ? { ...s.pending.vars } : {}));
+
+/** Friend playtest (2026-12-10): the KPSS score on the job board, so a lapsed score is visible. Undefined outside Türkiye's rules. */
+export function kpssNoteFor(s: GameState): string | undefined {
+  const c = makeCtx(s, s.pending ? { ...s.pending.vars } : {});
+  if (!trRules(c)) return undefined;
+  const k = kpssStatus(c);
+  if (!k) return undefined;
+  return k.valid
+    ? c.t(`Your KPSS score: ${k.score}, valid until ${k.until}.`, `KPSS puanın: ${k.score}, ${k.until} sonuna kadar geçerli.`)
+    : c.t(`Your KPSS score (${k.score}, ${k.year}) has expired. KPSS posts need a new score.`, `KPSS puanının (${k.score}, ${k.year}) süresi doldu. KPSS kadroları için yeniden girmen gerekiyor.`);
+}
 
 /**
  * Applies for `jobId` on the open job board. Returns the choice id to pass to `choose(s, id)`, or null when
@@ -319,6 +379,11 @@ const REJECT: Record<string, Reject[]> = {
     (t) => [`Someone with more connections got the ${t} job.`, `${t} işini çevresi daha geniş biri kaptı.`],
   ],
 };
+const REJECT_FITNESS: Reject[] = [
+  (t) => [`You finished the ${t} fitness run well over the limit. The examiner wrote down your time without looking up.`, `${t} alımındaki koşu testini sürenin epey üstünde bitirdin. Görevli başını kaldırmadan süreni yazdı.`],
+  (t) => [`The ${t} physical test: the pull-ups went fine, the shuttle run did not.`, `${t} fiziki yeterlilik testi: barfiksler iyi geçti, mekik koşusu geçmedi.`],
+  (t) => [`You stopped at the wall on the ${t} obstacle course. Next intake, with more training behind you.`, `${t} engel parkurunda duvarda kaldın. Bir sonraki alıma daha çok antrenmanla.`],
+];
 /** Türkiye's KPSS posts are not interviews: the appointment list decides. */
 const REJECT_KPSS: Reject[] = [
   (t) => [`The appointment results came out. Your KPSS score fell just short of this year's ${t} posts.`, `Atama sonuçları açıklandı. KPSS puanın bu yılki ${t} kadrolarına az farkla yetmedi.`],
@@ -328,6 +393,9 @@ const REJECT_KPSS: Reject[] = [
 function rejectLine(c: Ctx, job: JobDef, title: string): string {
   if (KPSS_JOBS[job.id] !== undefined && trRules(c)) return sayWith(c, 'job_board.reject.kpss', REJECT_KPSS, title);
   const kind = jobKind(job.id, job.field);
+  // fitness pilot: an unfit applicant to a physical job hears why (the odds were shown on the board)
+  if (PHYSICAL_JOBS.has(job.id) && conditioning(c.p, c.s.year).value < 45)
+    return sayWith(c, 'job_board.reject.fitness', REJECT_FITNESS, title) + c.t(` (Conditioning ${Math.round(conditioning(c.p, c.s.year).value)}/100.)`, ` (Kondisyon ${Math.round(conditioning(c.p, c.s.year).value)}/100.)`);
   return sayWith(c, `job_board.reject.${kind}`, [...REJECT_ANY, ...(REJECT[kind] ?? [])], title);
 }
 
@@ -346,7 +414,8 @@ const jobChoice = (i: number): ChoiceDef => ({
     const id = c.vars[`job${i}`];
     if (!id) return '—';
     const job = allJobs(c.s.enabledPacks).find((j) => j.id === id);
-    const pay = job ? c.h.fmt(salaryFor(job, Number(c.vars[`lvl${i}`] ?? 0), getCountry(c.p.countryId).wageFactor)) : '';
+    const cut = job ? reentryFor(c, job, hireLevel(job, c.age)).cut : 0;
+    const pay = job ? c.h.fmt(Math.round(salaryFor(job, Number(c.vars[`lvl${i}`] ?? 0), getCountry(c.p.countryId).wageFactor) * (1 - cut))) : '';
     const tr = String(c.vars[`titleTr${i}`] ?? c.vars[`title${i}`]);
     return c.t(`${c.vars[`title${i}`]} · ${pay} a year`, `${tr} · yıllık ${pay}`);
   },
@@ -359,6 +428,8 @@ const jobChoice = (i: number): ChoiceDef => ({
     const title = String(c.vars[`title${i}`]);
     const titleTr = String(c.vars[`titleTr${i}`] ?? title);
     if (!job) return '';
+    // software pilot: an engineering application is a technical interview, then an offer (software.ts)
+    if (takesInterview(id) && jobGaps(c, job).length === 0) return startInterview(c, Number(c.vars[`lvl${i}`] ?? 0));
     const ok = c.rng.chance(hireChance(c, job));
     if (ok && jobGaps(c, job).length === 0) {
       c.h.setJob(id);
@@ -368,14 +439,26 @@ const jobChoice = (i: number): ChoiceDef => ({
         c.p.jobTitle = c.h.jobTitle();
       }
       c.h.stat('happiness', 6);
-      const pay = c.h.fmt(salaryFor(job, lvl, getCountry(c.p.countryId).wageFactor));
+      // Economy V2: a hire after a long gap may start lower (the board already showed this rung and this pay)
+      const gap = econOf(c.p).jobless ?? 0;
+      const cut = reentryFor(c, job, hireLevel(job, c.age)).cut;
+      if (cut > 0) econOf(c.p).scar = { f: 1 - cut, until: c.s.year + REENTRY_SCAR_YEARS + 1 };
+      const pay = c.h.fmt(Math.round(salaryFor(job, lvl, getCountry(c.p.countryId).wageFactor) * (1 - cut)));
       const now = c.h.jobTitle();
-      return hireLine(c, job, now ?? title, now ?? titleTr, pay);
+      const scar =
+        cut > 0
+          ? c.t(
+              ` After ${gap} years out of work they started you lower: ${Math.round(cut * 100)}% less pay for the first ${REENTRY_SCAR_YEARS} years.`,
+              ` ${gap} yıl işsiz kaldığın için seni daha aşağıdan başlattılar: ilk ${REENTRY_SCAR_YEARS} yıl maaşın %${Math.round(cut * 100)} daha düşük.`,
+            )
+          : '';
+      return hireLine(c, job, now ?? title, now ?? titleTr, pay) + scar;
     }
     c.h.stat('happiness', -3);
     return rejectLine(c, job, c.lang === 'tr' ? titleTr : title);
   },
   tone: (c) => (c.p.jobId === String(c.vars[`job${i}`]) ? 'good' : 'bad'),
+  next: (c) => (takesInterview(String(c.vars[`job${i}`] ?? '')) && peekSw(c.p)?.apply !== undefined ? INTERVIEW : undefined),
 });
 
 /** Six openings for plain choice screens: three best fits and three others, picked with a language-independent shuffle. */
@@ -433,3 +516,26 @@ export const jobBoardEvents: EventDef[] = [
       }],
   },
 ];
+
+/**
+ * Friend playtest (2026-12-11): "I graduated from university, but the Career section never says so". The Career
+ * tab opens with the player's education: the diploma and its major, or the class year while studying. No RNG.
+ */
+export function educationPanel(s: GameState): PackPanel | null {
+  const p = s.player;
+  const age = s.year - p.birthYear;
+  if (age < 14) return null;
+  const tr = s.lang === 'tr';
+  const t = (en: string, trText: string) => (tr ? trText : en);
+  const rows: PackPanel['rows'] = [];
+  const major = majorOf(p);
+  const majorText = major ? (tr ? MAJOR_INFO[major].tr : MAJOR_INFO[major].en) : '';
+  if (p.school === 'university') {
+    rows.push({ label: t('Studying', 'Okuyor'), value: `${t('University', 'Üniversite')} · ${uniYearLabel(p, s.lang ?? 'en')}` });
+    if (majorText) rows.push({ label: t('Major', 'Bölüm'), value: majorText });
+  }
+  const edu = EDU_LABEL[p.education];
+  rows.unshift({ label: t('Diploma', 'Diploma'), value: edu ? t(edu[0], edu[1]) : t('None yet', 'Henüz yok'), tone: p.education === 'university' ? 'good' : undefined });
+  if (p.education === 'university' && p.school !== 'university' && majorText) rows.splice(1, 0, { label: t('Major', 'Bölüm'), value: majorText });
+  return { group: 'Career', title: t('Education', 'Eğitim'), rows };
+}

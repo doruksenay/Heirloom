@@ -1,7 +1,7 @@
 import type { GameState, Person } from '../engine/types';
 import type { HeirCard as HeirInfo } from '../engine/game';
 import { ageOf } from '../engine/context';
-import { heirJobTitle } from '../engine/game';
+import { heirJobTitle, settledHeir } from '../engine/game';
 import { Avatar } from './Avatar';
 import { Icon } from './icons';
 import { fmtShort } from './money';
@@ -55,7 +55,8 @@ export function torchView(s: GameState, person: Person, kind: HeirKind): HeirVie
     person,
     kind,
     age,
-    job: age >= 18 ? heirJobTitle(s, person) : undefined,
+    // V2.1 (P2): the job the heir will have once the life closes (game.ts heirJobDraw), not "No job yet" before it
+    job: age >= 18 ? heirJobTitle(s, settledHeir(s, person)) : undefined,
     student: age < 18,
     closeness: rel?.closeness,
     heirlooms: s.dynasty.heirlooms.length,

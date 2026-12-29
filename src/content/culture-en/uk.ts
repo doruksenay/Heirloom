@@ -1,5 +1,5 @@
 import type { EventDef } from '../types';
-import { cap, kin, wage, who } from '../base/util';
+import { cap, kin, wage, who, earn } from '../base/util';
 import { inUK } from './common';
 
 // UK culture pack: everyday life moments for characters living in the United Kingdom (British spelling and words).
@@ -268,11 +268,11 @@ export const ukEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.65)) {
-            c.h.money(wage(c, 900));
+            c.h.money(earn(c, 900));
             c.h.stat('happiness', 4);
             return c.t('The deposit scheme sided with your photos of the same stain in the same place. Your money came back with a polite apology.', 'Depozito kurumu, aynı lekenin aynı yerde durduğu fotoğraflarını haklı buldu. Paran kibar bir özürle geri geldi.');
           }
-          c.h.money(wage(c, 300));
+          c.h.money(earn(c, 300));
           c.h.stat('happiness', -3);
           return c.t('Three weeks of emails later you got a little back and a lot of stress. The stain stays in your life story.', 'Üç haftalık e-postadan sonra biraz para ve çok stres kaldı. Leke hayat hikâyene dahil oldu.');
         },
@@ -281,7 +281,7 @@ export const ukEvents: EventDef[] = [
         id: 'scrub',
         label: (c) => c.t('Scrub the flat yourself all night', 'Bütün gece evi kendin temizle'),
         resolve: (c) => {
-          c.h.money(wage(c, 800));
+          c.h.money(earn(c, 800));
           c.h.stat('health', -2);
           c.h.stat('happiness', 1);
           return c.t('You cleaned until midnight with a toothbrush. The landlord found nothing to complain about and looked quite disappointed.', 'Gece yarısına kadar diş fırçasıyla temizlik yaptın. Ev sahibi şikâyet edecek bir şey bulamadı ve açıkça hayal kırıklığına uğradı.');
@@ -293,7 +293,7 @@ export const ukEvents: EventDef[] = [
         label: (c) => c.t('Shrug and let them keep it', 'Omuz silk, bırak kalsın'),
         badge: 'Costs more',
         resolve: (c) => {
-          c.h.money(wage(c, 300));
+          c.h.money(earn(c, 300));
           c.h.stat('happiness', -2);
           return c.t('You took what was offered and left. Somebody, somewhere, now owns a lovely new mop.', 'Verileni alıp çıktın. Biri, bir yerlerde, şimdi harika yeni bir paspasa sahip.');
         },
@@ -323,7 +323,7 @@ export const ukEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.4 + c.p.stats.smarts / 250)) {
-            c.h.money(wage(c, 60));
+            c.h.money(earn(c, 60));
             c.h.stat('happiness', 6);
             return c.t('You were off by a single mile. The prize was a bar tab and a framed certificate nobody has ever put in a frame.', 'Sadece bir mil sapma yaptın. Ödül bir bar hesabı ve kimsenin hiç çerçeveletmediği bir sertifikaydı.');
           }
@@ -340,7 +340,7 @@ export const ukEvents: EventDef[] = [
             c.h.stat('happiness', -4);
             return c.t('The quizmaster has eyes like a hawk. You were disqualified in front of two hundred strangers and a dog.', 'Sunucunun şahin gibi gözleri var. İki yüz yabancı ve bir köpeğin önünde diskalifiye edildin.');
           }
-          c.h.money(wage(c, 60));
+          c.h.money(earn(c, 60));
           c.h.stat('happiness', 3);
           return c.t('You won. The prize was lovely. Your conscience has been walking you home ever since.', 'Kazandın. Ödül çok güzeldi. Vicdanın o günden beri seni eve kadar yürütüyor.');
         },

@@ -155,7 +155,7 @@ export const BASE_JOBS: JobDef[] = [
   J('welder', 'trade', 'primary', 20, 33000, ["Welder's Helper", 'Welder', 'Certified Welder', 'Welding Foreman', 'Metal Shop Owner'], ['Kaynakçı Yardımcısı', 'Kaynakçı', 'Belgeli Kaynakçı', 'Kaynak Ustabaşı', 'Metal Atölyesi Sahibi'], { req: { minAge: 18 } }),
   J('caregiver', 'health', 'primary', 15, 24000, ['Care Assistant', 'Caregiver', 'Senior Caregiver', 'Care Home Manager'], ['Bakım Elemanı', 'Hasta Bakıcı', 'Kıdemli Hasta Bakıcı', 'Bakımevi Müdürü'], { req: { minAge: 18 } }),
   J('jeweler', 'trade', 'primary', 30, 30000, ["Jeweler's Apprentice", 'Jeweler', 'Master Jeweler', 'Jewelry Shop Owner'], ['Kuyumcu Çırağı', 'Kuyumcu', 'Usta Kuyumcu', 'Kuyumcu Dükkânı Sahibi'], { req: { cleanRecord: true } }),
-  J('postal', 'public', 'primary', 10, 27000, ['Mail Sorter', 'Mail Carrier', 'Senior Mail Carrier', 'Postmaster'], ['Posta Tasnif Memuru', 'Postacı', 'Kıdemli Postacı', 'Postane Müdürü'], { req: { minAge: 18 } }),
+  J('postal', 'public', 'highschool', 10, 27000, ['Mail Sorter', 'Mail Carrier', 'Senior Mail Carrier', 'Postmaster'], ['Posta Tasnif Memuru', 'Postacı', 'Kıdemli Postacı', 'Postane Müdürü'], { req: { minAge: 18 } }),
 
   // ---- high school diploma
   J('hotel', 'service', 'highschool', 25, 26000, ['Hotel Porter', 'Receptionist', 'Front Office Supervisor', 'Hotel Manager', 'General Manager'], ['Otel Görevlisi', 'Resepsiyonist', 'Ön Büro Şefi', 'Otel Müdürü', 'Genel Müdür']),
@@ -174,7 +174,7 @@ export const BASE_JOBS: JobDef[] = [
   J('driving_instructor', 'service', 'highschool', 25, 29000, ['Trainee Instructor', 'Driving Instructor', 'Senior Instructor', 'Driving School Owner'], ['Stajyer Direksiyon Eğitmeni', 'Direksiyon Eğitmeni', 'Kıdemli Direksiyon Eğitmeni', 'Sürücü Kursu Sahibi'], { req: { minAge: 23, cleanRecord: true } }),
   J('prison_officer', 'public', 'highschool', 30, 35000, ['Trainee Prison Officer', 'Prison Officer', 'Senior Prison Officer', 'Wing Supervisor', 'Prison Governor'], ['Aday İnfaz Koruma Memuru', 'İnfaz Koruma Memuru', 'İnfaz Koruma Başmemuru', 'Koğuş Sorumlusu', 'Cezaevi Müdürü'], { req: { minAge: 20, health: 45, cleanRecord: true } }),
   J('writer', 'creative', 'highschool', 50, 20000, ['Content Writer', 'Copywriter', 'Published Author', 'Acclaimed Author', 'Bestselling Author'], ['İçerik Yazarı', 'Metin Yazarı', 'Yayımlanmış Yazar', 'Ödüllü Yazar', 'Çok Satan Yazar'], { freelance: true }),
-  J('politician', 'public', 'highschool', 50, 30000, ['Party Volunteer', 'City Councillor', 'Mayor', 'Member of Parliament', 'Minister'], ['Parti Gönüllüsü', 'Belediye Meclis Üyesi', 'Belediye Başkanı', 'Milletvekili', 'Bakan'], { ranked: true, req: { minAge: 25, cleanRecord: true } }),
+  J('politician', 'public', 'highschool', 50, 54000, ['Party Organiser', 'City Councillor', 'Mayor', 'Member of Parliament', 'Minister'], ['Parti Teşkilat Sorumlusu', 'Belediye Meclis Üyesi', 'Belediye Başkanı', 'Milletvekili', 'Bakan'], { ranked: true, req: { minAge: 25, cleanRecord: true } }),
 
   // ---- university degree
   J('pharmacist', 'health', 'university', 65, 70000, ['Pharmacy Intern', 'Pharmacist', 'Senior Pharmacist', 'Pharmacy Owner'], ['Stajyer Eczacı', 'Eczacı', 'Kıdemli Eczacı', 'Eczane Sahibi']),
@@ -199,13 +199,13 @@ export const BASE_JOBS: JobDef[] = [
   J('curator', 'creative', 'university', 60, 42000, ['Museum Assistant', 'Assistant Curator', 'Curator', 'Senior Curator', 'Museum Director'], ['Müze Görevlisi', 'Küratör Yardımcısı', 'Küratör', 'Kıdemli Küratör', 'Müze Müdürü']),
 
   // ---- Türkiye only (hidden in other countries)
-  J('cayci', 'service', 'none', 0, 15000, ['Tea Server', 'Tea Stove Keeper', 'Tea Garden Manager', 'Coffeehouse Owner'], ['Çaycı', 'Ocakçı', 'Çay Bahçesi Sorumlusu', 'Kahvehane Sahibi'], { countries: ['tr'] }),
-  J('simitci', 'service', 'none', 0, 15000, ['Simit Apprentice', 'Simit Seller', 'Simit Bakery Journeyman', 'Simit Bakery Master', 'Simit Bakery Owner'], ['Simitçi Çırağı', 'Simitçi', 'Simit Fırını Kalfası', 'Simit Fırını Ustası', 'Simit Fırını Sahibi'], { countries: ['tr'] }),
-  J('kapici', 'service', 'none', 0, 17000, ['Doorman', 'Head Doorman', 'Estate Caretaker', 'Estate Manager'], ['Kapıcı', 'Baş Kapıcı', 'Site Görevlisi', 'Site Yöneticisi'], { countries: ['tr'], req: { minAge: 20 } }),
-  J('pazarci', 'service', 'none', 0, 19000, ['Market Stall Hand', 'Market Trader', 'Stall Owner', "Market Traders' Chair"], ['Pazarcı Çırağı', 'Pazarcı', 'Tezgâh Sahibi', 'Pazarcılar Derneği Başkanı'], { countries: ['tr'] }),
+  J('cayci', 'service', 'none', 0, 19000, ['Tea Server', 'Tea Stove Keeper', 'Tea Garden Manager', 'Coffeehouse Owner'], ['Çaycı', 'Ocakçı', 'Çay Bahçesi Sorumlusu', 'Kahvehane Sahibi'], { countries: ['tr'] }),
+  J('simitci', 'service', 'none', 0, 19000, ['Simit Apprentice', 'Simit Seller', 'Simit Bakery Journeyman', 'Simit Bakery Master', 'Simit Bakery Owner'], ['Simitçi Çırağı', 'Simitçi', 'Simit Fırını Kalfası', 'Simit Fırını Ustası', 'Simit Fırını Sahibi'], { countries: ['tr'] }),
+  J('kapici', 'service', 'none', 0, 19500, ['Doorman', 'Head Doorman', 'Estate Caretaker', 'Estate Manager'], ['Kapıcı', 'Baş Kapıcı', 'Site Görevlisi', 'Site Yöneticisi'], { countries: ['tr'], req: { minAge: 20 } }),
+  J('pazarci', 'service', 'none', 0, 20000, ['Market Stall Hand', 'Market Trader', 'Stall Owner', "Market Traders' Chair"], ['Pazarcı Çırağı', 'Pazarcı', 'Tezgâh Sahibi', 'Pazarcılar Derneği Başkanı'], { countries: ['tr'] }),
   J('doner', 'service', 'none', 5, 21000, ['Döner Apprentice', 'Döner Master', 'Head Döner Master', 'Döner Shop Owner'], ['Döner Çırağı', 'Döner Ustası', 'Baş Döner Ustası', 'Döner Salonu Sahibi'], { countries: ['tr'] }),
   J('dolmus', 'service', 'primary', 5, 24000, ['Dolmuş Driver', 'Senior Dolmuş Driver', 'Dolmuş Plate Owner', 'Dolmuş Cooperative Chair'], ['Dolmuş Şoförü', 'Kıdemli Dolmuşçu', 'Dolmuş Plakası Sahibi', 'Dolmuş Kooperatifi Başkanı'], { countries: ['tr'], req: { minAge: 21 } }),
-  J('bekci', 'public', 'primary', 15, 26000, ['Neighbourhood Watchman', 'Senior Watchman', 'Watch Group Leader', 'Watch Commander'], ['Çarşı ve Mahalle Bekçisi', 'Kıdemli Bekçi', 'Bekçi Grup Amiri', 'Bekçi Amiri'], { countries: ['tr'], req: { minAge: 21, maxAge: 40, health: 50, cleanRecord: true } }),
+  J('bekci', 'public', 'highschool', 15, 26000, ['Neighbourhood Watchman', 'Senior Watchman', 'Watch Group Leader', 'Watch Commander'], ['Çarşı ve Mahalle Bekçisi', 'Kıdemli Bekçi', 'Bekçi Grup Amiri', 'Bekçi Amiri'], { countries: ['tr'], req: { minAge: 21, maxAge: 40, health: 50, cleanRecord: true } }),
   J('muhtar', 'public', 'primary', 30, 22000, ["Muhtar's Clerk", 'Neighbourhood Muhtar', 'Second-Term Muhtar', 'Veteran Muhtar', "Muhtars' Association Chair"], ['Muhtarlık Kâtibi', 'Mahalle Muhtarı', 'İkinci Dönem Muhtar', 'Kıdemli Muhtar', 'Muhtarlar Derneği Başkanı'], { countries: ['tr'], ranked: true, req: { minAge: 25, cleanRecord: true } }),
   J('imam', 'public', 'highschool', 40, 26000, ['Muezzin', 'Imam', 'Head Imam', 'Preacher', 'Mufti'], ['Müezzin Kayyım', 'İmam Hatip', 'Başimam', 'Vaiz', 'Müftü'], { countries: ['tr'], req: { minAge: 20, gender: 'male', cleanRecord: true } }),
 
@@ -233,6 +233,8 @@ export const R4_JOB_IDS = BASE_JOBS.slice(BASE_JOBS.findIndex((j) => j.id === 'c
 
 /** Part-time jobs for pupils and students. Barista and retail also take students (see PART_TIME_JOBS in content/base/util). */
 export const PART_TIME_IDS = BASE_JOBS.filter((j) => j.partTime).map((j) => j.id);
+/** Jobs a pupil or university student can hold alongside full-time study. */
+export const PART_TIME_JOBS = new Set(['barista', 'retail', ...PART_TIME_IDS]);
 
 /** Jobs only offered in Türkiye. */
 export const TR_ONLY_JOB_IDS = BASE_JOBS.filter((j) => j.countries?.length === 1 && j.countries[0] === 'tr').map((j) => j.id);
@@ -262,7 +264,10 @@ const TRACKS: Record<string, string[]> = {
   industry: ['miner', 'factory', 'warehouse'],
   land: ['farmer', 'shepherd', 'beekeeper', 'gardener', 'ranger'],
   sea: ['fisher', 'sailor'],
-  air: ['pilot', 'cabin_crew', 'atc'],
+  air: ['cabin_crew', 'atc'],
+  // the cockpit is a line of its own: cabin crew and controllers are not headhunted into it, and their years do not
+  // count as flying experience on a pilot application (and a pilot is not poached into the tower)
+  cockpit: ['pilot'],
   care: ['nurse', 'caregiver', 'midwife', 'paramedic', 'physio', 'psychologist', 'social_worker'],
   medicine: ['doctor', 'surgeon', 'dentist', 'pharmacist', 'lab_tech', 'vet'],
   money: ['accountant', 'bank_teller', 'banker'],
@@ -335,6 +340,85 @@ export function promotionOdds(job: JobDef, level: number, perf: number, age: num
   if (frac >= 1) odds *= age < 45 ? 0.3 : 0.8;
   return Math.max(0.01, Math.min(0.3, odds));
 }
+
+/**
+ * Economy V2 (Doruk, 2026-12-15, "her mesleğin farklı bir risk ve gelir profili olmalı"): the economic identity of a
+ * career, as data. Measured before the change (scripts/econ-v2/career-identity.ts, TR, 40 lives a job): a hard-working
+ * player reached the top rung in 75–95% of lives in nearly every job (Başhekim 90%, Bölge Müdürü barista 93%, Emniyet
+ * Müdürü 85%, Ünlü Ressam 95%), so every ladder ended in the same place and nurses and police out-earned engineers.
+ *
+ * - summit: the share of people in the job who can ever be promoted to the top rung by ordinary means (the yearly roll,
+ *   hard work, courses, events, rank exams). Drawn once per job (a stored ticket), better with job performance:
+ *   ticket < summit × performance/60 (0.7–1.5×). Structural jumps (elections, a masterpiece, the general's board, a shop
+ *   of your own) are not gated; the evidence ladders of career-paths.ts (engineer) show it as a visible requirement,
+ *   "an opening at the top", instead of a hidden refusal.
+ *   Jobs not listed: DEFAULT_SUMMIT.
+ * - risk: the yearly income profile run by content/base/career-profiles.ts:
+ *   sector  = tech: boom years pay a bonus, bust years cost months of pay between employers;
+ *   harvest = farming: the year's yield moves income up or down in proportion to pay;
+ *   uniform = police and military: duty injuries with compensation, extra service years for the pension
+ *             (yıpranma payı) and an early service pension after UNIFORM_PENSION_YEARS;
+ *   owner   = trades whose ownership rung is a real business (shopkeeping round 2: engine/income-groups.ts OWNER_JOBS,
+ *             content/base/shop-owner.ts): open, buy or join one; the owner draws no salary, the shop's books pay.
+ *   tips    = waiter, barista, hairdresser, tea house: the pay includes the usual tips; a busy year brings more, a quiet
+ *             one less (± `rate` of pay, by the customers);
+ *   fares   = taxi and dolmuş: passengers move the takings, fuel and repairs come off them (± a quarter of pay);
+ *   commission = realtor, sales: the pay includes the usual commission; a dry year without sales costs a part of it,
+ *             a year of big deals pays more;
+ *   gigs    = musician: concerts, popularity and royalties: a quiet year costs, a hit pays well.
+ * Shopkeeping round 2 (brief §5): one rng call a year (two in a notable year), all in proportion to the job's own pay.
+ */
+export type CareerRisk = 'sector' | 'harvest' | 'uniform' | 'owner' | 'tips' | 'fares' | 'commission' | 'gigs';
+export interface CareerProfile {
+  summit?: number;
+  risk?: CareerRisk;
+  /** Tips as a share of pay on the employee rungs (risk 'tips', or an owner trade whose staff get tips). */
+  tips?: number;
+}
+/** The usual tips as a share of pay, by job (risk 'tips'). */
+export const TIP_RATES: Record<string, number> = { waiter: 0.18, barista: 0.06, cayci: 0.1, hairdresser: 0.12 };
+export const DEFAULT_SUMMIT = 0.3;
+export const CAREER_PROFILES: Record<string, CareerProfile> = {
+  doctor: { summit: 0.12 },
+  surgeon: { summit: 0.12 },
+  nurse: { summit: 0.15 },
+  teacher: { summit: 0.2 },
+  lawyer: { summit: 0.25 },
+  police: { summit: 0.08, risk: 'uniform' },
+  soldier: { summit: 0.5, risk: 'uniform' },
+  // the general's star comes only from the promotion board (activities-careers militaryYear), never from an event
+  officer: { summit: 0, risk: 'uniform' },
+  firefighter: { summit: 0.15, risk: 'uniform' },
+  barista: { summit: 0.12, risk: 'tips' },
+  retail: { summit: 0.12 },
+  waiter: { summit: 0.15, risk: 'tips' },
+  cayci: { risk: 'tips' },
+  taxi: { risk: 'fares' },
+  dolmus: { risk: 'fares' },
+  realtor: { risk: 'commission' },
+  sales: { risk: 'commission' },
+  musician: { risk: 'gigs' },
+  chef: { summit: 0.2 },
+  farmer: { summit: 0.15, risk: 'harvest' },
+  // the evidence ladder's last step (Principal Architect / CTO) shows the opening as a requirement (career-progress.ts)
+  engineer: { summit: 0.3, risk: 'sector' },
+  data_scientist: { risk: 'sector' },
+  game_dev: { risk: 'sector' },
+  mechanic: { risk: 'owner' },
+  baker: { risk: 'owner' },
+  butcher: { risk: 'owner' },
+  hairdresser: { risk: 'owner', tips: 0.12 },
+  florist: { risk: 'owner' },
+  tailor: { risk: 'owner' },
+  carpenter: { risk: 'owner' },
+  jeweler: { risk: 'owner' },
+};
+export const careerProfile = (job: JobDef | string): CareerProfile => CAREER_PROFILES[typeof job === 'string' ? job : job.id] ?? {};
+/** Share of the job's people who can reach its top rung by ordinary promotion (see CAREER_PROFILES). */
+export const summitShare = (job: JobDef | string): number => careerProfile(job).summit ?? DEFAULT_SUMMIT;
+/** Whether a stored summit ticket (0–1) opens the top rung at this job performance. No RNG. */
+export const summitOpen = (job: JobDef | string, ticket: number, perf: number): boolean =>
+  ticket < summitShare(job) * Math.max(0.7, Math.min(1.5, perf / 60));
 
 /** Minimum number of title levels for a ladder to count as a "career top" (the goal and the top_job badge). */
 export const CAREER_TOP_MIN_LEVELS = 4;
@@ -413,6 +497,12 @@ export const isMajorId = (id: unknown): id is MajorId => typeof id === 'string' 
 
 export const majorName = (id: MajorId, lang: 'en' | 'tr' = 'en') => (lang === 'tr' ? MAJOR_INFO[id].tr : MAJOR_INFO[id].en);
 
+/**
+ * How far above a YKS score a private (vakıf) university still takes you (Türkiye's tercih, culture-tr/milestones.ts).
+ * Kept here so the job board can name the way to a degree without importing the culture pack.
+ */
+export const VAKIF_REACH = 60;
+
 /** Jobs that need a particular degree, as in real life. Every other job takes any graduate (or none). */
 export const JOB_MAJORS: Record<string, MajorId[]> = {
   doctor: ['medicine'],
@@ -473,6 +563,8 @@ export function majorOf(p: Person | Player): MajorId | null {
 /** Records the player's major: p.major, the Campus state when it exists, and the `major:<id>` flag. */
 export function setMajor(c: Ctx, id: MajorId): void {
   c.p.major = id;
+  // Any real placement can take up the sibling's invitation, including the normal school-leaver's tercih.
+  if (c.p.familyReferral?.stage === 'offered') c.p.familyReferral.stage = !c.p.familyReferral.tradeJobId && id === 'law' ? 'studying' : 'closed';
   const campus = c.p.ext?.campus as { major?: unknown } | undefined;
   if (campus) campus.major = id;
   c.h.flag(`major:${id}`);
@@ -535,11 +627,14 @@ export const RANK_RULES: Record<string, RankStep[]> = {
   boxer: [],
   kickboxer: [],
   mma_fighter: [],
+  // economy v2: a painter climbs by exhibitions and a breakthrough (activities-careers artistYear), never by the yearly
+  // roll or hard work (before: 95% of hard-working painters became "Renowned Painter" by the roll)
+  artist: [],
 };
 
 /**
  * Türkiye: state posts filled through the KPSS (memur, state teachers, bekçi, infaz koruma, orman muhafaza, posta,
- * itfaiye, kütüphane, sosyal hizmet, diplomacy). Value = the lowest KPSS score (0–100) that gets an appointment.
+ * itfaiye, kütüphane, sosyal hizmet, diplomacy, imam). Value = the lowest KPSS score (0–100) that gets an appointment.
  */
 export const KPSS_JOBS: Record<string, number> = {
   civil_servant: 70,
@@ -552,4 +647,6 @@ export const KPSS_JOBS: Record<string, number> = {
   ranger: 60,
   postal: 60,
   firefighter: 60,
+  // Diyanet's imam posts are filled from the KPSS list too (with the DHBT); the game keeps the KPSS part
+  imam: 60,
 };

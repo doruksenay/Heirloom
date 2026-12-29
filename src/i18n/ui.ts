@@ -1,3 +1,8 @@
+import { TR_FAMILY_LOAN } from './ui-family-loan';
+import { TR_ESTATE } from './ui-estate';
+import { TR_MONEY } from './ui-money';
+import { TR_V21 } from './ui-v21';
+import { TR_HOUSEHOLDS } from './ui-households';
 import type { Lang } from '../engine/types';
 import { TR_DAILY } from './ui-daily';
 import { TR_UI4 } from '../ui/tr-strings';
@@ -40,6 +45,8 @@ export const TR: Record<string, string> = {
   'University student': 'Üniversite öğrencisi',
   Student: 'Öğrenci',
   Unemployed: 'İşsiz',
+  'University graduate · unemployed': 'Üniversite mezunu · işsiz',
+  'Preparing for the YKS': "YKS'ye hazırlanıyor",
   Baby: 'Bebek',
   Child: 'Çocuk',
   Teen: 'Genç',
@@ -47,6 +54,10 @@ export const TR: Record<string, string> = {
   Elder: 'Yaşlı',
   Bank: 'Banka',
   'Salary / yr': 'Maaş / yıl',
+  // play test 2026-12-15 (items 1 and 6): an owner draws no salary; the business pays the household
+  'Business / yr': 'İşletme / yıl',
+  'Own business · {biz}': 'Kendi işi · {biz}',
+  'Paid home by the business': 'İşletmeden eve giren',
   Heirlooms: 'Yadigârlar',
   'Age {n}': '{n} yaş',
   'Age up': 'Yaşlan',
@@ -85,6 +96,7 @@ export const TR: Record<string, string> = {
   'Costs more': 'Daha pahalı',
   'No opening': 'Açık yok',
   'Not enough money': 'Para yetmiyor',
+  'No bank loans yet': 'Kredi yasağı sürüyor',
   'Nothing to sell': 'Satacak bir şey yok',
   'Not enough savings': 'Birikim yetmiyor',
   'Breaks the chain': 'Zinciri kırar',
@@ -100,11 +112,21 @@ export const TR: Record<string, string> = {
   'Not in prison': 'Hapisteyken olmaz',
   'Not right now': 'Şu an olmaz',
   'Replaces {name}': 'Yerine geçer: {name}',
+  '{name} goes into storage': '{name} depoya kaldırılır',
+  'In storage · yours': 'Depoda · senin',
+  'Put it back': 'Yerine koy',
+  'Sell {m}': 'Sat {m}',
+  'Try it': 'Dene',
+  'Stop trying': 'Denemeyi bırak',
+  'Buy {m}': 'Al {m}',
+  'Trying: {name}. Nothing is spent until you buy it.': 'Deniyorsun: {name}. Satın almadıkça para gitmez.',
   '{pack} pack': '{pack} paketi',
   Pack: 'Paket',
   'Tap a ribbon to see how to earn it.': 'Nasıl kazanılacağını görmek için bir kurdeleye dokun.',
   Free: 'Ücretsiz',
   'Bank loan': 'Banka kredisi',
+  'The bank will not lend': 'Banka kredi vermiyor',
+  'Needs your own house': 'Kendi evin olmalı',
   Illegal: 'Yasa dışı',
 
   // activities
@@ -205,6 +227,11 @@ export const TR: Record<string, string> = {
   'Pick someone first': 'Önce birini seç',
   'Open Family': 'Aile sekmesini aç',
   'Open the Album': 'Albümü aç',
+  'See Crime World': 'Suç Dünyası\'na bak',
+  'You are eighteen. The man at the corner of the park said to come and see him then. Where that road goes (gangs, heists, big trials, years inside) is the Crime World pack.':
+    'On sekiz yaşındasın. Parkın köşesindeki adam o zaman uğramanı söylemişti. O yolun gittiği yer (çeteler, soygunlar, büyük davalar, içeride geçen yıllar) Suç Dünyası paketinde.',
+  'You are eighteen, and the street knows your name. Where that road goes (gangs, heists, big trials, years inside) is the Crime World pack.':
+    'On sekiz yaşındasın ve sokak adını biliyor. O yolun gittiği yer (çeteler, soygunlar, büyük davalar, içeride geçen yıllar) Suç Dünyası paketinde.',
   'Alone at the end': 'Sonunda yalnızdı',
   'Not possible for you two': 'İkiniz için mümkün değil',
   'No niece or nephew': 'Yeğenin yok',
@@ -519,7 +546,7 @@ export const TR: Record<string, string> = {
   Men: 'Erkekler',
 };
 
-Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE, TR_PLAYDATA, TR_WEB);
+Object.assign(TR, TR_DAILY, TR_UI4, TR_CLOUD, TR_CHALLENGE, TR_PLAYDATA, TR_WEB, TR_FAMILY_LOAN, TR_HOUSEHOLDS, TR_ESTATE, TR_MONEY, TR_V21);
 const DICTS: Partial<Record<Lang, Record<string, string>>> = { tr: TR };
 
 /** Translate an interface string into the current language, filling {placeholders}. */

@@ -415,7 +415,11 @@ export const abroadEvents: EventDef[] = [
     category: 'family',
     // opened the year after the move (relocate puts it in the engine's next-year slot)
     scheduled: true,
-    title: (c) => c.t(`The first weeks in ${here(c)}. Everything is new.`, `${loc(here(c))} ilk haftalar. Her şey yeni.`),
+    // a second move in one life is not "the first weeks, everything is new" again (Doruk, 2026-12-10)
+    title: (c) =>
+      (c.p.eventCount?.['base.ab_first_weeks'] ?? 0) > 1
+        ? c.t(`Settling into ${here(c)}. Moving is no easier the second time.`, `${loc(here(c))} yerleşmeye çalışıyorsun. Taşınmak ikinci seferde de kolay değil.`)
+        : c.t(`The first weeks in ${here(c)}. Everything is new.`, `${loc(here(c))} ilk haftalar. Her şey yeni.`),
     text: (c) =>
       c.t(
         'The light switches are in the wrong place and the bread tastes different. Where do you start?',

@@ -95,7 +95,7 @@ describe('the social circle (content batch 5)', () => {
     const sc = new Set(socialEvents.map((e) => e.id));
     const fired = new Set<string>();
     let n = 0;
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const trails: Record<Lang, string> = { en: '', tr: '' };
       for (const lang of ['en', 'tr'] as Lang[]) {
         const s = newGame({ firstName: 'Ada', lastName: 'Stone', gender: i % 2 ? 'male' : 'female', countryId: 'uk', city: 'Leeds', seed: 300 + i }, profile(lang));
@@ -122,7 +122,7 @@ describe('the social circle (content batch 5)', () => {
       }
       expect(trails.tr, `life ${i}`).toBe(trails.en);
     }
-    expect(n / 24).toBeGreaterThan(1);
+    expect(n / 28).toBeGreaterThan(1);
     expect(fired.size).toBeGreaterThanOrEqual(15);
   }, 180_000);
 });

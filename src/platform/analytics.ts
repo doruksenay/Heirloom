@@ -1,10 +1,12 @@
 import { KEYS } from './config';
 import { platform } from './native';
+import { analyticsAllowed } from './playtest-data';
 
 /**
  * Anonymous usage analytics (PostHog) and crash reports (Sentry), sent over plain HTTPS.
  *
  * - Nothing is sent until the player says yes (Settings.analytics === true) AND a key is set in config.ts.
+ *   Exception: the friends' test build (vite --mode staging) always sends, after telling the player (playtest-data.ts).
  * - No names, no save contents, no device ids: a random install id is the only identifier.
  * - Events are queued and sent in small batches; failures are dropped silently (offline is fine).
  * - In development the events are printed to the console instead.
@@ -110,12 +112,33 @@ const isDev = () => {
   }
 };
 
+let extraBase: Props = {};
+const onEnabled: (() => void)[] = [];
+
+/** Adds properties to every later event (the campaign a player arrived from: platform/campaign.ts). */
+export function addBaseProps(p: Props) {
+  extraBase = { ...extraBase, ...p };
+  base = { ...base, ...p };
+}
+
+/** Runs `fn` whenever analytics are (re)configured as on, so something kept back until consent can be sent then. */
+export function whenAnalyticsOn(fn: () => void) {
+  onEnabled.push(fn);
+  if (analyticsActive()) fn();
+}
+
+/** True when an event passed to track() would really be sent (consent or the staging rule, and a key). */
+export function analyticsActive(): boolean {
+  return enabled && !!KEYS.posthog.key;
+}
+
 /** Called on start and whenever settings change. */
 export function configureAnalytics(opts: { consent: boolean | undefined; lang: string }) {
-  enabled = opts.consent === true;
-  base = { platform: platform(), app_version: __APP_VERSION__, lang: opts.lang, build: import.meta.env?.MODE ?? '' };
+  enabled = analyticsAllowed(opts.consent);
+  base = { platform: platform(), app_version: __APP_VERSION__, lang: opts.lang, build: import.meta.env?.MODE ?? '', ...extraBase };
   if (!sessionId) newSession(Date.now());
   if (!enabled) queue = [];
+  if (analyticsActive()) for (const fn of onEnabled) fn();
 }
 
 /** Records one product event, e.g. track('purchase_done', { id: 'pack.fame' }). */

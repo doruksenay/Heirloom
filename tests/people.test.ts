@@ -451,6 +451,9 @@ describe('round 4: cars', () => {
     expect(s.pending?.eventId).toBe('base.car_shop');
     expect(s.pending!.choices.length).toBe(CAR_TIERS.length + 1);
     choose(s, 'tier2');
+    // garage pilot: the payment question comes next (cash or a car loan)
+    expect(s.pending?.eventId).toBe('base.car_pay');
+    choose(s, 'cash');
     const car = carOf(s.player)!;
     expect(car.tier).toBe(2);
     const worth = streetNetWorth(s);
@@ -462,6 +465,9 @@ describe('round 4: cars', () => {
       s.player.actionsThisYear = {};
       const before = s.player.money;
       doActivity(s, 'car_sell');
+      // garage pilot: the offer is shown first
+      expect((s as { pending: { eventId: string } | null }).pending?.eventId).toBe('base.car_sell_offer');
+      choose(s, 'sell');
       expect(carOf(s.player)).toBeUndefined();
       expect(s.player.money).toBeGreaterThan(before);
     }

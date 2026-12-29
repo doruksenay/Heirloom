@@ -1,10 +1,12 @@
 import type { Ctx, EventDef } from '../types';
-import { fullTimeStudent, loc, wage } from './util';
+import { earn, fullTimeStudent, loc, wage } from './util';
 import { promoteAnyway } from '../../engine/context';
 import { byCountry, cityOf, coastal, inTr, type ByCountry } from './events-flavour';
 import { canEnlist, canTryOut, isJob, ladderPromote } from './activities-careers';
 import { jobBoardEvents } from './job-board';
+import { outageFactor } from './software-state';
 import { careerEventsR4 } from './events-careers-r4';
+import { jobEventsD } from './job-events-d';
 import { majorEvents } from './events-careers-majors';
 import { careerEventsR5 } from './events-careers-r5';
 
@@ -2592,7 +2594,8 @@ export const careerEvents: EventDef[] = [
     id: 'base.job_engineer_outage',
     category: 'work',
     minAge: 21,
-    weight: 18,
+    // software pilot: tech debt makes the 3 a.m. call likelier (software.ts outageFactor; 18 with no record)
+    weight: (c) => 18 * outageFactor(c.p),
     when: on('engineer'),
     title: (c) => c.t('Production is down. It is 3 a.m.', 'Sistem çöktü. Saat gece üç.'),
     text: (c) =>
@@ -2668,11 +2671,12 @@ export const careerEvents: EventDef[] = [
         id: 'perfect',
         label: (c) => c.t('Make it perfectly', 'Kusursuz hazırla'),
         resolve: (c) => {
-          c.h.money(wage(c, 150));
+          const tip = earn(c, 150);
+          c.h.money(tip);
           c.h.stat('happiness', 2);
           return c.t(
-            'You nailed it. They tipped well and told their whole office.',
-            'Tam isabet. Güzel bir bahşiş bıraktı ve bütün ofise anlattı.',
+            `You nailed it. They left you a ${c.h.fmt(tip)} tip and told their whole office.`,
+            `Tam isabet. ${c.h.fmt(tip)} bahşiş bıraktı ve bütün ofise anlattı.`,
           );
         },
       },
@@ -2814,6 +2818,7 @@ export const careerEvents: EventDef[] = [
   // round 4: the job board and events for the new jobs
   ...jobBoardEvents,
   ...careerEventsR4,
+  ...jobEventsD,
   ...majorEvents,
   ...careerEventsR5,
 ];

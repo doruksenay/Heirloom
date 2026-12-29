@@ -16,6 +16,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
+@supports (height: 100dvh) { html, body, #app { height: 100dvh; } }
 body {
   background: var(--bg-deep);
   color: var(--text);
@@ -72,6 +73,17 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
   padding: 16px;
 }
 .card.tight { padding: 12px 14px; border-radius: var(--radius-m); }
+.family-start {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: linear-gradient(160deg, var(--accent-soft), transparent 70%), var(--surface);
+}
+.family-start p, .family-start-note { margin: 0; line-height: 1.5; }
+.family-start button { min-height: 48px; }
+.family-start-note a { color: inherit; text-decoration: underline; }
+
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tile { background: var(--surface); border-radius: var(--radius-m); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tile .v { font-family: var(--font-figures); font-size: calc(18px * var(--fs, 1)); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -205,8 +217,10 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 
 /* onboarding */
 .tip { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--accent); flex-shrink: 0; }
-.intro { gap: 22px; padding-bottom: 28px; }
+.intro { gap: 22px; padding-bottom: 0; }
+.intro-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 10px; margin: 0 calc(-1 * var(--gutter, 20px)); padding: 12px var(--gutter, 20px) calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to bottom, transparent, var(--bg) 14px); }
 .intro-art { min-height: 220px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-l, 24px); background: var(--surface); }
+@media (max-height: 720px) { .intro { gap: 14px; } .intro-art { min-height: 110px; } }
 .dot-step { width: 8px; height: 8px; border-radius: 50%; background: var(--line); transition: width 0.2s; }
 .dot-step.on { width: 22px; border-radius: 4px; background: var(--accent); }
 
@@ -253,6 +267,14 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .daily-strip { display: flex; gap: 8px; }
 .daily-pill { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-weight: 700; font-size: calc(14px * var(--fs, 1)); white-space: nowrap; overflow: hidden; }
 .daily-btn { position: relative; }
+/* friend playtest: an activity's result shows on the Activities screen, stuck to the top while the list scrolls */
+.act-result { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border: 1px solid var(--accent); line-height: 1.45; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3); }
+.act-result .chip-row { flex-basis: 100%; order: 3; }
+/* friend playtest: an unfinished Daily Challenge shows on the family's Life screen as a way back */
+.daily-resume { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: var(--radius-m); border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text); text-align: left; font-size: calc(14px * var(--fs, 1)); flex-shrink: 0; }
+.daily-resume b { color: var(--text-accent); white-space: nowrap; }
+/* friend playtest: a quick second tap on Age up must not answer the event that just opened under the finger */
+.sheet.arming .choice, .sheet.arming .dilemma-card { pointer-events: none; }
 .daily-btn.new::after { content: ''; position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 /* ---------------------------------------------------------------- Life screen, round 4: the story gets the room */
@@ -272,11 +294,54 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .ledger[data-n='4'] .ledger-item { flex-basis: calc(50% - 3px); }
 .ledger-item .k { font-size: calc(11px * var(--fs, 1)); font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ledger-item .v { font-family: var(--font-figures); font-size: calc(17px * var(--fs, 1)); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ledger-bank { border: none; color: inherit; text-align: left; cursor: pointer; }
+.money-rows { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.money-rows > div { display: flex; justify-content: space-between; gap: 12px; }
+.money-rows dt { color: var(--text-soft); }
+.money-rows dd { margin: 0; font-weight: 700; white-space: nowrap; }
+.money-rows dt { flex: 1 1 auto; min-width: 0; }
+.money-rows dd.bad { color: var(--text-bad); }
+.money-rows dd.good { color: var(--text-good); }
+.money-rows > .money-head { margin-top: 4px; }
+.money-rows > .money-head:first-child { margin-top: 0; }
+.money-rows > .money-note dt, .money-rows > .money-note dd { color: var(--text-soft); font-weight: 600; }
+.money-sub { display: block; font-size: calc(12px * var(--fs, 1)); color: var(--text-soft); font-weight: 400; margin-top: 2px; line-height: 1.35; }
+.money-total { border-top: 1px solid var(--line); padding-top: 10px; font-size: calc(17px * var(--fs, 1)); }
+.money-total dt { color: var(--text); font-weight: 700; }
+.ledger-more { flex: 0 0 auto; min-width: 0; padding-left: 10px; padding-right: 10px; border: 1px dashed var(--line); color: inherit; text-align: left; cursor: pointer; }
+.ledger-more .v { color: var(--text-accent); }
 .ledger-item .v.bad { color: var(--text-bad); }
 .ledger-item .v.accent { color: var(--text-accent); }
 
 /* the story: titles in the display face, the outcome underneath */
 .life .log { min-height: 0; }
+/* the middle of the Life screen scrolls; the name stays on top and Age up stays at the bottom (friend playtest) */
+.life-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; overscroll-behavior: contain; }
+.life-body > * { flex-shrink: 0; }
+.life-body > .log { flex: 1 1 0; min-height: max(150px, 24vh); }
+/* folded: bank, salary and heirlooms share one row with the Details button */
+.life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex: 1 1 0; min-width: 0; }
+.life .ledger[data-n='3'] .ledger-item:nth-child(3) { flex: 0 0 auto; }
+/* play test V2.1 (item 4): at 384–414 px "Detaylar" kept its label and the amounts were cut ("−₺402 …"); up to 440 px
+   the Details tile shows only "+2" */
+@media (max-width: 440px) { .ledger-more .k { display: none; } .ledger-more { justify-content: center; } }
+/* V2.1 (P2): on a 320–380 px phone the folded row cut "₺800 bin", "İşletme / yıl" and "Salary next year". Each tile now takes
+   the width its content needs (flex-basis auto), a label may wrap to a second line, and an amount is never cut: when even
+   that does not fit, the last tile goes to a second row instead. Play test V2.1 (item 4): the same at every width (the
+   app is at most 480 px wide), since 384–414 px still cut "−₺402 bin"; scripts/econ-v21/tile-widths.cjs measures 320–480. */
+.life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex: 1 1 auto; min-width: min-content; }
+.life .ledger[data-n='3'] .ledger-item:nth-child(3) { flex: 0 1 auto; }
+.life .ledger-item .k { white-space: normal; line-height: 1.15; }
+.life .ledger-item .v { overflow: visible; text-overflow: clip; }
+@media (max-width: 440px) {
+  .life .ledger { gap: 5px; }
+  .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { padding-left: 8px; padding-right: 8px; }
+  .ledger-more { padding-left: 7px; padding-right: 7px; }
+}
+@media (max-height: 720px) {
+  .life .ledger-item { padding: 5px 10px 6px; }
+  .life .ledger-item .v { font-size: calc(15px * var(--fs, 1)); }
+}
 .log-entry { display: flex; flex-direction: column; gap: 2px; }
 .log-title { font-family: var(--font-label); font-weight: 700; font-size: calc(14.5px * var(--fs, 1)); color: var(--text-accent-2); letter-spacing: 0.01em; }
 .life .card.log { padding: 14px 14px 14px 12px; }
@@ -357,7 +422,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .sheet.jobs { max-height: 94%; gap: 12px; padding-bottom: calc(var(--safe-bottom) + 16px); }
 .sheet.jobs .chip-row { margin: 0 calc(-1 * var(--gutter)); padding-left: var(--gutter); padding-right: var(--gutter); }
 .job-list { display: flex; flex-direction: column; gap: 8px; }
-.job { width: 100%; display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; text-align: left; padding: 12px 14px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); }
+.job { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: start; text-align: left; padding: 12px 14px; border-radius: var(--radius-m); border: 1px solid var(--line); background: var(--surface-2); }
 .job.locked { opacity: 0.72; background: transparent; }
 .job-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .job-title { font-family: var(--font-label); font-weight: 700; font-size: calc(16px * var(--fs, 1)); line-height: 1.2; }
@@ -366,6 +431,15 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .job-reqs .req { font-size: calc(11.5px * var(--fs, 1)); font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--surface); color: var(--text-soft); }
 .job-why { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: calc(12.5px * var(--fs, 1)); font-weight: 700; color: var(--text-bad); }
 .job-pay { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+.job > .job-reqs, .job > .job-why { grid-column: 1 / -1; margin-top: 0; }
+.career-art { flex: none; display: inline-grid; place-items: center; border-radius: 12px; }
+.career-art .item-pic { display: block; width: 100%; height: 100%; object-fit: contain; }
+.career-art.fallback { background: var(--surface); color: var(--muted); }
+.life-id .career-art { align-self: center; }
+/* job board: 48 px art (Doruk 2026-12-11: +20%) in a fixed 40 px column, centred on the title/field block. The -4 px
+   margin lets it reach 4 px into the card padding and the column gap, so the text column keeps its width and no card
+   gets taller (checked: list height unchanged). */
+.job > .career-art { align-self: center; margin: -4px; }
 .job-pay > .num { font-family: var(--font-figures); font-weight: 800; font-size: calc(16px * var(--fs, 1)); white-space: nowrap; }
 .odds { font-size: calc(11px * var(--fs, 1)); font-weight: 800; padding: 2px 7px; border-radius: 999px; white-space: nowrap; }
 .odds.good { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--text-good); }
@@ -381,6 +455,9 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .furn-name { font-weight: 700; font-size: calc(14px * var(--fs, 1)); line-height: 1.25; min-height: 2.5em; }
 .furn-sub { font-size: calc(12px * var(--fs, 1)); color: var(--muted); }
 .furn-buy { margin-top: 6px; min-height: 36px; width: 100%; font-size: calc(13px * var(--fs, 1)); }
+.furn.trying { border-color: var(--accent); border-style: dashed; }
+.furn-acts { display: flex; flex-direction: column; gap: 0; margin-top: auto; }
+.try-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 
 /* ---- accessibility (ui/a11y.ts) ---- */
 html[data-easyfont] *:not(.wordmark) { font-family: 'Lexend', system-ui, sans-serif !important; letter-spacing: 0.01em; }
@@ -486,3 +563,9 @@ html[data-text='xlarge'] .tile .k, html[data-text='large'] .tile .k { letter-spa
 .books-rows dd.good { color: var(--text-good, var(--good)); }
 .room-tabs { overflow-x: auto; scrollbar-width: none; gap: 2px; }
 .room-tabs button { flex: 1 1 auto; min-width: 0; padding: 0 6px; font-size: calc(13px * var(--fs, 1)); line-height: 1.1; }
+
+/* family story card (family-loan pilot): the 9:16 card as a preview, small enough to leave the buttons on screen */
+.family-story-sheet { gap: 12px; }
+.family-story-preview { display: flex; justify-content: center; }
+.family-story-preview img, .family-story-wait { height: min(46vh, 420px); aspect-ratio: 9 / 16; border-radius: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+.family-story-wait { background: linear-gradient(#1B1446, #0C0B26); }

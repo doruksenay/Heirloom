@@ -1,6 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person, RelationKind } from '../../engine/types';
-import { acc, cap, dat, eligibleJobs, gen, kinWord, nm, olderThanPlayer, single, wage, who, wth, quietInMourning } from './util';
+import { acc, cap, dat, eligibleJobs, gen, kinWord, nm, olderThanPlayer, single, wage, who, wth, quietInMourning, earn } from './util';
 import { atParents, he, him, his, inTr, settled } from './events-flavour';
 import { homeTitle } from './activities-home';
 import { houseState } from '../../engine/home';
@@ -1339,7 +1339,7 @@ export const teenEvents: EventDef[] = [
           c.h.flag('teen_moved_out');
           c.h.stat('happiness', 6);
           // the Home screen should show the room you moved into, not your parents' home
-          c.p.home = { name: homeTitle('room', c.p.city, c.lang), value: 0, owned: false, furniture: c.p.home.furniture };
+          c.p.home = { name: homeTitle('room', c.p.city, c.lang), value: 0, owned: false, furniture: c.p.home.furniture, stored: c.p.home.stored };
           houseState(c.p).tier = 'room';
           c.h.closeness(String(c.vars.par), -1);
           return c.t(
@@ -1491,7 +1491,7 @@ export const teenEvents: EventDef[] = [
         badge: 'Big change',
         resolve: (c) => {
           c.h.unflag('teen_moved_out');
-          c.p.home = { name: homeTitle('parents', c.p.city, c.lang), value: 0, owned: false, furniture: c.p.home.furniture };
+          c.p.home = { name: homeTitle('parents', c.p.city, c.lang), value: 0, owned: false, furniture: c.p.home.furniture, stored: c.p.home.stored };
           houseState(c.p).tier = 'parents';
           c.h.money(wage(c, 1000));
           c.h.closeness(String(c.vars.par), 4);
@@ -2048,7 +2048,7 @@ export const teenEvents: EventDef[] = [
         id: 'gas',
         label: (c) => c.t('Ask for gas money', 'Benzin parası iste'),
         resolve: (c) => {
-          c.h.money(wage(c, 60));
+          c.h.money(earn(c, 60));
           friends(c).forEach((f) => c.h.closeness(f.person.id, -2));
           return c.t('They paid, grumbling, in coins.', 'Ödediler. Söylene söylene, bozuk parayla.');
         },

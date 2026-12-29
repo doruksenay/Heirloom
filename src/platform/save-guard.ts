@@ -20,6 +20,11 @@ const isObj = (x: unknown): x is Record<string, any> => !!x && typeof x === 'obj
 const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
 const STATS = ['health', 'happiness', 'smarts', 'looks'] as const;
 
+function isCashPeriod(value: unknown): boolean {
+  if (!isObj(value) || typeof value.countryId !== 'string' || !isNum(value.year) || !isNum(value.opening) || !isNum(value.closing)) return false;
+  return [value.credits, value.debits].every((totals) => isObj(totals) && Object.values(totals).every(isNum));
+}
+
 /**
  * Checks a save read from storage. Only bookkeeping the game rebuilds as it plays (which packs are on, this year's
  * action counts, the open question) is filled in, and named in `repaired`. A save that is missing anything the player
@@ -59,6 +64,9 @@ export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
     if (!isNum(p.money)) problems.push('player.money missing');
     if (!isObj(p.stats) || STATS.some((k) => !isNum(p.stats[k]))) problems.push('player.stats missing');
     if (typeof p.countryId !== 'string') problems.push('player.countryId missing');
+    if (p.cashLedger !== undefined && (!Array.isArray(p.cashLedger) || !p.cashLedger.every(isCashPeriod))) {
+      problems.push('player.cashLedger damaged');
+    }
   }
   const d = g.dynasty;
   if (!isObj(d)) problems.push('dynasty missing');
@@ -118,6 +126,27 @@ export function checkGame(raw: unknown, { daily = false } = {}): SaveCheck {
   fill(p, 'eventLastAge', {}, 'player.eventLastAge', isObj);
   fill(p, 'actionsThisYear', {}, 'player.actionsThisYear', isObj);
   fill(d, 'startYear', g.year, 'dynasty.startYear', isNum);
+  // living NPC households (engine/households.ts) are rebuilt from the relations at the next year's turn: a damaged
+  // book is dropped (its open claims with it) rather than block the family
+  if (g.households !== undefined && (!isObj(g.households) || !arr(g.households.list) || !isObj(g.households.people) || !isNum(g.households.salt))) {
+    delete g.households;
+    repaired.push('households');
+  }
+  // shops shared with another family (engine/partnership.ts): optional; a damaged entry is dropped, the others kept
+  if (g.bizHistory !== undefined && !arr(g.bizHistory)) {
+    delete g.bizHistory;
+    repaired.push('bizHistory');
+  }
+  if (g.partnerships !== undefined) {
+    const ok = (pt: any) => isObj(pt) && typeof pt.id === 'string' && typeof pt.hhId === 'string' && typeof pt.holderId === 'string' && isNum(pt.playerPut) && isNum(pt.partnerPut) && isNum(pt.till) && isNum(pt.fittings) && isNum(pt.base) && arr(pt.book) && (pt.state === 'open' || pt.state === 'closed');
+    if (!arr(g.partnerships)) {
+      delete g.partnerships;
+      repaired.push('partnerships');
+    } else if (!g.partnerships.every(ok)) {
+      g.partnerships = g.partnerships.filter(ok);
+      repaired.push('partnerships');
+    }
+  }
   // heirloom types that left the game (2026-12-10: the piano became the gramophone; no players had one yet): old dev saves
   // drop them instead of reaching content tables that no longer know the type
   if (d.heirlooms.some((h: any) => RETIRED_HEIRLOOMS.includes(h?.defId))) {

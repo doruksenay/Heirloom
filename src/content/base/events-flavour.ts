@@ -45,7 +45,7 @@ export const hasGrandkids = (c: Ctx) =>
   c.h.relatives('child').some((k) => (k.person.childIds ?? []).some((id) => c.s.people[id] && c.s.people[id].deathYear === undefined) || ((k.person.kids ?? 0) > 0 && !k.person.childIds));
 /** [en, tr] "The grandchildren" / "The children" / "Your life", for lines about who keeps you here. */
 export const keepsYouHere = (c: Ctx): [string, string] =>
-  hasGrandkids(c) ? ['The grandchildren are', 'Torunlar'] : c.h.relatives('child').length ? ['The children are', 'Çocukların'] : ['Your life is', 'Hayatın'];
+  hasGrandkids(c) ? ['The grandchildren are', 'Torunlar'] : c.h.relatives('child').length > 1 ? ['The children are', 'Çocukların'] : c.h.relatives('child').length ? ['Your child is', 'Çocuğun'] : ['Your life is', 'Hayatın'];
 /** Married, with a partner, with children, or in a home of their own: flat-share and first-room events skip these lives. */
 export const settled = (c: Ctx) => !!c.h.partner() || hasKids(c) || c.p.home.owned;
 /** Still living in the parents' home (never moved to a room, studio or flat of their own). */

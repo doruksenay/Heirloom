@@ -1,7 +1,7 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from "../types";
 import type { Player, StatKey } from "../../engine/types";
-import { affords, payFor, wage } from "./util";
-import { say, type Pair } from "./lines";
+import { affords, earnOrPay, payFor, wage } from "./util";
+import { rotate, say, type Pair } from "./lines";
 import { inTr } from "./events-flavour";
 import { SCHOOL_GROUP, grades, inSchool, nudgeGrades } from "./young-kit";
 
@@ -177,7 +177,7 @@ function apply(c: Ctx, r: Partial<Res>): void {
   if (r.grades) nudgeGrades(c, r.grades);
   // a pupil's school costs are the parents' (playtest round 2, P1); money a pupil earns stays theirs
   if (r.usd && r.usd < 0) payFor(c, wage(c, -r.usd));
-  else if (r.usd) c.h.money(wage(c, r.usd));
+  else if (r.usd) c.h.money(earnOrPay(c, r.usd));
 }
 const fill = (c: Ctx, s: string) => s.replace(/\{team\}/g, teamName(c));
 
@@ -894,6 +894,38 @@ const EVENTS: EventDef[] = [
 
 // ------------------------------------------------------------------ activity events
 
+const POP_CLOTHES: Pair[] = [
+  ['New trainers on Monday. Three people asked where you got them. You said "around", mysteriously.', 'Pazartesi yeni spor ayakkabılar. Üç kişi nereden aldığını sordu. Gizemli bir şekilde "oradan buradan" dedin.'],
+  ['A new jacket and a new walk to go with it. It mostly worked.', 'Yeni bir ceket ve ona uygun yeni bir yürüyüş. Çoğunlukla işe yaradı.'],
+  ['A new bag with the right logo. Someone you had never spoken to said hello in the corridor.', 'Doğru logolu yeni bir çanta. Hiç konuşmadığın biri koridorda sana merhaba dedi.'],
+  ['You bought the hoodie everyone wears. Now you look like everyone, which was the point.', 'Herkesin giydiği kapüşonluyu aldın. Artık herkes gibi görünüyorsun; amaç da buydu.'],
+  ['New shoes, and you walked very carefully all week so they would not crease.', 'Yeni ayakkabılar; buruşmasın diye bütün hafta çok dikkatli yürüdün.'],
+  ['A whole new outfit. By Wednesday two other people had the same one. You are a trendsetter, apparently.', 'Baştan aşağı yeni kıyafetler. Çarşambaya kadar iki kişi daha aynısını almıştı. Demek ki moda sen başlatıyorsun.'],
+  ['New glasses frames that you chose yourself. A girl in your class said they suited you. You remember exactly which day.', 'Kendi seçtiğin yeni gözlük çerçeveleri. Sınıfından bir kız sana yakıştığını söyledi. Hangi gün olduğunu çok iyi hatırlıyorsun.'],
+  ['The cool jacket was a size too big. You wore it anyway and said it was meant to look like that.', 'Havalı ceket bir beden büyüktü. Yine de giydin ve öyle olması gerektiğini söyledin.'],
+];
+const POP_FUNNY: Pair[] = [
+  ['One perfect joke at the perfect moment. Even the teacher laughed, then gave you extra homework.', 'Tam zamanında kusursuz bir şaka. Öğretmen bile güldü, sonra sana fazladan ödev verdi.'],
+  ['You did an impression of the head teacher at lunch. Half the school has seen the video now.', 'Öğle arasında müdürün taklidini yaptın. Okulun yarısı videoyu izledi bile.'],
+  ['A drawing on the board before class started. The whole room was laughing when the teacher walked in.', 'Ders başlamadan tahtaya bir çizim. Öğretmen girdiğinde bütün sınıf gülüyordu.'],
+  ['Your answer to a serious question was so funny the teacher had to leave the room for a moment.', 'Ciddi bir soruya verdiğin cevap o kadar komikti ki öğretmen bir an sınıftan çıkmak zorunda kaldı.'],
+  ['You kept a running joke going for a whole week. By Friday people were finishing it for you.', 'Bütün hafta aynı şakayı sürdürdün. Cumaya kadar insanlar şakayı senin yerine bitiriyordu.'],
+];
+const POP_FLOP: Pair[] = [
+  ['The joke landed on the floor and lay there. A detention followed it.', 'Şaka yere düştü ve orada kaldı. Ardından bir ceza geldi.'],
+  ['You made a joke about the wrong teacher in front of the right one. Detention.', 'Yanlış öğretmen hakkında doğru öğretmenin önünde şaka yaptın. Ceza.'],
+  ['Silence, one cough, and a note in your report. Comedy is hard.', 'Sessizlik, bir öksürük ve karnende bir not. Komedi zor iş.'],
+  ['The class laughed, but at you, not with you. You know the difference now.', 'Sınıf güldü ama seninle değil, sana. Artık farkı biliyorsun.'],
+  ['You laughed at your own joke before the end. Nobody else did. A detention to think it over.', 'Şakanın sonunu getirmeden kendin güldün. Başka kimse gülmedi. Üstüne düşünmen için bir ceza.'],
+];
+const POP_HELP: Pair[] = [
+  ['You became the person people text the night before a deadline. It is a kind of popularity.', 'Son teslimden önceki gece insanların mesaj attığı kişi oldun. Bu da bir tür popülerlik.'],
+  ['You explained fractions three times to three different people. Your own marks went up too.', 'Kesirleri üç farklı kişiye üç kere anlattın. Senin notların da yükseldi.'],
+  ['A study group formed around your kitchen table. Your parents were delighted and slightly confused.', 'Mutfak masanızın etrafında bir çalışma grubu oluştu. Ailen çok sevindi ve biraz şaşırdı.'],
+  ['Someone you helped passed a test they were sure to fail. They told everyone it was thanks to you.', 'Yardım ettiğin biri kalacağından emin olduğu bir sınavı geçti. Herkese senin sayende olduğunu anlattı.'],
+  ['You lent your notes and got them back with doodles and a thank-you in the margin.', 'Notlarını ödünç verdin; kenarında karalamalar ve bir teşekkürle geri geldi.'],
+];
+
 const POPULAR: EventDef = {
   id: "base.sl_popular",
   category: "school",
@@ -918,16 +950,7 @@ const POPULAR: EventDef = {
         payFor(c, wage(c, 150));
         nudgePop(c, c.rng.int(3, 8));
         c.h.stat("looks", 2);
-        return say(c, "sl_pop.clothes", [
-          [
-            'New trainers on Monday. Three people asked where you got them. You said "around", mysteriously.',
-            'Pazartesi yeni spor ayakkabılar. Üç kişi nereden aldığını sordu. Gizemli bir şekilde "oradan buradan" dedin.',
-          ],
-          [
-            "A new jacket and a new walk to go with it. It mostly worked.",
-            "Yeni bir ceket ve ona uygun yeni bir yürüyüş. Çoğunlukla işe yaradı.",
-          ],
-        ]);
+        return say(c, "sl_pop.clothes", POP_CLOTHES);
       },
     },
     {
@@ -938,17 +961,11 @@ const POPULAR: EventDef = {
           nudgePop(c, 7);
           nudgeGrades(c, -2);
           c.h.stat("happiness", 3);
-          return c.t(
-            "One perfect joke at the perfect moment. Even the teacher laughed, then gave you extra homework.",
-            "Tam zamanında kusursuz bir şaka. Öğretmen bile güldü, sonra sana fazladan ödev verdi."
-          );
+          return rotate(c, "sl_pop.funny", POP_FUNNY, c.s.year);
         }
         nudgePop(c, -3);
         nudgeGrades(c, -2);
-        return c.t(
-          "The joke landed on the floor and lay there. A detention followed it.",
-          "Şaka yere düştü ve orada kaldı. Ardından bir ceza geldi."
-        );
+        return rotate(c, "sl_pop.flop", POP_FLOP, c.s.year);
       },
     },
     {
@@ -961,10 +978,7 @@ const POPULAR: EventDef = {
       resolve: (c) => {
         nudgePop(c, grades(c) >= 60 ? 5 : 1);
         nudgeGrades(c, 2);
-        return c.t(
-          "You became the person people text the night before a deadline. It is a kind of popularity.",
-          "Son teslimden önceki gece insanların mesaj attığı kişi oldun. Bu da bir tür popülerlik."
-        );
+        return rotate(c, "sl_pop.help", POP_HELP, c.s.year);
       },
     },
     {
@@ -1157,6 +1171,14 @@ const CHEAT_OK: Pair[] = [
     "You sat behind the cleverest kid in class and had very good eyesight. Nobody noticed.",
     "Sınıfın en çalışkanının arkasına oturdun ve gözlerin çok iyi gördü. Kimse fark etmedi.",
   ],
+  ['You wrote the formulas on your arm under your sleeve. They smudged, but just enough survived.', 'Formülleri kolunun içine, kolluğun altına yazdın. Bulaştılar ama yeterince kaldı.'],
+  ['A friend coughed once for A and twice for B. It worked, and you both had sore throats by the end.', 'Bir arkadaşın A için bir, B için iki kere öksürdü. İşe yaradı; sonunda ikinizin de boğazı ağrıyordu.'],
+  ['The answers were on a tiny note inside your pencil case. You never needed half of them. You used them anyway.', 'Cevaplar kalem kutundaki minicik bir kâğıttaydı. Yarısına hiç ihtiyacın yoktu. Yine de kullandın.'],
+  ['You saw the teacher\'s answer sheet on the desk for three seconds. Three seconds were enough.', 'Öğretmenin cevap kâğıdını masada üç saniye gördün. Üç saniye yetti.'],
+  ['You asked to go to the toilet and checked your phone there. You came back looking very calm.', 'Tuvalete gitmek için izin istedin ve orada telefonuna baktın. Çok sakin bir yüzle geri döndün.'],
+  ['A whole group shared answers through a chain of passed rulers. Nobody was caught. The marks were suspiciously similar.', 'Bütün bir grup, elden ele geçen cetvellerle cevapları paylaştı. Kimse yakalanmadı. Notlar şüphe uyandıracak kadar benzerdi.'],
+  ['You cheated on the one question you really did know, out of nerves. Then you felt silly.', 'Heyecandan, aslında bildiğin tek soruda kopya çektin. Sonra kendini aptal gibi hissettin.'],
+  ['It worked, and you got a better mark than your friend who had studied all weekend. You did not tell anyone why.', 'İşe yaradı ve bütün hafta sonu çalışan arkadaşından daha iyi not aldın. Kimseye nedenini söylemedin.'],
 ];
 
 export const schoolLifeActivities: ActivityDef[] = [
@@ -1264,14 +1286,8 @@ export const schoolLifeActivities: ActivityDef[] = [
           .relatives(["mother", "father"])
           .forEach((r) => c.h.closeness(r.person.id, -3));
         return s.caught > 1
-          ? c.t(
-              "Caught again. This time it was a meeting with your parents, the head teacher and a very quiet car ride home.",
-              "Yine yakalandın. Bu sefer ailen ve müdürle bir toplantı ve çok sessiz bir eve dönüş yolculuğu."
-            )
-          : c.t(
-              "The teacher held up your note in front of the whole class. A zero, a detention, and a call home.",
-              "Öğretmen notunu bütün sınıfın önünde havaya kaldırdı. Sıfır, ceza ve eve bir telefon."
-            );
+          ? rotate(c, 'sl.cheat.again', CHEAT_AGAIN, c.s.year)
+          : rotate(c, 'sl.cheat.caught', CHEAT_CAUGHT, c.s.year);
       }
       nudgeGrades(c, 5);
       return say(c, "sl_cheat", CHEAT_OK);
@@ -1307,3 +1323,20 @@ const TRYOUT_FIRST: EventDef = {
 
 export const schoolLifeRandom: EventDef[] = [...EVENTS, CROWD_FIRST, TRYOUT_FIRST];
 export const schoolLifeEvents: EventDef[] = [...schoolLifeScheduled, ...schoolLifeRandom];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const CHEAT_AGAIN: Pair[] = [
+  ['Caught again. This time it was a meeting with your parents, the head teacher and a very quiet car ride home.', 'Yine yakalandın. Bu sefer ailen ve müdürle bir toplantı ve çok sessiz bir eve dönüş yolculuğu.'],
+  ['Caught again. The teacher did not even look surprised, which somehow hurt more.', 'Yine yakalandın. Öğretmen şaşırmış bile görünmedi; bu nedense daha çok acıttı.'],
+  ['Caught again, and this time it went on your record. Your parents read it out loud at dinner.', 'Yine yakalandın ve bu sefer siciline işlendi. Ailen akşam yemeğinde yüksek sesle okudu.'],
+  ['Caught again. A week of detention, and a teacher who now watches you specifically.', 'Yine yakalandın. Bir hafta ceza ve artık özellikle seni izleyen bir öğretmen.'],
+  ['Caught again. You had to retake the test in an empty room with the head teacher. You did better on your own.', 'Yine yakalandın. Sınava boş bir sınıfta müdürle birlikte yeniden girmek zorunda kaldın. Kendi başına daha iyi yaptın.'],
+];
+
+const CHEAT_CAUGHT: Pair[] = [
+  ['The teacher held up your note in front of the whole class. A zero, a detention, and a call home.', 'Öğretmen notunu bütün sınıfın önünde havaya kaldırdı. Sıfır, ceza ve eve bir telefon.'],
+  ['The teacher took your paper and slowly tore it in half. A zero and a call home.', 'Öğretmen kâğıdını aldı ve yavaşça ikiye yırttı. Sıfır ve eve bir telefon.'],
+  ['Your phone lit up in your lap at exactly the wrong moment. A zero, and your phone in the head teacher\'s drawer for a week.', 'Telefonun tam yanlış anda kucağında yandı. Sıfır, bir de telefonun bir hafta müdürün çekmecesinde.'],
+  ['The answers on your hand had smudged into a blue cloud. The teacher saw the cloud. A zero.', 'Elindeki cevaplar mavi bir buluta dönmüştü. Öğretmen bulutu gördü. Sıfır.'],
+  ['Your desk mate whispered the answer too loudly. You both got a zero and a long talk after class.', 'Sıra arkadaşın cevabı fazla yüksek sesle fısıldadı. İkiniz de sıfır aldınız ve dersten sonra uzun bir konuşma.'],
+];

@@ -3,20 +3,34 @@ import type { ActivityDef } from '../types';
 import type { Ctx } from '../types';
 import type { Person } from '../../engine/types';
 import { cityName, isCoastal } from '../../engine/places';
-import { MAX_HIRE_AGE, PART_TIME_JOBS, abl, acc, atAcademy, cap, dat, gen, kin, loc, single, wage, wth } from './util';
+import { MAX_HIRE_AGE, PART_TIME_JOBS, abl, acc, atAcademy, cap, dat, gen, kin, loc, single, wage, wth, earn } from './util';
 import { workKey, workPool } from './work-lines';
 import { JOB_BOARD_EVENT } from './job-board';
 import { addPerformance } from '../../engine/context';
 import { RANK_RULES } from '../../engine/careers';
-import { inPrison, say, sayWith, type Pair } from './lines';
+import { workHardDescription, workHardKind } from './work-hard';
+import { careerProgressView } from '../../engine/career-progress';
+import { inPrison, rotateIndex, say, sayWith, type Pair } from './lines';
 import { ABROAD_CITIES, aNum, isAbroad } from './events-flavour';
 import { gkAge, grandkids } from './events-elder';
+import { gymBeat } from './progress-beats';
+import { gymOpen, gymSession, payMembership } from './fitness';
+import { isMember, memberUsd } from './fitness-state';
 import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-scheduled';
 
 // Every repeatable line here must fit every age (and place) it can fire at: lines are split into
 // life-stage buckets, and `say` (lines.ts) keeps a line from coming back until most of its bucket
 // has been seen in this life. Outdoor activities set `jailOk: false`; the gym, library, meditation
 // and doctor work in prison with their own lines.
+
+
+/**
+ * Economy V2.1 (task 7): in the year of a Türkiye retake (mezuna kalmak, culture-tr milestones.ts) the next YKS is a year
+ * away; "Go to university" opened the tercih at once and re-drew the score in the same year with the retake's bonus,
+ * so a retake took no year of study at all (the matrix bot did this every time). No RNG.
+ */
+const waitingForYks = (c: Ctx): boolean =>
+  c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr') && (c.p.ext?.culture_tr as { retake?: number } | undefined)?.retake === c.s.year;
 
 const coastal = (c: Ctx) => isCoastal(c.p.city);
 const cityTr = (c: Ctx) => cityName(c.p.city, 'tr');
@@ -59,7 +73,7 @@ const GYM_ADULT: Pair[] = [
   ['You went for a run at dawn. The city looked different at that hour: kinder, and mostly closed.', 'Şafakta koşuya çıktın. O saatte şehir bambaşkaydı: daha yumuşak ve çoğu yeri kapalı.'],
   ['A personal trainer gave you a free session and a look of deep concern.', 'Bir kişisel antrenör sana bir ücretsiz ders ve derin bir endişe bakışı verdi.'],
   ['You played five-a-side with strangers. Nobody passed to you. You scored anyway.', 'Yabancılarla halı saha maçı yaptın. Kimse sana pas vermedi. Yine de gol attın.'],
-  ['You stretched for the first time in years. Several joints made sounds you had never heard before.', 'Yıllar sonra ilk kez esneme yaptın. Bazı eklemlerinden daha önce hiç duymadığın sesler geldi.'],
+  ['You stretched properly. Several joints creaked like an old staircase.', 'Güzelce esneme yaptın. Bazı eklemlerin eski bir merdiven gibi gıcırdadı.'],
   ['You swam thirty lengths. A child in the next lane lapped you twice. You are at peace with it.', 'Otuz boy yüzdün. Yan kulvardaki bir çocuk seni iki kez turladı. Bununla barıştın.'],
   ['You found a class at six in the morning full of people who seem to enjoy it. You are studying them.', 'Sabah altıda, bundan zevk alıyormuş gibi görünen insanlarla dolu bir derse girdin. Onları inceliyorsun.'],
   ['You did your first proper push-up in years. You told three people, which was two too many.', 'Yıllar sonra ilk kez düzgün bir şınav çektin. Üç kişiye anlattın; ikisi fazlaydı.'],
@@ -346,6 +360,11 @@ const DOC_ADULT: Pair[] = [
   ['You finally had that mole checked. Nothing to worry about. You had been worrying for two years.', 'Sonunda şu bene baktırdın. Endişelenecek bir şey yokmuş. İki yıldır endişeleniyordun.'],
   ['The dentist said you floss "enthusiastically but rarely". Fair.', 'Dişçi diş ipini "hevesle ama nadiren" kullandığını söyledi. Haksız sayılmaz.'],
   ['You got a flu jab and a leaflet. You read the leaflet in the waiting room. Twice.', 'Grip aşısı oldun ve bir broşür aldın. Broşürü bekleme salonunda iki kez okudun.'],
+  ['The doctor said you were in good shape for your age. You decided not to ask what that meant exactly.', 'Doktor yaşına göre iyi durumda olduğunu söyledi. Bunun tam olarak ne demek olduğunu sormamaya karar verdin.'],
+  ['You had your eyes tested. You can read the bottom line, almost. A small victory.', 'Gözlerini test ettirdin. En alttaki satırı neredeyse okuyabiliyorsun. Küçük bir zafer.'],
+  ['The doctor listened to your chest for a long time, then smiled. A good, boring heart.', 'Doktor uzun uzun göğsünü dinledi, sonra gülümsedi. İyi, sıkıcı bir kalp.'],
+  ['A routine visit. The doctor\'s advice fitted on a sticky note: sleep, walk, less salt.', 'Rutin bir muayene. Doktorun tavsiyesi bir yapışkan nota sığdı: uyku, yürüyüş, daha az tuz.'],
+  ['You went in worried about a headache and came out with a prescription for glasses.', 'Bir baş ağrısından endişelenerek girdin, bir gözlük reçetesiyle çıktın.'],
 ];
 
 /** 65+. */
@@ -375,6 +394,14 @@ const DOC_JAIL: Pair[] = [
 
 // ------------------------------------------------------------------ makeover
 
+const QUIT_LINES: ((t: string) => Pair)[] = [
+  (t) => [`You quit your job as ${t}. It felt amazing for about a day.`, `${t} olarak çalıştığın işten istifa ettin. Yaklaşık bir gün boyunca harika hissettirdi.`],
+  (t) => [`You handed in your notice as ${t} and walked out into a very bright afternoon.`, `${t} olarak istifanı verdin ve pırıl pırıl bir öğleden sonraya çıktın.`],
+  (t) => [`You quit as ${t}. Your desk took ten minutes to clear and your head took a week.`, `${t} olarak işi bıraktın. Masanı toplamak on dakika, kafanı toplamak bir hafta sürdü.`],
+  (t) => [`You left your job as ${t}. Somebody brought a cake. You were not sure if it was a goodbye or a celebration.`, `${t} olarak çalıştığın işten ayrıldın. Biri pasta getirdi. Veda mı kutlama mı, emin olamadın.`],
+  (t) => [`You resigned as ${t} with a short, polite letter. You had written a long, rude one first and deleted it.`, `Kısa ve kibar bir mektupla ${t} görevinden istifa ettin. Önce uzun ve kaba bir tane yazıp silmiştin.`],
+];
+
 const SALON: Pair[] = [
   ['You got a fresh haircut. You keep catching your reflection.', 'Saçlarını yeni kestirdin. Her vitrinde kendine bakıp duruyorsun.'],
   ['New clothes, new you. Same old shoes.', 'Yeni kıyafetler, yeni sen. Ayakkabılar aynı tabii.'],
@@ -389,6 +416,11 @@ const SALON: Pair[] = [
   ['You let a stylist choose everything. You look like a confident stranger. You like this stranger.', 'Her şeyi stiliste bıraktın. Kendinden emin bir yabancıya benziyorsun. Bu yabancıyı sevdin.'],
   ['You cleared out your wardrobe and kept only what you love. Four things. A good start.', 'Gardırobunu boşalttın ve sadece sevdiklerini tuttun. Dört parça. İyi bir başlangıç.'],
   ['The changing-room mirror was very flattering. You suspect a conspiracy. You bought it all anyway.', 'Kabindeki ayna fazla iltifatkârdı. Bir komplodan şüpheleniyorsun. Yine de hepsini aldın.'],
+  ['You went to a new barber on a whim. The result is either brave or a mistake. Time will tell.', 'Bir anlık hevesle yeni bir berbere gittin. Sonuç ya cesur ya da bir hata. Zaman gösterecek.'],
+  ['You had your shoes resoled instead of buying new ones. They feel like old friends with new knees.', 'Yeni ayakkabı almak yerine eskilerine pençe yaptırdın. Dizleri yenilenmiş eski dostlar gibiler.'],
+  ['You had a manicure because you wanted to feel neat. You do, and you keep looking at your hands.', 'Derli toplu hissetmek için manikür yaptırdın. Hissediyorsun; ellerine bakıp duruyorsun.'],
+  ['The hairdresser held up the mirror behind you and you nodded like you could see the difference.', 'Kuaför aynayı arkanda tuttu ve sen farkı görebiliyormuş gibi başını salladın.'],
+  ['You bought a scarf in a colour you never wear. Now you wear it all the time.', 'Hiç giymediğin bir renkte bir atkı aldın. Şimdi sürekli takıyorsun.'],
 ];
 
 // ------------------------------------------------------------------ partner time
@@ -731,6 +763,18 @@ const LOTTERY_LOSE: Pair[] = [
   ['You lost. You had already promised half of it to a cousin, so that conversation will be awkward.', 'Kaybettin. Yarısını bir kuzenine çoktan söz vermiştin; o konuşma tuhaf olacak.'],
   ['Nothing. You wrote a shopping list on the back of the ticket. Small win.', 'Hiçbir şey çıkmadı. Biletin arkasına alışveriş listesi yazdın. Küçük bir zafer.'],
   ['You lost. Somewhere a stranger won, and you are genuinely happy for them. Mostly.', 'Kaybettin. Bir yerlerde bir yabancı kazandı; onun adına içtenlikle sevindin. Eh, aşağı yukarı.'],
+  ['You lost. You had chosen the numbers from a dream. The dream was wrong.', 'Kaybettin. Numaraları bir rüyadan seçmiştin. Rüya yanılmış.'],
+  ['Two numbers matched, which wins nothing at all. You framed it in your mind anyway.', 'İki numara tuttu; bu da hiçbir şey kazandırmıyor. Yine de aklında çerçeveledin.'],
+  ['You lost. The winning numbers were the ones you nearly picked and then changed. Of course they were.', 'Kaybettin. Kazanan numaralar, neredeyse seçip sonra değiştirdiğin numaralardı. Elbette öyleydi.'],
+  ['Nothing. You used the same numbers as last time. Loyalty is not rewarded here.', 'Hiçbir şey. Geçen seferkiyle aynı numaraları oynadın. Burada sadakatin ödülü yok.'],
+  ['You lost, and the shopkeeper gave you a sweet out of sympathy. You will take it.', 'Kaybettin; bakkal teselli için sana bir şeker verdi. Kabul ediyorsun.'],
+  ['You lost. You had planned a house by the sea. The sea will have to wait.', 'Kaybettin. Deniz kenarında bir ev planlamıştın. Deniz bekleyecek.'],
+  ['Not even close. You tore the ticket into very small pieces, which helped a little.', 'Yaklaşamadın bile. Bileti minicik parçalara ayırdın; biraz iyi geldi.'],
+  ['You lost, and told everyone you only buy one for fun. You bought it with great seriousness.', 'Kaybettin ve herkese yalnızca eğlence olsun diye aldığını söyledin. Aslında büyük bir ciddiyetle almıştın.'],
+  ['You forgot to check for a week, which gave you a whole week of being possibly rich. Then you checked.', 'Bir hafta kontrol etmeyi unuttun; bu da sana koca bir hafta belki zengin olma keyfi verdi. Sonra kontrol ettin.'],
+  ['You lost. Your grandmother always said the lottery is a tax on hope. You paid your taxes.', 'Kaybettin. Büyükannen hep piyangonun umuda konan bir vergi olduğunu söylerdi. Vergini ödedin.'],
+  ['The draw was on television and you watched every ball. None of them were yours.', 'Çekiliş televizyondaydı ve her topu izledin. Hiçbiri senin değildi.'],
+  ['You lost. You had told a friend you would buy them a car. They are being very nice about it.', 'Kaybettin. Bir arkadaşına araba alacağını söylemiştin. Bu konuda çok anlayışlı davranıyor.'],
 ];
 
 const BABY_NOT_YET: ((n: string) => Pair)[] = [
@@ -874,29 +918,45 @@ export const baseActivities: ActivityDef[] = [
   {
     id: 'gym',
     label: (c) => (inPrison(c) ? c.t('Work out in the yard', 'Havalandırmada spor yap') : c.t('Go to the gym', 'Spor salonuna git')),
-    description: (c) => c.t('+Health, +Looks', '+Sağlık, +Görünüş'),
+    description: (c) => {
+      // fitness pilot (2026-12-14): an adult pays a yearly membership on the first visit of the year (fitness.ts)
+      if (inPrison(c) || c.age < 18 || isMember(c.p, c.s.year)) return c.t('+Conditioning, +Health, +Looks', '+Kondisyon, +Sağlık, +Görünüş');
+      const fee = c.h.fmt(wage(c, memberUsd(c.age)));
+      return c.t(`Membership ${fee} a year · +Conditioning, +Health`, `Yıllık üyelik ${fee} · +Kondisyon, +Sağlık`);
+    },
     group: 'Mind & Body',
     minAge: 12,
     perYear: 2,
     jailOk: true,
+    available: gymOpen,
+    lockReason: (c) => c.t('Not enough for the membership: work out at home', 'Üyeliğe para yetmiyor: evde spor yapabilirsin'),
     run: (c) => {
       const jail = inPrison(c);
       const senior = c.age >= 65;
+      const paid = payMembership(c);
+      // regulars meet new choices: a training partner, a contest, a beginner, a change of programme (progress-beats.ts)
+      const beat = gymBeat(c, jail);
+      if (beat) {
+        gymSession(c);
+        if (paid) c.h.log(paid.trim());
+        return { event: beat };
+      }
       if (c.rng.chance(0.06)) {
         c.h.stat('health', -4);
         if (jail)
           return c.t('You twisted an ankle on the uneven yard. The infirmary gave you an aspirin and a shrug.', 'Havalandırmanın bozuk zemininde ayak bileğini burktun. Revirde bir aspirin ve bir omuz silkme verdiler.');
-        if (senior) return say(c, 'gym.hurt.senior', GYM_HURT_SENIOR);
-        return say(c, 'gym.hurt', GYM_HURT);
+        if (senior) return say(c, 'gym.hurt.senior', GYM_HURT_SENIOR) + paid;
+        return say(c, 'gym.hurt', GYM_HURT) + paid;
       }
       c.h.stat('health', c.rng.int(3, 6));
       c.h.stat('looks', 1);
-      if (jail) return say(c, 'gym.jail', GYM_JAIL);
+      const kond = gymSession(c) + paid;
+      if (jail) return say(c, 'gym.jail', GYM_JAIL) + kond;
       // the second visit of the year reads as "again", not as one more random line from the same pool
-      if ((c.p.actionsThisYear.gym ?? 0) >= 2 && c.age < 65) return say(c, 'gym.again', GYM_AGAIN);
-      if (c.age < 18) return say(c, 'gym.teen', GYM_TEEN);
-      if (senior) return say(c, 'gym.senior', GYM_SENIOR);
-      return say(c, 'gym.adult', GYM_ADULT);
+      if ((c.p.actionsThisYear.gym ?? 0) >= 2 && c.age < 65) return say(c, 'gym.again', GYM_AGAIN) + kond;
+      if (c.age < 18) return say(c, 'gym.teen', GYM_TEEN) + kond;
+      if (senior) return say(c, 'gym.senior', GYM_SENIOR) + kond;
+      return say(c, 'gym.adult', GYM_ADULT) + kond;
     },
   },
   {
@@ -1104,7 +1164,13 @@ export const baseActivities: ActivityDef[] = [
   // ------------------------------------------------ Family
   {
     id: 'call_parents',
-    label: (c) => c.t('Call your parents', 'Anneni babanı ara'),
+    // friend playtest (2026-12-10): one parent, one child, one sibling or one pet is named in the singular
+    label: (c) => {
+      const ps = c.h.relatives(['mother', 'father']);
+      if (ps.length !== 1) return c.t('Call your parents', 'Anneni babanı ara');
+      const mom = ps[0].rel.kind === 'mother';
+      return c.t(mom ? 'Call your mom' : 'Call your dad', mom ? 'Anneni ara' : 'Babanı ara');
+    },
     description: (c) => c.t('+Family closeness', '+Aile bağı'),
     group: 'Family',
     minAge: 8,
@@ -1129,7 +1195,7 @@ export const baseActivities: ActivityDef[] = [
   },
   {
     id: 'siblings',
-    label: (c) => c.t('Hang out with siblings', 'Kardeşlerinle takıl'),
+    label: (c) => (c.h.relatives('sibling').length === 1 ? c.t('Hang out with your sibling', 'Kardeşinle takıl') : c.t('Hang out with siblings', 'Kardeşlerinle takıl')),
     description: (c) => c.t('+Family closeness', '+Aile bağı'),
     group: 'Family',
     minAge: 6,
@@ -1148,7 +1214,7 @@ export const baseActivities: ActivityDef[] = [
   },
   {
     id: 'kids',
-    label: (c) => c.t('Spend time with your kids', 'Çocuklarınla vakit geçir'),
+    label: (c) => (c.h.relatives('child').length === 1 ? c.t('Spend time with your child', 'Çocuğunla vakit geçir') : c.t('Spend time with your kids', 'Çocuklarınla vakit geçir')),
     description: (c) => c.t('+Family closeness', '+Aile bağı'),
     group: 'Family',
     minAge: 18,
@@ -1210,7 +1276,8 @@ export const baseActivities: ActivityDef[] = [
   {
     id: 'work_hard',
     label: (c) => c.t('Work extra hard', 'Canını dişine tak'),
-    description: (c) => c.t('Better promotion odds, −Health', 'Terfi şansı artar, −Sağlık'),
+    // econ v2 (interface): say what it really does for this job (work-hard.ts)
+    description: (c) => workHardDescription(c),
     group: 'Career',
     minAge: 16,
     available: (c) => !!c.p.jobId,
@@ -1230,7 +1297,15 @@ export const baseActivities: ActivityDef[] = [
           `Emeklerin karşılıksız kalmadı. ${c.h.jobTitle()} pozisyonuna terfi ettin!`,
         );
       }
-      return say(c, workKey(c), workPool(c));
+      const line = say(c, workKey(c), workPool(c));
+      // a practice path (mechanic, baker, hairdresser, engineer) is promoted through Career progress, not by hours:
+      // say where the performance now stands against the next rank's requirement
+      if (workHardKind(c) === 'practice') {
+        const need = careerProgressView(c.s)?.routes[0]?.requirements.find((r) => r.label === c.t('Job performance', 'İş performansı'));
+        if (need)
+          return `${line} ${c.t(`Job performance ${Math.round(need.value)}, the next rank asks for ${need.needed}.`, `İş performansın ${Math.round(need.value)}; bir üst kademe ${need.needed} istiyor.`)}`;
+      }
+      return line;
     },
   },
   {
@@ -1241,7 +1316,8 @@ export const baseActivities: ActivityDef[] = [
     minAge: 18,
     maxAge: 45,
     // round 7: no full-time degree alongside a full-time job (a footballer, a surgeon, a police officer): quit first
-    available: (c) => c.p.education === 'highschool' && c.p.school === null && c.p.jailYears === 0 && !atAcademy(c) && (!c.p.jobId || PART_TIME_JOBS.has(c.p.jobId)),
+    available: (c) => c.p.education === 'highschool' && c.p.school === null && c.p.jailYears === 0 && !atAcademy(c) && (!c.p.jobId || PART_TIME_JOBS.has(c.p.jobId)) && !waitingForYks(c),
+    lockReason: (c) => (waitingForYks(c) ? c.t('You sit the YKS again next year', "YKS'ye seneye yeniden gireceksin") : c.t('Not right now', 'Şu an olmaz')),
     run: (c) => {
       // in Türkiye university goes through the YKS and the tercih (culture-tr/milestones.ts)
       if (c.p.countryId === 'tr' && c.s.enabledPacks.includes('culture_tr')) return { event: 'tr.tercih' };
@@ -1267,10 +1343,8 @@ export const baseActivities: ActivityDef[] = [
       const title = c.h.jobTitle();
       c.h.setJob(null);
       c.h.stat('happiness', 4);
-      return c.t(
-        `You quit your job as ${title}. It felt amazing for about a day.`,
-        `${title} olarak çalıştığın işten istifa ettin. Yaklaşık bir gün boyunca harika hissettirdi.`,
-      );
+      const [en, tr] = QUIT_LINES[rotateIndex(c, 'act.quit', QUIT_LINES.length, c.s.year)](title ?? '');
+      return c.t(en, tr);
     },
   },
   {
@@ -1310,7 +1384,7 @@ export const baseActivities: ActivityDef[] = [
         return c.t(`YOU WON THE JACKPOT! ${c.h.fmt(prize)}!`, `BÜYÜK İKRAMİYE ÇIKTI! ${c.h.fmt(prize)}!`);
       }
       if (c.rng.chance(1 / 30)) {
-        c.h.money(wage(c, 30));
+        c.h.money(earn(c, 30));
         return c.t('You won a small prize. Enough for a takeaway.', 'Küçük bir ikramiye çıktı. Bir paket yemeğe yeter.');
       }
       return say(c, 'lottery', LOTTERY_LOSE);

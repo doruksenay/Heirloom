@@ -18,10 +18,12 @@ import { useEffect, useState } from 'preact/hooks';
 import { isTabStale, onTabStale } from '../platform/tab-lock';
 import { reportError } from '../platform/analytics';
 import { Rescue } from './screens/Rescue';
-import { LateConsent, SurveyGate } from './PlayData';
+import { LateConsent, PlaytestNotice, SurveyGate } from './PlayData';
+import { ALWAYS_COLLECT } from '../platform/playtest-data';
 import { surveyOn } from '../platform/survey';
 import { loadBackup, setBrokenAside, restoreBackup } from '../platform/storage';
 import { WEB_PUBLIC } from '../platform/channel';
+import { AlphaWelcome } from './WebAlpha';
 
 interface BoundaryProps {
   children: ComponentChildren;
@@ -106,7 +108,7 @@ export function App() {
   let body;
   if (app.rescue) body = <Rescue app={app} />;
   else if (app.tab === 'daily') body = <Daily app={app} />;
-  else if (!g && !app.profile.introSeen && app.tab !== 'settings' && app.tab !== 'store') body = <Intro app={app} />;
+  else if (!WEB_PUBLIC && !g && !app.profile.introSeen && app.tab !== 'settings' && app.tab !== 'store') body = <Intro app={app} />;
   else if (!g) body = app.tab === 'store' ? <Store app={app} /> : app.tab === 'settings' ? <Settings app={app} /> : <NewLife app={app} />;
   else if (g.dead && g.daily && app.tab !== 'store' && app.tab !== 'settings') body = <DailyEnd app={app} />;
   else if (g.dead && app.tab !== 'store' && app.tab !== 'settings') body = <Summary app={app} />;
@@ -151,8 +153,12 @@ export function App() {
       )}
       {app.ad && <AdOverlay app={app} />}
       {/* anonymous play data: players who got past the intro before it asked are asked once; the playtest survey */}
-      {surveyOn() && app.profile.introSeen && app.profile.settings.analytics === undefined && !app.rescue && !app.ad && <LateConsent app={app} />}
-      {app.profile.introSeen && !app.rescue && <SurveyGate app={app} />}
+      {!ALWAYS_COLLECT && surveyOn() && (WEB_PUBLIC || app.profile.introSeen) && app.profile.settings.analytics === undefined && !app.rescue && !app.ad && <LateConsent app={app} />}
+      {/* friends' test build: no question, one notice that this version always collects anonymous data */}
+      {ALWAYS_COLLECT && app.profile.introSeen && !app.profile.playtestNoticeSeen && !app.rescue && !app.ad && <PlaytestNotice app={app} />}
+      {(WEB_PUBLIC || app.profile.introSeen) && !app.rescue && <SurveyGate app={app} />}
+      {/* New players see the storage note on NewLife. Existing saves can still get the one-time welcome. */}
+      {WEB_PUBLIC && !!g && !app.rescue && !(surveyOn() && app.profile.settings.analytics === undefined) && <AlphaWelcome app={app} />}
       {app.toastMsg && (
         <div class="toast" role="status">
           {app.toastMsg}

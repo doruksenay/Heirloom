@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { propertyPack } from '../src/content/property';
+import { sell } from '../src/content/property/holdings';
 import { PACKS, resolveEnabledPacks } from '../src/content/registry';
 import { PRODUCTS } from '../src/platform/purchases';
 import type { GameState, Lang, Profile } from '../src/engine/types';
@@ -51,13 +52,15 @@ describe('Property pack', () => {
   it('pays rent every year while the flat is owned, and stops once it is sold', () => {
     const s = start('en');
     s.player.money = 0;
-    s.player.flags['prop_flat'] = s.year - 2;
+    s.player.flags['prop_flat'] = s.year - 2; // a save from before money P0: flags, no values
     propertyPack.onYear!(atAge(s, 40));
     const earned = s.player.money;
     expect(earned).toBeGreaterThan(0);
-    s.player.flags['prop_flat_sold'] = s.year;
+    sell(atAge(s, 41), 'flat');
+    const afterSale = s.player.money;
+    expect(afterSale).toBeGreaterThan(earned);
     propertyPack.onYear!(atAge(s, 41));
-    expect(s.player.money).toBe(earned);
+    expect(s.player.money).toBe(afterSale);
   });
 
   it('gates the follow-ups on what you own', () => {
@@ -72,8 +75,10 @@ describe('Property pack', () => {
     expect(byId('prop.boiler').when!(atAge(s, 40))).toBe(true);
     expect(byId('prop.crash').when!(atAge(s, 40))).toBe(true);
     expect(byId('prop.rezone').when!(atAge(s, 40))).toBe(true);
-    s.player.flags['prop_flat_sold'] = s.year;
+    sell(atAge(s, 40), 'flat');
+    sell(atAge(s, 40), 'land');
     expect(byId('prop.boiler').when!(atAge(s, 40))).toBe(false);
+    expect(byId('prop.rezone').when!(atAge(s, 40))).toBe(false);
   });
 
   it('runs its activities in both languages', () => {

@@ -2,7 +2,7 @@ import type { Category, ChoiceDef, Ctx, EventDef } from '../types';
 import type { RelationKind, StatKey, Tone } from '../../engine/types';
 import type { Pair } from './lines';
 import { inMourning } from '../../engine/context';
-import { wage } from './util';
+import { wage, earnOrPay } from './util';
 
 /**
  * A small data-driven event: a situation and two or three answers whose effects are plain numbers.
@@ -26,6 +26,12 @@ export interface QuickOption {
   flags?: string[];
   /** Anything the plain numbers cannot say (a pack's own state). Must not draw from rng, so seeds stay put. */
   apply?: (c: Ctx) => void;
+  /**
+   * A condition worked out at the time (a price at the home scale, a bank's test); the option is shown disabled
+   * without it, with `requiresLabel`. Counts as a cost for the rule that one option must always be free.
+   */
+  requires?: (c: Ctx) => boolean;
+  requiresLabel?: string;
   tone?: Tone;
   result: Pair;
 }
@@ -48,7 +54,7 @@ export interface QuickEvent {
 /** Years since a flag was set in this life, or -1 when it never was (the first half of a two-part story). */
 export const since = (c: Ctx, flag: string): number => (c.p.flags[flag] === undefined ? -1 : c.s.year - c.p.flags[flag]);
 
-const isCost = (o: QuickOption) => (o.usd ?? 0) < 0;
+const isCost = (o: QuickOption) => (o.usd ?? 0) < 0 || !!o.requires;
 
 export function quickEvent(q: QuickEvent): EventDef {
   // a player with no money must always have a way forward, or the event would be a dead end
@@ -56,12 +62,12 @@ export function quickEvent(q: QuickEvent): EventDef {
   const choices: ChoiceDef[] = q.options.map((o) => ({
     id: o.id,
     label: (c) => c.t(...o.label),
-    requires: isCost(o) ? (c) => c.p.money >= wage(c, -(o.usd ?? 0)) : undefined,
-    requiresLabel: isCost(o) ? 'Not enough money' : undefined,
+    requires: isCost(o) ? (c) => c.p.money >= wage(c, -Math.min(0, o.usd ?? 0)) && (o.requires ? o.requires(c) : true) : undefined,
+    requiresLabel: isCost(o) ? (o.requiresLabel ?? 'Not enough money') : undefined,
     tone: o.tone,
     resolve: (c) => {
       for (const [stat, delta] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(stat, delta);
-      if (o.usd) c.h.money(wage(c, o.usd));
+      if (o.usd) c.h.money(earnOrPay(c, o.usd));
       if (o.legacy) c.s.dynasty.legacyScore = Math.max(0, c.s.dynasty.legacyScore + o.legacy);
       if (o.closeness) for (const r of c.h.relatives(o.closeness.kinds)) c.h.closeness(r.person.id, o.closeness.delta);
       for (const f of o.flags ?? []) c.h.flag(f);

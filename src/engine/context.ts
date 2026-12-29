@@ -2,14 +2,76 @@ import type { Ctx, Helpers } from '../content/types';
 import type { Gender, GameState, Lang, LogEntry, Person, RelationKind, Tone } from './types';
 import { createRng } from './rng';
 import { changeStat } from './stats';
+import { changeCash, type CashCategory } from './cash-ledger';
+import { careerTitle, hasCareerPath, translatedCareerTitle } from './career-paths';
+import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
 import { allJobs } from '../content/registry';
-import { CAREER_TOP_MIN_LEVELS, RANK_RULES, titleFor } from './careers';
+import { isOwnerRung } from './income-groups';
+import { CAREER_TOP_MIN_LEVELS, PART_TIME_JOBS, RANK_RULES, salaryFor, summitOpen, titleFor } from './careers';
 import { kinNamesTr } from '../content/base/kin-names';
 import { localizeEn } from '../i18n/dialect';
 import { HEIRLOOMS } from './heirlooms';
+import { giftsToHeir } from './family-invest';
+import { heirRung } from './npc-plans';
+import {
+  IN_WORK_TOP, MEANS_TAPER, NET_PAY, OWNER_DISCOUNT, PARENTS_HOME_AGE, PARTNER_SHARE,
+  RICH_CUSHION, RICH_SPEND, WEALTH_CUSHION, WEALTH_SPEND, lavishExtra, lifestyleOf, lifestyleSpend,
+} from './economy';
 
 export const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, Math.round(v)));
+
+/** Econ v2: an heir's own working life starts at this age (the age growUpHeirs settles a job). */
+export const HEIR_WORK_START = 22;
+/** A jobless adult heir past the parents' home age owes about one year's shortfall of benefits against the basics. */
+export const HEIR_JOBLESS_DEBT_COL = 0.3;
+
+/**
+ * What an adult heir has put by of their own before taking over (review 5 §3.9; econ v2, 2026-12-15). Before, a
+ * synthetic 8% of today's salary for up to twelve years, whatever the job history, the home or the family's habits.
+ * Now the heir's real working life is replayed with the player's own budget rules (economy.ts yearBudget): every year
+ * from HEIR_WORK_START (or the year a course got them hired) the pay of the rung they held at that age, the basic costs
+ * of a household like theirs (a partner shares them, children add to them, a flat the family bought them saves the
+ * rent), the low-pay top-up, and the share of what is left that a household with the family's lifestyle spends; savings
+ * above a cushion are spent down like the player's (WEALTH_SPEND, RICH_SPEND). A 40-year-old surgeon therefore brings far
+ * more than a 25-year-old barista; a jobless adult brings a small debt. Plus the family's gifts (giftsToHeir). Pure and
+ * without RNG: the same on the heir card, in the settlement and at the hand-over.
+ */
+export function heirOwnSavings(s: GameState, q: Person): number {
+  const age = ageOf(s, q);
+  if (age < 20) return 0;
+  const country = getCountry(s.player.countryId);
+  const col = country.costOfLiving;
+  const job = q.jobId ? allJobs(s.enabledPacks).find((j) => j.id === q.jobId) : undefined;
+  // plus what the family gave them: starting capital, and their own flat sold when the family home comes with it
+  const gifts = giftsToHeir(s, q);
+  if (!job) return (q.jobId === null && age >= PARENTS_HOME_AGE ? -Math.round(HEIR_JOBLESS_DEBT_COL * col) : 0) + gifts;
+  const hired = q.npcPlan?.outcome === 'hired' && q.npcPlan.jobId === job.id ? q.npcPlan.completedYear : undefined;
+  const from = hired === undefined ? HEIR_WORK_START : Math.max(HEIR_WORK_START, hired - q.birthYear);
+  const style = lifestyleOf(s.player);
+  const kids = Math.max(q.childIds?.length ?? 0, q.kids ?? 0);
+  const partnered = !!q.partnerName || kids > 0;
+  const ownFlat = !!q.invest?.home;
+  let saved = hired === undefined ? 0 : col * 0.25;
+  for (let y = from; y < age; y++) {
+    const pay = salaryFor(job, heirRung(q, job, y), country.wageFactor) * NET_PAY;
+    const adults = col * (partnered && y >= 28 ? PARTNER_SHARE : 1);
+    let cost = adults * (1 + (y >= 28 && y < 52 ? kids : 0) * 0.22);
+    // household income V2: the same rules as yearBudget (owner's discount on the basics only, tapered in-work support,
+    // lifestyle continuous in the savings)
+    // V2.1 task 6: an owner saves the whole home's rent, the partner's share included (economy.ts yearBudget)
+    const rentSaved = ownFlat ? Math.min(cost, cost * (1 - OWNER_DISCOUNT) * (partnered && y >= 28 ? 1 / PARTNER_SHARE : 1)) : 0;
+    if (ownFlat) cost -= rentSaved;
+    const support = Math.max(0, MEANS_TAPER * (IN_WORK_TOP * cost - pay));
+    const basic = adults * (1 + (y >= 28 && y < 52 ? kids : 0) * 0.22);
+    const hh = { money: saved, ext: { engine: { lifestyle: style } } };
+    // V2.1 task 8: a lavish heir carries the lavish extras too (economy.ts lavishExtra, from 23 as in yearBudget)
+    cost += lifestyleSpend(hh, pay + support - cost - rentSaved, col) + (y >= 23 ? lavishExtra(hh, basic, col) : 0);
+    const creep = WEALTH_SPEND * Math.max(0, saved - WEALTH_CUSHION * col) + RICH_SPEND * Math.max(0, saved - RICH_CUSHION * col);
+    saved += pay + support - cost - creep;
+  }
+  return Math.round(saved) + gifts;
+}
 
 const formatters = new Map<string, Intl.NumberFormat>();
 function formatter(countryId: string, compact: boolean, lang: Lang = 'en'): Intl.NumberFormat {
@@ -39,8 +101,15 @@ const symbolOf = (countryId: string) =>
 
 /** Formats game money (US-baseline dollars) in the player's local currency. */
 export function fmtMoney(n: number, countryId = 'us', lang: Lang = 'en'): string {
-  return formatter(countryId, false, lang).format(Math.round(n * getCountry(countryId).currency.rate));
+  return minus(formatter(countryId, false, lang).format(Math.round(n * getCountry(countryId).currency.rate)));
 }
+
+/**
+ * Play test 2026-12-15 (item 13): a negative amount reads "−₺1,6 milyon" (U+2212) everywhere; Intl writes an ASCII
+ * hyphen ("-₺39.000"), and the event cards and statement lines already used the minus sign.
+ */
+export const MINUS = '\u2212';
+const minus = (x: string) => (x.startsWith('-') ? MINUS + x.slice(1) : x);
 
 const trNum = (v: number, digits: number) => new Intl.NumberFormat('tr-TR', { maximumFractionDigits: digits }).format(v);
 
@@ -48,13 +117,19 @@ const trNum = (v: number, digits: number) => new Intl.NumberFormat('tr-TR', { ma
 export function fmtMoneyShort(n: number, countryId = 'us', lang: Lang = 'en'): string {
   const v = n * getCountry(countryId).currency.rate;
   const a = Math.abs(v);
-  if (a < 10000) return formatter(countryId, false, lang).format(Math.round(v));
-  if (lang !== 'tr') return formatter(countryId, true).format(v);
-  const sign = v < 0 ? '-' : '';
+  if (a < 10000) return minus(formatter(countryId, false, lang).format(Math.round(v)));
+  if (lang !== 'tr') return minus(formatter(countryId, true).format(v));
+  const sign = v < 0 ? MINUS : '';
   const sym = symbolOf(countryId);
   if (Math.round(a / 1e3) < 1000) return `${sign}${sym}${trNum(Math.round(a / 1e3), 0)} bin`;
   if (a < 1e9) return `${sign}${sym}${trNum(a / 1e6, a < 1e7 ? 1 : 0)} milyon`;
   return `${sign}${sym}${trNum(a / 1e9, a < 1e10 ? 1 : 0)} milyar`;
+}
+
+/** The shared annual allowance for all interactions with one person. */
+export const INTERACTIONS_PER_PERSON = 2;
+export function usesWith(s: GameState, personId: string): number {
+  return s.player.actionsThisYear[`rel:${personId}`] ?? 0;
 }
 
 export function ageOf(s: GameState, person: Person): number {
@@ -188,6 +263,11 @@ interface PeopleExt {
   lastJob?: { id: string; level: number };
   /** Round 5: the age at which the player last left a job without retiring (quit, fired). */
   leftAge?: number;
+  /**
+   * Economy V2: the summit ticket of the current job (careers.ts CAREER_PROFILES summit), drawn the first time the top
+   * rung is in reach. Older saves: drawn then.
+   */
+  summit?: { job: string; u: number };
 }
 
 /**
@@ -229,6 +309,11 @@ export function addPerformance(p: GameState['player'], d: number): void {
   ext.perf = clamp((ext.perf ?? 50) + d);
 }
 
+/** Choice-driven performance changes use the same integer spread as relationship changes. */
+export function addVariedPerformance(s: GameState, nominal: number): void {
+  addPerformance(s.player, varyInt(s, nominal));
+}
+
 /**
  * The yearly drift of job performance toward what smarts, health and mood sustain (a third of the way each year).
  * Called once a year for a working player. No RNG.
@@ -259,6 +344,12 @@ export function localTitle(s: GameState, title: string | undefined, hintId?: str
   const lang = s.lang ?? 'en';
   const m = PREFIX.exec(title);
   const bare = m ? title.slice(m[0].length) : title;
+  const earned = translatedCareerTitle(bare, lang);
+  if (earned) {
+    if (!m) return earned;
+    const retired = /Retired|Emekli/.test(m[0]);
+    return lang === 'tr' ? `${retired ? 'Emekli' : 'Eski'} ${earned}` : `${retired ? 'Retired' : 'Former'} ${earned}`;
+  }
   const jobs = allJobs(s.enabledPacks);
   const ordered = hintId ? [...jobs.filter((j) => j.id === hintId), ...jobs.filter((j) => j.id !== hintId)] : jobs;
   for (const j of ordered) {
@@ -280,7 +371,7 @@ export function localTitle(s: GameState, title: string | undefined, hintId?: str
 export function relocaliseJobs(s: GameState): void {
   const p = s.player;
   const cur = p.jobId ? allJobs(s.enabledPacks).find((j) => j.id === p.jobId) : undefined;
-  if (cur) p.jobTitle = titleFor(cur, p.jobLevel, s.lang ?? 'en');
+  if (cur) p.jobTitle = careerTitle(cur, p.jobLevel, s.lang, p.careerDistinction);
   else if (p.jobTitle) p.jobTitle = localTitle(s, p.jobTitle, lastJobOf(p)?.id);
   for (const q of Object.values(s.people)) if (q.jobTitle) q.jobTitle = localTitle(s, q.jobTitle, q.jobId);
   for (const life of s.dynasty.lives) if (life.career) life.career = localTitle(s, life.career) ?? life.career;
@@ -293,17 +384,18 @@ export function relocaliseJobs(s: GameState): void {
  */
 export const logTap: { fn?: (s: GameState, e: LogEntry, src: string | undefined) => void; src?: string } = {};
 
-export function makeCtx(s: GameState, vars: Record<string, string | number> = {}): Ctx {
+export function makeCtx(s: GameState, vars: Record<string, string | number> = {}, cashSource: CashCategory = 'other'): Ctx {
   const p = s.player;
   const rng = createRng(s.rng, (v) => (s.rng = v));
   const age = s.year - p.birthYear;
 
   const h: Helpers = {
     stat(k, d) {
-      changeStat(p, k, d, s.year); // round 7: diminishing gains near the top (stats.ts)
+      // round 7: diminishing gains near the top (stats.ts); 2026-12-11: a written number lands in a range (vary.ts)
+      changeStat(p, k, varyStat(s, d), s.year);
     },
-    money(d) {
-      p.money = Math.round(p.money + d);
+    money(d, source = cashSource) {
+      changeCash(s, d, source, p);
     },
     log(text, tone?: Tone) {
       // lines written without Ctx.t (the interactions, goals) get the dialect here; a second pass changes nothing
@@ -337,7 +429,7 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     },
     closeness(personId, d) {
       const r = p.relations.find((x) => x.personId === personId);
-      if (r) r.closeness = clamp(r.closeness + d);
+      if (r) r.closeness = clamp(r.closeness + varyInt(s, d)); // a hug is not always +2 (vary.ts)
     },
     setKind(personId, kind: RelationKind) {
       const r = p.relations.find((x) => x.personId === personId);
@@ -373,15 +465,28 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
       p.relations.push({ personId: person.id, kind, closeness: clamp(closeness), sinceYear: s.year });
     },
     ageOf: (person) => ageOf(s, person),
-    fmt: (n) => fmtMoney(n, p.countryId, s.lang),
+    // V2.1 (P2): story texts name whole game units, like every amount the engine books ("₺145.642 fazla harcadın" was the
+    // one line that formatted an unrounded difference; every other amount in Turkish is a multiple of ₺40)
+    fmt: (n) => fmtMoney(Math.round(n), p.countryId, s.lang),
+    ownSavings(q) {
+      return heirOwnSavings(s, q);
+    },
     job() {
       return p.jobId ? allJobs(s.enabledPacks).find((j) => j.id === p.jobId) : undefined;
     },
     jobTitle() {
       const j = h.job();
-      return j ? titleFor(j, p.jobLevel, s.lang ?? 'en') : undefined;
+      return j ? careerTitle(j, p.jobLevel, s.lang, p.careerDistinction) : undefined;
     },
     setJob(jobId) {
+      delete p.careerPractice;
+      delete p.careerDistinction;
+      // Leaving or taking another position ends an invitation, even when the next job has the same title.
+      if (p.familyReferral && (p.jobId || jobId)) {
+        const onStudyPath = p.familyReferral.stage === 'studying' || (p.familyReferral.stage === 'offered' && !p.familyReferral.tradeJobId && p.school === 'university');
+        const studentWork = onStudyPath && (!jobId || PART_TIME_JOBS.has(jobId));
+        if (!studentWork) p.familyReferral.stage = 'closed';
+      }
       if (jobId) extOf(p).lastJob = { id: jobId, level: 0 };
       else if (p.jobId) extOf(p).leftAge = age;
       p.jobId = jobId;
@@ -398,6 +503,12 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
     promote() {
       const j = h.job();
       if (!j || p.jobLevel >= j.titles.length - 1) return false;
+      // These employees earn an internal promotion through a reviewed portfolio. An outside offer can hire
+      // an experienced worker one rung up. All ordinary event and annual promotions use this same guard.
+      if (!s.daily && hasCareerPath(j.id) && !rankPass && !structural) return false;
+      // Economy V2 · shopkeeping round 2: an ownership rung that is a real business (income-groups.ts OWNER_JOBS) is never
+      // a promotion, ordinary or structural: the shop is opened, bought or joined (content/base/shop-owner.ts)
+      if (isOwnerRung(j.id, p.jobLevel + 1)) return false;
       // at most one promotion per calendar year, however many events, activities and yearly rolls ask
       const ext = extOf(p);
       if (ext.promotedYear === s.year) return false;
@@ -409,6 +520,12 @@ export function makeCtx(s: GameState, vars: Record<string, string | number> = {}
       if (!hireStep && yearsAtLevel(s) < (j.ranked ? (structural ? 0 : 2) : minYearsAtLevel(p.jobLevel, j.titles.length))) return false;
       // the top of a real ladder is not an ordinary promotion before 42 (review 5 §3.2: Police Chief at 31)
       if (!j.ranked && p.jobLevel + 1 === j.titles.length - 1 && j.titles.length >= CAREER_TOP_MIN_LEVELS && age < TOP_RUNG_MIN_AGE && !structural) return false;
+      // economy v2: only some of a job's people ever reach its top rung (careers.ts CAREER_PROFILES summit). The evidence
+      // ladders (career-paths.ts) keep their own visible requirements, and structural jumps are not ordinary promotions.
+      if (!structural && !hasCareerPath(j.id) && p.jobLevel + 1 === j.titles.length - 1 && j.titles.length >= CAREER_TOP_MIN_LEVELS) {
+        if (ext.summit?.job !== j.id) ext.summit = { job: j.id, u: rng.next() };
+        if (!summitOpen(j, ext.summit.u, ext.perf ?? 50)) return false;
+      }
       ext.promotedYear = s.year;
       ext.levelYear = s.year;
       p.jobLevel++;
@@ -473,6 +590,7 @@ export function rankPromote(c: Ctx): boolean {
 
 export function promoteAnyway(c: Ctx): boolean {
   const ext = extOf(c.p);
+  if (!c.s.daily && hasCareerPath(c.p.jobId) && (c.p.jobLevel !== 0 || ext.hiredYear !== c.s.year)) return false;
   delete ext.promotedYear;
   // skips the minimum time at the level too: these jumps are not ladder promotions
   const since = ext.levelYear;

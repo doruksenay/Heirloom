@@ -1,3 +1,5 @@
+import { FamilyStoryShareButton } from '../FamilyStory';
+import { HouseholdsSection } from '../Households';
 import { PRODUCTS } from '../../platform/purchases';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
@@ -5,11 +7,12 @@ import { interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '..
 import { Icon } from '../icons';
 import { RibbonIcon } from '../art/RibbonIcon';
 import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
-import { ribbonPack } from '../../content/registry';
+import { allJobs, ribbonPack } from '../../content/registry';
 import { T, Tn, fmtInt } from '../../i18n/ui';
 import { Tip } from '../Tip';
 import { ageOf, fmtMoney } from '../../engine/context';
-import { TORCH_AGE, canPassTorch, grandchildren, passTorch, playerAge, torchDebt, torchHeirs } from '../../engine/game';
+import { TORCH_AGE, canPassTorch, estateSettlement, grandchildren, passTorch, playerAge, torchDebt, torchHeirs } from '../../engine/game';
+import { EstateBreakdown } from '../EstateBreakdown';
 import type { LifeRecord } from '../../engine/types';
 import { track } from '../../platform/analytics';
 import type { Person, Relation, RelationKind } from '../../engine/types';
@@ -21,6 +24,9 @@ import { capsName } from '../caps';
 import { skinTone } from '../../engine/skin';
 import { familyBookText, familyCardData, shareCardImage } from '../chronicle';
 import { portraitProps } from '../../engine/looks';
+import { shopInstalment } from '../../content/base/sibling-business';
+import { canHelpNpcPlan, helpNpcPlan } from '../../engine/npc-plans';
+import { titleFor } from '../../engine/careers';
 
 const KIN: Record<RelationKind, [string, string]> = {
   mother: ['Mother', 'Mother'],
@@ -32,6 +38,7 @@ const KIN: Record<RelationKind, [string, string]> = {
   child: ['Daughter', 'Son'],
   friend: ['Friend', 'Friend'],
   grandparent: ['Grandmother', 'Grandfather'],
+  aunt: ['Aunt', 'Uncle'],
 };
 /**
  * The label under a relative's name (review 5 §3.10): an older sister is "Abla", a grandmother is "Anneanne" or
@@ -42,16 +49,35 @@ function kinLabel(rel: Relation, person: Person, me: Person, lang: 'en' | 'tr'):
   if (rel.step) return T(f ? 'Stepmother' : 'Stepfather');
   if (rel.kind === 'sibling' && person.birthYear < me.birthYear) return T(f ? 'Big sister' : 'Big brother');
   if (rel.kind === 'grandparent' && f && lang === 'tr' && rel.side) return rel.side === 'mother' ? 'Anneanne' : 'Babaanne';
+  // a parent's brother or sister: Turkish names the side (teyze/dayı on the mother's, hala/amca on the father's)
+  if (rel.kind === 'aunt' && lang === 'tr') return rel.side === 'mother' ? (f ? 'Teyze' : 'Dayı') : f ? 'Hala' : 'Amca';
   return T(KIN[rel.kind][f ? 0 : 1]);
 }
 
-const ORDER: RelationKind[] = ['spouse', 'partner', 'child', 'mother', 'father', 'grandparent', 'sibling', 'friend', 'ex'];
+const ORDER: RelationKind[] = ['spouse', 'partner', 'child', 'mother', 'father', 'grandparent', 'sibling', 'aunt', 'friend', 'ex'];
 
 /** "Engineer · lived 81 (2026–2107)", or for a hand-over "… · handed over at 68, lived 84". */
 function lifeLine(life: LifeRecord): string {
   if (!life.handedOver) return T('{career} · lived {age} ({from}–{to})', { career: life.career, age: life.age, from: life.birthYear, to: life.deathYear });
   if (life.diedYear === undefined) return T('{career} · handed over at {age}, still living (born {from})', { career: life.career, age: life.age, from: life.birthYear });
   return T('{career} · handed over at {age}, lived {died} ({from}–{to})', { career: life.career, age: life.age, died: life.diedYear - life.birthYear, from: life.birthYear, to: life.diedYear });
+}
+
+function trainingCompletionLine(plan: NonNullable<Person['npcPlan']>, year: number, job?: string): string {
+  switch (plan.outcome) {
+    case 'hired':
+      return job
+        ? T('Training completed in {year}; hired as {job}.', { year, job })
+        : T('Training completed in {year}; found a job.', { year });
+    case 'promoted':
+      return job
+        ? T('Training completed in {year}; promoted to {job}.', { year, job })
+        : T('Training completed in {year}; got a promotion.', { year });
+    case 'qualification':
+      return T('Training completed in {year}; earned a qualification.', { year });
+    default:
+      return T('Training completed in {year}', { year });
+  }
 }
 
 // playtest round 3: "Fame paketi" in Turkish; the store's own name for the pack
@@ -200,6 +226,13 @@ export function Family({ app }: { app: AppApi }) {
                 <div class="bar thin" role="meter" aria-label={T('Closeness with {name}', { name: person.firstName })} aria-valuenow={rel.closeness} aria-valuemin={0} aria-valuemax={100}>
                   <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
                 </div>
+                {person.npcPlan && (
+                  <span class="item-sub">
+                    {person.npcPlan.completedYear !== undefined
+                      ? T('Training completed in {year}', { year: person.npcPlan.completedYear })
+                      : T('Training since {year} · {progress}/{required} steps', { year: person.npcPlan.startedYear, progress: person.npcPlan.progress, required: person.npcPlan.required })}
+                  </span>
+                )}
               </div>
             </button>
           ))}
@@ -222,6 +255,7 @@ export function Family({ app }: { app: AppApi }) {
           </>
         )}
       </section>
+      <HouseholdsSection app={app} />
       {age >= TORCH_AGE && !s.dead && !s.daily && <TorchCard app={app} onOpen={() => setTorchOpen(true)} />}
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="section-head">
@@ -267,9 +301,16 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
   const person = s.people[personId];
   const rel = s.player.relations.find((r) => r.personId === personId);
   if (!person || !rel) return null;
+  const loan = person.siblingBusiness?.lenderId === s.player.id ? person.siblingBusiness : undefined;
   const options = interactionsFor(s, personId);
   const left = INTERACTIONS_PER_PERSON - usesWith(s, personId);
   const age = ageOf(s, person);
+  const trainingJob = person.npcPlan?.jobId
+    ? allJobs(s.enabledPacks).find((job) => job.id === person.npcPlan?.jobId)
+    : undefined;
+  const trainingTitle = trainingJob && person.npcPlan?.level !== undefined
+    ? titleFor(trainingJob, person.npcPlan.level, app.lang)
+    : undefined;
   const run = (id: string) => {
     let line: string | null = null;
     app.act((g) => {
@@ -305,6 +346,86 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
           </div>
         </div>
         <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>
+        {loan && (
+          <section class="card tight" aria-label={loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}>
+            <div class="eyebrow">{loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}</div>
+            <div>
+              {loan.inheritedFrom
+                ? T('{name} lent {amount} in {year}. The claim came to you in {year2}.', { name: s.people[loan.inheritedFrom]?.firstName ?? '', amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear, year2: loan.inheritedYear ?? '' })
+                : T('You lent {amount} in {year}.', { amount: fmtMoney(loan.principal, s.player.countryId, app.lang), year: loan.startedYear })}
+            </div>
+            {loan.remaining > 0 ? (
+              <>
+                <strong>{T('Still owed to you: {amount}', { amount: fmtMoney(loan.remaining, s.player.countryId, app.lang) })}</strong>
+                {/* V2.1 (P2): what was really paid back, apart from the planned instalment below (an estimate) */}
+                {loan.principal > loan.remaining && (
+                  <div class="item-sub">
+                    {T('Paid back so far: {amount}', { amount: fmtMoney(loan.principal - loan.remaining, s.player.countryId, app.lang) })}
+                    {loan.lastPaymentYear !== undefined && loan.lastOutcome
+                      ? ` · ${loan.lastOutcome === 'paid' ? T('last paid in {year}', { year: loan.lastPaymentYear }) : loan.lastOutcome === 'short' ? T('only part paid in {year}', { year: loan.lastPaymentYear }) : T('nothing paid in {year}', { year: loan.lastPaymentYear })}`
+                      : ''}
+                  </div>
+                )}
+                <div class="item-sub">
+                  {loan.fromWages
+                    ? T('Planned, on extended terms: {amount} a year from wages', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })
+                    : T('Planned instalment: up to {amount} a year, when the shop can pay', { amount: fmtMoney(shopInstalment(loan), s.player.countryId, app.lang) })}
+                </div>
+                <div class="item-sub">{loan.state === 'failed' ? T('The repair shop closed.') : loan.state === 'growing' ? T('The repair shop expanded.') : T('The repair shop is open.')}</div>
+              </>
+            ) : <strong>{T('The loan was repaid in full.')}</strong>}
+          </section>
+        )}
+        {!loan && person.familyLoan?.decision === 'refused' && (
+          <section class="card tight" aria-label={T('The shop loan')}>
+            <div class="eyebrow">{T('The shop loan')}</div>
+            <div>
+              {person.familyLoan.byId === s.player.id
+                ? T('You turned down the shop loan in {year}.', { year: person.familyLoan.year })
+                : T('{name} turned down the shop loan in {year}.', { name: person.familyLoan.byName, year: person.familyLoan.year })}
+            </div>
+            {person.familyLoan.heirChoice === 'help' && <div class="item-sub">{T('You helped out with a gift.')}</div>}
+            {person.familyLoan.heirChoice === 'distance' && <div class="item-sub">{T('You kept your distance.')}</div>}
+          </section>
+        )}
+        {person.familyLoan?.heirOutcome && person.familyLoan.heirId === s.player.id && (
+          <section class="card tight" aria-label={T('Family story card')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div class="eyebrow">{T('Family story card')}</div>
+            <FamilyStoryShareButton app={app} surface="family" primary={false} />
+          </section>
+        )}
+        {person.npcPlan && (
+          <section class="card tight" aria-label={T('Occupational training')} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div class="eyebrow">{T('Occupational training')}</div>
+            {person.npcPlan.completedYear !== undefined ? (
+              <>
+                <div class="item-sub">{trainingCompletionLine(person.npcPlan, person.npcPlan.completedYear, trainingTitle)}</div>
+                {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
+              </>
+            ) : (
+              <>
+                <div class="item-sub">{T('Training since {year} · {progress} of {required} steps', { year: person.npcPlan.startedYear, progress: person.npcPlan.progress, required: person.npcPlan.required })}</div>
+                <div class="bar" role="meter" aria-label={T('Training progress for {name}', { name: person.firstName })} aria-valuenow={person.npcPlan.progress} aria-valuemin={0} aria-valuemax={person.npcPlan.required}>
+                  <div style={{ width: `${Math.min(100, Math.max(0, (person.npcPlan.progress / Math.max(1, person.npcPlan.required)) * 100))}%`, background: 'var(--text-accent)' }} />
+                </div>
+                {canHelpNpcPlan(s, personId) && !person.npcPlan.helped && (
+                  <button
+                    type="button"
+                    class="btn"
+                    onClick={() => {
+                      let helped = false;
+                      app.act((g) => { helped = helpNpcPlan(g, personId); });
+                      if (helped) app.toast(T('You prepared together.'));
+                    }}
+                  >
+                    {T('Practice together')}
+                  </button>
+                )}
+                {person.npcPlan.helped && <div class="chip accent" role="status">{T('Practiced with support from someone close.')}</div>}
+              </>
+            )}
+          </section>
+        )}
         <div class="list" style={{ gap: '8px' }}>
           {options.map((o) => (
             <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => run(o.id)}>
@@ -385,6 +506,11 @@ function TorchSheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
             })}
           </p>
         )}
+        {/* econ v2: the same settlement the heir will get (engine/estate.ts), before the hand-over is final */}
+        {chosen && (() => {
+          const st = estateSettlement(s, chosen.person.id);
+          return st ? <EstateBreakdown st={st} countryId={s.player.countryId} lang={app.lang} /> : null;
+        })()}
         {chosen && torchDebt(s) > 0 && (
           <div class="banner">
             {T('You owe {debt}. The debt goes to {name} with the family.', { debt: fmtMoney(torchDebt(s), s.player.countryId, app.lang), name: chosen.person.firstName })}

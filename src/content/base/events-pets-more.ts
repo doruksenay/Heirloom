@@ -2,7 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import type { StatKey } from '../../engine/types';
 import { petAge, type PetKind } from '../../engine/pets';
 import { inMourning } from '../../engine/context';
-import { cap, wage } from './util';
+import { cap, wage, earnOrPay } from './util';
 import type { Pet } from '../../engine/pets';
 import { hasPet, petById, petCloser, petsAlive, pickPet } from './activities-home';
 import { say } from './events-pets';
@@ -65,7 +65,7 @@ function petMoment(m: PetMoment): EventDef {
       requiresLabel: (o.usd ?? 0) < 0 ? 'Not enough money' : undefined,
       resolve: (c: Ctx) => {
         for (const [k, d] of Object.entries(o.stats ?? {}) as [StatKey, number][]) c.h.stat(k, d);
-        if (o.usd) c.h.money(wage(c, o.usd));
+        if (o.usd) c.h.money(earnOrPay(c, o.usd));
         if (o.close) petCloser(petById(c), o.close);
         return sayC(c, petById(c), ...o.result);
       },

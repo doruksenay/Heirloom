@@ -1,6 +1,7 @@
 import type { Ctx } from '../types';
 import type { GameState, Player } from '../../engine/types';
-import { CONDITIONS, condDef, type CondDef } from './conditions';
+import { CONDITIONS, ONSET_MORE, condDef, type CondDef } from './conditions';
+import { rotate } from '../base/lines';
 
 // The conditions a player has now, kept on the player (a new generation starts healthy). Values are plain numbers and
 // ids so a save round-trips. Rolls only through c.rng, and the number of draws never depends on the language.
@@ -126,7 +127,7 @@ export function healthYear(c: Ctx): void {
   if (!d) return;
   h.conds.push({ id: d.id, level: 1, since: c.s.year });
   h.pending = d.id;
-  c.h.log(c.t(d.onset[0], d.onset[1]), 'bad');
+  c.h.log(rotate(c, `hl.onset.${d.id}`, [d.onset, ...(ONSET_MORE[d.id] ?? [])], c.s.year), 'bad');
 }
 
 /**
@@ -156,7 +157,11 @@ export function healthTiles(s: GameState): { label: string; value: string }[] {
   if (!list.length) return [];
   const names = list.map((x) => {
     const d = condDef(x.id);
-    return d ? (s.lang === 'tr' ? cap(d.name[1]) : capEn(d.name[0].replace(/^(a|an) /, ''))) : x.id;
+    const n = d ? (s.lang === 'tr' ? cap(d.name[1]) : capEn(d.name[0].replace(/^(a|an) /, ''))) : x.id;
+    // friend playtest (2026-12-10, "my friend got asthma, can it get better?"): a chronic condition never clears, so the
+    // tile says whether it is under control (treatment or a check-up halves its yearly toll) or still untreated
+    if (d?.kind !== 'chronic') return n;
+    return x.managed ? `${n} (${s.lang === 'tr' ? 'kontrolde' : 'managed'})` : `${n} (${s.lang === 'tr' ? 'tedavisiz' : 'untreated'})`;
   });
   return [{ label: 'Conditions', value: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') }];
 }

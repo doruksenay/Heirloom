@@ -1,5 +1,5 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
-import { nm, wage } from '../base/util';
+import { nm, wage, earn } from '../base/util';
 import { atUni, bumpGpa, campusState, free, inGrad, peekCampus } from './state';
 
 // Campus pack, second set A: lectures and exams, professors, the dorm and housing, money, the first-year adjustment.
@@ -448,7 +448,7 @@ export const campusMoreAEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.2)) {
-            c.h.money(wage(c, 600));
+            c.h.money(earn(c, 600));
             c.h.stat('happiness', 9);
             return c.t('His assistant forwarded it, he signed it in a taxi, and it opened a small grant. A famous name goes a long way.', 'Asistanı iletti, hoca da bir taksinin arkasında imzaladı. Küçük bir hibe de çıktı. Ünlü bir isim çok yol açıyor.');
           }
@@ -747,7 +747,7 @@ export const campusMoreAEvents: EventDef[] = [
         id: 'library',
         label: (c) => c.t('Night duty at the library', 'Kütüphanede gece nöbeti'),
         resolve: (c) => {
-          c.h.money(wage(c, 1500));
+          c.h.money(earn(c, 1500));
           c.h.stat('health', -2);
           c.h.stat('smarts', 1);
           return c.t('You stamp books and read between stamps. The one lamp that flickers is, quietly, your friend.', 'Kitap damgalıyor, damgaların arasında okuyorsun. Göz kırpan tek lamba sessizce arkadaşın oldu.');
@@ -757,7 +757,7 @@ export const campusMoreAEvents: EventDef[] = [
         id: 'cafeteria',
         label: (c) => c.t('Work the cafeteria counter', 'Yemekhane tezgâhında çalış'),
         resolve: (c) => {
-          c.h.money(wage(c, 1800));
+          c.h.money(earn(c, 1800));
           c.h.stat('health', -2);
           bumpGpa(c, -0.08);
           return c.t('Pay is better. You now smell permanently of fried onions, and everyone you know has asked for extra rice.', 'Ücret daha iyi. Artık sürekli kızarmış soğan kokuyorsun ve tanıdığın herkes fazladan pilav istedi.');
@@ -769,11 +769,11 @@ export const campusMoreAEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.4 + c.p.stats.smarts / 250)) {
-            c.h.money(wage(c, 1300));
+            c.h.money(earn(c, 1300));
             c.h.stat('smarts', 2);
             return c.t('Explaining it twice taught it to you. They also learned. Somehow.', 'İki kez anlatınca kendin de öğrendin. Onlar da öğrendi. Nasılsa.');
           }
-          c.h.money(wage(c, 400));
+          c.h.money(earn(c, 400));
           c.h.stat('happiness', -2);
           return c.t('A student asked a question you cannot answer. You said "good question" for forty minutes.', 'Bir öğrenci cevaplayamadığın bir soru sordu. Kırk dakika boyunca "güzel soru" dedin.');
         },
@@ -803,7 +803,7 @@ export const campusMoreAEvents: EventDef[] = [
         label: (c) => c.t('Submit the file and hope', 'Dosyayı ver, bekle'),
         resolve: (c) => {
           if (c.rng.chance(Math.min(0.97, 0.2 + gpaNow(c) * 0.22))) {
-            c.h.money(wage(c, 300));
+            c.h.money(earn(c, 300));
             c.h.stat('happiness', 4);
             return c.t('Renewed. The committee also added a small raise and a handshake that was a little too firm.', 'Yenilendi. Komisyon küçük bir artış ve biraz fazla sıkı bir el sıkma da ekledi.');
           }
@@ -817,7 +817,7 @@ export const campusMoreAEvents: EventDef[] = [
         label: (c) => c.t('Ask a hoca for a support letter', 'Bir hocadan destek mektubu iste'),
         resolve: (c) => {
           if (c.rng.chance(Math.min(0.98, 0.32 + gpaNow(c) * 0.22))) {
-            c.h.money(wage(c, 300));
+            c.h.money(earn(c, 300));
             c.h.stat('happiness', 4);
             return c.t('The letter said you were "a net positive for the department". You are using that on your CV.', 'Mektupta "bölüme net katkı sağlıyor" yazıyordu. Bunu özgeçmişine koyuyorsun.');
           }
@@ -831,7 +831,7 @@ export const campusMoreAEvents: EventDef[] = [
         label: (c) => c.t('Let it lapse and work instead', 'Bırak, çalış'),
         resolve: (c) => {
           c.h.unflag('scholarship');
-          c.h.money(wage(c, 1000));
+          c.h.money(earn(c, 1000));
           c.h.stat('happiness', -2);
           return c.t('You gave up the scholarship for a job and your evenings. The paperwork is gone; so is the pressure.', 'Bursu bir işe ve akşamlarına karşılık bıraktın. Evrak kalmadı; baskı da.');
         },

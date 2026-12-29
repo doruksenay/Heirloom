@@ -23,7 +23,7 @@ export type Category =
 
 export interface Helpers {
   stat(k: StatKey, delta: number): void;
-  money(delta: number): void;
+  money(delta: number, source?: import('../engine/cash-ledger').CashCategory | import('../engine/cash-ledger').CashPortion[]): void;
   log(text: string, tone?: Tone): void;
   flag(name: string): void;
   unflag(name: string): void;
@@ -37,6 +37,8 @@ export interface Helpers {
   addRelation(person: Person, kind: RelationKind, closeness: number): void;
   ageOf(person: Person): number;
   fmt(amount: number): string;
+  /** Earned savings and family gifts, estimated the same way as on the heir card. */
+  ownSavings(q: Person): number;
   job(): JobDef | undefined;
   jobTitle(): string | undefined;
   setJob(jobId: string | null): void;
@@ -70,7 +72,7 @@ export interface ChoiceDef {
   badge?: string;
   requires?: (c: Ctx) => boolean;
   /** Shown as badge when `requires` fails, e.g. "Needs Smarts 80+". */
-  requiresLabel?: string;
+  requiresLabel?: string | ((c: Ctx) => string);
   /**
    * Leaves the choice out entirely (no rng; checked when the event opens). For slot choices with nothing in the slot,
    * such as the third child in a will with two children, which otherwise showed as a disabled "—".
@@ -138,6 +140,8 @@ export interface EventDef {
    * outside. `'only'`: only inside (prison life).
    */
   inJail?: boolean | 'only';
+  /** The mantel clock cannot wind this moment away (a story's pivotal question, e.g. the family-loan pilot). */
+  noRewind?: boolean;
 }
 
 export type ActivityGroup = 'Mind & Body' | 'School' | 'Love' | 'Family' | 'Campus' | 'Career' | 'Business' | 'Fame' | 'Money' | 'Street' | 'Pets' | 'After dark';
@@ -194,16 +198,43 @@ export interface ContentPack {
    * No rng calls that depend on the language.
    */
   schedule?: (c: Ctx, current: string | null) => string | null;
+  /**
+   * A milestone that is guaranteed but can wait a year (Fame: the next tour, an award nomination). Runs after every
+   * pack's `schedule`, retirement, the deferred event and court, and only when none of them took this year's slot, so
+   * it never pushes another moment aside; it asks again next year. Not called in prison.
+   */
+  lateSchedule?: (c: Ctx) => string | null;
   /** Extra stat tiles on the Life screen (e.g. fans and fame). */
   lifeTiles?: (s: GameState) => { label: string; value: string }[];
-  /** A card at the top of one Activities tab (the Boss pack's company books, round 5). No RNG. */
-  panel?: (s: GameState) => PackPanel | null;
+  /** Cards at the top of Activities tabs (the Boss pack's company books, round 5); one or several. No RNG. */
+  panel?: (s: GameState) => PackPanel | (PackPanel | null)[] | null;
   /** End-of-life ribbons added by this pack; checked before the base ribbons. */
   ribbons?: RibbonDef[];
   /** Life goals this pack adds to the pool. */
   goals?: GoalDef[];
   /** Extra wealth this pack holds for the player (e.g. company shares); counts toward net worth. */
   netWorth?: (s: GameState) => number;
+  /**
+   * The part of that wealth that goes to the heir in kind, like the home (the Property pack's flats): it counts towards
+   * the heir's part of the estate, so brothers and sisters get the cash beyond it. No RNG.
+   */
+  inKind?: (s: GameState) => number;
+  /**
+   * Econ v2 (engine/estate.ts): the inheritance tax this pack's onInherit will take from the holdings it hands over
+   * (Property: the tax on the holdings; Boss: the tax on the family stake), so the heir picker can show it. No RNG.
+   */
+  inheritTax?: (s: GameState) => number;
+  /**
+   * Econ v2: business and partnership debts that pass to the heir together with the business (already netted in
+   * netWorth): shown as a line of the settlement. No RNG.
+   */
+  inheritDebts?: (s: GameState) => number;
   /** Called when the next generation takes over; move anything that should be inherited. */
   onInherit?: (prev: Player, next: Player, s: GameState) => string | void;
+  /**
+   * After a hand-over or a death has been settled and the heir is the player: the id of an event to open at once (a
+   * summary of a family matter the heir takes over, content/base/family-loan.ts), or null. The first pack that
+   * answers wins. No RNG.
+   */
+  afterInherit?: (s: GameState) => string | null;
 }

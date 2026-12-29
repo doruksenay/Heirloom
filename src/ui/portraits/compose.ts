@@ -27,6 +27,8 @@ type Pt = [number, number];
 const ANCHOR = ANCHORS as unknown as Record<string, Record<string, Pt>>;
 /** Images painted with glasses already: no drawn pair over them. */
 const PAINTED_GLASSES = new Set<string>(PAINTED.glasses);
+/** Images whose hair is under a headscarf or wrap: recolouring the hair region would dye the scarf. */
+const COVERED_HAIR = new Set<string>(PAINTED.covered);
 
 /** Shadow, mid and light stops for each hair colour. */
 const HAIR: Record<string, [string, string, string]> = {
@@ -315,7 +317,7 @@ async function draw(identity: string, stage: PortraitStage, d: PortraitDress, ba
   const data = ctx.getImageData(0, 0, SIZE, SIZE);
   const px = data.data;
   if (m) {
-    if (d.hair && HAIR[d.hair]) {
+    if (d.hair && HAIR[d.hair] && !COVERED_HAIR.has(key)) {
       recolour(px, m, 0, HAIR[d.hair], 0.12, d.hairAmount ?? 1);
       if (beard) recolourBeard(px, beard, ctx, HAIR[d.hair], d.hairAmount ?? 1);
     }

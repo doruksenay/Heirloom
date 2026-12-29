@@ -1,13 +1,15 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef, PackPanel } from '../types';
-import type { GameState } from '../../engine/types';
+import type { GameState, Player } from '../../engine/types';
 import type { RibbonDef } from '../../engine/ribbons';
 import { promoteAnyway } from '../../engine/context';
 import { cityName } from '../../engine/places';
-import { acc, atAcademy, cap, dat, kin, loc, wage } from './util';
-import { say, type Pair } from './lines';
+import { acc, atAcademy, cap, dat, gen, kin, loc, wage } from './util';
+import { didBefore, markDone, say, type Pair } from './lines';
 import { demote, inCareer } from './activities-careers';
 import { compact } from './fame-state';
 import { healthOf } from '../health/state';
+import { conditioning, conditionWord, fightCondition, fightTraining } from './fight-condition';
+import { tiredForHard } from './fitness-state';
 import {
   AM,
   ARENA,
@@ -23,6 +25,7 @@ import {
   TITLE_RANK,
   UNDISPUTED,
   discOfJob,
+  fightLegacyOf,
   fightOf,
   hasFought,
   isFightCoach,
@@ -34,7 +37,10 @@ import {
   type BoutKind,
   type Disc,
   type FightExt,
+  type FightLegacy,
+  type FightNight,
   type Opp,
+  type Prep,
   type Style,
   type Tactic,
 } from './fight-state';
@@ -99,26 +105,98 @@ const NICKNAMES: Pair[] = [
   ['Mad Dog', 'Kuduz'],
 ];
 
-/** How an opponent fights, by discipline and style. Style 0 is beaten by 'box', 1 by 'press', 2 by 'guard'. */
+/** How an opponent fights, by discipline and profile (0 fast, 1 durable but slow, 2 heavy puncher who fades). */
 const STYLE: Record<Disc, Pair[]> = {
   boxing: [
-    ['swings wild and walks forward all night', 'vahşi savuruyor ve bütün gece öne yürüyor'],
-    ['waits behind a high guard for you to make a mistake', 'yüksek gardının arkasında senin hata yapmanı bekliyor'],
-    ['loves to dig to the body up close', 'yakın mesafede gövdene çalışmayı seviyor'],
+    ['is quick, light on their feet and scores with a fast jab', 'hızlı, ayakları hafif ve seri cebiyle puan topluyor'],
+    ['is slow, but takes a punch like a wall and keeps walking forward', 'yavaş ama duvar gibi yumruk kaldırıyor ve hep öne yürüyor'],
+    ['hits very hard, but tires after the early rounds', 'çok sert vuruyor ama ilk rauntlardan sonra yoruluyor'],
   ],
   kickboxing: [
-    ['throws everything at once and never stops coming', 'her şeyi aynı anda atıyor ve hiç durmadan geliyor'],
-    ['stands still and counters whatever you throw', 'yerinde durup attığın her şeye kontra yapıyor'],
-    ['chops at your legs with heavy low kicks', 'ağır alçak tekmelerle bacaklarını doğruyor'],
+    ['moves fast, kicks from range and never stands still', 'hızlı hareket ediyor, mesafeden tekmeliyor ve hiç yerinde durmuyor'],
+    ['is slow but tough, and walks straight through kicks', 'yavaş ama sağlam; tekmeleri yiyip yürümeye devam ediyor'],
+    ['throws heavy low kicks and big hooks, and fades late', 'ağır alçak tekmeler ve büyük kroşeler atıyor, sonlara doğru sönüyor'],
   ],
   mma: [
-    ['comes out swinging like the bar is closing', 'bar kapanıyormuş gibi savurarak çıkıyor'],
-    ['circles on the outside and picks you apart', 'dışarıda dönüp seni yavaş yavaş didikliyor'],
-    ['is a wrestler who wants you on your back', 'seni sırtüstü yere yapıştırmak isteyen bir güreşçi'],
+    ['is a fast striker who circles on the outside', 'dışarıda dönen hızlı bir vurucu'],
+    ['is a slow, durable wrestler who grinds you against the cage', 'seni kafese yaslayıp ezen, yavaş ama dayanıklı bir güreşçi'],
+    ['comes out swinging like the bar is closing, and gasses early', 'bar kapanıyormuş gibi savurarak çıkıyor ve erken yoruluyor'],
   ],
 };
-/** The tactic that beats each style. */
-const BEATS: Record<Style, Tactic> = { 0: 'box', 1: 'press', 2: 'guard' };
+/** Profile names and what the tape says about them (shown on the fight card). */
+export const PROFILE: Pair[] = [
+  ['Fast and technical', 'Hızlı teknisyen'],
+  ['Durable but slow', 'Dayanıklı ama yavaş'],
+  ['Heavy puncher', 'Ağır yumruklu'],
+];
+const TRAITS: Pair[] = [
+  ['speed high, power light, chin weak, gas good', 'hız yüksek, yumruk hafif, çene zayıf, nefes iyi'],
+  ['speed low, power medium, chin iron, gas medium', 'hız düşük, yumruk orta, çene demir gibi, nefes orta'],
+  ['speed medium, power very heavy, chin medium, gas short', 'hız orta, yumruk çok sert, çene orta, nefes kısa'],
+];
+/** An opponent's gas tank by profile, against yours in the last round. */
+const OPP_GAS = [70, 55, 35];
+/** What each tactic costs your tank in one round. */
+const GAS_COST: Record<Tactic, number> = { press: 22, allin: 28, box: 14, guard: 8 };
+
+/**
+ * Why a round went the way it did. The sign says whether it helps you (+1) or them (-1); the explanation after the
+ * fight picks the reasons that match the result.
+ */
+export const REASON: { sign: 1 | -1; t: Pair }[] = [
+  /* 0 */ { sign: 1, t: ['You kept your distance from the fast one, and your jab banked the points.', 'Hızlı rakibe karşı mesafeyi korudun; cebin puanları topladı.'] },
+  /* 1 */ { sign: -1, t: ['You chased the fast one; they made you miss and countered.', 'Hızlı rakibi kovaladın; seni boşa attırıp kontra vurdu.'] },
+  /* 2 */ { sign: -1, t: ['You covered up and waited; the fast one stacked up points.', 'Kapanıp bekledin; hızlı rakip puanları üst üste koydu.'] },
+  /* 3 */ { sign: 1, t: ['You put the slow, durable one under pressure; there was nowhere for them to go.', 'Yavaş ama dayanıklı rakibe baskı kurdun; kaçacak yeri yoktu.'] },
+  /* 4 */ { sign: -1, t: ['Your jabs landed, but the durable one just walked through them.', 'Ceplerin yerini buldu ama dayanıklı rakip hiç umursamadan yürüdü.'] },
+  /* 5 */ { sign: -1, t: ['You gave the slow one time and space, and they used it.', 'Yavaş rakibe zaman ve alan verdin; o da bunu kullandı.'] },
+  /* 6 */ { sign: 1, t: ['You stayed tight against the puncher and caught them coming in.', 'Sert vurana karşı kapalı durdun ve gelirken yakaladın.'] },
+  /* 7 */ { sign: -1, t: ['You walked into the puncher\'s range too early and ate a heavy shot.', 'Sert vuranın menziline erken girdin ve ağır bir yumruk yedin.'] },
+  /* 8 */ { sign: 1, t: ['The puncher was out of gas late, and you walked them down.', 'Sert vuranın nefesi sonlara doğru bitti; üstüne yürüdün.'] },
+  /* 9 */ { sign: -1, t: ['The puncher was tired, and you let them rest.', 'Sert vuran yorgundu ama sen onu dinlendirdin.'] },
+  /* 10 */ { sign: 1, t: ['You boxed the puncher at range and kept out of trouble.', 'Sert vuranla mesafeden boks yaptın, beladan uzak durdun.'] },
+  /* 11 */ { sign: -1, t: ['You ran out of gas; your hands felt like bricks.', 'Nefesin kesildi; ellerin tuğla gibi ağırlaştı.'] },
+  /* 12 */ { sign: 1, t: ['Your conditioning carried you: in the last round you were the fresher one.', 'Kondisyonun seni taşıdı: son rauntta daha taze olan sendin.'] },
+  /* 13 */ { sign: -1, t: ['In the last round they were fresher than you.', 'Son rauntta onlar senden daha tazeydi.'] },
+  /* 14 */ { sign: 1, t: ['On craft alone you were the better fighter.', 'Teknik olarak ondan iyiydin.'] },
+  /* 15 */ { sign: -1, t: ['On craft alone they were a level above you.', 'Teknik olarak senden bir seviye yukarıdaydı.'] },
+];
+
+interface Matchup {
+  /** Change to the round's win chance. */
+  p: number;
+  /** Index into REASON. */
+  why: number;
+  /** Extra damage you take if you lose the round, and damage you fail to deal if you win it. */
+  hurt?: number;
+  soft?: number;
+}
+
+/**
+ * The plan each profile asks for. Fast: keep your distance and score. Durable but slow: pressure. Puncher: stay tight
+ * early, then walk them down once their gas is gone. No tactic is best against all three.
+ */
+export function matchup(style: Style, t: Exclude<Tactic, 'allin'>, late: boolean): Matchup {
+  if (style === 0) return t === 'box' ? { p: 0.15, why: 0 } : t === 'press' ? { p: -0.12, why: 1, hurt: 1 } : { p: -0.06, why: 2 };
+  if (style === 1) return t === 'press' ? { p: 0.15, why: 3 } : t === 'box' ? { p: -0.04, why: 4, soft: 1 } : { p: -0.08, why: 5 };
+  if (!late) return t === 'guard' ? { p: 0.12, why: 6 } : t === 'press' ? { p: -0.12, why: 7, hurt: 1 } : { p: 0.03, why: 10 };
+  return t === 'press' ? { p: 0.14, why: 8 } : t === 'guard' ? { p: 0, why: 9 } : { p: 0.06, why: 10 };
+}
+
+/** The right plan for this round (what a corner that reads the opponent well would say). */
+export function bestTactic(style: Style, late: boolean): Exclude<Tactic, 'allin'> {
+  const ts = ['press', 'box', 'guard'] as const;
+  return ts.reduce((a, b) => (matchup(style, b, late).p > matchup(style, a, late).p ? b : a));
+}
+
+/** The corner's call for a round: right three times in four, always right after a camp built for this opponent. */
+function cornerTip(c: Ctx, b: Bout): Tactic {
+  const late = b.round >= b.rounds;
+  if ((b.gas ?? 60) < 25 && !late) return 'guard';
+  const right = bestTactic(b.opp.style, late);
+  if (b.prep === 'spar') return right;
+  return c.rng.chance(0.7) ? right : (['press', 'box', 'guard'] as const)[c.rng.int(0, 2)];
+}
 
 /** Tactic labels by discipline. */
 const TACTIC: Record<Disc, Record<Exclude<Tactic, 'allin'>, Pair>> = {
@@ -294,19 +372,56 @@ const KIND_TITLE: Record<BoutKind, (c: Ctx, o: string) => string> = {
   unify: (c, o) => c.t(`Unification fight: you and ${o}, both champions.`, `Birleştirme maçı: sen ve ${o}, iki şampiyon.`),
 };
 
-/** Your fighting strength today: craft, this year's edge, health, wear and age. */
+/** Your fighting strength today: craft, this year's edge, health, conditioning, wear and age. */
 function strength(c: Ctx, st: FightExt): number {
   const health = Math.max(-12, Math.min(4, (c.p.stats.health - 70) / 5));
   const age = c.age > 33 ? (c.age - 33) * 1.6 : 0;
   const camp = st.camp === c.s.year ? 5 : 0;
-  return st.skill + (st.edge ?? 0) + camp + health - st.head * 0.8 - age;
+  // conditioning (fitness pilot's readiness, -10..+10): a separate axis from health
+  const ready = fightCondition(c.p, c.s.year).readiness;
+  return st.skill + (st.edge ?? 0) + camp + health + ready - st.head * 0.8 - age;
+}
+
+interface RoundRead {
+  p: number;
+  /** Reasons for this round (REASON indices). */
+  why: number[];
+  hurt: number;
+  soft: number;
+}
+
+/** Chance to win a round with a tactic, and why. No rng. */
+function readRound(c: Ctx, st: FightExt, b: Bout, t: Tactic): RoundRead {
+  const gap = strength(c, st) - b.opp.skill;
+  let p = 0.5 + gap / 60;
+  const why: number[] = [];
+  let hurt = 0;
+  let soft = 0;
+  const late = b.round >= b.rounds;
+  if (t !== 'allin') {
+    const m = matchup(b.opp.style, t, late);
+    p += m.p;
+    why.push(m.why);
+    hurt = m.hurt ?? 0;
+    soft = m.soft ?? 0;
+  }
+  if (Math.abs(gap) >= 6) why.push(gap > 0 ? 14 : 15);
+  const gas = b.gas ?? 60;
+  if (gas < 25) {
+    p -= 0.1;
+    why.push(11);
+  } else if (late) {
+    const edge = Math.max(-0.12, Math.min(0.12, (gas - OPP_GAS[b.opp.style]) / 200));
+    p += edge;
+    if (edge >= 0.05) why.push(12);
+    else if (edge <= -0.05) why.push(13);
+  }
+  return { p: Math.max(0.08, Math.min(0.92, p)), why, hurt, soft };
 }
 
 /** Chance to win a round with a tactic. */
-function roundOdds(c: Ctx, st: FightExt, b: Bout, t: Tactic): number {
-  let p = 0.5 + (strength(c, st) - b.opp.skill) / 60;
-  if (t !== 'allin') p += BEATS[b.opp.style] === t ? 0.15 : -0.08;
-  return Math.max(0.08, Math.min(0.92, p));
+export function roundOdds(c: Ctx, st: FightExt, b: Bout, t: Tactic): number {
+  return readRound(c, st, b, t).p;
 }
 
 // ------------------------------------------------------------------ resolving a fight
@@ -365,7 +480,7 @@ function finish(c: Ctx, out: Outcome): string {
       st.titles++;
       st.defenses = 0;
       st.rank = 0;
-      step = winBelt(c, d);
+      step = winBelt(c, d, o);
     } else st.rank = c.rng.int(5, 9);
   } else if (b.kind === 'defense') {
     if (won) st.defenses++;
@@ -413,7 +528,27 @@ function finish(c: Ctx, out: Outcome): string {
   const fanLine = fans >= 1000 ? c.t(` ${compact(fans, 'en')} new fans.`, ` ${compact(fans, 'tr')} yeni hayran.`) : '';
   const rec = am ? `${st.amW}-${st.amL}` : recordOf(st);
   const res = resultLine(c, out, o, d, am, rec);
-  return `${res}${step}${cash}${fanLine}`;
+  rememberNight(st, b, out, c.s.year);
+  return `${res}${step}${explain(c, b, out)}${cash}${fanLine}`;
+}
+
+/**
+ * Keeps the most memorable night of the career (the family will tell it later): a unification win, a title won, a
+ * knockout in a defence, a comeback, a title fight lost on the cards, a first knockout as a pro.
+ */
+function rememberNight(st: FightExt, b: Bout, out: Outcome, year: number): void {
+  const won = out === 'koW' || out === 'decW';
+  // behind on the cards after a round and won anyway
+  const comeback = won && b.down === true;
+  let score = 0;
+  if (b.kind === 'unify' && won) score = 6;
+  else if (b.kind === 'title' && won) score = 5;
+  else if (b.kind === 'defense' && out === 'koW') score = 4;
+  else if (comeback && b.kind !== 'am') score = 3;
+  else if ((b.kind === 'title' || b.kind === 'unify') && !won) score = 2;
+  else if (b.kind !== 'am' && out === 'koW' && st.ko === 1) score = 1;
+  if (!score || (st.night && st.night.score > score)) return;
+  st.night = { year, kind: b.kind, nick: b.opp.nick, sur: b.opp.sur, style: b.opp.style, out, comeback: comeback || undefined, score };
 }
 
 function resultLine(c: Ctx, out: Outcome, o: string, d: Disc, am: boolean, rec: string): string {
@@ -440,7 +575,7 @@ function resultLine(c: Ctx, out: Outcome, o: string, d: Disc, am: boolean, rec: 
 }
 
 /** First title in a discipline: the belt joins the family's heirlooms (a trophy: +happiness every year). */
-function winBelt(c: Ctx, d: Disc): string {
+function winBelt(c: Ctx, d: Disc, opp: string): string {
   c.h.flag('fx_champ');
   c.h.flag('fight_fam_champ');
   c.h.achieve('fx_champion');
@@ -450,7 +585,7 @@ function winBelt(c: Ctx, d: Disc): string {
   c.h.flag(key);
   const name = c.t(`${LEAGUE[d][0]} belt`, `${LEAGUE[d][1]} kemeri`);
   const who = c.p.firstName;
-  c.h.addHeirloom('trophy', name, c.t(`${who} won it in ${c.s.year} and slept with it on the pillow that night.`, `${who} onu ${c.s.year} yılında kazandı ve o gece yastığının yanında uyudu.`));
+  c.h.addHeirloom('trophy', name, c.t(`${who} won it in ${c.s.year} against ${opp} and slept with it on the pillow that night.`, `${who} onu ${c.s.year} yılında ${acc(opp)} yenerek kazandı ve o gece yastığının yanında uyudu.`));
   return line;
 }
 
@@ -473,6 +608,47 @@ const ROUND_NOTE: Pair[] = [
   ['You hurt them badly in that round. They are breathing through their mouth.', 'O raunt rakibini fena sarstın. Ağzından nefes alıyor.'],
 ];
 
+/** A camp's cost: sparring partners and a strength coach. The club pays most of it for an amateur. */
+export function campFee(c: Ctx): number {
+  const b = f(c).bout;
+  const usd = !b || b.kind === 'am' ? 150 : Math.max(800, Math.round(b.usd * 0.08));
+  return wage(c, usd);
+}
+
+/**
+ * Signs for the fight with a camp. The usual camp is free. A camp built for this opponent (sparring partners who fight
+ * like them) makes the corner's read right every round and adds a little edge. A conditioning camp fills your tank
+ * for the late rounds, but an older or overtrained body can break in it. The fee is paid here, once.
+ */
+function startBout(c: Ctx, prep: Prep): string {
+  const st = f(c);
+  const b = st.bout!;
+  const k = fightCondition(c.p, c.s.year);
+  b.prep = prep;
+  b.gas = k.value;
+  b.why = [];
+  let line = '';
+  if (prep !== 'std') c.h.money(-campFee(c), 'work');
+  if (prep === 'spar') {
+    st.edge = (st.edge ?? 0) + 2;
+    b.tip = bestTactic(b.opp.style, false);
+    line = c.t('Two sparring partners who fight just like them, every day for six weeks. You know this fight by heart.', 'Altı hafta boyunca her gün tam onun gibi dövüşen iki sparing partneri. Bu maçı ezbere biliyorsun.');
+  } else if (prep === 'cardio') {
+    // a hard camp: its load and its one injury roll are booked in fitness-state (age, load and an old injury raise the
+    // risk there), so the camp's fatigue is counted once and later readers (the fight's strength) see it
+    if (fightTraining(c, 'camp').injured) {
+      c.h.stat('health', -4);
+      b.gas = Math.max(0, k.value - 10);
+      line = c.t('You pushed too hard in week four and pulled something. You will walk out tired.', 'Dördüncü haftada fazla yüklendin ve bir yerini zorladın. Ringe yorgun çıkacaksın.');
+    } else {
+      b.gas = Math.min(100, k.value + 15);
+      line = c.t('Hill sprints, rounds on rounds, a strict diet. Your lungs will last longer than theirs.', 'Yokuş koşuları, üst üste rauntlar, sıkı bir diyet. Ciğerlerin onunkinden uzun dayanacak.');
+    }
+  }
+  b.round = 1;
+  return line;
+}
+
 const card: EventDef = {
   id: 'base.job_fx_card',
   category: 'work',
@@ -486,9 +662,9 @@ const card: EventDef = {
     const callout = c.h.has('fx_callout');
     let usd = purseFor(c, kind, st);
     if (callout) usd = Math.round(usd * 1.3);
-    // the corner reads the style right three times in four
-    const tip: Tactic = c.rng.chance(0.7) ? BEATS[opp.style] : (['press', 'box', 'guard'] as const)[c.rng.int(0, 2)];
-    st.bout = { kind, opp, usd, round: 0, rounds: 3, me: 0, them: 0, hurt: 0, dealt: 0, tip, note: -1, callout };
+    st.bout = { kind, opp, usd, round: 0, rounds: 3, me: 0, them: 0, hurt: 0, dealt: 0, tip: 'box', note: -1, callout };
+    // the corner reads the opponent right three times in four
+    st.bout.tip = cornerTip(c, st.bout);
     c.h.unflag('fx_callout');
   },
   title: (c) => {
@@ -500,21 +676,49 @@ const card: EventDef = {
     const d = disc(c);
     const purse = b.usd > 0 ? c.t(` Purse: ${c.h.fmt(wage(c, b.usd))}.`, ` Ödül: ${c.h.fmt(wage(c, b.usd))}.`) : '';
     const style = T(c, STYLE[d][b.opp.style]);
+    const prof = T(c, PROFILE[b.opp.style]);
+    const traits = T(c, TRAITS[b.opp.style]);
+    const k = fightCondition(c.p, c.s.year);
+    const word = conditionWord(k.value, c.lang === 'tr');
+    // warn whenever the body makes a hard camp riskier than for a fresh one: injured, tired or overtrained (Doruk, 2026-12-14)
+    const hurt = k.injured
+      ? c.t(' You are carrying a strain into camp: a conditioning camp could hurt you again.', ' Kampa sakatlıkla giriyorsun: kondisyon kampı seni yeniden sakatlayabilir.')
+      : k.overloaded
+        ? c.t(' You are overtrained and tired: a conditioning camp is a big injury risk.', ' Fazla yüklendin, yorgunsun: kondisyon kampında sakatlanma riskin çok yüksek.')
+        : tiredForHard(c.p, c.s.year)
+          ? c.t(' You are tired this year: a conditioning camp raises your injury risk.', ' Bu yıl yorgunsun: kondisyon kampı sakatlanma riskini artırır.')
+          : '';
     return c.t(
-      `Record ${b.opp.w}-${b.opp.l}. The tape says this one ${style}.${purse}`,
-      `Rekoru ${b.opp.w}-${b.opp.l}. Maç kayıtlarına göre bu rakip ${style}.${purse}`,
+      `Record ${b.opp.w}-${b.opp.l}. The tape says this one ${style}. Profile: ${prof} (${traits}). Your conditioning: ${word}.${hurt}${purse}`,
+      `Rekoru ${b.opp.w}-${b.opp.l}. Maç kayıtlarına göre bu rakip ${style}. Profil: ${prof} (${traits}). Senin kondisyonun: ${word}.${hurt}${purse}`,
     );
   },
   choices: [
     {
       id: 'fight',
-      label: (c) => c.t('Sign and start camp', 'İmzala, kampa gir'),
+      label: (c) => c.t('Sign: the usual camp', 'İmzala: her zamanki kamp'),
       tone: 'big',
-      resolve: (c) => {
-        const b = f(c).bout!;
-        b.round = 1;
-        return '';
-      },
+      resolve: (c) => startBout(c, 'std'),
+      next: () => 'base.job_fx_round',
+    },
+    {
+      id: 'spar',
+      label: (c) => c.t(`Camp built for this opponent (${c.h.fmt(campFee(c))})`, `Bu rakibe özel kamp (${c.h.fmt(campFee(c))})`),
+      badge: 'Costs more',
+      hidden: (c) => !f(c).bout || f(c).bout!.round > 0,
+      requires: (c) => c.p.money >= campFee(c),
+      requiresLabel: 'Not enough money',
+      resolve: (c) => startBout(c, 'spar'),
+      next: () => 'base.job_fx_round',
+    },
+    {
+      id: 'cardio',
+      label: (c) => c.t(`Conditioning camp (${c.h.fmt(campFee(c))})`, `Kondisyon kampı (${c.h.fmt(campFee(c))})`),
+      badge: 'Costs more',
+      hidden: (c) => !f(c).bout || f(c).bout!.round > 0,
+      requires: (c) => c.p.money >= campFee(c),
+      requiresLabel: 'Not enough money',
+      resolve: (c) => startBout(c, 'cardio'),
       next: () => 'base.job_fx_round',
     },
     {
@@ -591,25 +795,39 @@ function playRound(c: Ctx, t: Tactic): string {
   const st = f(c);
   const b = st.bout;
   if (!b) return '';
-  const p = roundOdds(c, st, b, t);
+  const read = readRound(c, st, b, t);
+  const p = read.p;
+  const late = b.round >= b.rounds;
+  b.gas = Math.max(0, (b.gas ?? 60) - GAS_COST[t]);
   if (t === 'allin') {
     const r = c.rng.next();
-    const koWin = 0.12 + p * 0.4;
-    const koLose = 0.08 + (1 - p) * 0.35;
-    if (r < koWin) return finish(c, 'koW');
-    if (r < koWin + koLose) return finish(c, 'koL');
+    // a weak chin goes, an iron one does not; a puncher is most dangerous while still fresh
+    const chin = b.opp.style === 0 ? 1.3 : b.opp.style === 1 ? 0.5 : late ? 1.2 : 1;
+    const risk = b.opp.style === 2 && !late ? 1.4 : 1;
+    const koWin = (0.12 + p * 0.4) * chin;
+    const koLose = (0.08 + (1 - p) * 0.35) * risk;
+    if (r < koWin) {
+      remember(b, read.why, 1);
+      return finish(c, 'koW');
+    }
+    if (r < koWin + koLose) {
+      remember(b, read.why, -1);
+      return finish(c, 'koL');
+    }
   }
   const won = c.rng.chance(p);
   const blow = 1 + c.rng.int(0, 2) + (t === 'press' || t === 'allin' ? 1 : 0);
   if (won) {
     b.me++;
-    b.dealt += blow;
+    b.dealt += Math.max(1, blow - read.soft);
     b.note = blow >= 3 ? 4 : blow >= 2 ? 0 : 1;
   } else {
     b.them++;
-    b.hurt += Math.max(1, blow - (t === 'guard' ? 1 : 0));
+    b.hurt += Math.max(1, blow - (t === 'guard' ? 1 : 0) + read.hurt);
     b.note = b.hurt >= 4 ? 3 : 2;
   }
+  remember(b, read.why, won ? 1 : -1);
+  if (b.them > b.me) b.down = true;
   // a stoppage once the damage piles up
   const stop = c.rng.next();
   if (b.dealt >= 5 && stop < (b.dealt - 4) * 0.3) return finish(c, 'koW');
@@ -620,9 +838,26 @@ function playRound(c: Ctx, t: Tactic): string {
     return finish(c, 'draw');
   }
   b.round++;
-  // the corner's read for the next round (right three times in four)
-  b.tip = c.rng.chance(0.7) ? BEATS[b.opp.style] : (['press', 'box', 'guard'] as const)[c.rng.int(0, 2)];
+  b.tip = cornerTip(c, b);
   return '';
+}
+
+/** Keeps the reasons that explain how the round went (the ones on the winning side of it). */
+function remember(b: Bout, why: number[], sign: 1 | -1): void {
+  const hit = why.filter((i) => REASON[i].sign === sign);
+  b.lastWhy = hit[0];
+  (b.why ??= []).push(...hit);
+}
+
+/** "Why you won / lost": the two reasons that came up most on the side of the result. */
+function explain(c: Ctx, b: Bout, out: Outcome): string {
+  if (!b.why?.length || out === 'draw') return '';
+  const sign = out === 'koW' || out === 'decW' ? 1 : -1;
+  const count = new Map<number, number>();
+  for (const i of b.why) if (REASON[i].sign === sign) count.set(i, (count.get(i) ?? 0) + 1);
+  const top = [...count.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 2).map(([i]) => T(c, REASON[i].t));
+  if (!top.length) return '';
+  return ' ' + (sign > 0 ? c.t('Why you won: ', 'Neden kazandın: ') : c.t('Why you lost: ', 'Neden kaybettin: ')) + top.join(' ');
 }
 
 const round: EventDef = {
@@ -638,9 +873,12 @@ const round: EventDef = {
     const b = f(c).bout!;
     const d = disc(c);
     const o = oppName(c, b.opp);
-    const before = b.note >= 0 ? `${T(c, ROUND_NOTE[b.note])} ` : c.t(`The bell. ${cap(o)} ${T(c, STYLE[d][b.opp.style])}. `, `Gong çaldı. ${cap(o)} ${T(c, STYLE[d][b.opp.style])}. `);
+    const why = b.note >= 0 && b.lastWhy !== undefined ? `${T(c, REASON[b.lastWhy].t)} ` : '';
+    const before = b.note >= 0 ? `${T(c, ROUND_NOTE[b.note])} ${why}` : c.t(`The bell. ${cap(o)} ${T(c, STYLE[d][b.opp.style])}. `, `Gong çaldı. ${cap(o)} ${T(c, STYLE[d][b.opp.style])}. `);
+    const gas = b.gas ?? 60;
+    const tank = gas < 25 ? c.t('Your legs are heavy. ', 'Bacakların ağırlaştı. ') : '';
     const tip = b.tip === 'allin' ? '' : c.t(`Your corner: ${T(c, CORNER[b.tip])}`, `Köşen: ${T(c, CORNER[b.tip])}`);
-    return `${before}${tip}`;
+    return `${before}${tank}${tip}`;
   },
   choices: [tactic('press'), tactic('box'), tactic('guard'), tactic('allin')],
 };
@@ -713,6 +951,9 @@ const pickChoice = (d: Disc): ChoiceDef => ({
     st.skill = Math.max(st.skill, 5);
     st.gym = c.s.year;
     c.h.stat('health', 2);
+    if (didBefore(c, `fx_${d}`))
+      return c.t('Back in a gym after a long break. Your hands remembered the wraps before you did.', 'Uzun bir aradan sonra yine salondasın. Bandajları sen hatırlamadan ellerin hatırladı.');
+    markDone(c, `fx_${d}`);
     return d === 'boxing'
       ? c.t('You wrapped your hands for the first time. It took twenty minutes and a coach laughing kindly.', 'Ellerini ilk kez sardın. Yirmi dakika sürdü; hoca da tatlı tatlı güldü.')
       : d === 'kickboxing'
@@ -1341,6 +1582,114 @@ const careerEvents: EventDef[] = [
 
 // ------------------------------------------------------------------ events around the career (free draw)
 
+// ------------------------------------------------------------------ the family's fight story (boxer pilot)
+
+/** The fight, as a place in the story (Turkish in the locative). */
+const KIND_WORD: Record<BoutKind, Pair> = {
+  am: ['an amateur bout', 'bir amatör maçta'],
+  pro: ['a pro fight', 'bir profesyonel maçta'],
+  rematch: ['the rematch', 'rövanş maçında'],
+  title: ['the title fight', 'unvan maçında'],
+  defense: ['a title defence', 'bir unvan savunmasında'],
+  unify: ['the unification fight', 'birleştirme maçında'],
+};
+const STORY_PROF: Pair[] = [
+  ['fast and technical', 'hızlı ve teknik'],
+  ['durable but slow', 'dayanıklı ama yavaş'],
+  ['a heavy puncher', 'ağır yumruklu'],
+];
+
+/** "In 2061, in the title fight, Ali faced "The Wall" Novak, who was durable but slow. ... Ali won by knockout." */
+export function nightLine(c: Ctx, who: string, n: FightNight): string {
+  const o = oppName(c, n);
+  const prof = T(c, STORY_PROF[n.style]);
+  const kind = T(c, KIND_WORD[n.kind]);
+  const plan = T(c, PLAN_TOLD[n.style]);
+  const won = n.out === 'koW' || n.out === 'decW';
+  const how = n.out === 'koW' ? c.t('won by knockout', 'nakavtla kazandı') : n.out === 'decW' ? c.t('won on points', 'puanla kazandı') : n.out === 'draw' ? c.t('drew', 'berabere kaldı') : c.t('lost, still standing', 'ayakta kaldı ama kaybetti');
+  return c.t(
+    `In ${n.year}, in ${kind}, ${who} faced ${o}, who was ${prof}. ${plan} ${who} ${how}${n.comeback ? ' after being behind on the cards' : ''}.${won ? '' : ' The family still says the judges were wrong.'}`,
+    `${n.year} yılında ${kind} ${who}, ${o} ile karşılaştı. Rakip ${prof} biriydi. ${plan} ${who}${n.comeback ? ' hakem kartlarında gerideyken' : ''} ${how}.${won ? '' : ' Ailede herkes hâlâ hakemlerin yanıldığını söyler.'}`,
+  );
+}
+/** How the family tells the plan that night, by profile. */
+const PLAN_TOLD: Pair[] = [
+  ['"Never chase a fast one," they always said, and kept their distance all night.', '"Hızlıyı kovalamazsın," derdi hep; bütün gece mesafeyi korudu.'],
+  ['"A slow one you don\'t let breathe," they always said, and walked forward all night.', '"Yavaşa nefes aldırmayacaksın," derdi hep; bütün gece öne yürüdü.'],
+  ['"Survive the first rounds, then go," they always said, and did exactly that.', '"İlk rauntları atlat, sonra git," derdi hep; aynen öyle yaptı.'],
+];
+
+/** The heir hears the story of the family's fighter (scheduled once, between 8 and 14). */
+const familyStory: EventDef = {
+  id: 'base.fx_family_story',
+  category: 'family',
+  scheduled: true,
+  repeat: 'once_per_character',
+  when: (c) => free(c) && !c.h.has('fx_story') && storyTeller(c.p) !== undefined,
+  setup: (c) => c.h.flag('fx_story'),
+  title: (c) => c.t(`The night ${storyTeller(c.p)!.name} is remembered for.`, `${storyTeller(c.p)!.name} denince akla gelen o gece.`),
+  text: (c) => {
+    const L = storyTeller(c.p)!;
+    const belt = L.belt ? c.t(` The ${L.belt} still hangs in the family.`, ` ${cap(L.belt)} hâlâ ailede duruyor.`) : '';
+    const told = L.night ? nightLine(c, L.name, L.night) : c.t(`${L.name} fought ${L.record} as a ${DISC_NAME[L.disc][0]} fighter.`, `${L.name}, ${DISC_NAME[L.disc][1]} ringlerinde ${L.record} rekorla dövüştü.`);
+    return `${told}${belt}`;
+  },
+  choices: [
+    {
+      id: 'learn',
+      label: (c) => c.t('"Teach me to fight like that."', '"Bana da böyle dövüşmeyi öğretin."'),
+      resolve: (c) => {
+        const L = storyTeller(c.p)!;
+        const st = f(c);
+        st.disc = L.disc;
+        talentOf(c, st);
+        st.skill = Math.max(st.skill, 15);
+        st.gym = c.s.year;
+        c.h.stat('happiness', 4);
+        c.h.stat('health', 2);
+        return c.t(`You started ${DISC_NAME[L.disc][0]} the next week. The coach had heard of ${L.name}.`, `Ertesi hafta ${DISC_NAME[L.disc][1]} dersine başladın. Hoca ${gen(L.name)} adını duymuştu.`);
+      },
+    },
+    {
+      id: 'keep',
+      label: (c) => c.t('Keep it as a story', 'Bir hikâye olarak kalsın'),
+      resolve: (c) => {
+        c.h.stat('happiness', 3);
+        return c.t('You asked to hear it again at every family dinner. It got a round longer each time.', 'Her aile yemeğinde yeniden anlatılmasını istedin. Her seferinde bir raunt daha uzadı.');
+      },
+    },
+  ],
+};
+
+/** The family's fighter the heir hears about: the latest one with a belt or a night to tell, else the latest. */
+function storyTeller(p: Player): FightLegacy | undefined {
+  const all = fightLegacyOf(p);
+  return [...all].reverse().find((x) => x.belt || x.night) ?? all[all.length - 1];
+}
+
+/**
+ * Hands the fight story to the heir (base pack onInherit): the earlier generations' fighters plus the one who just
+ * closed a life, if they ever fought. Kept on the heir's own ext, so it saves and loads with them. No rng.
+ */
+export function fightOnInherit(prev: Player, next: Player, s: GameState): string | undefined {
+  const old = fightLegacyOf(prev);
+  const st = peekFight(prev);
+  const tr = s.lang === 'tr';
+  let entry: FightLegacy | undefined;
+  if (st?.disc && hasFought(st)) {
+    const belt = Object.keys(prev.flags).some((k) => k === `fx_belt_${st.disc}`) ? LEAGUE[st.disc][tr ? 1 : 0] + (tr ? ' kemeri' : ' belt') : undefined;
+    const pro = st.w + st.l + st.d > 0;
+    entry = { name: prev.firstName, disc: st.disc, peak: st.peak, record: pro ? recordLine(st, tr) : `${st.amW}-${st.amL}`, titles: st.titles, belt, night: st.night, year: s.year };
+  }
+  const list = entry ? [...old, entry].slice(-4) : old;
+  if (!list.length) return undefined;
+  next.ext = { ...(next.ext ?? {}), fightLegacy: list };
+  if (!entry || (!entry.belt && !entry.night)) return undefined;
+  return tr
+    ? `${entry.name} ailenin ring hikâyesini sana bıraktı${entry.belt ? `: ${entry.belt} ve anlatılacak bir gece` : ''}.`
+    : `${entry.name} left you the family's fight story${entry.belt ? `: the ${entry.belt} and a night worth telling` : ''}.`;
+}
+
 const lifeEvents: EventDef[] = [
   {
     id: 'base.fx_spotted',
@@ -1383,7 +1732,7 @@ const lifeEvents: EventDef[] = [
     once: true,
     repeat: 'once_per_character',
     weight: () => 400,
-    when: (c) => free(c) && c.h.has('fight_fam') && !peekFight(c.p)?.disc && (c.p.flags.fight_fam ?? c.s.year) < c.s.year - 8,
+    when: (c) => free(c) && c.h.has('fight_fam') && !c.h.has('fx_story') && !peekFight(c.p)?.disc && (c.p.flags.fight_fam ?? c.s.year) < c.s.year - 8,
     title: (c) => c.t('A pair of old gloves in the attic.', 'Tavan arasında bir çift eski eldiven.'),
     text: (c) =>
       c.t(
@@ -1552,6 +1901,16 @@ const GYM_LINES: Pair[] = [
   ['The coach made the whole class do burpees because someone laughed. It was you. Everybody knows.', 'Biri güldüğü için hoca bütün sınıfa şınav-sıçrama yaptırdı. Gülen sendin. Herkes biliyor.'],
   ['You did five rounds on the bag and your shoulders now belong to someone else.', 'Torbada beş raunt çalıştın ve omuzların artık başkasına ait.'],
   ['You drilled the same move for an hour. In the shower, your body was still drilling it.', 'Aynı hareketi bir saat çalıştın. Duşta bile vücudun hâlâ çalışıyordu.'],
+  ['Footwork drills for an hour. No punching at all. You have never been so tired from moving your feet.', 'Bir saat ayak çalışması. Hiç yumruk yok. Ayaklarını oynatmaktan hiç bu kadar yorulmamıştın.'],
+  ['You held the pads for a beginner. Watching them get better in one hour reminded you how far you have come.', 'Yeni başlayan birine lapa tuttun. Onun bir saatte gelişmesini izlemek, senin ne kadar yol aldığını hatırlattı.'],
+  ['The old fighter in the corner gave you one piece of advice about your elbow. It changed everything.', 'Köşedeki eski dövüşçü dirseğinle ilgili tek bir tavsiye verdi. Her şeyi değiştirdi.'],
+  ['A shadowboxing round in front of the mirror. You look more like a fighter than you did last year.', 'Aynanın karşısında bir raunt gölge boksu. Geçen yıla göre daha çok dövüşçüye benziyorsun.'],
+  ['Ten minutes of skipping without tripping once. The coach nodded. A nod from that coach is a medal.', 'On dakika boyunca bir kez bile takılmadan ip atladın. Hoca başını salladı. O hocadan bir baş selamı madalya demek.'],
+  ['You sparred with someone left-handed and everything you knew went backwards. Good lesson. Sore lesson.', 'Solak biriyle sparing yaptın ve bildiğin her şey tersine döndü. İyi bir ders. Acıtan bir ders.'],
+  ['You sparred with someone much taller and learned all about distance, mostly the hard way.', 'Çok daha uzun biriyle antrenman maçı yaptın ve mesafe hakkında her şeyi öğrendin; çoğunu zor yoldan.'],
+  ['An hour of core work. Laughing hurts now. Everything is a little bit funny, which is unfortunate.', 'Bir saat karın çalışması. Artık gülmek acıtıyor. Her şey biraz komik; bu da talihsizlik.'],
+  ['The gym was nearly empty, so the coach gave you a private lesson. You learned more in an hour than in a month.', 'Salon neredeyse boştu, koç sana özel ders verdi. Bir saatte bir ayda öğrendiğinden fazlasını öğrendin.'],
+  ['You wrapped your hands perfectly without help. The rest of the session went just as smoothly.', 'Ellerini yardım almadan mükemmel sardın. Antrenmanın geri kalanı da aynı rahatlıkla geçti.'],
 ];
 
 const CAMP_LINES: Pair[] = [
@@ -1559,6 +1918,9 @@ const CAMP_LINES: Pair[] = [
   ['Hard sparring every Tuesday and Friday. You know every one of your teammates by the shape of their fists.', 'Her salı ve cuma sert sparing. Takım arkadaşlarının hepsini yumruklarının şeklinden tanıyorsun.'],
   ['Your coach brought in a sparring partner who fights exactly like your next opponent. You hate him now.', 'Hocan sıradaki rakibinle aynı stilde dövüşen bir sparing partneri getirdi. Artık ondan nefret ediyorsun.'],
   ['Hill sprints at dawn, film study at night. You dream in rounds.', 'Şafakta yokuş koşusu, gece maç analizi. Rüyalarını bile raunt raunt görüyorsun.'],
+  ['You cut sugar, bread and joy for eight weeks. You made weight with a kilo to spare and dreamed about cake.', 'Sekiz hafta şekeri, ekmeği ve keyfi kestin. Kiloya bir kilo payla girdin ve rüyanda pasta gördün.'],
+  ['The camp was in a small town with one gym and no distractions. You came back sharper than you have ever been.', 'Kamp tek salonu olan, oyalanacak hiçbir şeyi olmayan küçük bir kasabadaydı. Hiç olmadığın kadar keskin döndün.'],
+  ['Your coach changed your whole game plan two weeks out. You argued, then you drilled it until it felt like yours.', 'Hocan maça iki hafta kala bütün oyun planını değiştirdi. Tartıştın; sonra seninmiş gibi gelene kadar çalıştın.'],
 ];
 
 const activities: ActivityDef[] = [
@@ -1581,7 +1943,7 @@ const activities: ActivityDef[] = [
       c.h.stat('happiness', 2);
       if (c.rng.chance(0.05)) {
         c.h.stat('health', -4);
-        return c.t('You rolled your ankle skipping rope, which the coach says has never happened before in human history.', 'İp atlarken bileğini burktun; hocaya göre bu insanlık tarihinde ilk kez oluyormuş.');
+        return c.t('You rolled your ankle skipping rope, which the coach says has never happened before in human history.', 'İp atlarken bileğini burktun; hocaya göre insanlık tarihinde bu daha önce hiç olmamış.');
       }
       const base = say(c, 'fx_gym', GYM_LINES);
       // a talent the coach notices: the invitation to compete opens (base.fx_go_am)
@@ -1630,7 +1992,12 @@ const activities: ActivityDef[] = [
   {
     id: 'fx_camp',
     label: (c) => c.t('Hard training camp', 'Sert hazırlık kampı'),
-    description: (c) => c.t('Skill and an edge in your next fight; injury risk', 'Beceri ve sıradaki maçta avantaj; sakatlık riski'),
+    description: (c) => {
+      const k = conditioning(c.p, c.s.year);
+      if (k.injured) return c.t('Skill and an edge in your next fight; you are injured: high injury risk', 'Beceri ve sıradaki maçta avantaj; sakatsın: sakatlık riski yüksek');
+      if (tiredForHard(c.p, c.s.year)) return c.t('Skill and an edge in your next fight; you are tired: high injury risk', 'Beceri ve sıradaki maçta avantaj; yorgunsun: sakatlık riski yüksek');
+      return c.t('Skill and an edge in your next fight; injury risk', 'Beceri ve sıradaki maçta avantaj; sakatlık riski');
+    },
     group: 'Career',
     minAge: 16,
     hideWhenUnavailable: true,
@@ -1638,10 +2005,12 @@ const activities: ActivityDef[] = [
     run: (c) => {
       const st = f(c);
       st.camp = c.s.year;
-      if (c.rng.chance(0.12)) {
+      // the camp's load and its single injury roll are fitness-state's, so its fatigue is counted once
+      const r = fightTraining(c, 'camp');
+      if (r.injured) {
         c.h.stat('health', -6);
         st.edge = (st.edge ?? 0) - 2;
-        if (c.rng.chance(0.3)) injure(c, disc(c) === 'kickboxing' ? 'sprained_ankle' : 'broken_arm');
+        if (r.injured === 'tear') injure(c, disc(c) === 'kickboxing' ? 'sprained_ankle' : 'broken_arm');
         return c.t('A sparring partner caught you with a knee in week three. You finished camp hurt and told nobody.', 'Üçüncü haftada bir sparing partneri sana diz geçirdi. Kampı sakat bitirdin ve kimseye söylemedin.');
       }
       grow(c, st, c.age < 33 ? c.rng.int(1, 2) : 1);
@@ -1748,8 +2117,11 @@ export function fightOnYear(c: Ctx): void {
   if (drift > 0) grow(c, st, drift);
   else st.skill = Math.max(0, st.skill + drift);
   if (st.head >= 8) c.h.stat('smarts', -1);
-  // daily training keeps a fighter's body strong, less so with age
+  // daily training keeps a fighter's body strong, less so with age; it is booked as two gym sessions (no rng), so
+  // the fighter's conditioning, load and habit are the fitness pilot's numbers
   c.h.stat('health', c.age < 30 ? 3 : c.age < 35 ? 2 : 1);
+  fightTraining(c, 'gym');
+  fightTraining(c, 'gym');
   // the smaller fights of the year (no mini-game): amateurs fight often, contenders rarely
   const n = c.p.jobLevel === AM ? 2 : c.p.jobLevel === PRO ? 2 : c.p.jobLevel === RANKED ? 1 : 0;
   if (n > 0) {
@@ -1796,6 +2168,8 @@ export function fightOnYear(c: Ctx): void {
 /** The year's main fight (or the after-career offer), only in a year nobody else scheduled. No rng. */
 export function fightSchedule(c: Ctx, current: string | null): string | null {
   if (current || c.p.jailYears > 0) return current;
+  // the family's fight story, once, at an age to be told it (boxer pilot)
+  if (c.age >= 8 && c.age <= 14 && !c.h.has('fx_story') && storyTeller(c.p) && !isFighter(c)) return 'base.fx_family_story';
   const st = peekFight(c.p);
   if (!st) return current;
   if (isFighter(c) && c.p.jobLevel === AM && !st.bout) {
@@ -1840,6 +2214,8 @@ export function fightPanel(s: GameState): PackPanel | null {
   rows.push({ label: tr ? 'Beceri' : 'Skill', value: `${Math.round(st.skill)}/100` });
   if (st.fans >= 100) rows.push({ label: tr ? 'Hayran' : 'Fans', value: compact(st.fans, s.lang ?? 'en') });
   if (st.head >= 6) rows.push({ label: tr ? 'Doktor' : 'Doctor', value: tr ? 'Endişeli' : 'Worried', tone: 'bad' });
+  const L = storyTeller(p);
+  if (L) rows.push({ label: tr ? 'Aile mirası' : 'Family legacy', value: L.belt ? `${L.name}: ${L.belt}` : `${L.name}: ${L.record}` });
   const nextYear = st.next ?? s.year + 1;
   rows.push({ label: tr ? 'Sıradaki büyük maç' : 'Next big fight', value: nextYear <= s.year + 1 ? (tr ? 'Gelecek yıl' : 'Next year') : tr ? `${nextYear - s.year} yıl sonra` : `In ${nextYear - s.year} years` });
   const note =
@@ -1872,7 +2248,7 @@ export const fightRibbons: RibbonDef[] = [
   },
 ];
 
-export const fightEvents: EventDef[] = [card, round, after, pick, ...careerEvents, ...lifeEvents];
+export const fightEvents: EventDef[] = [card, round, after, pick, familyStory, ...careerEvents, ...lifeEvents];
 export const fightActivities: ActivityDef[] = activities;
 
 export { fightOf, peekFight, FIGHT_JOB };

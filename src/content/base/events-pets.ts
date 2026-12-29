@@ -1,27 +1,33 @@
+import { playerImprove } from '../../engine/housing';
+import { GARDEN_TABLE } from './leisure';
 import { mortgagePayoff } from '../../engine/economy';
 import type { Ctx, EventDef } from '../types';
 import { MAX_PETS, addPet, displayName, findPet, nextNum, petAge, petDies, petKind, petNames, petState, petsOf, type Pet, type PetKind } from '../../engine/pets';
 import { currentTier, homeTier, type HomeTier } from '../../engine/home';
-import { acc, cap, da, dat, gen, officeJob, wage, wth } from './util';
+import { acc, cap, da, dat, gen, officeJob, wage, wth, earn } from './util';
 import { coastal, inFlat, inTr } from './events-flavour';
-import { say as sayLine, type Pair } from './lines';
+import { rotate, say as sayLine, type Pair } from './lines';
 import {
   ADOPT_DECLINED,
   adoptableKinds,
   hasPet,
   homeBudgetPreview,
   homeMoveRisky,
+  homePurchaseQuote,
+  homeQuoteKey,
+  homeQuoteTerms,
   listingOptions,
   moveTo,
   petById,
   petCloser,
   petsAlive,
   pickPet,
-  tierPrice,
+  marketPrice,
   tierRent,
   tierWord,
 } from './activities-home';
 import { aliveKin } from './kin';
+import { mortgageRefusal } from './credit-reasons';
 
 // ---------------------------------------------------------------- helpers
 
@@ -447,7 +453,7 @@ const petEventsOnly: EventDef[] = [
         resolve: (c) => {
           const pet = petById(c)!;
           if (c.rng.chance(0.15 + (pet.tricks ?? 0) * 0.12 + pet.closeness / 500)) {
-            c.h.money(wage(c, 300));
+            c.h.money(earn(c, 300));
             c.h.stat('happiness', 7);
             petCloser(pet, 5);
             return say(c, pet, '{n} won Best in Show! The trophy is on the shelf; {n} sleeps next to it.', '{n} birinci oldu! Kupa rafta duruyor; {da} hemen yanında uyuyor.');
@@ -765,7 +771,7 @@ function listingLabel(c: Ctx, tier: HomeTier, mode: string, loan: boolean): stri
     const r = c.h.fmt(tierRent(c, def));
     return c.t(`Rent a ${word} (${r} a year)`, `${cap(word)} kirala (yıllık ${r})`);
   }
-  const price = c.h.fmt(tierPrice(c, def));
+  const price = c.h.fmt(marketPrice(c, def));
   // an owner sells the old home to buy: the label says so (review 5 §3.7)
   if (c.p.home.owned)
     return loan ? c.t(`Sell yours, buy a ${word} with a mortgage (${price})`, `Evini sat, krediyle ${word} al (${price})`) : c.t(`Sell yours, buy a ${word} (${price})`, `Evini sat, ${word} al (${price})`);
@@ -776,14 +782,22 @@ function listingLabel(c: Ctx, tier: HomeTier, mode: string, loan: boolean): stri
 // the move (base.home_confirm). The player can still take it.
 type HomeOffer = { tier: HomeTier; mode: 'rent' | 'buy' };
 const offerOf = (c: Ctx) => (c.p.ext?.homeOffer as HomeOffer | undefined) ?? undefined;
-function moveOrAsk(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
+function moveOrAsk(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy', shownTerms?: string | number): string {
+  if (mode === 'buy') {
+    const quote = homePurchaseQuote(c, tier);
+    if (!quote) return c.t('That purchase is no longer available.', 'Bu satış artık mümkün değil.');
+    if (shownTerms !== homeQuoteKey(c, tier, quote)) {
+      c.vars.refreshListings = 1;
+      return c.t('The agent sent the current offers for you to review.', 'Emlakçı incelemen için güncel teklifleri gönderdi.');
+    }
+  } else if (c.p.home.owned) return c.t('You kept your current home.', 'Mevcut evinde kaldın.');
   if (homeMoveRisky(c, tier, mode)) {
     (c.p.ext ??= {}).homeOffer = { tier, mode } satisfies HomeOffer;
     return '';
   }
   return moveTo(c, tier, mode);
 }
-const askNext = (c: Ctx) => (offerOf(c) ? 'base.home_confirm' : undefined);
+const askNext = (c: Ctx) => c.vars.refreshListings ? 'base.home_listings' : offerOf(c) ? 'base.home_confirm' : undefined;
 
 function listingChoice(i: number) {
   return {
@@ -792,7 +806,7 @@ function listingChoice(i: number) {
     requires: (c: Ctx) => !!c.vars[`t${i}`],
     requiresLabel: 'No opening',
     tone: 'big' as const,
-    resolve: (c: Ctx) => moveOrAsk(c, String(c.vars[`t${i}`]) as HomeTier, String(c.vars[`m${i}`]) as 'rent' | 'buy'),
+    resolve: (c: Ctx) => moveOrAsk(c, String(c.vars[`t${i}`]) as HomeTier, String(c.vars[`m${i}`]) as 'rent' | 'buy', c.vars[`terms${i}`]),
     next: askNext,
   };
 }
@@ -809,6 +823,12 @@ export const LISTINGS_STAY: Pair[] = [
   ['You viewed one flat, heard the neighbor through the wall and went home grateful.', 'Bir daireye bakmaya gittin, duvarın öbür yanındaki komşuyu duydun ve evine şükrederek döndün.'],
   ['You saved three listings "for later." Later never comes. Neither does the moving van.', 'Üç ilanı "Sonra bakarım" diye kaydettin. O sonra hiç gelmez. Nakliye kamyonu da.'],
   ['Your neighbor heard you were looking and brought a cake "so you will miss us." It worked.', 'Komşun ev baktığını duyunca "Gidersen bizi özlersin" diye kek getirdi. İşe yaradı.'],
+  ['You went to an open house just to look at other people\'s kitchens. Yours is fine.', 'Sırf başkalarının mutfaklarına bakmak için bir ev gezisine gittin. Seninki gayet iyi.'],
+  ['The best listing was gone by the time you called. You took it as a sign and stayed.', 'Aradığında en iyi ilan gitmişti bile. Bunu bir işaret sayıp kaldın.'],
+  ['You calculated the moving costs and bought a new rug instead. The room looks new.', 'Taşınma masraflarını hesapladın ve onun yerine yeni bir halı aldın. Oda yeni gibi oldu.'],
+  ['You walked past one of the houses at night. The street was loud. You walked home to your quiet one.', 'Gece evlerden birinin önünden geçtin. Sokak gürültülüydü. Sessiz evine yürüyerek döndün.'],
+  ['You liked one place very much, but not enough to leave the view from your window.', 'Bir yeri çok beğendin ama penceredeki manzaranı bırakacak kadar değil.'],
+  ['You decided this is home for now. You hung the picture that had been leaning against the wall for a year.', 'Şimdilik burasının yuva olduğuna karar verdin. Bir yıldır duvara dayalı duran tabloyu astın.'],
 ];
 
 const homeEvents: EventDef[] = [
@@ -823,12 +843,25 @@ const homeEvents: EventDef[] = [
         const o = plain.splice(c.rng.int(0, plain.length - 1), 1)[0];
         c.vars[`t${i}`] = o.tier;
         c.vars[`m${i}`] = o.mode;
+        if (o.mode === 'buy') c.vars[`terms${i}`] = homeQuoteKey(c, o.tier, homePurchaseQuote(c, o.tier)!);
       }
       const loans = opts.filter((o) => o.loan);
-      if (loans.length) c.vars.loan = loans[c.rng.int(0, loans.length - 1)].tier;
+      if (loans.length) {
+        const tier = loans[c.rng.int(0, loans.length - 1)].tier;
+        c.vars.loan = tier;
+        c.vars.loanTerms = homeQuoteKey(c, tier, homePurchaseQuote(c, tier)!);
+      }
     },
     title: (c) => c.t('The agent sends you three listings.', 'Emlakçı sana üç ilan gönderdi.'),
-    text: (c) => c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.'),
+    text: (c) => {
+      const tier = c.vars.loan as HomeTier | undefined;
+      const quote = tier && homePurchaseQuote(c, tier);
+      if (quote && tier) return c.t(`Mortgage offer for the ${tierWord(c, tier)}. `, `${cap(tierWord(c, tier))} için kredi teklifi. `) + homeQuoteTerms(c, quote);
+      const flavour = c.t('Each one is "a rare opportunity". One has a photo of a cat that does not come with it.', 'Hepsi "kaçırılmayacak fırsat". Birinin fotoğrafında evle birlikte verilmeyen bir kedi var.');
+      // V2.1 (P2): no mortgage offer says why (credit-reasons.ts, the same tests as homePurchaseQuote)
+      const why = mortgageRefusal(c, (t) => marketPrice(c, homeTier(t)!));
+      return why ? `${flavour} ${c.t(why[0], why[1])}` : flavour;
+    },
     choices: [
       listingChoice(0),
       listingChoice(1),
@@ -837,9 +870,10 @@ const homeEvents: EventDef[] = [
         label: (c) => (c.vars.loan ? listingLabel(c, String(c.vars.loan) as HomeTier, 'buy', true) : c.t('Buy with a mortgage', 'Krediyle ev al')),
         badge: 'Bank loan',
         requires: (c) => !!c.vars.loan,
-        requiresLabel: 'Not enough savings',
+        // V2.1 (P2): the reason is in the card's text (savings, income or the record), not always "savings"
+        requiresLabel: 'No bank offer',
         tone: 'big',
-        resolve: (c) => moveOrAsk(c, String(c.vars.loan) as HomeTier, 'buy'),
+        resolve: (c) => moveOrAsk(c, String(c.vars.loan) as HomeTier, 'buy', c.vars.loanTerms),
         next: askNext,
       },
       {
@@ -857,6 +891,8 @@ const homeEvents: EventDef[] = [
     setup: (c) => {
       const o = offerOf(c);
       if (!o) return;
+      const quote = o.mode === 'buy' && homePurchaseQuote(c, o.tier);
+      if (quote) c.vars.terms = homeQuoteKey(c, o.tier, quote);
       const { now, after } = homeBudgetPreview(c, o.tier, o.mode);
       c.vars.income = after.income;
       c.vars.now = now.costs;
@@ -867,7 +903,11 @@ const homeEvents: EventDef[] = [
     text: (c) => {
       const f = (k: string) => c.h.fmt(Number(c.vars[k] ?? 0));
       const net = Number(c.vars.net ?? 0);
-      return c.t(
+      const o = offerOf(c);
+      const quote = o?.mode === 'buy' && homePurchaseQuote(c, o.tier);
+      const terms = quote ? homeQuoteTerms(c, quote) + ' ' : '';
+      const sale = quote && c.p.home.owned ? c.t('Your current home will be sold. ', 'Mevcut evin satılacak. ') : '';
+      return sale + terms + c.t(
         `Your income: ${f('income')} a year. What you spend now: ${f('now')}. In the new home: ${f('after')}. That leaves ${net < 0 ? '−\u2060' : ''}${c.h.fmt(Math.abs(net))} a year. This move could put you in debt: your income may not cover your living costs.`,
         `Yıllık gelirin: ${f('income')}. Şu anki giderlerin: ${f('now')}. Yeni evde: ${f('after')}. Yılda ${net < 0 ? '−\u2060' : ''}${c.h.fmt(Math.abs(net))} kalıyor. Bu karar seni borca sokabilir: gelirin yaşam giderlerini karşılamayabilir.`,
       );
@@ -879,16 +919,27 @@ const homeEvents: EventDef[] = [
         tone: 'big',
         resolve: (c) => {
           const o = offerOf(c);
+          if (!o) return '';
+          const quote = o.mode === 'buy' && homePurchaseQuote(c, o.tier);
+          if (quote) {
+            const { now, after } = homeBudgetPreview(c, o.tier, o.mode);
+            if (c.vars.terms !== homeQuoteKey(c, o.tier, quote) || c.vars.income !== after.income || c.vars.now !== now.costs || c.vars.after !== after.costs) {
+              c.vars.review = 1;
+              return '';
+            }
+          }
           delete c.p.ext!.homeOffer;
-          return o ? moveTo(c, o.tier, o.mode) : '';
+          if (o.mode === 'rent' && c.p.home.owned) return c.t('You kept your current home.', 'Mevcut evinde kaldın.');
+          return moveTo(c, o.tier, o.mode);
         },
+        next: (c) => c.vars.review ? 'base.home_confirm' : undefined,
       },
       {
         id: 'back',
         label: (c) => c.t('Back out', 'Vazgeç'),
         resolve: (c) => {
           if (c.p.ext) delete c.p.ext.homeOffer;
-          return c.t('You did the sums on the back of the listing and stayed where you are.', 'İlanın arkasında hesap yaptın ve olduğun yerde kaldın.');
+          return rotate(c, 'home.confirm.back', HOME_BACK_OUT, c.s.year);
         },
       },
     ],
@@ -1011,7 +1062,7 @@ const homeEvents: EventDef[] = [
         requiresLabel: 'Not enough money',
         resolve: (c) => {
           c.h.money(-amt(c));
-          c.p.home.value += Math.round(amt(c) * 0.5);
+          playerImprove(c.p, c.s.year, { condition: 6 }); // housing V2
           return c.t('The roofer fixed it in a day and told you about every roof he has ever met.', 'Çatıcı bir günde tamir etti ve tanıdığı bütün çatıları tek tek anlattı.');
         },
       },
@@ -1021,7 +1072,7 @@ const homeEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.5)) {
-            c.p.home.value = Math.max(0, c.p.home.value - amt(c));
+            playerImprove(c.p, c.s.year, { condition: -15 }); // housing V2: the damage shows in the condition and the value
             c.h.stat('happiness', -4);
             return c.t('A storm came. The ceiling came down. The house is worth less, and so is your sofa.', 'Bir fırtına koptu. Tavan çöktü. Evin değeri düştü, kanepenin de.');
           }
@@ -1120,6 +1171,7 @@ const homeEvents: EventDef[] = [
     },
     tone: 'good',
   },
+  GARDEN_TABLE,
 ];
 
 /** A pet's reaction to the move, appended to the moving-day line. */
@@ -1132,3 +1184,12 @@ function petMove(c: Ctx): string {
 }
 
 export const petEvents: EventDef[] = [...petEventsOnly, ...homeEvents];
+
+// repetition batch 6: one-line outcomes that came back most often in a life, now turned per life (no rng draw)
+const HOME_BACK_OUT: Pair[] = [
+  ['You did the sums on the back of the listing and stayed where you are.', 'İlanın arkasında hesap yaptın ve olduğun yerde kaldın.'],
+  ['You looked at the numbers again in daylight and backed out. The agent sighed down the phone.', 'Rakamlara gün ışığında bir daha baktın ve vazgeçtin. Emlakçı telefonda iç çekti.'],
+  ['You asked yourself what you would cut to pay for it. The answer was "everything". You stayed.', 'Bunu ödemek için nelerden kısacağını kendine sordun. Cevap "her şeyden"di. Kaldın.'],
+  ['Too much, too soon. You put the listing on the fridge as a goal instead.', 'Çok fazla, çok erken. İlanı hedef olarak buzdolabına astın.'],
+  ['You slept on it and woke up relieved that you had not signed. That said enough.', 'Üstüne bir gece uyudun ve imzalamadığın için rahatlamış uyandın. Bu yeterince şey söylüyordu.'],
+];

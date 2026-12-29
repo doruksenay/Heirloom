@@ -3,8 +3,8 @@ import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
 import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
-import { wage } from '../base/util';
-import { getCountry } from '../../engine/world';
+import { holdingCount, holdingsOnYear, inKindOf, owns, payPropertyTax, propertyTaxOf, propertyWorth, takeTrust, type PropState } from './holdings';
+import { fmtMoneyShort as fmtShort } from '../../engine/context';
 import { propertyEvents } from './events';
 
 // "Property" expansion: a flat to let, a few shares, a plot of land and the decisions around money that sits still.
@@ -12,27 +12,30 @@ import { propertyEvents } from './events';
 export const PROPERTY_ENTITLEMENT = 'pack.property';
 
 const flag = (p: Player, name: string) => p.flags[name] !== undefined;
-const letsFlat = (p: Player) => flag(p, 'prop_flat') && !flag(p, 'prop_flat_sold');
-const letsShop = (p: Player) => flag(p, 'prop_shop');
-const holdings = (p: Player) => [letsFlat(p), letsShop(p), flag(p, 'prop_land'), flag(p, 'prop_summer'), flag(p, 'prop_stocks')].filter(Boolean).length;
+const holdings = (p: Player) => holdingCount(p);
 
-/** Yearly rent. No rng, so a pack that is switched on never reshuffles anybody's life. */
-/** Rents follow the calendar: +1.2% a year from 2026, plain arithmetic (no rng). */
+/** Kept for old callers: rents used to follow the calendar (+1.2% a year from 2026); they now follow the values. */
 export const rentFactor = (year: number) => 1 + 0.012 * Math.max(0, year - 2026);
 
+/**
+ * Rent, upkeep and any loan every year; values follow the market and the buildings' age (holdings.ts, V2.1). Money P0 (2026-12-11): rent was a flat $500 a
+ * year for a flat that cost $8,000; it now follows the flat's value at the Home pack's scale. No RNG.
+ */
 function onYear(c: Ctx): void {
-  const k = rentFactor(c.s.year);
-  const reno = flag(c.p, 'prop_reno') ? 1.15 : 1;
-  const flats = (letsFlat(c.p) ? 1 : 0) + (flag(c.p, 'prop_flat2') && flag(c.p, 'prop_flat') ? 1 : 0);
-  const flat = Math.round(wage(c, 500) * flats * k * reno);
-  const shop = letsShop(c.p) ? Math.round(wage(c, 700) * k) : 0;
-  if (!flat && !shop) return;
-  c.h.money(flat + shop);
+  const { rent, costs } = holdingsOnYear(c);
+  if (!rent) return;
   // a line the first year and then every fourth year is enough to remember the income exists
   const last = c.p.flags.prop_income_shown;
   if (last === undefined || c.s.year - last >= 4) {
     c.h.flag('prop_income_shown');
-    c.h.log(c.t(`Rent came in: ${c.h.fmt(flat + shop)} this year.`, `Bu yıl kira geliri: ${c.h.fmt(flat + shop)}.`), 'good');
+    const net = rent - costs;
+    c.h.log(
+      c.t(
+        `Rent came in: ${c.h.fmt(rent)} this year${costs ? `, ${c.h.fmt(net)} after upkeep, tax and the loan` : ''}.`,
+        `Bu yıl kira geliri: ${c.h.fmt(rent)}${costs ? `; bakım, vergi ve kredi düşünce ${c.h.fmt(net)}` : ''}.`,
+      ),
+      net >= 0 ? 'good' : undefined,
+    );
   }
 }
 
@@ -86,7 +89,7 @@ const activities: ActivityDef[] = [
     group: 'Mind & Body',
     minAge: 25,
     jailOk: false,
-    available: (c) => flag(c.p, 'prop_land'),
+    available: (c) => owns(c.p, 'land'),
     hideWhenUnavailable: true,
     run: (c) => {
       c.h.stat('happiness', 3);
@@ -103,7 +106,7 @@ const ribbons: RibbonDef[] = [
     desc: 'Owned a flat to let, and lived to tell the tale.',
     nameTr: 'Ev Sahibi',
     descTr: 'Kiraya verilecek bir daireye sahip oldu ve anlatacak hikâyesi var.',
-    test: (r, p) => (letsFlat(p) || letsShop(p)) && r.age >= 65,
+    test: (r, p) => (owns(p, 'flat') || owns(p, 'flat2') || owns(p, 'auction') || owns(p, 'shop')) && r.age >= 65,
   },
   {
     id: 'patient_investor',
@@ -120,15 +123,41 @@ const goals: GoalDef[] = [
   { id: 'prop_hold', label: 'Hold your shares through a crash', labelTr: 'Hisselerini bir çöküş boyunca elinde tut', check: (s) => flag(s.player, 'prop_held') },
 ];
 
-/** The flat, the shop and the land go to the heir together with the home (the engine carries the flags, see engine/dynasty.ts). */
+/**
+ * The holdings go to the heir together with the home (the flags through engine/dynasty.ts, the values here); they count
+ * towards the heir's part of the estate (inKind, net of the tax). A family trust is paid to the heir on top. The heir
+ * pays inheritance tax on the holdings (holdings.ts PROPERTY_TAX): from the inherited cash first, then by selling the
+ * part of the holdings the tax needs. Called once per hand-over or death, on the holdings as the old player left them.
+ */
 function onInherit(prev: Player, next: Player, s: GameState): string | void {
-  // a family trust gives the heir a small head start
-  if (flag(prev, 'prop_trust')) next.money += Math.round(6000 * getCountry(next.countryId).wageFactor);
-  const n = holdings(prev);
-  if (!n) return;
-  return s.lang === 'tr'
-    ? `Aileden kalan mülk de sana geçti (${n} kalem): kira her yıl gelmeye devam edecek.`
-    : `The family's property comes to you too (${n} ${n === 1 ? 'holding' : 'holdings'}). The rent keeps arriving.`;
+  const trust = takeTrust(prev);
+  if (trust > 0) next.money += trust;
+  const st = prev.ext?.prop as PropState | undefined;
+  const due = st ? propertyTaxOf(prev) : 0;
+  if (st) next.ext = { ...(next.ext ?? {}), prop: structuredClone({ v: st.v, loan: st.loan, migrated: st.migrated, since: st.since, pr: st.pr }) };
+  const paid = payPropertyTax(next, due, s.year);
+  const n = holdings(next);
+  const tr = s.lang === 'tr';
+  const fmt = (v: number) => fmtShort(v, next.countryId, s.lang);
+  const trustLine = trust > 0 ? (tr ? ` Aile vakfı sana ${fmt(trust)} bıraktı.` : ` The family trust paid you ${fmt(trust)}.`) : '';
+  const taxLine =
+    paid.tax <= 0
+      ? ''
+      : paid.sold.length
+        ? tr
+          ? ` Mülkün ${fmt(paid.tax)} veraset vergisi için bir kısmı satıldı.`
+          : ` Part of it was sold to pay ${fmt(paid.tax)} in inheritance tax.`
+        : tr
+          ? ` Mülk için ${fmt(paid.tax)} veraset vergisi ödendi.`
+          : ` You paid ${fmt(paid.tax)} in inheritance tax on it.`;
+  if (!n) {
+    const soldAll = paid.tax > 0 ? (tr ? `Aileden kalan mülk ${fmt(paid.tax)} veraset vergisi için satıldı.` : `The family's property was sold to pay ${fmt(paid.tax)} in inheritance tax.`) : '';
+    return [soldAll, trustLine.trim()].filter(Boolean).join(' ') || undefined;
+  }
+  const worth = propertyWorth(next);
+  return tr
+    ? `Aileden kalan mülk de sana geçti (${n} kalem, değeri ${fmt(worth)}): kira her yıl gelmeye devam edecek.${taxLine}${trustLine}`
+    : `The family's property comes to you too (${n} ${n === 1 ? 'holding' : 'holdings'}, worth ${fmt(worth)}). The rent keeps arriving.${taxLine}${trustLine}`;
 }
 
 export const propertyPack: ContentPack = {
@@ -141,6 +170,9 @@ export const propertyPack: ContentPack = {
   activities,
   onYear,
   onInherit,
+  netWorth: (s) => propertyWorth(s.player),
+  inKind: inKindOf,
+  inheritTax: (s) => propertyTaxOf(s.player),
   ribbons,
   goals,
   lifeTiles: (s) => {

@@ -2,7 +2,7 @@ import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { degreeYears } from '../../engine/degree';
 import { isCareerUpgrade, titleFor, type JobDef } from '../../engine/careers';
 import { allJobs } from '../registry';
-import { abl, aOrAn, dat, gen, loc, nm, publicRulesBlock, who, wage, wth } from '../base/util';
+import { abl, aOrAn, dat, gen, loc, nm, publicRulesBlock, who, wage, wth, earn } from '../base/util';
 import { ifKin } from '../base/kin';
 import { CLUBS, MAJORS, atUni, bumpGpa, campusState, companiesFor, fitsMajor, free, inGrad, majorJobs, peekCampus, type Club } from './state';
 
@@ -110,7 +110,7 @@ const events: EventDef[] = [
               `Öğlene kadar her şey tükendi. Kulübün kasasında ${c.h.fmt(wage(c, 250))} var; bir de yeni kural: sayman artık hamur işine karışmayacak.`,
             );
           }
-          c.h.money(wage(c, 60));
+          c.h.money(earn(c, 60));
           c.h.stat('happiness', 2);
           return c.t('You ate half of the stock yourself while "quality testing". The rest barely paid for the tea.', 'Stokun yarısını "kalite kontrol" diye kendin yedin. Kalan, çayın parasını zor çıkardı.');
         },
@@ -624,7 +624,7 @@ const events: EventDef[] = [
         badge: 'Safe',
         resolve: (c) => {
           c.h.stat('happiness', 4);
-          c.h.money(wage(c, 30));
+          c.h.money(earn(c, 30));
           return c.t('You left with three tote bags, two bottles and a power bank. You will not need to buy a pen until graduation.', 'Üç bez çanta, iki matara ve bir powerbank ile ayrıldın. Mezun olana kadar kalem almana gerek yok.');
         },
       }),

@@ -233,7 +233,7 @@ const KEEP_WORKING: Pair[] = [
   ['"Next year," you said, as you said last year. HR has stopped writing it down.', '"Seneye" dedin, geçen sene de dediğin gibi. İnsan kaynakları artık not almıyor.'],
   ['You kept working. Home is quiet, and work still needs you, or at least says so.', 'Çalışmaya devam ettin. Ev sessiz, iş ise hâlâ sana ihtiyaç duyuyor; en azından öyle diyor.'],
   ['You put the retirement forms in a drawer. Your colleagues ate the cake anyway.', 'Emeklilik evraklarını bir çekmeceye koydun. İş arkadaşların pastayı yine de yedi.'],
-  ['You said you were not finished yet, and for the first time in years everyone in the room agreed with you.', 'Daha işinin bitmediğini söyledin; yıllar sonra ilk kez odadaki herkes sana hak verdi.'],
+  ['You said you were not finished yet, and for once everyone in the room agreed with you.', 'Daha işinin bitmediğini söyledin; bu sefer odadaki herkes sana hak verdi.'],
 ];
 export const keepWorkingLine = (c: Ctx): string => {
   const [en, tr] = KEEP_WORKING[pickIndex(c, 'engine.retire.keep', KEEP_WORKING.length)];

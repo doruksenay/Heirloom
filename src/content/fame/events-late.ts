@@ -4,11 +4,18 @@ import { peekFame } from '../base/fame-state';
 
 // Fame, after the spotlight: the long quiet decades of a person once known. Quick events (no rng, so seeds stay put),
 // each with a free option. Gated on fans, not on the current path: a retired star is still remembered.
-// Flags (they carry the year): fame_late_bio, fame_late_street, fame_late_rediscovered.
+// Flags (they carry the year), each read elsewhere: fame_late_bio and fame_late_street keep the name known to the heir
+// (index.ts onInherit), fame_late_rediscovered helps the comeback (later.ts).
 
 const F = { category: 'fame', weight: 7 } as const;
 const fans = (c: Ctx) => peekFame(c.p)?.fans ?? 0;
 const known = (n: number) => (c: Ctx) => fans(c) >= n && c.p.jailYears === 0;
+/** The grown child who asks for the stage name: the closest one 16 or older (no rng, so seeds stay put). */
+const heirToName = (c: Ctx) =>
+  c.h
+    .relatives('child')
+    .filter((r) => r.person.deathYear === undefined && c.s.year - r.person.birthYear >= 16)
+    .sort((a, b) => b.rel.closeness - a.rel.closeness)[0];
 
 const LATE: QuickEvent[] = [
   {
@@ -129,11 +136,19 @@ const LATE: QuickEvent[] = [
     ],
   },
   {
-    ...F, id: 'fame.late_stage_name', ages: [50, 90], once: true, when: (c) => fans(c) >= 40000 && c.h.relatives('child').length > 0,
+    ...F, id: 'fame.late_stage_name', ages: [50, 90], once: true,
+    // the blessing is the real one (repair PR): it names the heir of the stage name, as fame.pass_torch does, so it
+    // stands aside once that blessing was given
+    when: (c) => fans(c) >= 40000 && !peekFame(c.p)?.torch && !!heirToName(c),
     title: ['A younger relative wants your stage name.', 'Genç bir yakının sahne adını istiyor.'],
     text: ['They have grown up inside it, and they say the name still works. They ask carefully, as one asks for a house.', 'Onun içinde büyüdü ve adın hâlâ işe yaradığını söylüyor. Bir ev ister gibi, dikkatle soruyor.'],
     options: [
-      { id: 'bless', label: ['Give your blessing', 'Dileğini ver'], stats: { happiness: 4 }, legacy: 4, closeness: { kinds: ['child'], delta: 6 }, tone: 'good', result: ['“Wear it better than I did.” They said they would try. They were wearing your old jacket, and it fit.', '"Benden iyi taşı." Deneyeceklerini söylediler. Eski ceketini giymişlerdi ve tam oturuyordu.'] },
+      { id: 'bless', label: ['Give your blessing', 'Dileğini ver'], stats: { happiness: 4 }, legacy: 4, closeness: { kinds: ['child'], delta: 6 }, tone: 'good',
+        apply: (c) => {
+          const f = peekFame(c.p);
+          const kid = heirToName(c);
+          if (f && kid) f.torch = kid.person.id;
+        }, result: ['“Wear it better than I did.” They said they would try. They were wearing your old jacket, and it fit.', '"Benden iyi taşı." Deneyeceklerini söylediler. Eski ceketini giymişlerdi ve tam oturuyordu.'] },
       { id: 'own', label: ['Suggest they build a name of their own', 'Kendi adını yapmasını öner'], stats: { happiness: 2 }, closeness: { kinds: ['child'], delta: 2 }, result: ['They went quiet, then laughed, then agreed. Years later they thanked you for it, in public, in a name that was theirs.', 'Sustular, sonra güldüler, sonra kabul ettiler. Yıllar sonra bunun için sana, herkesin önünde, kendilerine ait bir adla teşekkür ettiler.'] },
     ],
   },

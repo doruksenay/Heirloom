@@ -157,6 +157,22 @@ export function juvenile(c: Ctx): void {
   c.p.flags.juvenile = (c.p.flags.juvenile ?? 0) + 1;
 }
 
+/**
+ * Any street act, caught or not, at any age (Doruk, 2026-12-10: the street activities felt empty; a child's got-away
+ * shoplifting left no trace at all). Counted in flags.street_acts, with the year of the latest in flags.street_last,
+ * so the free echo events (base/street-echo.ts) can show that people noticed. An act after a promise to a parent
+ * marks the promise broken (flags.street_broke).
+ */
+export function streetAct(c: Ctx): void {
+  c.p.flags.street_acts = (c.p.flags.street_acts ?? 0) + 1;
+  c.p.flags.street_last = c.s.year;
+  if ('street_promise' in c.p.flags && !('street_broke' in c.p.flags)) c.p.flags.street_broke = c.s.year;
+}
+/** Street acts so far in this life. */
+export const streetActs = (c: Ctx) => c.p.flags.street_acts ?? 0;
+/** A street act this year or last year: the echoes follow the act, not a habit from long ago. */
+export const streetRecent = (c: Ctx) => c.s.year - (c.p.flags.street_last ?? -99) <= 1;
+
 /** Records a petty crime with no prison time (fines, slaps on the wrist). */
 export function petty(c: Ctx, heat = 3): void {
   const st = crimeState(c.p);

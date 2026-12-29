@@ -3,6 +3,7 @@ import { inTr } from './events-flavour';
 import { L, cash, fire, onAny, promo } from './career-helpers';
 import { careerEventsR4b } from './events-careers-r4b';
 import { careerEventsR4c } from './events-careers-r4c';
+import { jobEventsC } from './job-events-c';
 
 // Round 4 careers: events for the new jobs (drivers, builders, craftspeople, care, money, the state, tech,
 // freelancers, Türkiye's esnaf and part-time work). Every event is guarded by the player's current job.
@@ -743,4 +744,4 @@ const partA: EventDef[] = [
   },
 ];
 
-export const careerEventsR4: EventDef[] = [...partA, ...careerEventsR4b, ...careerEventsR4c];
+export const careerEventsR4: EventDef[] = [...partA, ...careerEventsR4b, ...careerEventsR4c, ...jobEventsC];

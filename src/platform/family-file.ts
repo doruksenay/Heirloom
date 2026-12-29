@@ -16,7 +16,7 @@ export interface FamilyFile {
 }
 
 export function familyFileName(g: GameState, now = new Date()): string {
-  const name = (g.dynasty.familyName || 'family').normalize('NFKD').replace(/[^\w-]+/g, '').toLowerCase() || 'family';
+  const name = (g.dynasty.familyName || 'family').replace(/ı/g, 'i').normalize('NFKD').replace(/[^\w-]+/g, '').toLowerCase() || 'family';
   return `heirloom-${name}-${now.toISOString().slice(0, 10)}.json`;
 }
 

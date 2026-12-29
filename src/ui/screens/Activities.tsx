@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { trackActivity } from '../playlog';
 import { activitiesFor, packPanels } from '../../content/registry';
+import { educationPanel } from '../../content/base/job-board';
 import { activityLimit, activityUsesLeft, allowedInJail, deadEndKey, doActivity, grantBonusActions, hasPlus, playerAge } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
 import { AD_REWARDS } from '../../platform/ads';
@@ -12,6 +13,8 @@ import { T } from '../../i18n/ui';
 import { Tip } from '../Tip';
 import type { Txt } from '../../content/types';
 import { WEB_PUBLIC } from '../../platform/channel';
+import { fmtShort } from '../money';
+import { applyCareerAction, careerProgressView, requestCareerPromotion } from '../../engine/career-progress';
 
 const GROUPS: ActivityGroup[] = ['Mind & Body', 'School', 'Love', 'Family', 'Campus', 'Career', 'Business', 'Fame', 'Money', 'Street', 'Pets', 'After dark'];
 
@@ -30,9 +33,29 @@ export function Activities({ app }: { app: AppApi }) {
 
   const txt = (x: Txt | undefined) => (typeof x === 'function' ? x(probe) : (x ?? ''));
 
+  // friend playtest (2026-12-10): every activity used to jump to the Life screen, so doing three things meant opening
+  // Activities three times. Now a plain result shows here and the player stays; only an activity that opens an event
+  // with choices (or ends the life) goes to the Life screen, where the event sheet lives.
+  const [result, setResult] = useState<{ text: string; change: [string, number][] } | null>(null);
   const run = (id: string) => {
-    app.act((g) => (trackActivity(g, id), doActivity(g, id)));
-    app.go('life'); // the result (or the event it opens) shows on the Life screen
+    let leave = false;
+    let text = '';
+    let change: [string, number][] = [];
+    app.act((g) => {
+      const before = { money: g.player.money, ...g.player.stats } as Record<string, number>;
+      const logLen = g.player.log.length;
+      trackActivity(g, id);
+      doActivity(g, id);
+      leave = !!g.pending || !!g.dead;
+      text = g.player.log.length > logLen ? g.player.log[g.player.log.length - 1].text : '';
+      const after = { money: g.player.money, ...g.player.stats } as Record<string, number>;
+      change = Object.keys(before).map((k) => [k, after[k] - before[k]] as [string, number]).filter(([, d]) => d !== 0);
+    });
+    if (leave) {
+      app.go('life');
+      return;
+    }
+    if (text) setResult({ text, change });
   };
 
   return (
@@ -43,9 +66,28 @@ export function Activities({ app }: { app: AppApi }) {
           {T('{n}/{max} this year', { n: left, max: activityLimit(s) })}
         </span>
       </div>
+      {result && (
+        <div class="card tight act-result" role="status" aria-live="polite">
+          <span class="grow">{result.text}</span>
+          {result.change.length > 0 && (
+            <div class="chip-row">
+              {result.change.map(([k, d]) => (
+                <span key={k} class={`chip ${d < 0 ? 'bad' : 'accent'}`}>
+                  {k === 'money' ? T('Bank') : T(k[0].toUpperCase() + k.slice(1))} {d > 0 ? '+' : '−'}
+                  {k === 'money' ? fmtShort(Math.abs(d), s.player.countryId, app.lang) : Math.abs(d)}
+                </span>
+              ))}
+            </div>
+          )}
+          <button type="button" class="btn small ghost" aria-label={T('Close')} onClick={() => setResult(null)}>
+            ✕
+          </button>
+        </div>
+      )}
       <Tip app={app} id="goals" icon="bolt">
         {T('You get a few activities each year. Every life also has 3 goals; each one you finish adds legacy points to your family.')}
       </Tip>
+      <CareerProgressPanel app={app} />
       {(s.player.goals ?? []).length > 0 && (
         <section class="card tight" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }} aria-label={T('Life goals')}>
           <div class="eyebrow">{T("This life's goals")}</div>
@@ -61,7 +103,7 @@ export function Activities({ app }: { app: AppApi }) {
       )}
       {s.player.jailYears > 0 && <div class="banner">{T('You are in prison. Most activities are off-limits.')}</div>}
       <GroupedList
-        panels={packPanels(s)}
+        panels={[educationPanel(s), ...packPanels(s)].filter((x): x is NonNullable<typeof x> => !!x)}
         groups={GROUPS.map((g) => ({
           group: g,
           rows: acts
@@ -118,6 +160,76 @@ function moneyGap(a: Row['a'], probe: Parameters<NonNullable<Row['a']['available
   } finally {
     p.money = was;
   }
+}
+
+function CareerProgressPanel({ app }: { app: AppApi }) {
+  const s = app.game!;
+  const view = careerProgressView(s);
+  if (!view) return null;
+
+  const doWorkAction = (id: (typeof view.actions)[number]['id']) => {
+    let result = '';
+    app.act((g) => {
+      const before = g.player.log.length;
+      if (applyCareerAction(g, id)) result = g.player.log[before]?.text ?? '';
+    });
+    if (result) app.toast(result);
+  };
+  const requestRoute = (id: (typeof view.routes)[number]['id']) => {
+    let result = '';
+    app.act((g) => {
+      const before = g.player.log.length;
+      if (requestCareerPromotion(g, id)) result = g.player.log[before]?.text ?? '';
+    });
+    if (result) app.toast(result);
+  };
+
+  return (
+    <section class="card tight" aria-label={T('Career progress')} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      <div>
+        <div class="eyebrow">{T('Career progress')}</div>
+        <div class="item-sub">{T('Current title: {title}', { title: view.currentTitle })}</div>
+        {view.note && <div class="item-sub">{view.note}</div>}
+      </div>
+      {view.actions.length > 0 && (
+        <div class="list" style={{ gap: '8px' }}>
+          <div class="eyebrow">{T('Ways to build experience')}</div>
+          {view.actions.map((action) => (
+            <button type="button" class="choice" key={action.id} disabled={!!action.reason} onClick={() => doWorkAction(action.id)}>
+              <span class="grow">{action.label}</span>
+              {action.reason && <span class="chip">{action.reason}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {view.routes.length > 0 && (
+        <div class="list" style={{ gap: '8px' }}>
+          {view.routes.map((route) => (
+            <div class="choice" key={`${route.id}:${route.title}`} style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: '8px' }}>
+              <div class="item-title">{T('Next title: {title}', { title: route.title })}</div>
+              {route.requirements.map((requirement) => (
+                <div key={requirement.label} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div class="row between" style={{ gap: '8px' }}>
+                    <span class="item-sub">{requirement.label}</span>
+                    <span class="item-sub num">{T('Current {value} · goal {needed}', { value: requirement.value, needed: requirement.needed })}</span>
+                  </div>
+                  <div class="bar thin" role="meter" aria-label={T('Career requirement: {name}', { name: requirement.label })} aria-valuenow={Math.min(requirement.value, requirement.needed)} aria-valuemin={0} aria-valuemax={requirement.needed}>
+                    <div style={{ width: `${Math.min(100, Math.max(0, (requirement.value / Math.max(1, requirement.needed)) * 100))}%`, background: 'var(--text-accent)' }} />
+                  </div>
+                </div>
+              ))}
+              {route.reason && <span class="chip" role="status">{route.reason}</span>}
+              <button type="button" class="btn small" disabled={!!route.reason} onClick={() => requestRoute(route.id)}>
+                {view.routes.length > 1
+                  ? T('Choose the {title} path', { title: route.title })
+                  : T('Apply for {title}', { title: route.title })}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 }
 
 type Row = { a: ReturnType<typeof activitiesFor>[number]; usedUp: boolean; ok: boolean; why?: string };
