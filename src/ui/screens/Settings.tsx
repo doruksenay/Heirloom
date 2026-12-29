@@ -15,6 +15,8 @@ import { WEB_PUBLIC } from '../../platform/channel';
 import { AlphaSettingsCard } from '../WebAlpha';
 import { textSizeOf, type TextSize } from '../a11y';
 import { openStoreOn } from './Store';
+import { playCue } from '../../audio';
+import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from '../../audio/catalog';
 import { DataNotice } from '../PlayData';
 
 const TEXT_SIZES: { id: TextSize; label: string }[] = [
@@ -97,6 +99,45 @@ export function Settings({ app }: { app: AppApi }) {
         </div>
       </section>
 
+      <section class="card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <h2 class="title-l">{T('Sound')}</h2>
+        {([
+          ['sound', 'Sound effects', st.sound !== false, 'sfxVolume', st.sfxVolume ?? DEFAULT_SFX_VOLUME],
+          ['music', 'Music', st.music !== false, 'musicVolume', st.musicVolume ?? DEFAULT_MUSIC_VOLUME],
+        ] as const).map(([key, title, on, volKey, vol]) => (
+          <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div class="toggle-row">
+              <div class="item-title">{T(title)}</div>
+              <button type="button" class="switch" role="switch" aria-checked={on} aria-label={T(title)} onClick={() => set({ [key]: !on })} />
+            </div>
+            {on && (
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={Math.round(vol * 100)}
+                aria-label={T('{what} volume', { what: T(title) })}
+                style={{ width: '100%', accentColor: 'var(--accent)' }}
+                onChange={(e) => {
+                  set({ [volKey]: Number((e.target as HTMLInputElement).value) / 100 });
+                  if (key === 'sound') window.setTimeout(() => playCue('ui_tap'), 60); // at the new level
+                }}
+              />
+            )}
+          </div>
+        ))}
+        {isNative() && (
+          <div class="toggle-row">
+            <div>
+              <div class="item-title">{T('Vibration')}</div>
+              <div class="item-sub">{T('A light touch for the big moments.')}</div>
+            </div>
+            <button type="button" class="switch" role="switch" aria-checked={st.haptics !== false} aria-label={T('Vibration')} onClick={() => set({ haptics: st.haptics === false })} />
+          </div>
+        )}
+      </section>
+
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <h2 class="title-l">{T('Theme')}</h2>
         <div class="list">
@@ -112,6 +153,7 @@ export function Settings({ app }: { app: AppApi }) {
                 style={active ? { border: '1px solid var(--accent)' } : undefined}
                 onClick={() => {
                   if (!ownedT) {
+                    playCue('ui_locked');
                     openStoreOn('theme');
                     return app.go('store');
                   }
