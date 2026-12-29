@@ -55,7 +55,7 @@ function downsize(c: Ctx): void {
   forgetBuilding(home); // housing V2: another home, its building is derived again
   home.name = c.t('Flat', 'Daire');
   (c.p.ext ??= {}).house = { ...((c.p.ext.house as object | undefined) ?? {}), tier: 'flat', renovatedYear: undefined };
-  startStory(c.p, c.s.year); // living homes: another home, its own story
+  startStory(c.p, c.s.year, 'bought', true); // living homes: another home, its own story
   const garden = home.furniture.filter((id) => furniture(id)?.slot === 'garden');
   if (garden.length) {
     home.furniture = home.furniture.filter((id) => !garden.includes(id));

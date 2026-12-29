@@ -247,6 +247,8 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const quote = mode === 'buy' ? homePurchaseQuote(c, tier) : undefined;
   if (!def || (mode === 'buy' && !quote)) return c.t('The purchase did not go ahead.', 'Satın alma gerçekleşmedi.');
   const parts: string[] = [];
+  // an older save may not record an earlier home: the one sold now, or one this life bought and sold, still counts
+  const hadHome = p.home.owned || p.achievements.includes('homeowner');
   if (p.home.owned) {
     const sale = Math.round(p.home.value * 0.95);
     const owed = mortgagePayoff(p.home.loan); // round 7 balance: the loan's payoff today, not every future instalment
@@ -276,7 +278,7 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   st.movedYear = c.s.year;
   delete st.renovatedYear; // playtest round 6 (#39): the wait between renovations belonged to the old home
   // living homes: a bought home starts its own story; a rented one has none (the sold home's story is gone)
-  if (mode === 'buy') startStory(p, c.s.year);
+  if (mode === 'buy') startStory(p, c.s.year, 'bought', hadHome);
   else clearStory(p);
   c.h.stat('happiness', tier === 'room' ? -2 : 5);
   const where = tierWord(c, tier);

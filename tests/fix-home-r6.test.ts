@@ -119,5 +119,59 @@ describe('#39 the renovation wait stays with the old home', () => {
     openEvent(s, findEvent('base.elder_downsize')!.def);
     choose(s, 'sell');
     expect(renovateBlock(makeCtx(s))).toBe('');
+    expect(homeStoryView(s.player, 'tr').lines[0]).not.toMatch(/ilk/);
+  });
+});
+
+describe('#41 the family’s first home', () => {
+  const first = (s: GameState) => /ilk kendi evi/.test(homeStoryView(s.player, 'tr').lines[0]);
+
+  it('is said of the first home only: not after a move, nor after years of renting', () => {
+    const s = adult();
+    moveTo(makeCtx(s), 'flat', 'buy');
+    expect(first(s)).toBe(true);
+    expect(first(reload(s))).toBe(true);
+    moveTo(makeCtx(s), 'house', 'buy');
+    expect(first(s)).toBe(false);
+    expect(homeStoryView(s.player, 'tr').state).toBe('Kendi evin');
+    expect(homeStoryView(s.player, 'en').state).toBe('Your own home');
+
+    const r = adult();
+    moveTo(makeCtx(r), 'flat', 'buy');
+    moveTo(makeCtx(r), 'flat', 'rent');
+    moveTo(makeCtx(r), 'house', 'buy');
+    expect(first(r)).toBe(false);
+  });
+
+  it('an heir knows of the parent’s home, kept or sold', () => {
+    for (const keep of [true, false]) {
+      const s = adult();
+      moveTo(makeCtx(s), 'flat', 'buy');
+      if (!keep) moveTo(makeCtx(s), 'flat', 'rent');
+      s.player.birthYear = s.year - 70;
+      const heir = makeCtx(s).h.newPerson({ age: 40, lastName: 'Yılmaz' });
+      makeCtx(s).h.addRelation(heir, 'child', 80);
+      s.player.deathCause = 'old age';
+      finishLife(s);
+      continueAsChild(s, heir.id);
+      s.player.money = 50_000_000;
+      moveTo(makeCtx(s), 'house', 'buy');
+      expect(first(s)).toBe(false);
+    }
+  });
+
+  it('an older save loads; its home makes no claim it cannot know, and the next one is not the first', () => {
+    const s = adult();
+    moveTo(makeCtx(s), 'flat', 'buy');
+    const h = houseState(s.player) as unknown as { owned?: true; story?: { first?: true } };
+    delete h.owned;
+    delete h.story!.first;
+    const old = reload(s);
+    expect(homeStoryView(old.player, 'tr').lines[0]).toBe(`${old.year} yılında aldın.`);
+    // sold in the older version: only the achievement remembers it
+    moveTo(makeCtx(old), 'flat', 'rent');
+    delete (houseState(old.player) as { owned?: true }).owned;
+    moveTo(makeCtx(old), 'house', 'buy');
+    expect(first(old)).toBe(false);
   });
 });
