@@ -605,6 +605,7 @@ export const scheduledEvents: EventDef[] = [
     id: 'base.after_highschool',
     category: 'milestone',
     scheduled: true,
+    noRewind: true,
     title: (c) =>
       c.t(c.p.countryId === 'de' ? 'Abitur in hand. What now?' : c.p.countryId === 'uk' ? 'School is over. What now?' : 'High school is over. What now?', 'Lise bitti. Şimdi ne olacak?'),
     text: (c) =>

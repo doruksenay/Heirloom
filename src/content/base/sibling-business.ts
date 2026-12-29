@@ -165,7 +165,7 @@ function reviewable(c: Ctx, q: Person): boolean {
 const reviewTarget = (c: Ctx) => borrowers(c).find(({ person }) => reviewable(c, person))?.person;
 
 export const siblingRepayment: EventDef = {
-  id: 'base.sibling_repayment', category: 'family', scheduled: true,
+  id: 'base.sibling_repayment', category: 'family', scheduled: true, noRewind: true,
   when: (c) => !!reviewTarget(c),
   setup: (c) => { c.vars.pid = reviewTarget(c)?.id ?? ''; },
   title: (c) => c.t('The unpaid shop loan', 'Ödenmeyen dükkân borcu'),

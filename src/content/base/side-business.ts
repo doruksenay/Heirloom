@@ -1275,6 +1275,7 @@ const LOSING: EventDef = {
   id: 'base.sb_losing',
   category: 'business',
   scheduled: true,
+  noRewind: true,
   // asked before the year's books (lateSchedule) and opened after them: only when this year lost money too, so one bad
   // year alone does not ask, and a year that turned round does not ask about a loss that is no longer there
   when: (c) => (peek(c.p)?.last ?? 0) < 0,

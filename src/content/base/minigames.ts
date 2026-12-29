@@ -70,6 +70,7 @@ const QUIZ: EventDef = {
   id: 'base.mg_quiz',
   category: 'school',
   scheduled: true,
+  noRewind: true,
   setup: (c) => {
     const m = mini(c.p);
     if (!m || m.kind !== 'quiz') setMini(c, { kind: 'quiz', round: 0, right: 0 });
@@ -257,6 +258,7 @@ const HAGGLE: EventDef = {
   id: 'base.mg_haggle',
   category: 'money',
   scheduled: true,
+  noRewind: true,
   setup: (c) => {
     if (hs(c)) return;
     const item = c.rng.int(0, ITEMS.length - 1);

@@ -426,6 +426,7 @@ const classicHeirEvent: EventDef = {
   id: 'base.garage_classic_heir',
   category: 'family',
   scheduled: true, // opened by garageSchedule the first year after the classic came to the heir
+  noRewind: true,
   minAge: 18,
   setup: (c) => {
     const car = carOf(c.p);

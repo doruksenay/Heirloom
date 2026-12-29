@@ -653,6 +653,7 @@ const card: EventDef = {
   id: 'base.job_fx_card',
   category: 'work',
   scheduled: true,
+  noRewind: true,
   when: (c) => isFighter(c) && c.p.stats.health >= 20,
   setup: (c) => {
     const st = f(c);
@@ -864,6 +865,7 @@ const round: EventDef = {
   id: 'base.job_fx_round',
   category: 'work',
   scheduled: true,
+  noRewind: true,
   when: (c) => !!f(c).bout && f(c).bout!.round > 0,
   title: (c) => {
     const b = f(c).bout!;

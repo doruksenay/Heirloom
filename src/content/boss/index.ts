@@ -381,6 +381,7 @@ const events: EventDef[] = [
   {
     id: 'boss.crisis',
     category: 'business',
+    noRewind: true,
     weight: 300,
     cooldown: 1,
     when: (c) => crisisDue(c),

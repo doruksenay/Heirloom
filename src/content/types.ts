@@ -140,7 +140,11 @@ export interface EventDef {
    * outside. `'only'`: only inside (prison life).
    */
   inJail?: boolean | 'only';
-  /** The mantel clock cannot wind this moment away (a story's pivotal question, e.g. the family-loan pilot). */
+  /**
+   * The mantel clock cannot wind this moment away: a story's pivotal question (the family-loan pilot), or a card about
+   * something already on the books when it opens (a death, a wedding, a diagnosis, a loss), which the clock would leave
+   * booked. Every scheduled card needs a decision (tests/fix-dynasty-r5.test.ts).
+   */
   noRewind?: boolean;
 }
 

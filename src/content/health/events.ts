@@ -259,6 +259,7 @@ const core: EventDef[] = [
   {
     id: 'hl.diagnosis',
     category: 'health',
+    noRewind: true,
     // not a scheduled slot (those belong to life stages, court dates and nudges): while a new condition waits for its
     // name, this all but wins the year's random draw
     weight: () => 3000,
