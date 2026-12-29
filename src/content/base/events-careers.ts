@@ -1,3 +1,4 @@
+import { firstOr } from './lines';
 import type { Ctx, EventDef } from '../types';
 import { earn, fullTimeStudent, loc, wage } from './util';
 import { promoteAnyway } from '../../engine/context';
@@ -179,9 +180,11 @@ export const careerEvents: EventDef[] = [
         resolve: (c) => {
           c.h.setJob('officer');
           c.h.stat('smarts', 2);
-          return c.t(
-            `You passed officer training and pinned on your first rank: ${c.h.jobTitle()}.`,
-            `Subay eğitimini tamamladın ve ilk rütbeni taktın: ${c.h.jobTitle()}.`,
+          return firstOr(
+            c,
+            'officer_rank',
+            [`You passed officer training and pinned on your first rank: ${c.h.jobTitle()}.`, `Subay eğitimini tamamladın ve ilk rütbeni taktın: ${c.h.jobTitle()}.`],
+            [`You are back in uniform, after a short refresher course. Your rank: ${c.h.jobTitle()}.`, `Kısa bir tazeleme eğitiminden sonra yeniden üniformadasın. Rütben: ${c.h.jobTitle()}.`],
           );
         },
         tone: 'big',
