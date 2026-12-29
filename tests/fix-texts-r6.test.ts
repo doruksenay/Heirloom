@@ -274,3 +274,48 @@ describe('#32 a player whose whole family has died', () => {
         }
   });
 });
+
+describe('#46 bayram and the spelling bee stay where they belong', () => {
+  const HOLIDAY: [string, number, Record<string, string | number>?][] = [
+    ['base.job_nurse_holiday_shift', 30],
+    ['base.job_vet_old_cat_bill', 40],
+    ['base.job_factory_holiday_order', 40],
+    ['base.job_retail_cuts', 40],
+    ['base.job_postal_parcel_mountain', 40],
+    ['base.job_call_center_aunt', 30],
+    ['lin.recipe_war', 40],
+    ['lin.family_loan', 40],
+  ];
+  it('no bayram for a family that does not keep it; the same cards keep it in Türkiye', () => {
+    for (const [id, age] of HOLIDAY) {
+      expect(card(life('tr', 'tr'), id, age), id).toMatch(/bayram/i);
+      for (const country of ['fr', 'jp', 'us']) expect(card(life('tr', country), id, age), `${id} ${country}`).not.toMatch(/bayram/i);
+      expect(card(life('en', 'fr'), id, age), id).not.toMatch(/bayram/i);
+    }
+  });
+
+  it('a Turkish family abroad keeps bayram at home; the workplace follows the country', () => {
+    const s = life('tr', 'de');
+    s.dynasty.roots = { countryId: 'tr', city: 'İzmir', generation: 0 };
+    expect(card(s, 'lin.recipe_war', 40)).toContain('bayram');
+    expect(card(s, 'base.job_nurse_holiday_shift', 30)).toContain('resmî tatildeki nöbetini');
+  });
+
+  it('the hire car, the heirloom’s evening and the family table', () => {
+    const s = life('tr', 'fr');
+    expect(card(s, 'base.hlm_holiday_out', 40, { hid: s.dynasty.heirlooms[0].uid })).toMatch(/yılbaşı geleneği.*Her yılbaşı bir akşamlığına/s);
+    const visit = PACKS.flatMap((p) => p.events).find((e) => e.choices?.some((x) => x.id === 'hire' && words(at(life('tr', 'tr'), 40), x.label) === 'Bayramda araba kirala'))!;
+    expect(words(at(s, 40), visit.choices!.find((x) => x.id === 'hire')!.label)).toBe('Tatilde araba kirala');
+  });
+
+  it('a spelling bee where English is spoken, a school quiz elsewhere', () => {
+    for (const country of ['us', 'uk', 'ca']) {
+      expect(card(life('en', country), 'base.kd_spelling_bee', 10)).toContain('spelling bee');
+      expect(card(life('tr', country), 'base.kd_spelling_bee', 10)).toContain('Heceleme yarışması');
+    }
+    for (const country of ['tr', 'jp', 'fr', 'de']) {
+      expect(card(life('en', country), 'base.kd_spelling_bee', 10)).not.toMatch(/spell|letter|sentence/i);
+      expect(card(life('tr', country), 'base.kd_spelling_bee', 10)).not.toMatch(/yazım|hecele|harf/i);
+    }
+  });
+});

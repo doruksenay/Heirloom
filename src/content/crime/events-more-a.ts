@@ -1,5 +1,6 @@
 import type { Ctx, EventDef } from '../types';
 import { cap, dat, gen, nm, wage, who, eligibleJobs, earn } from '../base/util';
+import { trHome } from '../base/events-flavour';
 import { CRIMES, addJail, arrest, convictFor, crimeState, free, gotAway, isCrimeKey, peekCrime, petty, release, type CrimeKey } from './state';
 
 // Crime pack, second set A: the street and the crew (a recruit, a rival crew, a debt, a loyalty test, a rumour,
@@ -304,7 +305,7 @@ export const crimeMoreAEvents: EventDef[] = [
           c.h.stat('happiness', -5);
           return c.t(
             'The debt disappeared. The question "what do you need it for?" did not, and it will be asked at every holiday table from now on.',
-            'Borç kapandı. "Bu parayı ne için istiyordun?" sorusu kapanmadı; bundan sonra her bayram sofrasında sorulacak.',
+            `Borç kapandı. "Bu parayı ne için istiyordun?" sorusu kapanmadı; bundan sonra her ${trHome(c) ? 'bayram' : 'yılbaşı'} sofrasında sorulacak.`,
           );
         },
         tone: 'bad',

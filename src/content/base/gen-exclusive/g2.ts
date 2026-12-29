@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../../types';
 import { careerOf } from '../ancestors';
 import { aOrAn } from '../util';
+import { trHome } from '../events-flavour';
 import { lowerEn, lowerTr, openTrade } from './shared';
 import {
   RefE,
@@ -315,7 +316,7 @@ const elderTable = gx({
     const r = recAt(c);
     return c.t(
       `${RefE(c, r)} handed the family over to you, but at every holiday dinner ${heE(r)} still sits at the head, carves, decides who speaks, and asks about your money in front of everyone.`,
-      `${RefT(c, r)} aileyi sana devretti ama her bayram sofrasında başköşeye yine o oturuyor, eti o bölüyor, kimin konuşacağına o karar veriyor ve herkesin önünde paranı soruyor.`,
+      `${RefT(c, r)} aileyi sana devretti ama her ${trHome(c) ? 'bayram' : 'yılbaşı'} sofrasında başköşeye yine o oturuyor, eti o bölüyor, kimin konuşacağına o karar veriyor ve herkesin önünde paranı soruyor.`,
     );
   },
   choices: [

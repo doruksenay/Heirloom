@@ -8,6 +8,7 @@ import { loanAmounts } from '../../engine/money-story';
 import { da, dat, gen, loc, wth } from '../../i18n/tr-grammar';
 import { cityName } from '../../engine/places';
 import { localizeEn } from '../../i18n/dialect';
+import { trHome } from './events-flavour';
 import { lendForShop, markShopAsked, shopInstalment } from './sibling-business';
 
 /**
@@ -506,7 +507,7 @@ export const familyLoanHeir: EventDef = {
         const q = heirPerson(c);
         if (!q || q.familyLoan?.heirChoice) return '';
         applyHeir(c, q, 'distance');
-        return c.t(`You left things with ${q.firstName} as they were. The family met at holidays, politely.`, `${wth(q.firstName)} aranı olduğu gibi bıraktın. Bayramlarda görüşüldü, kibarca.`);
+        return c.t(`You left things with ${q.firstName} as they were. The family met at holidays, politely.`, `${wth(q.firstName)} aranı olduğu gibi bıraktın. ${trHome(c) ? 'Bayramlarda' : 'Özel günlerde'} görüşüldü, kibarca.`);
       },
     },
     {
@@ -634,7 +635,7 @@ export function familyStory(s: GameState): FamilyStory | null {
     } else {
       outcome = 'refused_distance';
       tag = tt('Not lent', 'Borç verilmedi');
-      line = tt(`${heir} kept their distance too: ${kin} and the family meet only at holidays.`, `${da(heir)} mesafesini korudu: ${kin} ile aile yalnızca bayramlarda görüşüyor.`);
+      line = tt(`${heir} kept their distance too: ${kin} and the family meet only at holidays.`, `${da(heir)} mesafesini korudu: ${kin} ile aile yalnızca ${trHome({ p, s }) ? 'bayramlarda' : 'özel günlerde'} görüşüyor.`);
     }
   } else if (remaining === 0) {
     outcome = 'repaid';

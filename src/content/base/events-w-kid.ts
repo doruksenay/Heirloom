@@ -1,4 +1,5 @@
 import type { Ctx, EventDef } from '../types';
+import { byCountry } from './events-flavour';
 import { Kw, allParents, befriend, gamble, kw, near, newKid, nmc, opt, out, pickGrand, pickParent, pickSibling, siblingsOf, tt } from './young-kit';
 
 // Kid wave: small, warm, funny moments for ages 1-12 (toddler and preschool firsts, the first school years, the
@@ -14,6 +15,9 @@ const littleSiblings = (c: Ctx) => siblingsOf(c).filter((r) => {
   const a = c.h.ageOf(r.person);
   return a >= 2 && a <= 8;
 });
+
+/** Spelling contests out loud belong to the English-speaking countries. */
+const spellsAloud = (c: Ctx) => byCountry(c, { us: true, uk: true, ca: true, other: false });
 
 export const kidWaveEvents: EventDef[] = [
   // ================================================================ 1-2: firsts
@@ -1061,12 +1065,17 @@ export const kidWaveEvents: EventDef[] = [
     once: true,
     weight: 150,
     needs: ['student'],
-    title: tt(`The spelling bee final.`, `Yazım yarışması finali.`),
+    // spelling out loud is a contest where English is spoken; elsewhere the same evening is the school quiz (#46)
+    title: (c) => (spellsAloud(c) ? c.t(`The spelling bee final.`, `Heceleme yarışması finali.`) : c.t(`The school quiz final.`, `Okulun bilgi yarışması finali.`)),
     text: (c) =>
-      c.t(`Your word is "necessary". Your knees have turned to jelly.`, `Kelimen "yüzyıl". Dizlerin jöle gibi oldu.`),
+      spellsAloud(c)
+        ? c.t(`Your word is "necessary". Your knees have turned to jelly.`, `Kelimen “necessary”. Dizlerin jöle gibi oldu.`)
+        : c.t(`One question left, and it is yours: which is the largest ocean in the world? Your knees have turned to jelly.`, `Tek soru kaldı ve sıra sende: Dünyanın en büyük okyanusu hangisi? Dizlerin jöle gibi oldu.`),
     choices: [
-      opt('slow', [`Say each letter slowly`, `Her harfi yavaşça söyle`], (c) =>
-        out(c, { sma: 3, hap: 3 }, `A pause. A bell. Correct! The hall shook with applause and you beat the last speller by one word.`, `Bir sessizlik. Bir zil. Doğru! Salon alkıştan inledi ve son rakibini bir kelimeyle geçtin.`),
+      opt('slow', (c) => (spellsAloud(c) ? c.t(`Say each letter slowly`, `Her harfi yavaşça söyle`) : c.t(`Close your eyes and picture the map`, `Gözlerini kapat, haritayı düşün`)), (c) =>
+        spellsAloud(c)
+          ? out(c, { sma: 3, hap: 3 }, `A pause. A bell. Correct! The hall shook with applause and you beat the last speller by one word.`, `Bir sessizlik. Bir zil. Doğru! Salon alkıştan inledi ve son rakibini bir kelimeyle geçtin.`)
+          : out(c, { sma: 3, hap: 3 }, `"The Pacific." A pause. A bell. Correct! The hall shook with applause and you beat the other class by one question.`, `“Büyük Okyanus.” Bir sessizlik. Bir zil. Doğru! Salon alkıştan inledi ve rakip sınıfı tek soruyla geçtiniz.`),
         { tone: 'good' },
       ),
       opt('guess', [`Guess and hope`, `Tahmin et ve dile`], (c) =>
@@ -1074,12 +1083,17 @@ export const kidWaveEvents: EventDef[] = [
           c,
           0.5,
           (c) => out(c, { sma: 2, hap: 4 }, `You guessed. You were right. Nobody in the hall will ever know how close that was.`, `Tahmin ettin. Haklıydın. Salondaki hiç kimse bunun ne kadar yakın olduğunu asla bilemeyecek.`),
-          (c) => out(c, { sma: 1, hap: -1 }, `You wrote one extra letter in the air and the bell rang. It is a very common word, and you will never miss it again.`, `Havaya fazladan bir harf yazdın ve zil çaldı. Çok yaygın bir kelime ve bir daha asla yanlış yazmayacaksın.`),
+          (c) =>
+            spellsAloud(c)
+              ? out(c, { sma: 1, hap: -1 }, `You wrote one extra letter in the air and the bell rang. It is a very common word, and you will never miss it again.`, `Havaya fazladan bir harf yazdın ve zil çaldı. Çok yaygın bir kelime ve bir daha asla yanlış yazmayacaksın.`)
+              : out(c, { sma: 1, hap: -1 }, `"The Atlantic," you said, and the bell rang. It is the second largest, and you will never forget which one is first.`, `“Atlas Okyanusu” dedin ve zil çaldı. O ikinciymiş; birincinin hangisi olduğunu bir daha hiç unutmayacaksın.`),
         ),
         { badge: 'Risky' },
       ),
-      opt('sentence', [`Ask for it in a sentence`, `Cümle içinde kullanılmasını iste`], (c) =>
-        out(c, { sma: 2, hap: 2 }, `"Necessary," said the judge, "as in: it is necessary to have a snack." You laughed, and spelled it right.`, `"Yüzyıl," dedi jüri, "cümle içinde: bir yüzyıl bekledim ama değdi." Güldün ve doğru heceledin.`),
+      opt('sentence', (c) => (spellsAloud(c) ? c.t(`Ask for it in a sentence`, `Cümle içinde kullanılmasını iste`) : c.t(`Ask to hear the question again`, `Soruyu bir daha okumalarını iste`)), (c) =>
+        spellsAloud(c)
+          ? out(c, { sma: 2, hap: 2 }, `"Necessary," said the judge, "as in: it is necessary to have a snack." You laughed, and spelled it right.`, `“Necessary,” dedi jüri ve kelimeyi bir cümlede kullandı: “Atıştırmak da gereklidir.” Güldün ve doğru heceledin.`)
+          : out(c, { sma: 2, hap: 2 }, `The teacher read it again, slowly, and winked at the last word. You laughed, and got it right.`, `Öğretmen soruyu yavaşça bir daha okudu ve son kelimede göz kırptı. Güldün ve doğru bildin.`),
       ),
     ],
   },

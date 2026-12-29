@@ -14,7 +14,7 @@ export const inTr = (c: Ctx) => c.p.countryId === 'tr';
  * Türkiye and for a Turkish family abroad (a life that left Türkiye, or its children), who still keep bayram in
  * Köln or Manchester. Everyone else gets neutral words (yılbaşı, özel günler, dans).
  */
-export const trHome = (c: Ctx): boolean => {
+export const trHome = (c: Pick<Ctx, 'p' | 's'>): boolean => {
   if (c.p.countryId === 'tr') return true;
   const e = c.p.ext?.emig as { from?: string } | undefined;
   if (e?.from === 'tr') return true;

@@ -1413,7 +1413,7 @@ export const jobEventsB: EventDef[] = [
     weight: 14,
     maxPerLife: 1,
     when: (c) => onAny('factory')(c) && c.p.jobLevel >= 2,
-    title: L('A huge order means the line must run through the holiday weekend.', 'Dev bir sipariş yüzünden bandın bayram tatilinde de çalışması gerekiyor.'),
+    title: (c) => c.t('A huge order means the line must run through the holiday weekend.', inTr(c) ? 'Dev bir sipariş yüzünden bandın bayram tatilinde de çalışması gerekiyor.' : 'Dev bir sipariş yüzünden bandın resmî tatilde de çalışması gerekiyor.'),
     text: (c) =>
       inTr(c)
         ? c.t('Everyone had bus tickets home for the bayram. The client will not move the date.', 'Herkesin memlekete bayram bileti alınmış. Müşteri tarihi kaydırmıyor.')
