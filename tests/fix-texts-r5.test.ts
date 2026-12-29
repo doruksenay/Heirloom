@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { PACKS } from '../src/content/registry';
+import { PACK_IDS, PRODUCTS } from '../src/platform/purchases';
 import { T, setUiLang } from '../src/i18n/ui';
 import { familyLoss } from '../src/ui/ConfirmEnd';
 import { logScrollTop } from '../src/ui/skins';
@@ -79,5 +80,54 @@ describe('#24 the web alpha sells nothing, so Settings names no purchases there'
     expect(src('ui/screens/Settings.tsx')).toContain(`WEB_PUBLIC ? T('${web}')`);
     setUiLang('tr');
     expect(T(web)).toBe('Mevcut aileyi bitirir. Ayarların ve teman kalır.');
+  });
+});
+
+describe('#25 every pack card lists what is in the pack', () => {
+  it.each(PACK_IDS)('%s has matching English and Turkish lists', (id) => {
+    const p = PRODUCTS.find((x) => x.id === id)!;
+    expect(p.includes?.length ?? 0).toBeGreaterThanOrEqual(3);
+    expect(p.includesTr).toHaveLength(p.includes!.length);
+    for (const line of [...p.includes!, ...p.includesTr!]) expect(line).not.toMatch(/[—–]/);
+  });
+
+  // what each new line promises, as events and activities of the pack (one entry per line)
+  const PROOF: Record<string, string[][]> = {
+    'pack.lineage': [
+      ['lin.crest', 'lin.motto', 'lin.seat', 'lin.seat_repair', 'lin_tend'],
+      ['lin.succession', 'lin.succession_doubt', 'lin.feud', 'lin.feud_reward'],
+      ['lin_chronicle', 'lin.letter_heir'],
+    ],
+    'pack.property': [
+      ['prop.first_flat', 'prop.shop_unit'],
+      ['prop.first_shares', 'prop.crash', 'prop.land', 'prop.rezone'],
+      ['prop.tenant_good', 'prop.tenant_late', 'prop.rent_raise'],
+    ],
+    'pack.care': [
+      ['care.move_in', 'care.care_home', 'care.sibling_split'],
+      ['care.diagnosis', 'care.routine', 'care.support_group'],
+      ['care.walk_club', 'care.help_offer', 'care.wishes'],
+    ],
+    'pack.homestead': [
+      ['hs.plot', 'hs.hens', 'hs.cow', 'hs.bees', 'hs.orchard'],
+      ['hs.frost', 'hs.drought', 'hs.storm', 'hs.harvest', 'hs.market'],
+      ['hs.feast', 'hs.help_hay', 'hs.buyer'],
+    ],
+    'pack.abroad': [
+      ['ab.offer', 'ab.stint_end', 'ab.reverse'],
+      ['ab.video_call', 'ab.parcel', 'ab.homecoming_summer'],
+      ['ab.language', 'ab.accent', 'ab.stayed_choice'],
+    ],
+    'pack.eras': [
+      ['era.screen_free_sunday', 'era.heat_summer', 'era.river_returns', 'era.deep_sky_night'],
+      ['era.driverless_taxi', 'era.four_day_week', 'era.last_petrol_car'],
+      ['era.time_capsule', 'era.family_archive', 'era.founder_photo'],
+    ],
+  };
+  it.each(Object.keys(PROOF))('%s: every line has its events or activities', (id) => {
+    const pack = PACKS.find((p) => p.entitlement === id)!;
+    const ids = new Set([...pack.events.map((e) => e.id), ...(pack.activities ?? []).map((a) => a.id)]);
+    expect(PRODUCTS.find((x) => x.id === id)!.includes).toHaveLength(PROOF[id].length);
+    for (const x of PROOF[id].flat()) expect(ids, x).toContain(x);
   });
 });
