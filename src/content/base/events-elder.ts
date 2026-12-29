@@ -1525,6 +1525,7 @@ export const elderEvents: EventDef[] = [
           forgetBuilding(c.p.home); // housing V2: another home, its building is derived again
           c.p.home.name = c.t('Your small flat', 'Küçük dairen');
           houseState(c.p).tier = 'flat';
+          delete houseState(c.p).renovatedYear; // the wait between renovations belonged to the old house
           startStory(c.p, c.s.year); // living homes: another home, its own story
           c.h.money(amt);
           c.h.stat('happiness', 2);

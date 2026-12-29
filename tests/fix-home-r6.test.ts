@@ -98,3 +98,26 @@ describe('#27 buying costs', () => {
     expect(Math.min(first, owner, loan)).toBeGreaterThan(0);
   });
 });
+
+describe('#39 the renovation wait stays with the old home', () => {
+  it('a home bought in the renovation year can be renovated; the old one could not', () => {
+    const s = adult();
+    moveTo(makeCtx(s), 'flat', 'buy');
+    renovate(makeCtx(s), 'sage');
+    expect(renovateBlock(makeCtx(s))).toMatch(/Bir sonraki tadilat/);
+    moveTo(makeCtx(s), 'house', 'buy');
+    expect(renovateBlock(makeCtx(s))).toBe('');
+  });
+
+  it('so can a flat moved into by selling the big house', () => {
+    const s = adult();
+    moveTo(makeCtx(s), 'house', 'buy');
+    s.player.birthYear = s.year - 70;
+    const kid = makeCtx(s).h.newPerson({ age: 30 });
+    makeCtx(s).h.addRelation(kid, 'child', 80);
+    renovate(makeCtx(s), 'sage');
+    openEvent(s, findEvent('base.elder_downsize')!.def);
+    choose(s, 'sell');
+    expect(renovateBlock(makeCtx(s))).toBe('');
+  });
+});

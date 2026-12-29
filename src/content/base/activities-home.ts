@@ -274,6 +274,7 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   const st = houseState(p);
   st.tier = tier;
   st.movedYear = c.s.year;
+  delete st.renovatedYear; // playtest round 6 (#39): the wait between renovations belonged to the old home
   // living homes: a bought home starts its own story; a rented one has none (the sold home's story is gone)
   if (mode === 'buy') startStory(p, c.s.year);
   else clearStory(p);
