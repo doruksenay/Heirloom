@@ -124,3 +124,40 @@ describe('#31 a divorce settles the home on what it is worth after the loan', ()
     }
   });
 });
+
+describe('#26 the album divorce follows the same terms, after a question', () => {
+  it('same money, home and children as the card', () => {
+    for (const money of [200000, 1000, 0, -500]) {
+      const card = household(money);
+      const album = household(money);
+      relationships.divorceTerms(makeCtx(card.s), card.sp.id);
+      expect(interactions.interact(album.s, album.sp.id, 'divorce')).toBeTruthy();
+      expect(album.s.player.money).toBe(card.s.player.money);
+      expect(album.s.player.home).toEqual(card.s.player.home);
+      expect(rel(album.s, album.kid.id).closeness).toBe(rel(card.s, card.kid.id).closeness);
+      expect(rel(album.s, album.kid.id).closeness).toBeLessThan(80);
+    }
+  });
+
+  it('the question changes nothing and shows the amounts that then go', () => {
+    for (const lang of ['tr', 'en'] as const) for (const money of [200000, 1000]) {
+      const { s, sp } = household(money, lang);
+      const before = JSON.stringify(s);
+      const q = interactions.endingQuestion(s, sp.id, 'divorce')!;
+      expect(JSON.stringify(s)).toBe(before);
+      const quote = relationships.divorceQuote(s.player);
+      interactions.interact(s, sp.id, 'divorce');
+      const fmt = makeCtx(s).h.fmt;
+      expect(s.player.money).toBe(money - quote.half - quote.buyout);
+      for (const text of [q.body, lastLog(s)]) for (const n of [quote.half, quote.share, quote.buyout]) expect(text).toContain(fmt(n));
+      expect(q.body).toContain(fmt(s.player.money));
+    }
+  });
+
+  it('a break-up asks too; other interactions do not', () => {
+    const s = start(25);
+    const q = add(s, 'partner', 'Kerem', 26);
+    expect(interactions.endingQuestion(s, q.id, 'breakup')?.title).toBe("Kerem'le ayrılmak istiyor musun?");
+    expect(interactions.endingQuestion(s, q.id, 'hug')).toBeNull();
+  });
+});

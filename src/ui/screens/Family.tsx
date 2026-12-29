@@ -3,7 +3,7 @@ import { HouseholdsSection } from '../Households';
 import { PRODUCTS } from '../../platform/purchases';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
-import { interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '../../engine/interactions';
+import { ENDINGS, endingQuestion, interact, interactionsFor, usesWith, INTERACTIONS_PER_PERSON } from '../../engine/interactions';
 import { Icon } from '../icons';
 import { RibbonIcon } from '../art/RibbonIcon';
 import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
@@ -16,6 +16,7 @@ import { EstateBreakdown } from '../EstateBreakdown';
 import type { LifeRecord } from '../../engine/types';
 import { track } from '../../platform/analytics';
 import type { GameState, Person, Relation, RelationKind } from '../../engine/types';
+import { ConfirmEnd } from '../ConfirmEnd';
 import { Avatar } from '../Avatar';
 import { HeirloomArt } from '../art/HeirloomArt';
 import { cityName } from '../../engine/places';
@@ -297,6 +298,8 @@ export function Family({ app }: { app: AppApi }) {
 }
 
 function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string; onClose: () => void }) {
+  // playtest round 6 (#26): ending a relationship asks first, with what it costs
+  const [ending, setEnding] = useState<string | null>(null);
   const s = app.game!;
   const person = s.people[personId];
   const rel = s.player.relations.find((r) => r.personId === personId);
@@ -311,7 +314,9 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
   const trainingTitle = trainingJob && person.npcPlan?.level !== undefined
     ? titleFor(trainingJob, person.npcPlan.level, app.lang)
     : undefined;
+  const question = ending && options.some((o) => o.id === ending && !o.disabled) ? endingQuestion(s, personId, ending) : null;
   const run = (id: string) => {
+    setEnding(null);
     let line: string | null = null;
     app.act((g) => {
       line = interact(g, personId, id);
@@ -426,9 +431,10 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
             )}
           </section>
         )}
+        {question && <ConfirmEnd {...question} onYes={() => run(ending!)} onNo={() => setEnding(null)} />}
         <div class="list" style={{ gap: '8px' }}>
-          {options.map((o) => (
-            <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => run(o.id)}>
+          {!question && options.map((o) => (
+            <button type="button" class="choice" key={o.id} disabled={o.disabled} onClick={() => (ENDINGS.has(o.id) ? setEnding(o.id) : run(o.id))}>
               <span>{o.label}</span>
               {o.reason && <span class="chip">{o.reason}</span>}
               {(o.id === 'divorce' || o.id === 'breakup' || o.id === 'argue') && <span class="chip bad">{T('Risky')}</span>}

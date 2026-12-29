@@ -109,6 +109,33 @@ export function divorceTerms(c: Ctx, pid: string): string {
   return parts.join(' ');
 }
 
+/** What a divorce from `pid` would take, for the question asked before it (the same quote divorceTerms carries out). */
+export function divorcePreview(c: Ctx, pid: string): string {
+  const n = c.h.person(pid)?.firstName ?? '';
+  const q = divorceQuote(c.p);
+  const fmt = c.h.fmt;
+  const parts: string[] = [];
+  if (q.half > 0) parts.push(c.t(`Half of your savings, ${fmt(q.half)}, goes to ${n}.`, `Birikiminin yarısı, ${fmt(q.half)}, ${dat(n)} gider.`));
+  if (q.home) {
+    const things = takenThings(c, q);
+    parts.push(
+      q.share <= 0
+        ? c.t('You keep the house and owe no share: its loan is as big as its value.', 'Ev sende kalır; kredisi değeri kadar olduğu için pay ödemezsin.')
+        : q.buyout >= q.share
+          ? c.t(`You keep the house and pay ${n}'s share of it: ${fmt(q.buyout)}.`, `Ev sende kalır; ${gen(n)} evdeki payını ödersin: ${fmt(q.buyout)}.`)
+          : `${
+              q.buyout > 0
+                ? c.t(`You keep the house. ${n}'s share is ${fmt(q.share)}; you can pay ${fmt(q.buyout)} of it.`, `Ev sende kalır. ${gen(n)} payı ${fmt(q.share)}; bunun ${fmt(q.buyout)} kadarını ödeyebilirsin.`)
+                : c.t(`You keep the house, but cannot pay ${n}'s share of ${fmt(q.share)}.`, `Ev sende kalır ama ${gen(n)} ${fmt(q.share)} tutan payını ödeyecek paran yok.`)
+            }${things ? c.t(` ${n} takes ${things} instead.`, ` ${n} onun yerine ${things} alır.`) : ''}`,
+    );
+  }
+  if (q.half + q.buyout > 0) parts.push(c.t(`You are left with ${fmt(c.p.money - q.half - q.buyout)}.`, `Sana ${fmt(c.p.money - q.half - q.buyout)} kalır.`));
+  if (c.h.relatives('child').some((k) => c.h.ageOf(k.person) < 18))
+    parts.push(c.t(`The children will spend their weekends with ${n}, and it will hurt them a little.`, `Çocuklar hafta sonlarını ${wth(n)} geçirir; bu onları biraz üzer.`));
+  return parts.join(' ') || c.t('There are no savings and no house to split.', 'Bölüşülecek birikim ya da ev yok.');
+}
+
 /** Years married to `pid` (0 when not a spouse). */
 export const yearsWith = (c: Ctx, pid: string) => {
   const rel = c.p.relations.find((r) => r.personId === pid);

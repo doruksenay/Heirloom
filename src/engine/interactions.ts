@@ -11,6 +11,7 @@ import { pickIndex } from '../content/base/lines';
 import { FAIL_MORE, GROWN_MORE, YOUNG_ANY_MORE, YOUNG_MORE, type PoolId } from '../content/base/people-lines-pool';
 import { HUG_SMALL_MORE, TIME_MORE } from '../content/base/people-lines-pool2';
 import { cap, kin, kinWord } from '../content/base/util';
+import { divorcePreview, divorcedLine, divorceTerms } from '../content/base/relationships';
 import {
   ADVICE,
   AGAIN,
@@ -671,14 +672,10 @@ const BASE_INTERACTIONS: InteractionDef[] = [
     labelTr: 'Boşan',
     kinds: ['spouse'],
     run: (c, p) => {
-      const half = Math.max(0, Math.round(c.p.money / 2));
-      c.h.money(-half);
-      c.h.setKind(p.id, 'ex');
-      c.h.stat('happiness', -12);
-      return c.t(
-        `You divorced ${p.firstName}. ${half > 0 ? `The lawyers made sure ${c.h.he(p)} got ${c.h.fmt(half)}.` : ''}`.trim(),
-        `${wth(p.firstName)} boşandın. ${half > 0 ? `Avukatlar ${gen(p.firstName)} ${c.h.fmt(half)} almasını sağladı.` : ''}`.trim(),
-      );
+      // playtest round 6 (#26): the same terms as a divorce from an event; -8 here and -4 there, -12 as before
+      c.h.stat('happiness', -8);
+      const head = divorcedLine(c, p.id);
+      return `${head} ${divorceTerms(c, p.id)}`.trim();
     },
   },
 ];
@@ -934,6 +931,17 @@ const BY_ID = new Map([...BASE_INTERACTIONS, ...MORE_INTERACTIONS, ...INVEST_INT
 export const INTERACTIONS: InteractionDef[] = ORDER.map((id) => BY_ID.get(id)!);
 /** Ending a relationship: always on offer (outside an open event), and not counted against the yearly limit. */
 export const ENDINGS = new Set(['breakup', 'divorce']);
+
+/** The question asked before a relationship ends, with what it will cost (playtest round 6, #26). Null for anything else. */
+export function endingQuestion(s: GameState, personId: string, id: string): { title: string; body: string; yes: string } | null {
+  const person = s.people[personId];
+  if (!person || !ENDINGS.has(id)) return null;
+  const c = makeCtx(s); // reads only
+  const n = person.firstName;
+  return id === 'divorce'
+    ? { title: c.t(`Divorce ${n}?`, `${wth(n)} boşanmak istiyor musun?`), body: divorcePreview(c, personId), yes: c.t('Yes, divorce', 'Evet, boşan') }
+    : { title: c.t(`Break up with ${n}?`, `${wth(n)} ayrılmak istiyor musun?`), body: c.t('You will not be together any more.', 'Artık birlikte olmayacaksınız.'), yes: c.t('Yes, break up', 'Evet, ayrıl') };
+}
 
 export interface InteractionOption {
   id: string;
