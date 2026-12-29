@@ -131,8 +131,11 @@ export function divorcePreview(c: Ctx, pid: string): string {
     );
   }
   if (q.half + q.buyout > 0) parts.push(c.t(`You are left with ${fmt(c.p.money - q.half - q.buyout)}.`, `Sana ${fmt(c.p.money - q.half - q.buyout)} kalır.`));
-  if (c.h.relatives('child').some((k) => c.h.ageOf(k.person) < 18))
-    parts.push(c.t(`The children will spend their weekends with ${n}, and it will hurt them a little.`, `Çocuklar hafta sonlarını ${wth(n)} geçirir; bu onları biraz üzer.`));
+  const young = c.h.relatives('child').filter((k) => c.h.ageOf(k.person) < 18);
+  if (young.length === 1) {
+    const kid = young[0].person.firstName;
+    parts.push(c.t(`${kid} will spend weekends with ${n}, which will strain things between you a little.`, `${kid} hafta sonlarını ${wth(n)} geçirir; bu aranızı biraz açar.`));
+  } else if (young.length) parts.push(c.t(`The children will spend weekends with ${n}, which will strain things between you a little.`, `Çocuklar hafta sonlarını ${wth(n)} geçirir; bu aranızı biraz açar.`));
   return parts.join(' ') || c.t('There are no savings and no house to split.', 'Bölüşülecek birikim ya da ev yok.');
 }
 
