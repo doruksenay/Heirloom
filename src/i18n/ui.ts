@@ -386,6 +386,7 @@ export const TR: Record<string, string> = {
   'Still missing something? Write to support with the receipt from the App Store or Google Play, and we will restore it by hand.':
     'Hâlâ eksik bir şey mi var? App Store ya da Google Play makbuzunla destek ekibine yaz, satın alımını elle geri yükleyelim.',
   'That file is not a Heirloom family.': 'Bu dosya bir Heirloom ailesi değil.',
+  'That family file comes from a newer version of Heirloom. Update the game, then try again.': 'Bu aile dosyası Heirloom\'un daha yeni bir sürümünden geliyor. Oyunu güncelle, sonra tekrar dene.',
   'That family file is damaged and cannot be opened.': 'Bu aile dosyası bozuk, açılamıyor.',
   'The {name} family is back.': '{name} ailesi geri geldi.',
   '{name} family, generation {gen}: {player}, {year}.': '{name} ailesi, {gen}. kuşak: {player}, {year}.',

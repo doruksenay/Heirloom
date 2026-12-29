@@ -124,7 +124,11 @@ function useFamilyPicker(onRead: (r: ReadFamilyFile) => void) {
 }
 
 const whyNot = (r: Extract<ReadFamilyFile, { ok: false }>) =>
-  r.reason === 'not-json' || r.reason === 'not-a-family-file' ? T('That file is not a Heirloom family.') : T('That family file is damaged and cannot be opened.');
+  r.reason === 'not-json' || r.reason === 'not-a-family-file'
+    ? T('That file is not a Heirloom family.')
+    : r.reason === 'newer'
+      ? T('That family file comes from a newer version of Heirloom. Update the game, then try again.')
+      : T('That family file is damaged and cannot be opened.');
 
 /** Loads a family from a file, with the same confirm as starting over. Used by Settings and by the Rescue screen. */
 export function FamilyImport({ app, replaces }: { app: AppApi; replaces: boolean }) {
