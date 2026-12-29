@@ -81,3 +81,46 @@ describe('#30 a plan for a baby ends with the couple', () => {
     expect((s as GameState).pending?.eventId).not.toBe('base.baby_name');
   });
 });
+
+describe('#31 a divorce settles the home on what it is worth after the loan', () => {
+  it('the share is a quarter of the equity', () => {
+    const { s, sp } = household(200000);
+    const share = Math.round(homeEquity(s.player.home) * 0.25);
+    expect(share).toBeLessThan(60000 * 0.25);
+    const line = relationships.divorceTerms(makeCtx(s), sp.id);
+    expect(s.player.money).toBe(100000 - share);
+    expect(line).toContain(makeCtx(s).h.fmt(share));
+    expect(s.player.home.furniture).toContain('sofa_linen');
+  });
+
+  it('a sofa named in the text leaves the house; without one nothing is named', () => {
+    for (const lang of ['tr', 'en'] as const) {
+      const a = household(1000, lang);
+      const rng = a.s.rng;
+      const line = relationships.divorceTerms(makeCtx(a.s), a.sp.id);
+      expect(a.s.rng).toBe(rng);
+      expect(line).toContain(lang === 'tr' ? 'keten kanepeyi aldı' : 'took the linen sofa');
+      expect(a.s.player.home.furniture).toEqual(['tv_flat']);
+      expect(a.s.player.money).toBe(0);
+
+      const b = household(0, lang);
+      b.s.player.home.furniture = ['tv_flat'];
+      const bare = relationships.divorceTerms(makeCtx(b.s), b.sp.id);
+      expect(bare).not.toMatch(/koltu|kanepe|pikap|araba|sofa|record player|car\b/);
+      expect(b.s.player.home.furniture).toEqual(['tv_flat']);
+    }
+  });
+
+  it('the car goes when there is one, and every sofa has a name', async () => {
+    const { FURNITURE } = await import('../src/engine/home');
+    for (const f of FURNITURE.filter((x) => x.slot === 'sofa')) {
+      const { s, sp } = household(0);
+      s.player.home.furniture = [f.id];
+      s.player.ext = { ...s.player.ext, car: { tier: 1, boughtYear: s.year, price: 9000, value: 8000, condition: 90 } };
+      const line = relationships.divorceTerms(makeCtx(s), sp.id);
+      expect(line).toMatch(/arabayı ve \S+.* (kanepeyi|sediri) aldı/);
+      expect(line).not.toContain('arabayı ve kanepeyi');
+      expect(s.player.ext?.car).toBeUndefined();
+    }
+  });
+});
