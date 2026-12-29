@@ -72,3 +72,24 @@ describe("item 2: the parents' home has no rent", () => {
     expect(flat.player.log.some((l) => l.text.includes('katkı payı'))).toBe(false);
   });
 });
+
+describe('item 3: the budget counts the car', () => {
+  it('in a year with nothing but the yearly bills, "left for savings" is the change in cash', () => {
+    const yearly = ['pay', 'support', 'living', 'kids', 'rent', 'lifestyle', 'wealth', 'interest', 'home', 'vehicle', 'loan'];
+    let quiet = 0;
+    for (let seed = 1; seed <= 25; seed++) {
+      const s = adult(34, { money: 8_000, seed });
+      const car: Car = { tier: 1, boughtYear: s.year, madeYear: s.year, price: 9_000, value: 9_000, condition: 100, loan: newCarLoan(7_000, 'tr') };
+      s.player.ext = { ...s.player.ext, car } as typeof s.player.ext;
+      ageUp(s);
+      const st = cashStatements(s)[0];
+      if (st.rows.some((r) => !yearly.includes(r.key))) continue;
+      quiet++;
+      const { rows, total } = rowsOf(s);
+      expect(rows.filter((r) => r.k === 'Araç giderleri')).toHaveLength(1);
+      expect(rows.filter((r) => r.k === 'Araba kredisi taksiti')).toHaveLength(1);
+      expect(Math.abs(total - (st.closing - st.opening)) * RATE).toBeLessThanOrEqual(rows.length * 500);
+    }
+    expect(quiet).toBeGreaterThan(2);
+  });
+});

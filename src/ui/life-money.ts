@@ -138,6 +138,9 @@ export function budgetRows(b: YearMoney, p: Player, lang: Lang): { rows: BudgetR
         m: RICH_CUSHION,
       }),
     );
+    // play test round 5 (item 3): the car's yearly bills leave by themselves too (street-cars.ts payCarYear)
+    out(T('Car running costs'), -(x.carRun ?? 0));
+    out(T('Car loan instalment'), -(x.carLoan ?? 0));
     out(T('Money lent to family'), -(x.familyLoanOut ?? 0));
     out(T('Property upkeep and tax'), -(x.propCost ?? 0));
     out(T('Property loan instalment'), -(x.propLoan ?? 0));

@@ -5,7 +5,7 @@ import { rotate, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { getCountry } from '../../engine/world';
 import { addPerformance, fmtMoney } from '../../engine/context';
-import { annuity, mortgagePayoff, mortgageRate, NET_PAY } from '../../engine/economy';
+import { annuity, bookYearLine, mortgagePayoff, mortgageRate, NET_PAY } from '../../engine/economy';
 import type { Mortgage } from '../../engine/types';
 
 // Cars (round 4): a driving test, buying a car by budget, selling it, and the car's life: the first car, breakdowns,
@@ -703,12 +703,19 @@ export const CLASSIC_KEEP = 0.4;
 export function payCarYear(c: Ctx, car: Car): void {
   if (c.age >= 18 && c.p.jailYears === 0) {
     const run = carRunningCost(c.p, car);
-    if (run > 0) c.h.money(-run, 'vehicle');
+    if (run > 0) {
+      c.h.money(-run, 'vehicle');
+      // the yearly budget's own lines: repairs and a loan paid off on a sale share the statement's categories, not these
+      bookYearLine(c.p, c.s.year, 'carRun', -run);
+    }
   }
   const loan = car.loan;
   if (!loan) return;
   const due = Math.min(loan.payment, loan.balance);
-  if (due > 0) c.h.money(-due, 'loan');
+  if (due > 0) {
+    c.h.money(-due, 'loan');
+    bookYearLine(c.p, c.s.year, 'carLoan', -due);
+  }
   loan.balance = Math.max(0, loan.balance - due);
   loan.yearsLeft = Math.max(0, loan.yearsLeft - 1);
   if (loan.balance > 0 && loan.yearsLeft > 0) return;

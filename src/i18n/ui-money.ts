@@ -31,6 +31,8 @@ export const TR_MONEY: Record<string, string> = {
   'Hide what you inherited': 'Devraldıklarını gizle',
   'Show what you inherited': 'Devraldıklarını göster',
   'Household contribution': 'Eve katkı payı',
+  'Car running costs': 'Araç giderleri',
+  'Car loan instalment': 'Araba kredisi taksiti',
   'Small business loss': 'İşletme zararı',
   'loan instalment {n} ({i} interest, {p} repaying the loan)': 'kredi taksiti {n} ({i} faiz, {p} anapara)',
   'On what you owed when the yearly bills came due.': 'Yıllık faturalar kesildiğinde borçlu olduğun tutara işledi.',
