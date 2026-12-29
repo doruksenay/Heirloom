@@ -716,7 +716,7 @@ const TRIP_NEAR_USD = 250;
 const TRIP_HOME: Pair[] = [
   ['You looked at flights for an hour and then made pasta. Travelling is mostly about wanting to.', 'Bir saat uçak biletlerine baktın, sonra makarna yaptın. Seyahatin çoğu zaten gitmek istemekten ibaret.'],
   ['You packed a bag, looked at it, and unpacked it. A week at home with the phone off was a holiday too.', 'Bir çanta hazırladın, ona baktın ve geri boşalttın. Telefonu kapalı, evde bir hafta da bir tatildi.'],
-  ['You spent the trip money on a good chair and a stack of books. You travelled further than most people.', 'Gezi parasını güzel bir koltuğa ve bir yığın kitaba harcadın. Çoğu insandan daha uzağa gittin.'],
+  ['The trip money stayed in the bank and you spent the week in an armchair with a stack of books. You travelled further than most people.', 'Gezi parası bankada kaldı; haftayı koltukta, bir yığın kitapla geçirdin. Çoğu insandan daha uzağa gittin.'],
   ['You planned the whole trip in detail, then decided the planning had been the fun part.', 'Bütün geziyi en ince ayrıntısına kadar planladın, sonra asıl eğlencenin plan yapmak olduğuna karar verdin.'],
   ['You stayed home and finally visited the places tourists come to your city for. They were right.', 'Evde kaldın ve sonunda turistlerin şehrine gelme sebebi olan yerleri gezdin. Haklılarmış.'],
   ['You saved the money for a bigger trip next year. You put a map on the wall to keep you honest.', 'Parayı seneye daha büyük bir gezi için biriktirdin. Sözünü tutmak için duvara bir harita astın.'],

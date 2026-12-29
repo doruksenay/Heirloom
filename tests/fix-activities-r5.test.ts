@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { doActivity, newGame } from '../src/engine/game';
+import { choose, doActivity, newGame } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { activitiesFor } from '../src/content/registry';
 import { wage } from '../src/content/base/util';
@@ -27,5 +27,21 @@ describe('a trip needs the price of the nearest one (#17)', () => {
     expect(a.available?.(makeCtx(s))).toBe(true);
     doActivity(s, 'ad_travel');
     expect(s.pending!.choices.find((x) => x.id === 'near')!.disabled).toBeFalsy();
+  });
+
+  it('staying home costs nothing, and no line says it did (#23)', () => {
+    for (const lang of ['tr', 'en'] as const) {
+      const seen = new Set<string>();
+      for (let y = 30; y < 50; y++) {
+        const s = at(y, lang);
+        s.player.money = 1_000_000;
+        doActivity(s, 'ad_travel');
+        choose(s, 'home');
+        expect(s.player.money).toBe(1_000_000);
+        seen.add(s.player.log[s.player.log.length - 1].text);
+      }
+      expect(seen.size).toBeGreaterThan(5);
+      expect([...seen].filter((x) => /harcadın|You spent the trip money/.test(x))).toEqual([]);
+    }
   });
 });
