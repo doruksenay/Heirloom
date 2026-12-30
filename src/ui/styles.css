@@ -64,7 +64,7 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .row { display: flex; align-items: center; gap: 12px; }
 .between { justify-content: space-between; }
 .grow { flex: 1; min-width: 0; }
-.title-xl { font-size: calc(28px * var(--fs, 1)); font-weight: 800; line-height: 1.05; }
+.title-xl { font-size: calc(28px * var(--fs, 1)); font-weight: 800; line-height: 1.05; overflow-wrap: anywhere; }
 .title-l { font-size: calc(20px * var(--fs, 1)); font-weight: 800; }
 .num { font-variant-numeric: tabular-nums; }
 
@@ -287,11 +287,18 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 .life { gap: 10px; padding-top: calc(var(--safe-top) + 12px); padding-bottom: 12px; }
 .life-top { min-height: 36px; }
 .life-top > .eyebrow { min-width: 0; }
+.life-top > .eyebrow > :first-child:not(:only-child) { flex-shrink: 0; }
 .life-top > .row:last-child { flex-shrink: 0; }
 /* play test round 5 (item 21): "BABA AİLESİ · 1. KUŞAK" broke over two lines on a 320 px phone */
-.life-family { display: flex; min-width: 0; white-space: pre; }
-.life-family .fam { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.life-family { display: flex; min-width: 0; white-space: pre; overflow: hidden; }
+.life-family .fam { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .life-family .gen { flex-shrink: 0; }
+/* playtest round 7 (S5-05): very large text left the family only "ASLA…"; the generation goes to a second line instead,
+   without its dot (the negative margin pushes it out of the box, the name's own padding gives it room on one line) */
+html[data-text='xlarge'] .life-family { flex-wrap: wrap; }
+html[data-text='xlarge'] .life-family .fam { padding-right: 1.1em; }
+html[data-text='xlarge'] .life-family .gen { margin-left: -1.1em; }
+html[data-text='xlarge'] .life-family .dot { display: inline-block; width: 1.1em; text-align: center; }
 @media (max-width: 360px) {
   .life-top { gap: 8px; }
   .life-top > .eyebrow { letter-spacing: 0; font-size: calc(11px * var(--fs, 1)); }
@@ -355,6 +362,11 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
   .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { padding-left: 8px; padding-right: 8px; }
   .ledger-more { padding-left: 7px; padding-right: 7px; }
 }
+/* playtest round 7 (S5-04): below 390 px a label wraps ("Maaş / yıl") before the row does, so "+1" never sits alone under it */
+@media (max-width: 389px) {
+  .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex-basis: min-content; }
+  html[data-text='xlarge'] .life .ledger-item .v { font-size: calc(13px * var(--fs, 1)); }
+}
 /* 320 px: the 44 px Details button (round 5, item 21) takes its room from the tiles' padding, not from the row */
 @media (max-width: 340px) {
   .life .ledger { gap: 4px; }
@@ -363,6 +375,53 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 @media (max-height: 720px) {
   .life .ledger-item { padding: 5px 10px 6px; }
   .life .ledger-item .v { font-size: calc(15px * var(--fs, 1)); }
+}
+/* playtest round 7 (S5-03): on a short phone (360×640, 320×568) the coaching tip pushed the story and the stats off the
+   screen. The head, the tip and the gaps give up room; the story keeps a few lines and the stats stay in view. */
+@media (max-height: 720px) {
+  .life { gap: 6px; padding-top: calc(var(--safe-top) + 6px); padding-bottom: 8px; }
+  .life-id .portrait { --ps: 46px !important; width: 46px !important; height: 46px !important; }
+  .life-body { gap: 5px; }
+  .life-body > .log { min-height: 76px; }
+  .life .card.log { padding: 10px 12px 10px 10px; gap: 8px; }
+  .stats-mini { padding: 6px 10px; }
+  .life .age-pill { min-height: 46px; }
+  .nav { padding-top: 1px; padding-bottom: calc(var(--safe-bottom) + 3px); }
+  .life .tip { padding: 6px 10px; }
+  .life .tip > .icon-box { display: none; }
+  .life .tip > .grow { gap: 2px !important; }
+  .life .tip > .grow > div:first-child { font-size: calc(13.5px * var(--fs, 1)); line-height: 1.35 !important; max-height: 5.45em; overflow-y: auto; }
+  .life .tip .row { flex-wrap: nowrap !important; }
+  .life .tip .btn.small { padding: 0 12px; font-size: calc(13px * var(--fs, 1)); }
+  html[data-text='xlarge'] .life-name { font-size: calc(18px * var(--fs, 1)); }
+  html[data-text='xlarge'] .life-meta { font-size: calc(12px * var(--fs, 1)); }
+  html[data-text='xlarge'] .life .tip > .grow > div:first-child { font-size: calc(12.5px * var(--fs, 1)); }
+}
+@media (max-height: 599px) {
+  html[data-text='xlarge'] .life .tip > .grow > div:first-child { max-height: 3.4em; }
+}
+/* A phone on its side (844×390, 640×360): the app may be wider than 480 px there. The Life screen is two columns, who you
+   are and Age up on the left, the year on the right; every other screen and window keeps its 480 px in the middle. */
+@media (max-height: 500px) and (min-width: 560px) {
+  .shell { max-width: 860px; }
+  .screen:not(.life), .sheet { width: 100%; max-width: 480px; margin-left: auto; margin-right: auto; }
+  .nav { justify-content: center; gap: 24px; }
+  .life { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); grid-template-rows: repeat(6, auto) 1fr auto; gap: 0 16px; }
+  .life > * { grid-column: 1; margin-bottom: 6px; }
+  .life > .life-body { grid-column: 2; grid-row: 1 / -1; margin-bottom: 0; }
+  .life > .age-pill, .life > .age-disc-wrap { grid-row: 8; margin-bottom: 0; }
+  .life-name, .life-meta { white-space: normal; overflow-wrap: anywhere; }
+  .ledger-more .k { display: none; }
+  .ledger-more { justify-content: center; align-items: center; }
+  .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { flex-basis: min-content; padding-left: 8px; padding-right: 8px; }
+  .life-top > .eyebrow { letter-spacing: 0; }
+  .life-family { flex-wrap: wrap; }
+  .life-family .fam { padding-right: 1.1em; }
+  .life-family .gen { margin-left: -1.1em; }
+  .life-family .dot { display: inline-block; width: 1.1em; text-align: center; }
+  .life .tip > .grow { flex-direction: row !important; align-items: center; gap: 10px !important; }
+  html[data-text] .life .tip > .grow > div:first-child { flex: 1; max-height: 92px; }
+  .life .tip .row { flex-direction: column; align-items: stretch; gap: 4px !important; }
 }
 .log-entry { display: flex; flex-direction: column; gap: 2px; }
 .log-title { font-family: var(--font-label); font-weight: 700; font-size: calc(14.5px * var(--fs, 1)); color: var(--text-accent-2); letter-spacing: 0.01em; }

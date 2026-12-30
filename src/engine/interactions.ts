@@ -985,7 +985,8 @@ export function interactionsFor(s: GameState, personId: string): InteractionOpti
   if (!rel || !person || person.deathYear !== undefined) return [];
   const c = makeCtx(s); // availability checks only read state
   const blocked = !!s.pending || !!s.dead;
-  const limitHit = usesWith(s, personId) >= INTERACTIONS_PER_PERSON || s.player.jailYears > 0 || blocked;
+  const jailed = s.player.jailYears > 0;
+  const limitHit = usesWith(s, personId) >= INTERACTIONS_PER_PERSON || jailed || blocked;
   return INTERACTIONS.filter((d) => d.kinds.includes(rel.kind) && c.age >= (d.minAge ?? 0) && (!d.shown || d.shown(c, person))).map((d) => {
     // friend playtest (2026-12-10): "I can't break up with my girlfriend". Breaking up sat greyed out at the end of the
     // list once the year's two interactions were used. Ending a relationship is never rationed by the yearly limit.
@@ -994,7 +995,8 @@ export function interactionsFor(s: GameState, personId: string): InteractionOpti
       id: d.id,
       label: d.labelFn ? d.labelFn(c) : s.lang === 'tr' ? d.labelTr : d.label,
       disabled: lim || (d.available ? !d.available(c, person, rel) : false),
-      reason: !lim && d.available && !d.available(c, person, rel) ? whyNot(c, d, person, rel) : undefined,
+      // playtest round 7 (S4-12): seventeen grey buttons in prison and no word why
+      reason: jailed && !blocked && !ENDINGS.has(d.id) ? c.t('You are in prison', 'Cezaevindesin') : !lim && d.available && !d.available(c, person, rel) ? whyNot(c, d, person, rel) : undefined,
     };
   });
 }

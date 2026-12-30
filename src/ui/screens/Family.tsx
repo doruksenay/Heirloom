@@ -351,8 +351,9 @@ function PersonSheet({ app, personId, onClose }: { app: AppApi; personId: string
           <div style={{ width: `${rel.closeness}%`, background: 'var(--stat-looks)' }} />
         </div>
       </div>
-      {/* nothing to do with an ex: no count of interactions left (playtest round 6, #45) */}
-      {options.length > 0 && <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>}
+      {/* nothing to do with an ex: no count of interactions left (playtest round 6, #45); in prison each closed
+          button says why instead (round 7, S4-12) */}
+      {options.length > 0 && s.player.jailYears === 0 && <div class="eyebrow">{left > 0 ? Tn(left, '{n} interaction left with {name} this year', '{n} interactions left with {name} this year', { name: capsName(person.firstName, app.lang) }) : T('See {name} again next year', { name: capsName(person.firstName, app.lang) })}</div>}
       {loan && (
         <section class="card tight" aria-label={loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}>
           <div class="eyebrow">{loan.inheritedFrom ? T('Family loan you inherited') : T('Repair shop loan')}</div>

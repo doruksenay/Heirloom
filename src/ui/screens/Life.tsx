@@ -2,7 +2,7 @@ import { FamilyStoryPrompt } from '../FamilyStory';
 import type { AppApi } from '../app-state';
 import { uniYearLabel } from '../../engine/degree';
 import { TORCH_AGE, ageUp, canPassTorch, canRewind, choose, lifeStage, playerAge, rewind, rewindsLeft } from '../../engine/game';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { JOB_BOARD_EVENT } from '../../content/base/job-board';
 import { JobBoard } from './JobBoard';
 import { DilemmaCard, isDilemma } from '../EventCards';
@@ -17,6 +17,7 @@ import { T, badgeText, fmtInt } from '../../i18n/ui';
 import { Modal } from '../Modal';
 import { track } from '../../platform/analytics';
 import { countYear, trackChoice } from '../playlog';
+import { useArmed } from '../arming';
 import { Tip, tipSeen } from '../Tip';
 import { DailyStrip, dateLabel } from './Daily';
 import { resultFor, todayKey } from '../../engine/daily';
@@ -72,13 +73,14 @@ const readStatsOpen = () => {
 };
 
 
-/** "BABA AİLESİ · 1. KUŞAK" on one line: when it does not fit, the family name is shortened, never the generation. */
+/** "BABA AİLESİ · 1. KUŞAK" on one line: when it does not fit, the family name is shortened, never the generation
+    (very large text: the generation goes to a second line). */
 function FamilyLine({ text }: { text: string }) {
   const cut = text.lastIndexOf(' · ');
   return (
     <span class="life-family">
       <span class="fam">{text.slice(0, cut)}</span>
-      <span class="gen">{text.slice(cut)}</span>
+      <span class="gen"><span class="dot"> · </span>{text.slice(cut + 3)}</span>
     </span>
   );
 }
@@ -335,22 +337,6 @@ export function Life({ app }: { app: AppApi }) {
       )}
     </div>
   );
-}
-
-/**
- * Friend playtest (2026-12-10): a fast second tap on Age up landed on a choice of the event that had just opened in
- * the same spot. The choices ignore taps for a moment after an event opens (CSS `.sheet.arming`), so only a deliberate
- * tap answers. `key` changes with every new event; '' means no event.
- */
-export const ARM_MS = 450;
-function useArmed(key: string): boolean {
-  const [armedKey, setArmedKey] = useState('');
-  useEffect(() => {
-    if (!key) return;
-    const t = setTimeout(() => setArmedKey(key), ARM_MS);
-    return () => clearTimeout(t);
-  }, [key]);
-  return !key || armedKey === key;
 }
 
 /** Last year's household budget, opened from the Bank tile: where the salary went. */
