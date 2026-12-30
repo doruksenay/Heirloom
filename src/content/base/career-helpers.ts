@@ -1,6 +1,7 @@
 import type { Ctx } from '../types';
 import { wage, workKind } from './util';
 import { isJob, ladderPromote } from './activities-careers';
+import { bizNameOf, ownsJobBusiness, sideBiz } from './side-business';
 
 // Small helpers for the round 4 career events (events-careers-r4*.ts).
 
@@ -45,6 +46,16 @@ export function retirementScene(c: Ctx): { title: string; text: string } {
   const kind = workKind(c);
   const selfEmployed = kind === 'none' || !!job?.freelance;
   const yrsEn = `${y} year${y === 1 ? '' : 's'}`;
+  // an owner's shop does not end with the wage years (S2-09): it stays theirs, with paid help for the missing hours
+  const shop = ownsJobBusiness(c.p) ? sideBiz(c.p) : undefined;
+  if (shop)
+    return {
+      title: c.t(`You are ${c.age}. Draw your pension?`, `${c.age} yaşındasın. Emekli aylığını bağlatacak mısın?`),
+      text: c.t(
+        `Retiring does not close ${bizNameOf('en', shop)}: it stays yours. You would work fewer hours and pay someone for the rest. If you would rather hand it over, you can sell or close it any time.`,
+        `Emekli olunca ${bizNameOf('tr', shop)} kapanmaz, sende kalır. Daha az çalışırsın, kalan saatler için yerine ücretli biri bakar. Devretmek istersen dilediğin zaman satabilir ya da kapatabilirsin.`,
+      ),
+    };
   if (selfEmployed)
     return {
       title: c.t(`You are ${c.age}. Time to hand over the keys?`, `${c.age} yaşındasın. Anahtarları devretme vakti mi?`),

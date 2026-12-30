@@ -1,11 +1,14 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { GameState } from '../engine/types';
 import { T, Tn, fmtInt } from '../i18n/ui';
+import { useArmed } from './arming';
 import { openLayer } from './modal-layers';
 
 /**
  * The one question asked before a family is deleted (round 5: the summary, Settings, the rescue screen and the error
  * screens asked it in four different strengths). "Cancel" is the big, focused button; the delete is a small red one.
+ * It opens where the button that asked it was, so both buttons ignore taps for a moment (arming.ts): a double tap must
+ * not answer it. They stay enabled, so the focus and the look do not change.
  * It can sit inside a window: Escape then cancels the question first and leaves the window open (modal-layers.ts).
  */
 export function ConfirmEnd({ title, body, yes, onYes, onNo }: { title: string; body: string; yes: string; onYes: () => void; onNo: () => void }) {
@@ -13,15 +16,16 @@ export function ConfirmEnd({ title, body, yes, onYes, onNo }: { title: string; b
   const box = useRef<HTMLDivElement>(null);
   const no = useRef(onNo);
   no.current = onNo;
+  const armed = useArmed('open');
   useLayoutEffect(() => openLayer({ el: box.current!, modal: false, onEscape: () => no.current }, () => cancel.current?.focus()), []);
   return (
     <div ref={box} class="card confirm-end" role="alertdialog" aria-labelledby="confirm-end-q" aria-describedby="confirm-end-body">
       <strong id="confirm-end-q">{title}</strong>
       <span class="muted" id="confirm-end-body">{body}</span>
-      <button type="button" class="btn primary" ref={cancel} onClick={onNo}>
+      <button type="button" class="btn primary" ref={cancel} onClick={() => armed && onNo()}>
         {T('Cancel')}
       </button>
-      <button type="button" class="btn small danger" onClick={onYes}>
+      <button type="button" class="btn small danger" onClick={() => armed && onYes()}>
         {yes}
       </button>
     </div>

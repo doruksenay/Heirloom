@@ -28,14 +28,14 @@ beforeAll(() => {
 });
 
 const cache = new Map<string, GameState>();
-/** TR seed 54 / EN seed 48: the heir meets the child of the family the founder answered (`first`), with one kind forced. */
+/** TR seed 2 (54 before the playtest round 7 fixes: the founder could no longer lend there) / EN seed 48: the heir meets the child of the family the founder answered (`first`), with one kind forced. */
 function atMeet(kind: MeetingKind, first: 'refuse' | 'lend' = 'refuse', lang: 'tr' | 'en' = 'tr') {
   const key = `${kind}:${first}:${lang}`;
   if (!cache.has(key)) {
     only(kind);
     PARTNERSHIPS.offers = false;
     try {
-      const r = playMemory(lang === 'tr' ? 54 : 48, first, first, 'talk', lang, { stopAt: 'base.hh_meet' });
+      const r = playMemory(lang === 'tr' ? 2 : 48, first, first, 'talk', lang, { stopAt: 'base.hh_meet' });
       cache.set(key, r.s);
     } finally {
       Object.assign(MEETING_MIX, MIX);

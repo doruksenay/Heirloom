@@ -11,7 +11,7 @@ import { aOrAn, cap, dat, eligibleJobs, gen, kin, kinWord, nm, officeJob, single
 import { pickIndex, say, type Pair } from '../base/lines';
 import { closeAll, hasDad, hasMom, inTR } from './common';
 import { aliveKin } from '../base/kin';
-import { inFlat } from '../base/events-flavour';
+import { atParents, inFlat } from '../base/events-flavour';
 import { milestoneEvents, trOnInherit, trOnYear, trSchedule, yksStudy } from './milestones';
 import { muhtarActivities, muhtarEvents, muhtarRunning, muhtarSchedule } from './muhtar';
 import { homeSince, placeOf, renew, renewalBlock, renewalTerms, RENEWAL_RISKY_CONDITION, RENEWAL_WAIT, type RenewalOutcome, type RenewalResult } from '../../engine/housing';
@@ -963,15 +963,15 @@ const adult: EventDef[] = [
     category: 'money',
     minAge: 23,
     cooldown: 3,
-    when: (c) => inTR(c) && !c.p.home.owned && !!c.p.jobId,
+    when: (c) => inTR(c) && !c.p.home.owned && !atParents(c) && !!c.p.jobId, // the family home has no landlord (#59)
     setup: (c) => {
       c.vars.amt = wage(c, c.rng.int(800, 2500));
     },
     title: (c) => c.t('Your landlord is raising the rent. Again.', 'Ev sahibin kiraya yine zam yapıyor.'),
     text: (c) =>
       c.t(
-        `He wants ${c.h.fmt(Number(c.vars.amt))} more per year and says "everyone is doing it."`,
-        `Yıllık ${c.h.fmt(Number(c.vars.amt))} daha istiyor. Gerekçe: "Herkes artırıyor."`,
+        `He wants ${c.h.fmt(Number(c.vars.amt))} more for this year and says "everyone is doing it."`,
+        `Bu yıl için ${c.h.fmt(Number(c.vars.amt))} daha istiyor. Gerekçe: "Herkes artırıyor."`,
       ),
     choices: [
       {
@@ -980,7 +980,7 @@ const adult: EventDef[] = [
         resolve: (c) => {
           c.h.money(-Number(c.vars.amt));
           c.h.stat('happiness', -3);
-          return c.t('You paid the new rent. Dinner is lentil soup for a while.', 'Yeni kirayı ödedin. Bir süre akşam yemekleri mercimek çorbası.');
+          return c.t('You paid the difference. Dinner is lentil soup for a while.', 'Bu yılın farkını ödedin. Bir süre akşam yemekleri mercimek çorbası.');
         },
       },
       {

@@ -5,8 +5,8 @@
 // The score of one life is the base legacy formula (game.ts closeLife) with the money in US dollars, so a family in
 // Türkiye and one in the US are scored alike, and with a cap on money so one rich life cannot carry the run:
 //   years lived × 10 + net worth in thousands of US dollars (0 to 2,000) + children × 80 + grandchildren × 40
-//   + life goals reached × 150 + heirlooms × 50, plus 300 for climbing out of poverty (a life that ends worth over
-//   250,000 US dollars after starting the run from nothing).
+//   + life goals reached × 150 + heirlooms × 50, plus 300 for climbing out of poverty (a life that starts under
+//   250,000 US dollars and ends over it; an heir who takes over more than that does not get it).
 // Playtest round 2 (#12): the score counted hidden achievements instead of the life goals the game shows, and the
 // rule was nowhere on screen. Now goals count, the rule is on the New Life card, the Life header shows the running
 // estimate, the summary shows the breakdown, and only a finished run of ten lives can set a best.
@@ -50,8 +50,8 @@ export interface ScoreParts {
   climb: number;
 }
 
-/** The parts of one life's score. Pure. */
-export function scoreParts(r: Pick<LifeRecord, 'age' | 'netWorth' | 'children' | 'grandchildren'>, wageFactor: number, goals: number, heirlooms: number): ScoreParts {
+/** The parts of one life's score. Pure. `startWorth`: the net worth the life took over (0 for a founder). */
+export function scoreParts(r: Pick<LifeRecord, 'age' | 'netWorth' | 'children' | 'grandchildren'>, wageFactor: number, goals: number, heirlooms: number, startWorth = 0): ScoreParts {
   const usd = Math.max(0, r.netWorth) / Math.max(0.01, wageFactor);
   return {
     years: Math.min(110, r.age) * 10,
@@ -60,16 +60,19 @@ export function scoreParts(r: Pick<LifeRecord, 'age' | 'netWorth' | 'children' |
     grandchildren: r.grandchildren * 40,
     goals: goals * 150,
     heirlooms: heirlooms * 50,
-    climb: usd >= CLIMB_USD ? 300 : 0,
+    climb: usd >= CLIMB_USD && startWorth / Math.max(0.01, wageFactor) < CLIMB_USD ? 300 : 0,
   };
 }
 
 export const sumParts = (x: ScoreParts) => x.years + x.money + x.children + x.grandchildren + x.goals + x.heirlooms + x.climb;
 
 /** The score of a finished life. Pure. */
-export function scoreLife(r: Pick<LifeRecord, 'age' | 'netWorth' | 'children' | 'grandchildren'>, wageFactor: number, goals: number, heirlooms: number): number {
-  return Math.round(sumParts(scoreParts(r, wageFactor, goals, heirlooms)));
+export function scoreLife(r: Pick<LifeRecord, 'age' | 'netWorth' | 'children' | 'grandchildren'>, wageFactor: number, goals: number, heirlooms: number, startWorth = 0): number {
+  return Math.round(sumParts(scoreParts(r, wageFactor, goals, heirlooms, startWorth)));
 }
+
+/** Net worth the current life started with: what the settlement measured for an heir, 0 for a founder (or an older save). */
+export const lifeStartWorth = (s: GameState) => s.player.inheritance?.actual ?? s.player.inheritance?.netWorth ?? 0;
 
 /** Life goals the player has reached (the ones on the Life screen). */
 export const goalsReached = (s: GameState) => (s.player.goals ?? []).filter((g) => g.done).length;
@@ -84,7 +87,7 @@ export const ragsFounder = (s: GameState) => !!s.challenge && !s.challenge.done 
 export function noteChallengeLife(s: GameState, r: LifeRecord): void {
   const m = s.challenge;
   if (!m || m.done) return;
-  const parts = scoreParts(r, getCountry(s.player.countryId).wageFactor, goalsReached(s), s.dynasty.heirlooms.length);
+  const parts = scoreParts(r, getCountry(s.player.countryId).wageFactor, goalsReached(s), s.dynasty.heirlooms.length, lifeStartWorth(s));
   m.lives.push({ gen: m.lives.length + 1, name: r.name, score: Math.round(sumParts(parts)), parts });
   if (m.lives.length >= CHALLENGE_GENERATIONS) m.done = true;
 }

@@ -75,7 +75,7 @@ export const CAR_TIERS: { usd: number; en: string; tr: string; trAcc: string }[]
   { usd: 24000, en: 'a brand-new sedan', tr: 'sıfır kilometre bir sedan', trAcc: 'sedanını' },
   { usd: 38000, en: 'a quiet electric car', tr: 'sessiz bir elektrikli araba', trAcc: 'elektrikli arabanı' },
   { usd: 85000, en: 'a shiny sports car', tr: 'pırıl pırıl bir spor araba', trAcc: 'spor arabanı' },
-  { usd: 16000, en: 'a 1970s classic coupé', tr: "70'lerden kalma klasik bir kupe", trAcc: 'klasik kupeni' },
+  { usd: 16000, en: 'a classic coupé', tr: 'klasik bir kupe', trAcc: 'klasik kupeni' },
 ];
 
 // ------------------------------------------------------------------ garage pilot: running costs and car loans

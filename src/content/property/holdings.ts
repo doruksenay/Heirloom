@@ -1,4 +1,4 @@
-import type { Ctx } from '../types';
+import type { Ctx, InheritCash } from '../types';
 import type { GameState, Mortgage, Player } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { HOME_GROWTH, HOME_UPKEEP, canBorrow, creditIncome, mortgagePayoff, newMortgage } from '../../engine/economy';
@@ -141,20 +141,27 @@ export function buy(c: Ctx, id: HoldingId, withLoan = false, price = priceOf(c.p
   st.v[id] = (st.v[id] ?? 0) + priceOf(c.p, id);
   c.h.flag(FLAG[id]);
 }
+/**
+ * What a sale brings, for the card that asks (playtest round 7) and for sell(): the value less SALE_COST, and the loan
+ * that goes with the last let property. `factor`: a price above today's value (a rezoned plot).
+ */
+export function saleQuote(p: Player, id: HoldingId, share = 1, factor = 1): { got: number; loan: number } {
+  const st = propOf(p);
+  const gross = Math.round(Math.round((st.v[id] ?? 0) * factor) * share * (id === 'stocks' ? 0.99 : 1 - SALE_COST));
+  const loan = share >= 1 && st.loan && !LET.some((k) => k !== id && (st.v[k] ?? 0) > 0) ? mortgagePayoff(st.loan) : 0;
+  return { got: gross - loan, loan };
+}
 /** Sells the holding at its value less SALE_COST; a loan on let property is paid off from the sale. Returns the cash. */
 export function sell(c: Ctx, id: HoldingId, share = 1): number {
   const st = propOf(c.p);
   const value = st.v[id] ?? 0;
   if (value <= 0) return 0;
-  let got = Math.round(value * share * (id === 'stocks' ? 0.99 : 1 - SALE_COST));
+  const { got } = saleQuote(c.p, id, share);
   if (share >= 1) {
     delete st.v[id];
     if (SOLD[id]) c.h.flag(SOLD[id]!);
     // the loan goes with the last let property
-    if (st.loan && !(['flat', 'flat2', 'auction', 'shop', 'parking'] as HoldingId[]).some((k) => (st.v[k] ?? 0) > 0)) {
-      got -= mortgagePayoff(st.loan);
-      delete st.loan;
-    }
+    if (!LET.some((k) => (st.v[k] ?? 0) > 0)) delete st.loan;
   } else st.v[id] = Math.round(value * (1 - share));
   c.h.money(got, 'assetSale');
   return got;
@@ -367,4 +374,24 @@ export function payPropertyTax(next: Player, tax: number, year: number): { tax: 
   // what the holdings could not cover (a crash left less than the loan) is written off with the estate
   if (need < 0) next.money += -need;
   return { tax: tax - Math.max(0, need), fromCash, sold };
+}
+
+/**
+ * What onInherit (index.ts) will do to an heir who gets this much cash from the estate: the trust paid in, the tax paid
+ * from the cash, holdings sold for the rest. Runs payPropertyTax on a copy, so the heir card and the hand-over agree.
+ */
+export function inheritCashOf(s: GameState, cash: number): InheritCash | undefined {
+  const due = propertyTaxOf(s.player);
+  const st = raw(s.player);
+  if (!st) return undefined;
+  const trust = st.trust ?? 0;
+  if (!due && !trust) return undefined;
+  const { trust: _paid, ...held } = structuredClone(st);
+  const next = { countryId: s.player.countryId, money: cash + trust, flags: {}, ext: { prop: held } } as unknown as Player;
+  const sum = () => Object.values((next.ext!.prop as PropState).v).reduce<number>((a, b) => a + (b ?? 0), 0);
+  const gross = sum();
+  const worth = propertyWorth(next);
+  payPropertyTax(next, due, s.year);
+  const moved = next.money - cash;
+  return { cash: moved, tax: due, sold: gross - sum(), saleCost: worth + trust - due - moved - propertyWorth(next) };
 }

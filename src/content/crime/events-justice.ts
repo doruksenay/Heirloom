@@ -92,7 +92,7 @@ export const justiceEvents: EventDef[] = [
       },
       {
         id: 'flee',
-        label: (c) => c.t('Skip town', 'Şehirden kaç'),
+        label: (c) => c.t(`Skip town (${c.h.fmt(wage(c, 2000))} in cash)`, `Şehirden kaç (${c.h.fmt(wage(c, 2000))} nakitle)`),
         badge: 'No way back',
         resolve: (c) => {
           const st = crimeState(c.p);
@@ -105,8 +105,8 @@ export const justiceEvents: EventDef[] = [
           c.h.stat('happiness', -6);
           c.h.relatives(['mother', 'father']).forEach((r) => c.h.closeness(r.person.id, -10));
           return c.t(
-            'You skipped town the night before the trial. Somewhere, a judge is writing your name down very slowly.',
-            'Duruşmadan önceki gece şehirden sıvıştın. Bir yerlerde bir hâkim adını çok yavaş, harf harf yazıyor.',
+            `You skipped town the night before the trial. The road and the hiding cost ${c.h.fmt(wage(c, 2000))}. Somewhere, a judge is writing your name down very slowly.`,
+            `Duruşmadan önceki gece şehirden sıvıştın. Yol ve saklanmak ${c.h.fmt(wage(c, 2000))} tuttu. Bir yerlerde bir hâkim adını çok yavaş, harf harf yazıyor.`,
           );
         },
         tone: 'big',

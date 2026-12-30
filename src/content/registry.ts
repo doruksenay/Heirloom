@@ -1,4 +1,4 @@
-import type { ActivityDef, ContentPack, EventDef, PackPanel } from './types';
+import type { ActivityDef, ContentPack, EventDef, InheritCash, PackPanel } from './types';
 import type { GameState, Profile } from '../engine/types';
 import type { RibbonDef } from '../engine/ribbons';
 import { BASE_JOBS, type JobDef } from '../engine/careers';
@@ -87,6 +87,16 @@ export function packInKind(s: GameState): number {
 /** The inheritance tax the packs' onInherit hooks will take from the holdings they hand over (ContentPack.inheritTax). */
 export function packInheritTax(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + Math.max(0, p.inheritTax ? p.inheritTax(s) : 0), 0);
+}
+
+/** What the packs' onInherit hooks will do to the heir's cash, in the order they run (ContentPack.inheritCash). */
+export function packInheritCash(s: GameState, cash: number): InheritCash {
+  const sum: InheritCash = { cash: 0, tax: 0, sold: 0, saleCost: 0 };
+  for (const p of enabled(s.enabledPacks)) {
+    const x = p.inheritCash?.(s, cash + sum.cash);
+    if (x) for (const k of ['cash', 'tax', 'sold', 'saleCost'] as const) sum[k] += x[k];
+  }
+  return sum;
 }
 
 /** Business and partnership debts that go to the heir with the business (ContentPack.inheritDebts). */

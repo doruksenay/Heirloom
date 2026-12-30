@@ -1,6 +1,11 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { isAbroad } from '../base/events-flavour';
+import { sideBiz } from '../base/side-business';
+import { fullTimeFounder } from '../base/software-state';
+import { ownsWork } from '../base/util';
+import { inGrad } from '../shared/campus-state';
+import { incomeGroup } from '../../engine/income-groups';
 
 // "Abroad" (gurbet): the pull between two places. Family far away, a contract in another country, a language that
 // splits in two, the long way home. Nothing here moves the player's country or city: working abroad is a contract
@@ -33,6 +38,13 @@ export const homeSide = (c: Ctx): boolean => twoPlaces(c) && homeKin(c);
 /** Far-away family stories: the home side, or a child who emigrated. */
 export const farFamily = (c: Ctx): boolean => homeSide(c) || kidsAway(c);
 
+/** Jobs nobody leaves for two years on a company contract: the forces, elected office, a club. */
+const TIED_JOBS = new Set(['soldier', 'officer', 'muhtar', 'politician', 'athlete']);
+/** Free to take a contract abroad: no studies to finish, no business to run, no post or club that holds them (S4-08). */
+export const freeToLeave = (c: Ctx): boolean =>
+  (!!c.p.jobId || c.age <= 28) && !c.p.retired && !c.p.school && !inGrad(c) && !ownsWork(c) && !sideBiz(c.p) && !fullTimeFounder(c.p)
+  && !TIED_JOBS.has(c.p.jobId ?? '') && incomeGroup(c.p.jobId ?? '') !== 'fighter';
+
 const ABROAD: QuickEvent[] = [
   // ---------------------------------------------------------------- family far away
   {
@@ -49,7 +61,7 @@ const ABROAD: QuickEvent[] = [
     title: ['The weekly video call with the relatives abroad.', 'Yurt dışındaki akrabalarla haftalık görüntülü arama.'],
     text: ['Six faces in boxes, none of them looking at the camera. Someone has muted themselves while telling a long story.', 'Kutularda altı yüz, hiçbiri kameraya bakmıyor. Biri uzun bir hikâye anlatırken kendini sessize almış.'],
     options: [
-      { id: 'stay', label: ['Stay on for the whole two hours', 'İki saat boyunca da kal'], stats: { happiness: 4 }, closeness: { kinds: ['sibling', 'child', 'mother', 'father', 'grandparent'], delta: 2 }, tone: 'good', result: ['You heard about a wedding, a roof, a lost cat and a dispute over a fence that has been going since 1994. The time zones were all different, and the feeling was the same.', 'Bir düğün, bir çatı, kayıp bir kedi ve 1994’ten beri süren bir çit anlaşmazlığı dinledin. Saat dilimleri farklıydı, duygu aynıydı.'] },
+      { id: 'stay', label: ['Stay on for the whole two hours', 'İki saat boyunca da kal'], stats: { happiness: 4 }, closeness: { kinds: ['sibling', 'child', 'mother', 'father', 'grandparent'], delta: 2 }, tone: 'good', result: (c) => [`You heard about a wedding, a roof, a lost cat and a dispute over a fence that has been going since ${c.s.year - 30}. The time zones were all different, and the feeling was the same.`, `Bir düğün, bir çatı, kayıp bir kedi ve ${c.s.year - 30} yılından beri süren bir çit anlaşmazlığı dinledin. Saat dilimleri farklıydı, duygu aynıydı.`] },
       { id: 'short', label: ['Say hello and leave early', 'Selam ver ve erken ayrıl'], stats: { happiness: 1 }, closeness: { kinds: ['grandparent'], delta: -1 }, result: ['You waved at all the little squares and blew a kiss. Afterwards you thought about the squares for longer than the call.', 'Bütün küçük karelere el salladın ve öpücük gönderdin. Sonra aramadan daha uzun süre karelerin üstünde düşündün.'] },
     ],
   },
@@ -111,7 +123,7 @@ const ABROAD: QuickEvent[] = [
   },
   {
     ...F, id: 'ab.mixed_families', ages: [22, 60], once: true, when: (c) => twoPlaces(c) && !!c.h.partner(),
-    title: ['Your partner’s family and yours finally meet.', 'Eşinin ailesi ile seninki sonunda tanışıyor.'],
+    title: (c) => ['Your partner’s family and yours finally meet.', `${c.h.partner()?.rel.kind === 'spouse' ? 'Eşinin' : 'Sevgilinin'} ailesi ile seninki sonunda tanışıyor.`],
     text: ['Two sets of grandparents, no shared language, a lot of gestures. Someone has brought a gift that is, in the other culture, a quiet insult.', 'İki grup büyükanne ve büyükbaba, ortak dil yok, çok jest. Biri, diğer kültürde sessiz bir hakaret sayılan bir hediye getirmiş.'],
     options: [
       { id: 'translate', label: ['Translate, smooth and laugh it off', 'Çevir, yumuşat ve gülüp geç'], stats: { smarts: 2, happiness: 3 }, closeness: { kinds: ['spouse', 'partner'], delta: 5 }, tone: 'good', result: ['You translated an insult into a compliment and a compliment into a longer one. By dessert the grandmothers were exchanging recipes by pointing.', 'Bir hakareti iltifata, bir iltifatı daha uzun bir iltifata çevirdin. Tatlıya kadar büyükanneler işaretle tarif değiş tokuş ediyordu.'] },
@@ -120,7 +132,7 @@ const ABROAD: QuickEvent[] = [
   },
   // ---------------------------------------------------------------- a contract abroad
   {
-    ...W, id: 'ab.offer', ages: [21, 55], once: true, when: (c) => !!c.h.job() || c.age <= 28,
+    ...W, id: 'ab.offer', ages: [21, 55], once: true, when: freeToLeave,
     title: ['A company offers you a two-year contract in another country.', 'Bir şirket sana başka bir ülkede iki yıllık sözleşme öneriyor.'],
     text: ['The pay is better, the language is not yours, and the winters are, apparently, “character-building”. Your relatives have strong views.', 'Maaş daha iyi, dil senin değil ve kışlar, anlaşılan, “karakter geliştirici”. Akrabalarının güçlü görüşleri var.'],
     options: [
@@ -311,7 +323,7 @@ const ABROAD: QuickEvent[] = [
     ],
   },
   {
-    ...R, id: 'ab.exchange', ages: [16, 28], once: true,
+    ...R, id: 'ab.exchange', ages: [16, 28], once: true, when: (c) => c.p.school === 'highschool' || c.p.school === 'university',
     title: ['A school exchange: three months in a family abroad.', 'Okul değişim programı: yurt dışında bir ailenin yanında üç ay.'],
     text: ['A host family, a different bed, a language lesson every morning. The packing list includes “a small gift from home”.', 'Bir konuk aile, farklı bir yatak, her sabah bir dil dersi. Bavul listesinde “evden küçük bir hediye” var.'],
     options: [

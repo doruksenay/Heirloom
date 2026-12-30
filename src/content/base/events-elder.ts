@@ -1517,7 +1517,7 @@ export const elderEvents: EventDef[] = [
     choices: [
       {
         id: 'sell',
-        label: (c) => c.t('Move to a small flat', 'Küçük bir daireye taşın'),
+        label: (c) => c.t(`Move to a small flat (${money(c)} left after 8% costs)`, `Küçük bir daireye taşın (%8 masraf düşünce ${money(c)} kalır)`),
         badge: 'Big change',
         resolve: (c) => {
           const amt = Number(c.vars.amt);

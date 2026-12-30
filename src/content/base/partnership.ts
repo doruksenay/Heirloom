@@ -235,13 +235,18 @@ function callText(c: Ctx): string {
   if (!pt) return '';
   const { need, mine, theirs } = callParts(pt);
   const sh = playerShare(pt);
-  const last = pt.book[pt.book.length - 1];
+  // the year the till ran out: a hand-over since then adds a line with no result of its own (S2-02)
+  const lost = pt.book.find((e) => e.y === pt.due?.y) ?? [...pt.book].reverse().find((e) => e.result < 0);
+  const loss = c.h.fmt(Math.max(0, -(lost?.result ?? 0)));
+  const till = c.h.fmt(-pt.till);
   const hh = partnershipHousehold(c.s, pt);
   const name = shopName(c.s, pt, c.lang);
   return [
-    pt.due?.y === c.s.year
-      ? c.t(`${name} lost ${c.h.fmt(-(last?.result ?? 0))} this year and the till is ${c.h.fmt(-pt.till)} overdrawn.`, `${name} bu yıl ${c.h.fmt(-(last?.result ?? 0))} zarar etti; kasa ${c.h.fmt(-pt.till)} ekside.`)
-      : c.t(`${name} lost ${c.h.fmt(-(last?.result ?? 0))} in ${pt.due?.y} and the till is still ${c.h.fmt(-pt.till)} overdrawn.`, `${name} ${pt.due?.y} yılında ${c.h.fmt(-(last?.result ?? 0))} zarar etti; kasa hâlâ ${c.h.fmt(-pt.till)} ekside.`),
+    !lost || lost.result >= 0
+      ? c.t(`${name}: the till is ${till} overdrawn.`, `${name}: kasa ${till} ekside.`)
+      : pt.due?.y === c.s.year
+        ? c.t(`${name} lost ${loss} this year and the till is ${till} overdrawn.`, `${name} bu yıl ${loss} zarar etti; kasa ${till} ekside.`)
+        : c.t(`${name} lost ${loss} in ${pt.due?.y} and the till is still ${till} overdrawn.`, `${name} ${pt.due?.y} yılında ${loss} zarar etti; kasa hâlâ ${till} ekside.`),
     pt.solo
       ? c.t(`Bringing it back to the reserve takes ${c.h.fmt(need)}, and the shop is yours alone.`, `Kasayı yedeğe getirmek ${c.h.fmt(need)} istiyor ve dükkân yalnız senin.`)
       : c.t(

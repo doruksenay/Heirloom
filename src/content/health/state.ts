@@ -132,7 +132,8 @@ export function healthYear(c: Ctx): void {
     }
   }
   if (!c.rng.chance(onsetChance(c, h))) return;
-  const open = CONDITIONS.filter((d) => c.age >= d.ages[0] && c.age <= d.ages[1] && !h.conds.some((x) => x.id === d.id));
+  const working = !!p.jobId && !p.retired; // burnout starts in the car outside work (playtest round 7, S4-09)
+  const open = CONDITIONS.filter((d) => (d.id !== 'burnout' || working) && c.age >= d.ages[0] && c.age <= d.ages[1] && !h.conds.some((x) => x.id === d.id));
   const d = c.rng.weighted(open, (k) => k.w * (smoker(c) && (k.id === 'bronchitis' || k.id === 'asthma' || k.id === 'hypertension' || k.id === 'pneumonia') ? 2 : 1));
   if (!d) return;
   h.conds.push({ id: d.id, level: 1, since: c.s.year });
@@ -161,10 +162,15 @@ export function healthSchedule(c: Ctx, current: string | null): string | null {
 /** Years before the next wake-up call: 4 after the first, then 2 more each time, at most 10. */
 export const wakeupGap = (p: Player) => Math.min(10, 4 + 2 * Math.max(0, (p.eventCount?.['hl.wakeup'] ?? 1) - 1));
 
-/** "Conditions" on the Life screen: up to two names, then "+n". */
+/** "Conditions" on the Life screen: up to two names, then "+n"; an addiction has its own tile. */
 export function healthTiles(s: GameState): { label: string; value: string }[] {
+  const tr = s.lang === 'tr';
+  // an addiction (base/adult-health.ts) costs health and money every year: say it is there (playtest round 7, #64)
+  const f = s.player.flags;
+  const habit = [f.ad_drink !== undefined && (tr ? 'Alkol' : 'Alcohol'), f.ad_pills !== undefined && (tr ? 'Ağrı kesici' : 'Painkillers')].filter(Boolean).join(', ');
+  const addiction = habit ? [{ label: tr ? 'Bağımlılık' : 'Addiction', value: habit }] : [];
   const list = conds(s.player);
-  if (!list.length) return [];
+  if (!list.length) return addiction;
   const names = list.map((x) => {
     const d = condDef(x.id);
     const n = d ? (s.lang === 'tr' ? cap(d.name[1]) : capEn(d.name[0].replace(/^(a|an) /, ''))) : x.id;
@@ -173,7 +179,7 @@ export function healthTiles(s: GameState): { label: string; value: string }[] {
     if (d?.kind !== 'chronic') return n;
     return x.managed ? `${n} (${s.lang === 'tr' ? 'kontrolde' : 'managed'})` : `${n} (${s.lang === 'tr' ? 'tedavisiz' : 'untreated'})`;
   });
-  return [{ label: 'Conditions', value: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') }];
+  return [{ label: 'Conditions', value: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', ') }, ...addiction];
 }
 
 const capEn = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);

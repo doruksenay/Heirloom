@@ -15,6 +15,7 @@ import { ABROAD_CITIES, aNum, isAbroad } from './events-flavour';
 import { gkAge, grandkids } from './events-elder';
 import { gymBeat } from './progress-beats';
 import { gymOpen, gymSession, payMembership } from './fitness';
+import { hangUpGloves, isProFighter } from './fight';
 import { isMember, memberUsd } from './fitness-state';
 import { BABY_GAP, BABY_TOO_SOON, babyOdds, youngestChildAge } from './events-scheduled';
 import { locks, needJob, needSingle, when } from '../locks';
@@ -1364,6 +1365,8 @@ export const baseActivities: ActivityDef[] = [
     lockReason: (c) => c.t('No job', 'İşin yok'),
     onlyWhere: canHaveJob,
     run: (c) => {
+      // playtest round 7 (#62): a professional fighter who quits retires from fighting
+      if (isProFighter(c)) return hangUpGloves(c);
       const title = c.h.jobTitle();
       c.h.setJob(null);
       c.h.stat('happiness', 4);

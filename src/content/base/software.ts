@@ -27,6 +27,7 @@ import type { Pair } from './lines';
 import { cap, gen, wage } from './util';
 import {
   DEBT_HIGH,
+  SW_AWAKE_AGE,
   PARTNER_USD,
   startupCosts,
   RESERVE_SHARE,
@@ -570,6 +571,18 @@ export function startupMoment(c: Ctx, st: SwStartup): Moment {
   if (st.customers < 8) return 'customers';
   return 'grow';
 }
+/** The "grow" card of a year that lost money or customers must not call it a good one (S2-08). No RNG. */
+const roughYear = (c: Ctx, st: SwStartup) => (st.last ?? 0) < 0 || st.lostY === c.s.year;
+/** Why customers are few: a new product, one its customers left, or one that never caught on. No RNG. */
+function fewCustomers(c: Ctx, st: SwStartup): string {
+  if (st.peak >= 4 && st.customers <= st.peak / 2)
+    return st.customers
+      ? c.t(` At its best it had ${st.peak}; most of them have left. Where do you spend the year?`, ` En iyi zamanında ${st.peak} müşterin vardı, çoğu gitti. Yılı nereye harcarsın?`)
+      : c.t(` At its best it had ${st.peak}; they have all left. Where do you spend the year?`, ` En iyi zamanında ${st.peak} müşterin vardı, hepsi gitti. Yılı nereye harcarsın?`);
+  return c.s.year - st.founded <= 2 && st.customers < 3
+    ? c.t(' Nobody knows the product yet. Where do you spend the year?', ' Ürünü henüz kimse bilmiyor. Yılı nereye harcarsın?')
+    : c.t(' Few people know the product. Where do you spend the year?', ' Ürünü bilen az. Yılı nereye harcarsın?');
+}
 const revenueOf = (c: Ctx, st: SwStartup) => st.customers * wage(c, FEE_USD);
 const costOf = (c: Ctx, st: SwStartup) => startupCosts(st, wf(c.p));
 /** What a buyer offers this year (seeded by the uid and year, the same in both languages). */
@@ -628,7 +641,9 @@ const startupEvent: EventDef = {
         ? c.t(`${n}: the money is running out`, `${n}: para bitiyor`)
         : m === 'offer'
           ? c.t(`Someone wants to buy ${n}`, `${n} için alıcı çıktı`)
-          : c.t(`${n} is paying its way`, `${n} kendini döndürüyor`);
+          : st && roughYear(c, st)
+            ? c.t(`${n}: after a rough year`, `${n}: zor bir yılın ardından`)
+            : c.t(`${n} is paying its way`, `${n} kendini döndürüyor`);
   },
   text: (c) => {
     const st = startupOf(c.p);
@@ -641,12 +656,14 @@ const startupEvent: EventDef = {
     const m = c.vars.moment as Moment;
     const ask =
       m === 'customers'
-        ? c.t(' Nobody knows the product yet. Where do you spend the year?', ' Ürünü henüz kimse bilmiyor. Yılı nereye harcarsın?')
+        ? fewCustomers(c, st)
         : m === 'crunch'
           ? c.t(' The servers bill comes next month and the account cannot cover it.', ' Gelecek ay sunucu faturası geliyor ve hesap karşılamıyor.')
           : m === 'offer'
             ? c.t(` A bigger software company offers ${f(Number(c.vars.offer))} for all of it.`, ` Daha büyük bir yazılım şirketi tamamı için ${f(Number(c.vars.offer))} öneriyor.`)
-            : c.t(' A good year. What do you do with the surplus?', ' İyi bir yıl. Artanla ne yaparsın?');
+            : roughYear(c, st)
+              ? c.t(' A rough year. What do you do now?', ' Zor bir yıl oldu. Şimdi ne yaparsın?')
+              : c.t(' A good year. What do you do with the surplus?', ' İyi bir yıl. Artanla ne yaparsın?');
     return base + ask;
   },
   choices: [
@@ -848,6 +865,28 @@ const activities: ActivityDef[] = [
 
 // ------------------------------------------------------------------ the year's turn
 
+/**
+ * Laid off in a sector crisis (career-profiles.ts sectorYear; S2-04): the player's next firm is another one, so the old
+ * firm's shares stop vesting. When the old firm was bought, the vested part is paid at once at the usual buy-out price
+ * (as in softwareOnYear) and the rest lapses. Returns the sentence for the log, with a leading space. No RNG.
+ */
+export function stakeOnLayoff(c: Ctx, bought: boolean): string {
+  const sw = peekSw(c.p);
+  const st = sw?.stake;
+  if (!sw || !st || st.inherited || st.left !== undefined || c.p.jobId !== SW_JOB) return '';
+  st.left = c.s.year;
+  const value = stakeValue(st, c.s.year);
+  const name = firm(c, st.firm);
+  if (bought || value <= 0) delete sw.stake;
+  if (value <= 0) return c.t(` Your shares in ${name} had not vested yet; they lapsed.`, ` ${name} payından henüz hak ettiğin bir şey yoktu; pay yandı.`);
+  if (!bought) return c.t(` You keep the vested part of your ${name} shares (${c.h.fmt(value)}).`, ` ${name} payının hak ettiğin kısmı (${c.h.fmt(value)}) sende kaldı.`);
+  const payout = Math.round(value * BUYOUT_PREMIUM);
+  c.h.money(payout, 'companySale');
+  return c.t(` Your vested shares in ${name} paid ${c.h.fmt(payout)}.`, ` ${name} payının hak ettiğin kısmı sana ${c.h.fmt(payout)} getirdi.`);
+}
+/** What a buyer pays over the shares' value when the employer is bought. */
+const BUYOUT_PREMIUM = 1.3;
+
 /** Every year, after salaries: tech debt, the shares, the business's books and the loan. Few rng calls, only here. */
 export function softwareOnYear(c: Ctx): void {
   // an engineer hired another way (a headhunter, a bridge, an older save) starts a record the first year in the job
@@ -870,7 +909,7 @@ export function softwareOnYear(c: Ctx): void {
         c.h.stat('happiness', -3);
         delete sw.stake;
       } else if (roll < 12 && year - st.since >= 2) {
-        const payout = Math.round(stakeValue(st, year) * 1.3);
+        const payout = Math.round(stakeValue(st, year) * BUYOUT_PREMIUM);
         if (payout > 0) c.h.money(payout, 'companySale');
         c.h.log(c.t(`${firm(c, st.firm)} was bought by a bigger company. Your shares paid ${c.h.fmt(payout)}.`, `${firm(c, st.firm)} daha büyük bir şirkete satıldı. Payın sana ${c.h.fmt(payout)} getirdi.`), 'good');
         c.h.stat('happiness', 6);
@@ -880,10 +919,12 @@ export function softwareOnYear(c: Ctx): void {
   }
   // the business: revenue and costs into its own account; the founder covers a deficit only when they decide
   const b = sw.startup;
-  if (b && year > b.founded && c.p.jailYears === 0) {
+  if (b && c.age < SW_AWAKE_AGE) {
+    b.last = 0; // on hold for a child heir: nothing earned, nothing owed
+  } else if (b && year > b.founded && c.p.jailYears === 0) {
     b.last = revenueOf(c, b) - costOf(c, b);
     b.cash += b.last;
-    // the bills are paid: a deficit comes out of the founder's pocket (or, for a child heir, the family's)
+    // the bills are paid: a deficit comes out of the founder's pocket
     if (b.cash < 0) {
       const gap = -b.cash;
       c.h.money(-gap, 'companyCapital');
@@ -899,10 +940,11 @@ export function softwareOnYear(c: Ctx): void {
     if (b.customers >= 4 && c.rng.chance(RIVAL_CHANCE + b.debt / 500)) {
       const lost = Math.ceil(b.customers * 0.35);
       b.customers -= lost;
+      b.lostY = year;
       c.h.log(c.t(`A big company started giving away a product like ${bizName(c, b.name)}. ${lost} of your customers left.`, `Büyük bir şirket ${bizName(c, b.name)} benzeri bir ürünü bedava vermeye başladı. ${lost} müşterin ayrıldı.`), 'bad');
     }
     b.peak = Math.max(b.peak, b.customers);
-    // the founder lives on the profit: what is above a year's reserve is paid out (a child heir's goes to the family)
+    // the founder lives on the profit: what is above a year's reserve is paid out
     const reserve = Math.round(costOf(c, b) * RESERVE_SHARE);
     if (b.cash > reserve) {
       const pay = b.cash - reserve;
@@ -968,7 +1010,7 @@ const heirDue = (p: Player) => {
 
 /** Base afterInherit: the heir's question opens straight after the hand-over. No RNG. */
 export const softwareAfterInherit = (s: GameState): string | null => (heirDue(s.player) && s.year - s.player.birthYear >= HEIR_AGE ? HEIR : null);
-/** A younger heir's family keeps things as they are; the question comes at this age (softwareLate). */
+/** A younger heir's business is on hold (SW_AWAKE_AGE); the question comes at this age (softwareLate). */
 export const HEIR_AGE = 16;
 
 function storyTeller(p: Player): SwLegacy | undefined {
@@ -1013,11 +1055,13 @@ export function softwareOnInherit(prev: Player, next: Player, s: GameState): str
     const b = sw.startup;
     heir.startup = { ...b, loan: b.loan ? { ...b.loan } : undefined, mode: 'side', family: fam(b.family), heirAsked: false };
     if (!b.loan) delete heir.startup.loan;
+    const asleep = s.year - next.birthYear < SW_AWAKE_AGE;
+    if (asleep) Object.assign(heir.startup, { last: 0, lossYears: 0 });
     const names = tr ? STARTUP_NAMES : STARTUP_NAMES_EN;
     out.push(
       tr
-        ? `${gen(prev.firstName)} kurduğu ${names[b.name % names.length]} artık senin${b.loan ? `; kredisi de: ${fmt(loanPayoff(b.loan))}` : ''}.`
-        : `${names[b.name % names.length]}, the business ${prev.firstName} started, is yours now${b.loan ? `, with its loan: ${fmt(loanPayoff(b.loan))}` : ''}.`,
+        ? `${gen(prev.firstName)} kurduğu ${names[b.name % names.length]} artık senin${b.loan ? `; kredisi de: ${fmt(loanPayoff(b.loan))}` : ''}.${asleep ? ` İş sen ${SW_AWAKE_AGE} yaşına gelene kadar askıda: ne gelir var ne gider.` : ''}`
+        : `${names[b.name % names.length]}, the business ${prev.firstName} started, is yours now${b.loan ? `, with its loan: ${fmt(loanPayoff(b.loan))}` : ''}.${asleep ? ` It is on hold until you are ${SW_AWAKE_AGE}: no income, no bills.` : ''}`,
     );
   }
   if (sw.loan && sw.loan.balance > 0) {
@@ -1102,8 +1146,7 @@ const heirEvent: EventDef = {
         const b = sw.startup;
         if (!b || b.uid !== String(c.vars.uid)) return '';
         const price = Number(c.vars.sale);
-        c.h.money(price, 'companySale');
-        emptyTill(c, b);
+        c.h.money(price, 'companySale'); // the price includes the company's account (startupValue): not paid out again
         const owed = clearLoan(c, b);
         sw.ended = { name: b.name, idea: b.idea, peak: b.peak, end: 'sold', year: c.s.year };
         delete sw.startup;
@@ -1251,7 +1294,7 @@ export function softwarePanel(s: GameState): PackPanel | null {
         ? 'Borç yüksek: bir sonraki projede önce temizlik iste, yoksa gece üçte telefon çalar.'
         : 'Debt is high: ask for clean-up time on the next project, or expect a 3 a.m. call.'
       : tr
-        ? 'Fazla mesai hızlı teslim eder ama borç ve evdeki akşamlar ödenir.'
+        ? 'Fazla mesai işi hızlı teslim eder ama bedelini teknik borçla ve evdeki akşamlarla ödersin.'
         : 'Crunch ships fast, but you pay in debt and in evenings at home.';
   return { group: 'Career', title: tr ? 'Yazılım masası' : 'Software desk', rows, note };
 }
@@ -1269,9 +1312,11 @@ export function startupPanel(s: GameState): PackPanel | null {
     const rev = b.customers * Math.round(FEE_USD * factor);
     const cost = startupCosts(b, factor);
     rows.push({ label: tr ? 'Şirket' : 'Company', value: (tr ? STARTUP_NAMES : STARTUP_NAMES_EN)[b.name % STARTUP_NAMES.length] });
-    rows.push({ label: tr ? 'Çalışma' : 'Hours', value: b.mode === 'full' ? (tr ? 'Tam zamanlı' : 'Full time') : tr ? 'Akşamları' : 'Evenings' });
+    const asleep = s.year - p.birthYear < SW_AWAKE_AGE;
+    if (asleep) rows.push({ label: tr ? 'Durum' : 'Status', value: tr ? `${SW_AWAKE_AGE} yaşına kadar askıda` : `On hold until ${SW_AWAKE_AGE}` });
+    else rows.push({ label: tr ? 'Çalışma' : 'Hours', value: b.mode === 'full' ? (tr ? 'Tam zamanlı' : 'Full time') : tr ? 'Akşamları' : 'Evenings' });
     rows.push({ label: tr ? 'Müşteri' : 'Customers', value: String(b.customers) });
-    rows.push({ label: tr ? 'Yıllık gelir / gider' : 'Revenue / costs a year', value: `${fmt(rev)} / ${fmt(cost)}`, tone: rev >= cost ? 'good' : 'bad' });
+    if (!asleep) rows.push({ label: tr ? 'Yıllık gelir / gider' : 'Revenue / costs a year', value: `${fmt(rev)} / ${fmt(cost)}`, tone: rev >= cost ? 'good' : 'bad' });
     rows.push({ label: tr ? 'Şirket hesabı' : 'Company account', value: fmt(b.cash), tone: b.cash < 0 ? 'bad' : undefined });
     if (b.loan) rows.push({ label: tr ? 'Banka kredisi' : 'Bank loan', value: `${fmt(loanPayoff(b.loan))} (${tr ? 'yılda' : 'a year'} ${fmt(b.loan.payment)})`, tone: 'bad' });
     rows.push({ label: tr ? 'Tahmini değer' : 'Rough value', value: fmt(startupValue(b, factor)) });

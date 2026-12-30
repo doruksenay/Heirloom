@@ -1,6 +1,8 @@
 import type { Ctx } from '../content/types';
 import type { Person } from './types';
 import { pickIndex, type Pair } from '../content/base/lines';
+import { bizNameOf, sideBiz } from '../content/base/side-business';
+import { lastJobOf } from './context';
 import { cityName } from './places';
 import { acc, gen, loc } from '../i18n/tr-grammar';
 import { peekTr, type Lise } from '../content/culture-tr/common';
@@ -205,10 +207,24 @@ export function highSchoolGradLine(c: Ctx): string {
 
 // ------------------------------------------------------------------ retiring
 
+/** The shop of the player's own trade, still running (before or just after they retire from that trade). */
+function ownShop(c: Ctx) {
+  const b = sideBiz(c.p);
+  return b?.job && (c.p.jobId ?? lastJobOf(c.p)?.id) === b.job ? b : undefined;
+}
+
 /** The retirement line, with the job title and the years in that job; the old lemon-cake joke stays in the pool. */
 export function retirementLine(c: Ctx, jobTitle: string | undefined): string {
   const title = jobTitle ?? '';
   const yrs = c.p.jobYears;
+  const shop = ownShop(c);
+  if (shop) {
+    const [nEn, nTr] = [bizNameOf('en', shop), bizNameOf('tr', shop)];
+    return pick(c, 'engine.retire.owner', [
+      () => [`You retired as ${title}, but ${nEn} is still yours. You go in for half the day; someone you pay looks after the rest.`, `${title} olarak emekli oldun ama ${nTr} hâlâ senin. Yarım gün uğruyorsun, kalan saatlere ücretli biri bakıyor.`],
+      () => [`Your pension came through, and ${nEn} is still yours. The next morning you opened up as usual, only later.`, `Emekli aylığın bağlandı, ${nTr} hâlâ senin. Ertesi sabah kapıyı yine sen açtın, yalnız biraz daha geç.`],
+    ]);
+  }
   const pool: Builder[] = [
     () => [`You retired as ${title}. The cake was lemon. You hate lemon.`, `${title} olarak emekli oldun. Pasta limonluydu. Limondan nefret edersin.`],
     () => [`You retired as ${title}. They gave you a watch, which is an odd present for someone who now has all the time in the world.`, `${title} olarak emekli oldun. Sana bir saat hediye ettiler; artık bütün zamanı kendine kalmış biri için tuhaf bir hediye.`],
@@ -235,7 +251,16 @@ const KEEP_WORKING: Pair[] = [
   ['You put the retirement forms in a drawer. Your colleagues ate the cake anyway.', 'Emeklilik evraklarını bir çekmeceye koydun. İş arkadaşların pastayı yine de yedi.'],
   ['You said you were not finished yet, and for once everyone in the room agreed with you.', 'Daha işinin bitmediğini söyledin; bu sefer odadaki herkes sana hak verdi.'],
 ];
+/** The same answer from the owner of the shop: no desk, no HR, nobody to refuse. */
+const KEEP_OWN: Pair[] = [
+  ['You put the pension forms in a drawer and opened up as usual.', 'Emeklilik evraklarını çekmeceye koyup işin başına döndün.'],
+  ['You said you would retire when you felt old. Being your own boss, you had nobody to argue with.', 'Kendini yaşlı hissettiğinde emekli olacağını söyledin. Kendi işinin patronusun, itiraz eden olmadı.'],
+];
 export const keepWorkingLine = (c: Ctx): string => {
+  if (ownShop(c)) {
+    const [en, tr] = KEEP_OWN[pickIndex(c, 'engine.retire.keep.owner', KEEP_OWN.length)];
+    return c.t(en, tr);
+  }
   const [en, tr] = KEEP_WORKING[pickIndex(c, 'engine.retire.keep', KEEP_WORKING.length)];
   return c.t(en, tr);
 };

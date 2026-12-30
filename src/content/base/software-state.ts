@@ -57,6 +57,8 @@ export interface SwStartup {
    * (engine/economy.ts companyIncome), like a Boss company's lastProfit. Older saves lack it: 0 until the next year.
    */
   last?: number;
+  /** The last year a rival took customers away (the yearly card does not call that year a good one). */
+  lostY?: number;
   /** Years in a row the founder had to cover a loss from their own pocket. */
   lossYears?: number;
 }
@@ -174,6 +176,12 @@ export function swNetWorth(s: GameState, wageFactor: number): number {
 
 /** Weight factor for the 3 a.m. outage (events-careers.ts): 1 with no record (debt 20), 0.5 clean, 3 with all debt. No RNG. */
 export const outageFactor = (p: Player) => 0.5 + (peekSw(p)?.debt ?? 20) / 40;
+
+/**
+ * A child heir's business is put on hold until this age (playtest round 7, S2-03): no revenue, no bills, no growth. Only
+ * an heir can own one this young (founding starts at 21). No RNG.
+ */
+export const SW_AWAKE_AGE = 18;
 
 /** Runs their own small software business full time (so the engine does not push the job board at them). No RNG. */
 export const fullTimeFounder = (p: Player) => peekSw(p)?.startup?.mode === 'full';

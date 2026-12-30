@@ -168,6 +168,9 @@ export function withPreview(items: string[], id: string | null): string[] {
   return [...items.filter((x) => furniture(x)?.slot !== f.slot), f.id];
 }
 
+/** Why nothing can be bought, sold or moved from a cell. */
+const inPrison = (lang: string) => (lang === 'tr' ? 'Cezaevindesin' : 'You are in prison');
+
 function FurnitureRow({ app, f, garden, showSet, previewing, onTry }: { app: AppApi; f: FurnitureDef; garden: boolean; showSet: boolean; previewing: boolean; onTry: (id: string | null) => void }) {
   const s = app.game!;
   const p = s.player;
@@ -198,6 +201,8 @@ function FurnitureRow({ app, f, garden, showSet, previewing, onTry }: { app: App
       {/* friend playtest (2026-12-11): the piece it replaces goes into storage, not away */}
       {!placed && replaces && <div class="furn-sub muted">{T('{name} goes into storage', { name: app.lang === 'tr' ? replaces.nameTr : replaces.name })}</div>}
       {stored && <div class="furn-sub">{T('In storage · yours')}</div>}
+      {/* playtest round 7 (S4-12): grey prices with money in the bank, and no word why */}
+      {busy && !placed && <div class="furn-sub">{inPrison(app.lang)}</div>}
       {placed ? (
         <button type="button" class="btn small furn-buy" disabled>
           {T('Placed')}
@@ -319,7 +324,7 @@ export function Home({ app }: { app: AppApi }) {
       <div class="house-preview">
         {tried && (
           <div class="banner try-banner" role="status">
-            <span class="grow">{T('Trying: {name}. Nothing is spent until you buy it.', { name: app.lang === 'tr' ? tried.nameTr : tried.name })}</span>
+            <span class="grow">{T('Trying: {name}. Nothing is spent until you buy it.', { name: app.lang === 'tr' ? tried.nameTr : tried.name })}{p.jailYears > 0 ? ` ${inPrison(app.lang)}.` : ''}</span>
             <button type="button" class="btn small" disabled={p.money < furniturePrice(s, tried.id) || p.jailYears > 0} onClick={() => { setTrying(null); app.act((g) => void buyFurniture(g, tried.id)); }}>
               {T('Buy {m}', { m: fmtMoney(furniturePrice(s, tried.id), p.countryId, app.lang) })}
             </button>

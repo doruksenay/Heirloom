@@ -174,7 +174,7 @@ export const BASE_JOBS: JobDef[] = [
   J('driving_instructor', 'service', 'highschool', 25, 29000, ['Trainee Instructor', 'Driving Instructor', 'Senior Instructor', 'Driving School Owner'], ['Stajyer Direksiyon Eğitmeni', 'Direksiyon Eğitmeni', 'Kıdemli Direksiyon Eğitmeni', 'Sürücü Kursu Sahibi'], { req: { minAge: 23, cleanRecord: true } }),
   J('prison_officer', 'public', 'highschool', 30, 35000, ['Trainee Prison Officer', 'Prison Officer', 'Senior Prison Officer', 'Wing Supervisor', 'Prison Governor'], ['Aday İnfaz Koruma Memuru', 'İnfaz Koruma Memuru', 'İnfaz Koruma Başmemuru', 'Koğuş Sorumlusu', 'Cezaevi Müdürü'], { req: { minAge: 20, health: 45, cleanRecord: true } }),
   J('writer', 'creative', 'highschool', 50, 20000, ['Content Writer', 'Copywriter', 'Published Author', 'Acclaimed Author', 'Bestselling Author'], ['İçerik Yazarı', 'Metin Yazarı', 'Yayımlanmış Yazar', 'Ödüllü Yazar', 'Çok Satan Yazar'], { freelance: true }),
-  J('politician', 'public', 'highschool', 50, 54000, ['Party Organiser', 'City Councillor', 'Mayor', 'Member of Parliament', 'Minister'], ['Parti Teşkilat Sorumlusu', 'Belediye Meclis Üyesi', 'Belediye Başkanı', 'Milletvekili', 'Bakan'], { ranked: true, req: { minAge: 25, cleanRecord: true } }),
+  J('politician', 'public', 'highschool', 50, 54000, ['Party Organizer', 'City Councillor', 'Mayor', 'Member of Parliament', 'Minister'], ['Parti Teşkilat Sorumlusu', 'Belediye Meclis Üyesi', 'Belediye Başkanı', 'Milletvekili', 'Bakan'], { ranked: true, req: { minAge: 25, cleanRecord: true } }),
 
   // ---- university degree
   J('pharmacist', 'health', 'university', 65, 70000, ['Pharmacy Intern', 'Pharmacist', 'Senior Pharmacist', 'Pharmacy Owner'], ['Stajyer Eczacı', 'Eczacı', 'Kıdemli Eczacı', 'Eczane Sahibi']),

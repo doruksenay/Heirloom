@@ -1,5 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, type QuickEvent } from '../base/quick-event';
+import { employee, officeJob, workKind } from '../base/util';
+import { incomeGroup, ownsJobBusiness } from '../../engine/income-groups';
 
 // "Eras": the calendar moves on while a family lives through it. The game starts in 2026 and a dynasty can run for a
 // century, so the world a grandchild meets is not the world the founder knew. Events are tied to calendar years, not
@@ -26,6 +28,12 @@ const screens = inEra('screens');
 const warm = inEra('warm');
 const mend = inEra('mend');
 const shore = inEra('shore');
+/**
+ * On a payroll with a workplace: not jobless, retired, an athlete or fighter, a freelancer, a farmer or driver, a
+ * part-timer, nor the owner of the place (playtest round 7, S3-14).
+ */
+export const onPayroll = (c: Ctx): boolean =>
+  employee(c) && !ownsJobBusiness(c.p) && workKind(c) !== 'studio' && !c.h.job()?.partTime && !['farmer', 'driver', 'fighter'].includes(incomeGroup(c.p.jobId ?? ''));
 const E = { category: 'random', weight: 14 } as const;
 const W = { category: 'work', weight: 12 } as const;
 const F = { category: 'family', weight: 14 } as const;
@@ -44,7 +52,7 @@ const ERA_EVENTS: QuickEvent[] = [
     ],
   },
   {
-    ...W, id: 'era.remote_week', ages: [22, 62], cooldown: 8, when: screens,
+    ...W, id: 'era.remote_week', ages: [22, 62], cooldown: 8, when: (c) => screens(c) && onPayroll(c) && officeJob(c),
     title: ['Your job says you may work from anywhere.', 'İşin, istediğin yerden çalışabileceğini söylüyor.'],
     text: ['“Anywhere” turns out to include the sofa, the café and, if you are brave, the garden.', '“İstediğin yer” kanepeyi, kafeyi ve cesaretin varsa bahçeyi de içeriyor.'],
     options: [
@@ -92,7 +100,7 @@ const ERA_EVENTS: QuickEvent[] = [
     ],
   },
   {
-    ...W, id: 'era.skills_course', ages: [24, 62], cooldown: 10, when: screens,
+    ...W, id: 'era.skills_course', ages: [24, 62], cooldown: 10, when: (c) => screens(c) && onPayroll(c),
     title: ['Your trade changes under your feet.', 'Mesleğin ayaklarının altında değişiyor.'],
     text: ['A new tool arrives at work. Half the team is delighted, the other half is quietly updating their CVs.', 'İşte yeni bir araç geldi. Ekibin yarısı çok mutlu, öbür yarısı sessizce özgeçmişini güncelliyor.'],
     options: [
@@ -134,7 +142,7 @@ const ERA_EVENTS: QuickEvent[] = [
     ],
   },
   {
-    ...W, id: 'era.four_day_week', ages: [22, 64], cooldown: 15, once: true, when: warm,
+    ...W, id: 'era.four_day_week', ages: [22, 64], cooldown: 15, once: true, when: (c) => warm(c) && onPayroll(c),
     title: ['Your workplace moves to a four-day week.', 'İş yerin dört günlük çalışma haftasına geçiyor.'],
     text: ['A Friday appears in the calendar with nothing in it. It feels exactly like a held breath.', 'Takvimde içinde hiçbir şey olmayan bir cuma beliriyor. Tam olarak tutulmuş bir nefes gibi.'],
     options: [
@@ -180,7 +188,7 @@ const ERA_EVENTS: QuickEvent[] = [
     options: [
       { id: 'visit', label: ['Spend a Sunday on its bank', 'Bir pazarı kıyısında geçir'], stats: { happiness: 4, health: 1 }, tone: 'good', result: ['Children threw sticks, ducks arrived within the week, and an old man announced he remembered it from before the pipe. Nobody could check.', 'Çocuklar sopa attı, bir hafta içinde ördekler geldi ve yaşlı bir adam boruyla önceki zamanlardan hatırladığını söyledi. Kimse doğrulayamadı.'] },
       { id: 'photo', label: ['Photograph the first spring', 'İlk baharını fotoğrafla'], stats: { happiness: 2 }, legacy: 2, result: ['The photographs are very good and a little unfair to every later spring.', 'Fotoğraflar çok iyi ve sonraki her bahara biraz haksızlık.'] },
-      { id: 'busy', label: ['Walk past on the way to work', 'İşe giderken önünden geç'], result: ['You glanced at the water and felt better for exactly the length of the bridge.', 'Suya baktın ve köprünün uzunluğu kadar bir süre daha iyi hissettin.'] },
+      { id: 'busy', label: ['Hurry past; you have things to do', 'Aceleyle önünden geç; işlerin var'], result: ['You glanced at the water and felt better for exactly the length of the bridge.', 'Suya baktın ve köprünün uzunluğu kadar bir süre daha iyi hissettin.'] },
     ],
   },
   {
@@ -194,7 +202,8 @@ const ERA_EVENTS: QuickEvent[] = [
     ],
   },
   {
-    ...E, id: 'era.museum_of_the_twenties', ages: [55, 100], cooldown: 15, once: true, when: mend,
+    // born before 2030: only someone who lived in the 2020s is "the story"
+    ...E, id: 'era.museum_of_the_twenties', ages: [55, 100], cooldown: 15, once: true, when: (c) => mend(c) && c.p.birthYear < 2030,
     title: ['A museum asks for objects from the 2020s.', 'Bir müze 2020’lerden eşyalar istiyor.'],
     text: ['They want a mobile phone with a cracked screen, a charger and, if possible, a story. You are the story.', 'Çatlak ekranlı bir cep telefonu, bir şarj aleti ve mümkünse bir hikâye istiyorlar. Hikâye sensin.'] ,
     options: [

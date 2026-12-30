@@ -1,5 +1,8 @@
 import type { EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
+import { grandmaAlive } from '../shared/family-on-air';
+import { single } from '../base/util';
+import { grandkids, youngKin } from './kin';
 
 // "Lineage": the family name as something you keep. A crest, a seat, a rule for who comes next, an old feud, a letter
 // to the ones who will read it. Standing is the dynasty's legacy score, which every later life keeps.
@@ -63,6 +66,7 @@ const LINEAGE: QuickEvent[] = [
     id: 'lin.succession',
     ages: [45, 78],
     once: true,
+    when: (c) => youngKin(c).length >= 2, // the answers speak of an eldest and a youngest
     title: ['Your relatives want to know how the family will decide who comes next.', 'Akrabaların ailede bir sonrakinin nasıl belirleneceğini bilmek istiyor.'],
     text: ['They have been politely not asking for years. Today a cousin asked, at dinner, in front of the soup.', 'Yıllardır nazikçe sormuyorlardı. Bugün bir kuzen yemekte, çorbanın önünde sordu.'],
     options: [
@@ -78,7 +82,7 @@ const LINEAGE: QuickEvent[] = [
     once: true,
     when: (c) => since(c, 'lin_rule_eldest') >= 5 || since(c, 'lin_rule_fit') >= 5 || since(c, 'lin_rule_stays') >= 5,
     title: ['Your rule for who comes next is being tested.', 'Bir sonrakinin kim olacağına dair kuralın sınanıyor.'],
-    text: ['A grandchild asks, innocently, why the rule is the rule. Everyone else suddenly finds something to do in the kitchen.', 'Bir torun masumca kuralın neden böyle olduğunu soruyor. Herkesin aniden mutfakta bir işi çıkıyor.'],
+    text: (c) => [`${grandkids(c).length ? 'A grandchild' : 'A cousin’s child'} asks, innocently, why the rule is the rule. Everyone else suddenly finds something to do in the kitchen.`, `${grandkids(c).length ? 'Bir torun' : 'Bir kuzenin çocuğu'} masumca kuralın neden böyle olduğunu soruyor. Herkesin aniden mutfakta bir işi çıkıyor.`],
     options: [
       { id: 'explain', label: ['Explain it honestly, including the flaws', 'Kusurlarıyla birlikte dürüstçe anlat'], legacy: 30, stats: { smarts: 2, happiness: 2 }, tone: 'good', result: ['It took an hour. When you finished, the child said, “So it is a bit unfair but you tried.” You decided that would do as the family’s second motto.', 'Bir saat sürdü. Bitirince çocuk “Yani biraz haksız ama denemişsin” dedi. Bunun ailenin ikinci sloganı olabileceğine karar verdin.'] },
       { id: 'change', label: ['Say you will think about changing it', 'Değiştirmeyi düşüneceğini söyle'], stats: { smarts: 1 }, legacy: 10, result: ['You said you would think about it. You did, for a week. The rule stayed, but now it came with a sentence that begins, “Because I once asked myself.”', 'Düşüneceğini söyledin. Bir hafta düşündün. Kural kaldı ama artık “Çünkü bir zamanlar kendime sordum” diye başlayan bir cümlesi vardı.'] },
@@ -90,11 +94,12 @@ const LINEAGE: QuickEvent[] = [
     ages: [22, 42],
     once: true,
     light: true,
+    when: single,
     title: ['A well-known family has a proposal: a match between your households.', 'Tanınmış bir aile iki hanenin birleşmesini öneriyor.'],
     text: ['They have land, a good name and a son or daughter who looks at the floor. Your relatives are thrilled. You are not sure you were asked.', 'Toprakları, iyi bir adları ve yere bakan bir oğulları ya da kızları var. Akrabaların çok heyecanlı. Sana sorulduğundan emin değilsin.'],
     options: [
       { id: 'meet', label: ['Agree to meet, on your own terms', 'Kendi koşullarınla tanışmayı kabul et'], legacy: 40, stats: { smarts: 1 }, tone: 'good', result: ['You met in a café, with a chaperone you had chosen yourself (a cousin who talks). It did not become a marriage, but it became two families that spoke well of one another, which was the point.', 'Bir kafede, kendi seçtiğin bir refakatçiyle (çok konuşan bir kuzen) buluştunuz. Evlilik olmadı ama birbirini iyi anan iki aile oldu; asıl amaç buydu.'] },
-      { id: 'refuse', label: ['Decline: this is your life, not a treaty', 'Reddet: bu bir anlaşma değil, senin hayatın'], stats: { happiness: 4 }, legacy: -20, result: ['The relatives were upset for a month and gossiped for a year. You were happier by the second week. Your grandmother, in secret, sent you a coin.', 'Akrabalar bir ay üzüldü, bir yıl dedikodu yaptı. İkinci haftada sen daha mutluydun. Büyükannen sana gizlice bir bozuk para yolladı.'] },
+      { id: 'refuse', label: ['Decline: this is your life, not a treaty', 'Reddet: bu bir anlaşma değil, senin hayatın'], stats: { happiness: 4 }, legacy: -20, result: (c) => [`The relatives were upset for a month and gossiped for a year. You were happier by the second week. ${grandmaAlive(c) ? 'Your grandmother' : 'An old aunt'}, in secret, sent you a coin.`, `Akrabalar bir ay üzüldü, bir yıl dedikodu yaptı. İkinci haftada sen daha mutluydun. ${grandmaAlive(c) ? 'Büyükannen' : 'Yaşlı bir teyze'} sana gizlice bir bozuk para yolladı.`] },
     ],
   },
   {
@@ -279,7 +284,7 @@ const LINEAGE: QuickEvent[] = [
     title: ['You have decided to write a letter to the family that follows you.', 'Senden sonra gelecek aileye bir mektup yazmaya karar verdin.'],
     text: ['A blank page, a good pen, and a very long list of things that seem both too small and too important to say.', 'Boş bir sayfa, iyi bir kalem ve söylemek için hem çok küçük hem çok önemli görünen şeylerden oluşan çok uzun bir liste.'],
     options: [
-      { id: 'write', label: ['Write it properly and seal it', 'Düzgünce yaz ve mühürle'], legacy: 150, stats: { happiness: 6, smarts: 1 }, flags: ['lin_letter'], tone: 'big', result: ['You wrote three drafts and kept the last, which was shorter than the first and said more. You gave it to the oldest grandchild to open “when it is needed”. Nobody has yet decided when that is.', 'Üç taslak yazdın ve sonuncusunu sakladın; ilkinden kısaydı ve daha çok şey söylüyordu. En büyük toruna “gerektiğinde” açması için verdin. Bunun ne zaman olduğuna henüz kimse karar vermedi.'] },
+      { id: 'write', label: ['Write it properly and seal it', 'Düzgünce yaz ve mühürle'], legacy: 150, stats: { happiness: 6, smarts: 1 }, flags: ['lin_letter'], tone: 'big', result: (c) => [`You wrote three drafts and kept the last, which was shorter than the first and said more. You gave it to ${grandkids(c).length ? 'the oldest grandchild' : 'a younger relative'} to open “when it is needed”. Nobody has yet decided when that is.`, `Üç taslak yazdın ve sonuncusunu sakladın; ilkinden kısaydı ve daha çok şey söylüyordu. ${grandkids(c).length ? 'En büyük toruna' : 'Genç bir akrabana'} “gerektiğinde” açması için verdin. Bunun ne zaman olduğuna henüz kimse karar vermedi.`] },
       { id: 'tell', label: ['Tell it aloud at the next gathering instead', 'Onun yerine bir sonraki toplantıda sesli söyle'], legacy: 60, stats: { happiness: 4 }, result: ['You stood up at the table and said it, badly, and it was perfect. Someone recorded it on a phone. It is the most replayed thing in the family.', 'Masada ayağa kalkıp söyledin, kötü bir şekilde ve mükemmeldi. Biri telefonla kaydetti. Ailede en çok tekrar dinlenen şey bu.'] },
     ],
   },

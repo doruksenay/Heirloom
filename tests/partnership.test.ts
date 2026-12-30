@@ -30,9 +30,10 @@ import { playShop, reload } from '../scripts/partnership-demo';
  * founders' lives, so 58 and 79 no longer reach a shop; 10 and 4 are the first seeds that do (/tmp seed scan, 1–70).
  * Economy V2 integration (all areas merged): 10 no longer reaches a shop and 4's founder no longer gets one; 13 is the first
  * seed with an open shop and no capital call after 20 heir years, 6 the first whose heir sells at a loss (scan 1–60).
+ * Playtest round 7 fixes moved the lives again: 9 and 17 by the same rule (17: the sale is also paid in full; scan 1–90).
  */
-const PROFIT = 13;
-const LOSS = 6;
+const PROFIT = 9;
+const LOSS = 17;
 
 const shop = (s: GameState): Partnership => {
   const pt = s.partnerships?.[0];
