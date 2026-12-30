@@ -252,8 +252,8 @@ const PROPERTY: QuickEvent[] = [
     title: ['An elderly tenant asks to stay in the flat for the rest of her life.', 'Yaşlı bir kiracı hayatının kalanını dairede geçirmek istiyor.'],
     text: ['She has been there since the building was new. She has also told you what your grandmother’s curtains looked like.', 'Bina yeniyken oradan beri duruyor. Üstelik sana büyükannenin perdelerinin neye benzediğini de anlattı.'],
     options: [
-      { id: 'yes', label: ['Agree, at the old rent', 'Kabul et, eski kirayla'], usd: -200, stats: { happiness: 5 }, tone: 'good', result: ['She cried a little, then brought a plate of dolma. You have never had a better tenant or a worse return on investment.', 'Biraz ağladı, sonra bir tabak dolma getirdi. Hiç bu kadar iyi bir kiracın ve bu kadar kötü bir yatırım getirin olmamıştı.'] },
-      { id: 'fair', label: ['Agree, with a fair modern rent', 'Kabul et, adil güncel kirayla'], stats: { happiness: 1 }, result: ['She grumbled once, stayed and paid. The dolma stopped, but not the curtain stories.', 'Bir kez homurdandı, kaldı ve ödedi. Dolma kesildi ama perde hikâyeleri kesilmedi.'] },
+      { id: 'yes', label: ['Agree, at the old rent', 'Kabul et, eski kirayla'], usd: -200, stats: { happiness: 5 }, tone: 'good', result: ['She cried a little, then brought a plate of stuffed peppers. You have never had a better tenant or a worse return on investment.', 'Biraz ağladı, sonra bir tabak dolma getirdi. Hiç bu kadar iyi bir kiracın ve bu kadar kötü bir yatırım getirin olmamıştı.'] },
+      { id: 'fair', label: ['Agree, with a fair modern rent', 'Kabul et, adil güncel kirayla'], stats: { happiness: 1 }, result: ['She grumbled once, stayed and paid. The peppers stopped, but not the curtain stories.', 'Bir kez homurdandı, kaldı ve ödedi. Dolma kesildi ama perde hikâyeleri kesilmedi.'] },
     ],
   },
   {
