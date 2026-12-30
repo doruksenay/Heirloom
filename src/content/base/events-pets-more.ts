@@ -2,10 +2,12 @@ import type { Ctx, EventDef } from '../types';
 import type { StatKey } from '../../engine/types';
 import { petAge, type PetKind } from '../../engine/pets';
 import { inMourning } from '../../engine/context';
+import { hasGarden } from '../../engine/home';
 import { cap, wage, earnOrPay } from './util';
 import type { Pet } from '../../engine/pets';
-import { hasPet, petById, petCloser, petsAlive, pickPet } from './activities-home';
+import { petById, petCloser, petsAlive, pickPet } from './activities-home';
 import { say } from './events-pets';
+import { kidsAged } from './adult-kit';
 
 // More pet moments (content plan batch 3: pets 18 → 40). Each picks one living pet of the right kinds in setup
 // (one rng call in both languages) and fills its name through say(): {n} the name, and for Turkish {acc} {dat}
@@ -30,7 +32,9 @@ interface PetMoment {
   ages: [number, number];
   cooldown?: number;
   once?: boolean;
-  /** Extra test on the picked pool (for example: an old pet). */
+  /** Which of the player's pets the text fits (for example: an old one); the pick keeps to it. */
+  petOk?: (c: Ctx, pet: Pet) => boolean;
+  /** Extra test on the life (for example: a partner, a garden). */
   pool?: (c: Ctx) => boolean;
   title: Pair;
   text: Pair;
@@ -46,6 +50,7 @@ function sayC(c: Ctx, pet: Pet | undefined, en: string, tr: string): string {
 }
 
 function petMoment(m: PetMoment): EventDef {
+  const ok = (c: Ctx) => (pet: Pet) => !m.petOk || m.petOk(c, pet);
   return {
     id: `base.petm_${m.id}`,
     category: 'pets',
@@ -53,8 +58,8 @@ function petMoment(m: PetMoment): EventDef {
     maxAge: m.ages[1],
     cooldown: m.cooldown ?? 8,
     once: m.once,
-    weight: (c) => (hasPet(c, m.kinds) && (!m.pool || m.pool(c)) ? W : 0),
-    setup: (c) => void pickPet(c, m.kinds),
+    weight: (c) => (petsAlive(c, m.kinds).some(ok(c)) && (!m.pool || m.pool(c)) ? W : 0),
+    setup: (c) => void pickPet(c, m.kinds, 'pet', ok(c)),
     title: (c) => sayC(c, petById(c), ...m.title),
     text: (c) => sayC(c, petById(c), ...m.text),
     choices: m.options.map((o) => ({
@@ -73,9 +78,11 @@ function petMoment(m: PetMoment): EventDef {
   };
 }
 
-const oldPet = (c: Ctx) => petsAlive(c).some((p) => petAge(p, c.s.year) >= Math.max(8, Math.round(p.lifespan * 0.7)));
+const FURRY: PetKind[] = ['dog', 'cat', 'rabbit', 'hamster'];
+const oldPet = (c: Ctx, p: Pet) => petAge(p, c.s.year) >= Math.max(8, Math.round(p.lifespan * 0.7));
 const noMourn = (c: Ctx) => !inMourning(c.s);
-const hasKids = (c: Ctx) => c.h.relatives('child').length > 0;
+/** A child at home, old enough to hold the lead. */
+const hasWalker = (c: Ctx) => kidsAged(c, 5, 17).length > 0;
 
 const MOMENTS: PetMoment[] = [
   {
@@ -127,6 +134,7 @@ const MOMENTS: PetMoment[] = [
   },
   {
     id: 'sitter',
+    kinds: [...FURRY, 'bird'],
     ages: [18, 85],
     title: ['A trip away, and someone has to look after {n}.', 'Bir seyahat var ve birinin {dat} bakması lazım.'],
     text: ['The pet hotel has a waiting list and a webcam. Your neighbour has a spare key and a teenage son.', 'Hayvan otelinin bekleme listesi ve web kamerası var. Komşunun yedek anahtarı ve ergen bir oğlu var.'],
@@ -207,6 +215,7 @@ const MOMENTS: PetMoment[] = [
   {
     id: 'rabbit_garden',
     kinds: ['rabbit'],
+    pool: (c) => hasGarden(c.p),
     ages: [6, 90],
     title: ['{n} has discovered the vegetable patch.', '{n} sebze bahçesini keşfetti.'],
     text: ['There used to be lettuces. There is now a very happy rabbit.', 'Eskiden marullar vardı. Şimdi çok mutlu bir tavşan var.'],
@@ -232,7 +241,7 @@ const MOMENTS: PetMoment[] = [
     id: 'kid_walk',
     kinds: ['dog'],
     ages: [30, 70],
-    pool: hasKids,
+    pool: hasWalker,
     once: true,
     title: ['Your child promised to walk {n} every day.', 'Çocuğun {acc} her gün gezdireceğine söz vermişti.'],
     text: ['It has been three days. Guess who is holding the lead.', 'Üç gün oldu. Bil bakalım tasma kimin elinde.'],
@@ -254,8 +263,9 @@ const MOMENTS: PetMoment[] = [
   },
   {
     id: 'senior',
+    kinds: ['dog', 'cat', 'rabbit'],
     ages: [10, 95],
-    pool: oldPet,
+    petOk: oldPet,
     cooldown: 10,
     title: ['{n} is getting old.', '{n} yaşlanıyor.'],
     text: ['Slower on the stairs, grey around the face, asleep in the sun most of the day.', 'Merdivenlerde daha yavaş, yüzünün etrafı kırlaşmış, günün çoğunu güneşte uyuyarak geçiriyor.'],
@@ -325,6 +335,7 @@ const MOMENTS: PetMoment[] = [
   },
   {
     id: 'birthday',
+    kinds: FURRY,
     ages: [6, 90],
     once: true,
     title: ['It is {gen} birthday, more or less.', 'Bugün {gen} doğum günü, aşağı yukarı.'],
