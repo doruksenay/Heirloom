@@ -30,6 +30,8 @@ const scandal = (c: Ctx, share: number) => {
 const STARS = ['Lara Vega', 'Kaan Tempo', 'Mira Sol', 'DJ Poyraz', 'Nova Reyes', 'Selin Mavi'];
 /** Which of STARS are women (for she/he in English). */
 const STAR_FEMALE = new Set(['Lara Vega', 'Mira Sol', 'Nova Reyes', 'Selin Mavi']);
+/** What each version of the memoir pays: the button names the sum that lands in the account (#117). */
+const memoirPay = (c: Ctx, version: 'all' | 'gentle') => Math.round(Number(c.vars.amt) * { all: 0.015, gentle: 0.006 }[version]) * 100;
 const inTR = (c: Ctx) => c.p.countryId === 'tr';
 /** him / her and he / she for the person in c.vars.pid (English only). */
 const himOf = (c: Ctx) => (pp(c)?.gender === 'female' ? 'her' : 'him');
@@ -1541,17 +1543,17 @@ export const moreFameEvents: EventDef[] = [
     title: (c) => c.t('A publisher wants your memoir.', 'Bir yayınevi hayatını kitap yapmak istiyor.'),
     text: (c) =>
       c.t(
-        `They offer ${c.h.fmt(Number(c.vars.amt))} and a ghostwriter who has already titled it "Unfiltered".`,
-        `${c.h.fmt(Number(c.vars.amt))} ve kitaba şimdiden "Filtresiz" adını koymuş bir hayalet yazar teklif ediyorlar.`,
+        'They come with a ghostwriter who has already titled it "Unfiltered". The more you tell, the more they pay.',
+        'Yanlarında kitaba şimdiden "Filtresiz" adını koymuş bir hayalet yazar var. Ne kadar çok anlatırsan o kadar çok ödeyecekler.',
       ),
     choices: [
       {
         id: 'tell_all',
-        label: (c) => c.t('Tell everything', 'Her şeyi anlat'),
+        label: (c) => c.t(`Tell everything (${c.h.fmt(memoirPay(c, 'all'))})`, `Her şeyi anlat (${c.h.fmt(memoirPay(c, 'all'))})`),
         badge: 'Risky',
         resolve: (c) => {
           const f = fs(c);
-          const pay = Math.round(Number(c.vars.amt) * 0.015) * 100;
+          const pay = memoirPay(c, 'all');
           c.h.money(pay);
           gainFans(c, f, f.fans * 0.1);
           c.h.relatives(['mother', 'father', 'sibling', 'spouse', 'partner']).forEach((r) => c.h.closeness(r.person.id, -8));
@@ -1565,9 +1567,9 @@ export const moreFameEvents: EventDef[] = [
       },
       {
         id: 'gentle',
-        label: (c) => c.t('Keep it gentle', 'Tatlı dille anlat'),
+        label: (c) => c.t(`Keep it gentle (${c.h.fmt(memoirPay(c, 'gentle'))})`, `Tatlı dille anlat (${c.h.fmt(memoirPay(c, 'gentle'))})`),
         resolve: (c) => {
-          const pay = Math.round(Number(c.vars.amt) * 0.006) * 100;
+          const pay = memoirPay(c, 'gentle');
           c.h.money(pay);
           c.h.stat('happiness', 4);
           return aliveKin(c, 'aunt')

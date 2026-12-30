@@ -1,14 +1,17 @@
 import { lifestyleOf } from '../../engine/economy';
+import { lastJobOf } from '../../engine/context';
+import { titleFor } from '../../engine/careers';
+import { allJobs } from '../registry';
 import type { ActivityDef, ChoiceDef, ContentPack, Ctx, EventDef } from '../types';
 import type { GameState, Player } from '../../engine/types';
 import { aOrAn, cap, gen, wage, earn } from '../base/util';
-import { fameLevel, fameState, fameTitle, gainFans, isPath, loseFans, pathOrLast, payingFans, peekFame, songTitle, type FamePath } from './state';
-import { byPath, compact, fameOf, free, hasPath } from './util';
+import { fameLevel, fameState, fameTitle, gainFans, isFameTitle, isPath, loseFans, pathOrLast, payingFans, peekFame, songTitle, type FamePath } from './state';
+import { byPath, compact, fameOf, free, hadPath, hasPath, reopenPath } from './util';
 import { moreFameEvents } from './events-more';
 import { lateFameEvents } from './events-late';
 import { fixedWeight } from '../base/quick-event';
 import { moreFameActivities } from './activities-more';
-import { say, sayWith, type Pair } from '../base/lines';
+import { rotateWith, say, sayWith, type Pair } from '../base/lines';
 import { bandNameEvent } from '../base/street-fame';
 import { fameLaterActivities, fameLaterEvents, fameLaterGoals, lifetimeAwardDue } from './later';
 import { withFameRepeat } from './repeat';
@@ -557,7 +560,7 @@ const events: EventDef[] = [
     minAge: 40,
     when: (c) => {
       const f = peekFame(c.p);
-      return !!f && f.peakFame >= 55 && fameLevel(f.fans) < 35;
+      return !!f && hadPath(c) && f.peakFame >= 55 && fameLevel(f.fans) < 35;
     },
     title: (c) => c.t('Fans are asking for a comeback.', 'Hayranların geri dönmeni istiyor.'),
     text: (c) => c.t('A promoter thinks nostalgia is worth a lot of money.', 'Bir organizatöre göre nostalji çok para eder.'),
@@ -567,6 +570,7 @@ const events: EventDef[] = [
         label: (c) => byPath(c, ['Do the comeback', 'Do the comeback', 'Do the comeback'], ['Sahnelere dön', 'Yayınlara dön', 'Setlere dön']),
         resolve: (c) => {
           const f = fameState(c.p);
+          reopenPath(c, f);
           const g = gainFans(c, f, f.fans * 1.5 + 30000);
           c.h.money(earn(c, 60000));
           c.h.stat('happiness', 10);
@@ -646,6 +650,28 @@ const ACTING_CLASS: Pair[] = [
   ['You worked on an accent for a role you do not have yet. Your family now only hears the accent.', 'Henüz elinde olmayan bir rol için aksan çalıştın. Ailen artık sadece aksanı duyuyor.'],
   ['A voice class: you hummed into a straw for an hour. Apparently that is acting.', 'Ses dersi: bir saat boyunca pipete mırıldandın. Oyunculuk buymuş meğer.'],
   ['You rehearsed a stage fight with a classmate and only hit the scenery once.', 'Bir sınıf arkadaşınla sahne dövüşü çalıştın ve dekora yalnızca bir kez vurdun.'],
+];
+// These wins used to be one line each (#125). No rng: the other rolls of the activity stay where they were.
+const AUDITION_HIT: ((r: { en: string; tr: string; pay: string; fans: string }) => Pair)[] = [
+  ({ en, tr, pay, fans }) => [`You got ${en}! Paid ${pay} and ${fans} new fans.`, `${cap(tr)} kaptın! ${pay} kazandın, ${fans} yeni hayran.`],
+  ({ en, tr, pay, fans }) => [`They stopped you halfway through the audition: ${en} is yours. ${pay} and ${fans} new fans.`, `Seçmenin ortasında "tamam, sensin" dediler: ${tr} senin oldu. ${pay} kazandın, ${fans} yeni hayran.`],
+  ({ en, tr, pay, fans }) => [`The call came while you were washing up. You got ${en}, ${pay} and ${fans} new fans. The plates can wait.`, `Telefon bulaşık yıkarken geldi: ${tr} sende. ${pay} kazandın, ${fans} yeni hayran. Bulaşıklar bekler.`],
+  ({ en, tr, pay, fans }) => [`Two hundred people in the queue, and they picked you for ${en}. It paid ${pay} and brought ${fans} new fans.`, `Kuyrukta iki yüz kişi vardı, ${tr} için seni seçtiler. ${pay} kazandın, ${fans} yeni hayran geldi.`],
+  ({ en, tr, pay, fans }) => [`You forgot a line, made one up, and they kept it. You got ${en}, ${pay} and ${fans} new fans.`, `Repliğini unutup bir tane uydurdun, çok beğendiler: ${tr} senin. ${pay} kazandın, ${fans} yeni hayran.`],
+];
+const COLLAB_HIT: ((n: string) => Pair)[] = [
+  (n) => [`Your collab video was a hit. ${n} new followers.`, `Ortak videonuz olay oldu. ${n} yeni takipçi.`],
+  (n) => [`You swapped channels for a day. Their followers liked you better, which they took quite well. ${n} new followers.`, `Bir günlüğüne kanal değiştirdiniz. Onun takipçileri seni daha çok sevdi, o da bunu olgunlukla karşıladı. ${n} yeni takipçi.`],
+  (n) => [`You two tried to assemble a wardrobe live. It fell over; the video did not. ${n} new followers.`, `Kamera karşısında birlikte dolap kurmaya çalıştınız. Dolap devrildi, video tuttu. ${n} yeni takipçi.`],
+  (n) => [`You laughed through the whole shoot and left the mistakes in. People watched it twice. ${n} new followers.`, `Çekim boyunca gülmekten konuşamadınız, hataları da kesmediniz. Millet iki kez izledi. ${n} yeni takipçi.`],
+  (n) => [`You cooked each other's childhood dishes. One of them was edible. ${n} new followers.`, `Birbirinizin çocukluk yemeğini pişirdiniz. Biri yenebiliyordu. ${n} yeni takipçi.`],
+  (n) => [`The quiz you filmed together was rigged, badly, by both of you. ${n} new followers.`, `Birlikte çektiğiniz bilgi yarışmasında ikiniz de hile yaptınız, ikiniz de yakalandınız. ${n} yeni takipçi.`],
+];
+const COLLAB_FEUD: ((n: undefined) => Pair)[] = [
+  () => ['The collab ended in a public feud. Everybody watched. Nobody won.', 'İş birliği herkesin önünde bir kavgayla bitti. Herkes izledi. Kazanan olmadı.'],
+  () => ['They posted the collab without your best part. You said so, in eleven stories. Some followers got tired of both of you.', 'Ortak videoyu senin en iyi kısmını kesip yayımladı. Bunu on bir hikâyeyle anlattın. Bazı takipçiler ikinizden de sıkıldı.'],
+  () => ['You argued live about whose idea it was. It was a bad idea, so nobody knows why.', 'Canlı yayında fikrin kime ait olduğunu tartıştınız. Fikir kötüydü, niye tartıştığınızı kimse anlamadı.'],
+  () => ['The other creator read your private messages out loud on camera. The comments took sides, mostly not yours.', 'Diğer fenomen özel mesajlarınızı kamerada yüksek sesle okudu. Yorumlar taraf tuttu; çoğu senin tarafın değildi.'],
 ];
 const AUDITION_MISS: ((r: { en: string; tr: string }) => Pair)[] = [
   ({ en, tr }) => [`You auditioned for ${en}. They said you were "almost right". Next time.`, `${cap(tr)} için seçmelere girdin. "Neredeyse aradığımız kişisin" dediler. Bir dahaki sefere.`],
@@ -803,10 +829,10 @@ const activities: ActivityDef[] = [
       if (c.rng.chance(0.2)) {
         f.scandals++;
         loseFans(f, 0.05);
-        return c.t('The collab ended in a public feud. Everybody watched. Nobody won.', 'İş birliği herkesin önünde bir kavgayla bitti. Herkes izledi. Kazanan olmadı.');
+        return rotateWith(c, 'fame_collab.feud', COLLAB_FEUD, undefined, c.s.year);
       }
       const g = gainFans(c, f, f.fans * 0.35);
-      return c.t(`Your collab video was a hit. ${compact(c, g)} new followers.`, `Ortak videonuz olay oldu. ${compact(c, g)} yeni takipçi.`);
+      return rotateWith(c, 'fame_collab.hit', COLLAB_HIT, compact(c, g), c.s.year);
     },
   },
   // acting
@@ -845,7 +871,7 @@ const activities: ActivityDef[] = [
         const pay = wage(c, [1500, 12000, 60000, 250000][tier]);
         c.h.money(pay);
         const g = gainFans(c, f, [300, 4000, 40000, 300000][tier] * (0.5 + f.skill / 100));
-        return c.t(`You got ${role}! Paid ${c.h.fmt(pay)} and ${compact(c, g)} new fans.`, `${cap(roleTr)} kaptın! ${c.h.fmt(pay)} kazandın, ${compact(c, g)} yeni hayran.`);
+        return rotateWith(c, 'fame_audition.hit', AUDITION_HIT, { en: role, tr: roleTr, pay: c.h.fmt(pay), fans: compact(c, g) }, c.s.year);
       }
       return sayWith(c, 'fame_audition', AUDITION_MISS, { en: role, tr: roleTr });
     },
@@ -879,6 +905,7 @@ const activities: ActivityDef[] = [
       f.lastPath = f.path ?? undefined;
       f.path = null;
       c.h.flag('fame_quit');
+      headerTitle(c);
       c.h.stat('happiness', 3);
       return sayWith(c, 'fame_quit', QUIT_LINES, title);
     },
@@ -903,6 +930,22 @@ const QUIT_LINES: ((t: { en: string; tr: string }) => Pair)[] = [
 ];
 
 // ------------------------------------------------------------------ yearly tick
+/**
+ * Fame shows as your title when you have no regular job, and only while it lasts (#122): after a farewell, or once the
+ * public forgets, it goes. A pensioner keeps the job they retired from, not "Retired Icon".
+ */
+function headerTitle(c: Ctx) {
+  const { p } = c;
+  if (p.jobId) return;
+  const f = peekFame(p);
+  if (f?.path && fameLevel(f.fans) >= 20 && !p.retired) p.jobTitle = fameTitle(f, c.lang);
+  else if (isFameTitle(p.jobTitle)) {
+    const last = p.retired ? lastJobOf(p) : undefined;
+    const job = last && allJobs(c.s.enabledPacks).find((j) => j.id === last.id);
+    p.jobTitle = job ? titleFor(job, last.level, c.lang) : undefined;
+  }
+}
+
 /** Yearly fan growth while living lavishly (on top of the 25 new fans). */
 export const LAVISH_FANS = 0.02;
 function onYear(c: Ctx) {
@@ -923,8 +966,6 @@ function onYear(c: Ctx) {
   const lavish = lifestyleOf(c.p) === 'lavish' && !!f.path;
   if (idle >= 1) loseFans(f, Math.min(0.5, 0.06 + idle * 0.04) * (lavish ? 0.5 : 1));
   if (lavish) f.fans = Math.round(f.fans * (1 + LAVISH_FANS)) + 25;
-  // fame shows as your title when you have no regular job
-  if (!c.p.jobId && f.path && fameLevel(f.fans) >= 20) c.p.jobTitle = fameTitle(f, c.lang);
   f.peakFame = Math.max(f.peakFame, fameLevel(f.fans));
   if (fameLevel(f.fans) >= 80) c.h.achieve('superstar');
 }
@@ -967,7 +1008,10 @@ export const famePack: ContentPack = {
   entitlement: FAME_ENTITLEMENT,
   events: withFameRepeat([...events, ...moreFameEvents, ...fameLaterEvents, ...fameExtraEvents, ...fixedWeight(lateFameEvents, 15)]),
   activities: [...activities, ...moreFameActivities, ...fameLaterActivities],
-  onYear,
+  onYear: (c) => {
+    onYear(c);
+    headerTitle(c);
+  },
   lateSchedule: fameLateSchedule,
   onInherit,
   lifeTiles: (s) => {
