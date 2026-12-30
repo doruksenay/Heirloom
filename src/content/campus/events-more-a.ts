@@ -1,13 +1,11 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { nm, wage, earn } from '../base/util';
-import { atUni, bumpGpa, campusState, free, inGrad, peekCampus } from './state';
+import { atUni, bumpGpa, campusState, free, inDorm, inGrad, peekCampus } from './state';
 
 // Campus pack, second set A: lectures and exams, professors, the dorm and housing, money, the first-year adjustment.
 // Randomness: people and variants are picked in setup, chances in resolve; nothing depends on the language.
 
 const enrolled = (c: Ctx) => atUni(c) && free(c);
-/** Lives in a dorm or a rented room, not in a home of their own. */
-const dorm = (c: Ctx) => enrolled(c) && !c.p.home.owned;
 const firstYear = (c: Ctx) => enrolled(c) && !inGrad(c) && c.p.schoolYears <= 1;
 /**
  * Playtest round 5 (#19): orientation belongs to the first class year ("1/4" on the Life screen). `schoolYears` counts
@@ -513,7 +511,7 @@ export const campusMoreAEvents: EventDef[] = [
   ev({
     id: 'campus.a_dish_war',
     weight: 24,
-    when: dorm,
+    when: inDorm,
     setup: (c) => {
       c.vars.pid = classmate(c).id;
     },
@@ -560,7 +558,7 @@ export const campusMoreAEvents: EventDef[] = [
     id: 'campus.a_flood',
     weight: 22,
     cooldown: 6,
-    when: dorm,
+    when: inDorm,
     title: (c) => c.t('A pipe burst above your dorm room.', 'Yurt odanın üstündeki boru patladı.'),
     text: (c) => c.t('At 3 a.m. it rained indoors. Your textbooks are now soup.', 'Gece üçte oda içinde yağmur yağdı. Ders kitapların şimdi çorba.'),
     setup: (c) => {
@@ -608,7 +606,7 @@ export const campusMoreAEvents: EventDef[] = [
   ev({
     id: 'campus.a_noise',
     weight: 22,
-    when: dorm,
+    when: inDorm,
     title: (c) => c.t('The dorm supervisor is knocking at midnight.', 'Yurt müdürü gece yarısı kapını çalıyor.'),
     text: (c) => c.t('A noise complaint has your name on it. In your defence, you were only singing in the shower. The shower has excellent acoustics.', 'Hakkında gürültü şikâyeti var. Savunman: sadece duşta şarkı söylüyordun. Duşun akustiği mükemmel.'),
     setup: (c) => {
@@ -657,7 +655,7 @@ export const campusMoreAEvents: EventDef[] = [
     id: 'campus.a_move_off',
     weight: 22,
     cooldown: 6,
-    when: (c) => dorm(c) && !inGrad(c),
+    when: (c) => inDorm(c) && !inGrad(c),
     title: (c) => c.t('A flat off campus: three rooms, one bathroom, five friends.', 'Kampüs dışında bir daire: üç oda, tek banyo, beş arkadaş.'),
     text: (c) => c.t('The landlord has one rule: no pets, no candles, no cooking fish.', 'Ev sahibinin tek kuralı var: hayvan yok, mum yok, balık pişirmek yok.'),
     choices: [
@@ -895,7 +893,7 @@ export const campusMoreAEvents: EventDef[] = [
     id: 'campus.a_homesick',
     weight: 40,
     cooldown: 3,
-    when: (c) => firstYear(c) && !c.p.home.owned,
+    when: (c) => firstYear(c) && inDorm(c),
     title: (c) => c.t('You are homesick on a Sunday evening.', 'Pazar akşamı memleket özlemi bastı.'),
     text: (c) => c.t("The dorm smells of other people's dinners. None of them are your family's.", 'Yurt başkalarının akşam yemeklerinin kokusuyla dolu. Hiçbiri senin evinin kokusu değil.'),
     choices: [
@@ -957,7 +955,7 @@ export const campusMoreAEvents: EventDef[] = [
           if (c.rng.chance(0.5)) {
             c.h.stat('looks', 2);
             c.h.stat('happiness', 3);
-            return c.t('People asked where you got such a bold colour. You said "Paris". It was the dorm laundry room.', 'İnsanlar bu cesur rengi nereden aldığını sordu. "Paris" dedin. Yurdun çamaşırhanesiydi.');
+            return c.t('People asked where you got such a bold colour. You said "Paris". It was the washing machine.', 'İnsanlar bu cesur rengi nereden aldığını sordu. "Paris" dedin. Çamaşır makinesiydi.');
           }
           c.h.stat('looks', -1);
           c.h.stat('happiness', -1);

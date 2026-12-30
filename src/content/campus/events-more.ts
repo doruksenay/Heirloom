@@ -1,6 +1,6 @@
 import type { EventDef } from '../types';
 import { quickEvent, type QuickEvent } from '../base/quick-event';
-import { atUni, bumpGpa, free, inGrad, peekCampus } from './state';
+import { atUni, bumpGpa, free, inDorm, inGrad, peekCampus, soloStudent } from './state';
 
 // More Campus moments: the small, funny and stressful parts of student life. Quick events (base/quick-event.ts): no rng,
 // so nobody's seed shifts. Every event keeps at least one free option. GPA moves through `apply` (bumpGpa).
@@ -21,7 +21,7 @@ const MORE: QuickEvent[] = [
     ],
   },
   {
-    ...S, id: 'campus.dorm_cooking', ages: U, cooldown: 6, light: true, when: onCampus,
+    ...S, id: 'campus.dorm_cooking', ages: U, cooldown: 6, light: true, when: inDorm,
     title: ['It is your turn to cook for the whole corridor.', 'Bütün koridor için yemek yapma sırası sende.'],
     text: ['Nine people, one hob, three pans. You have exactly one recipe, and it is pasta.', 'Dokuz kişi, bir ocak, üç tava. Tek bir tarifin var, o da makarna.'],
     options: [
@@ -66,12 +66,12 @@ const MORE: QuickEvent[] = [
     ],
   },
   {
-    ...S, id: 'campus.first_flat', ages: [19, 28], once: true, when: onCampus,
+    ...S, id: 'campus.first_flat', ages: [19, 28], once: true, when: soloStudent,
     title: ['You and three friends are looking for a flat off campus.', 'Üç arkadaşınla kampüs dışında daire arıyorsun.'],
     text: ['The ad says “cosy”. The landlord says “character”. The bathroom says very little, because the door will not close.', 'İlanda “sevimli” yazıyor. Ev sahibi “karakterli” diyor. Banyo çok az şey söylüyor, çünkü kapısı kapanmıyor.'],
     options: [
       { id: 'take', label: ['Take the cheap flat with character', 'Karakterli ucuz daireyi tut'], usd: -120, stats: { happiness: 4, health: -1 }, tone: 'good', result: ['It had a draught, a view of a bin and a ceiling with a crack shaped like a giraffe. You lived there for three years and describe them as the best of your life.', 'Bir esinti, çöp kutusu manzarası ve zürafa biçiminde bir çatlağı olan tavan. Orada üç yıl yaşadın ve hayatının en güzel yılları dedin.'] },
-      { id: 'dorm', label: ['Stay in halls for another year', 'Bir yıl daha yurtta kal'], stats: { happiness: 1 }, result: ['The walls were thin, the food was bad and everyone you knew lived within thirty metres. It was, strangely, fine.', 'Duvarlar ince, yemek kötüydü ve tanıdığın herkes otuz metre içinde yaşıyordu. Garip şekilde iyiydi.'] },
+      { id: 'dorm', label: (c) => (inDorm(c) ? ['Stay in halls for another year', 'Bir yıl daha yurtta kal'] : ['Stay where you are for another year', 'Bir yıl daha olduğun yerde kal']), stats: { happiness: 1 }, result: (c) => !inDorm(c) ? ['The way in was long, the food was free and nobody stole your slippers. It was, strangely, fine.', 'Yol uzundu, yemek bedavaydı ve terliklerini çalan yoktu. Garip şekilde iyiydi.'] : ['The walls were thin, the food was bad and everyone you knew lived within thirty metres. It was, strangely, fine.', 'Duvarlar ince, yemek kötüydü ve tanıdığın herkes otuz metre içinde yaşıyordu. Garip şekilde iyiydi.'] },
     ],
   },
   {
