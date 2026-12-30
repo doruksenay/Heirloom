@@ -164,8 +164,8 @@ export function NewLife({ app }: { app: AppApi }) {
           {T('Ten generations, starting with nothing. Every life scores points.')}
         </p>
         <p class="muted" style={{ margin: 0, lineHeight: 1.5, fontSize: 'calc(13px * var(--fs, 1))' }}>
-          {/* playtest round 3 (Y11): in the player's money, not dollars */}
-          {T('Points: 10 a year lived, 1 for each {per} left (up to 2,000), 80 a child, 40 a grandchild, 150 a life goal, 50 an heirloom, and 300 for a life that starts under {climb} and ends over it. The founder gets no help from home after 18. Only a full run of ten lives sets a best.', { per: fmtShort(1000 * getCountry(countryId).wageFactor, countryId, app.lang), climb: fmtShort(CLIMB_USD * getCountry(countryId).wageFactor, countryId, app.lang) })}
+          {/* round 9 (127): the run starts in a random country, so the amounts are US dollars, not the money of Custom life's country */}
+          {T('Points: 10 a year lived, 1 for each {per} left (up to 2,000), 80 a child, 40 a grandchild, 150 a life goal, 50 an heirloom, and 300 for a life that starts under {climb} and ends over it. Amounts are in US dollars or their local equivalent. The founder gets no help from home after 18. Only a full run of ten lives sets a best.', { per: fmtShort(1000, 'us', app.lang), climb: fmtShort(CLIMB_USD, 'us', app.lang) })}
         </p>
         {!!app.profile.challenge?.best && <div class="muted num">{T('Best: {n} points', { n: fmtInt(app.profile.challenge.best) })}</div>}
         <button type="button" class="btn" onClick={() => quickStart(true)}>
