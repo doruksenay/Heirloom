@@ -36,13 +36,14 @@ import {
   type Car,
 } from './street-cars';
 import { acc, cap, dat, employee, gen, nm, wage, wth } from './util';
-import { trHome } from './events-flavour';
+import { atParents, trHome } from './events-flavour';
+import { placed } from '../shared/care-parent';
 
 const free = (c: Ctx) => c.p.jailYears === 0;
-/** A car that can actually take you somewhere this year. */
+/** A car that can actually take you somewhere this year: in good shape, and you have a licence. */
 export const workingCar = (p: Player): Car | undefined => {
   const car = carOf(p);
-  return car && !car.scrap && car.condition >= CAR_GOOD ? car : undefined;
+  return car && 'license' in p.flags && !car.scrap && car.condition >= CAR_GOOD ? car : undefined;
 };
 const salary = (c: Ctx) => {
   const job = c.h.job();
@@ -342,7 +343,9 @@ const farJobEvent: EventDef = {
 };
 
 /** The living parent (or grandparent) aged 65+ the visit is about. */
-const elders = (c: Ctx) => c.h.relatives(['mother', 'father', 'grandparent']).filter((r) => !r.rel.step && c.h.ageOf(r.person) >= 65);
+/** Old enough to visit, and not under the same roof: a parent you live with, or who is in a care home, is not alone hours away. */
+const elders = (c: Ctx) =>
+  c.h.relatives(atParents(c) ? ['grandparent'] : ['mother', 'father', 'grandparent']).filter((r) => !r.rel.step && c.h.ageOf(r.person) >= 65 && !placed(c, r.person.id));
 
 const visitEvent: EventDef = {
   id: 'base.garage_family_visit',
@@ -533,6 +536,7 @@ export function garagePanel(s: GameState): PackPanel | null {
     rows.push({ label: tr ? 'İşe yol' : 'Commute', value: commute ? (tr ? 'Otobüsle 4 saat' : '4 h by bus') : tr ? 'Arabayla 40 dk' : '40 min by car', tone: commute ? 'bad' : 'good' });
   const first = car?.family?.[0];
   const since = first ? (tr ? ` İlk sahibi ${first}.` : ` First owner: ${first}.`) : '';
+  const unlicensed = !car || 'license' in p.flags ? '' : tr ? ' Ehliyetin yok: satabilirsin ama kullanamazsın.' : ' You have no licence: you can sell it, not drive it.';
   const note = !car
     ? tr
       ? 'Uzaktaki işe her gün otobüsle gidiyorsun: yorgunluk ve mutsuzluk birikiyor. Bir araba bunu bitirir.'
@@ -548,7 +552,7 @@ export function garagePanel(s: GameState): PackPanel | null {
         : tr
           ? 'Araba her yıl değer kaybeder. Satarken önce kalan kredi kapanır; varis arabayı kredisiyle birlikte alır.' + since
           : 'A car loses value every year. A sale pays off the loan first; an heir takes the car with its loan.' + since;
-  return { group: 'Money', title: tr ? 'Garaj' : 'Garage', rows, note };
+  return { group: 'Money', title: tr ? 'Garaj' : 'Garage', rows, note: note + unlicensed };
 }
 
 

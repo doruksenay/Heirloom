@@ -32,7 +32,8 @@ function family(age: number, lang: Lang, country: string, variant: number): Game
     const sp = s.player.relations.find((r) => r.kind === 'spouse' || r.kind === 'partner');
     if (sp) sp.sinceYear = s.year - Math.min(40, age - 20);
   }
-  h.addRelation(h.newPerson({ age: age - 1 }), 'ex', 30);
+  const ex = h.newPerson({ age: age - 1 });
+  h.addRelation(ex, 'ex', 30);
   h.addRelation(h.newPerson({ age: age + 2 }), 'sibling', 30);
   h.addRelation(h.newPerson({ age: age - 3 }), 'sibling', 70);
   h.addRelation(h.newPerson({ age: Math.max(25, age - 1) }), 'friend', 60);
@@ -41,6 +42,7 @@ function family(age: number, lang: Lang, country: string, variant: number): Game
     if (age - k < 20 || ((variant === 5 || variant === 3) && k < 13)) continue;
     const kid = h.newPerson({ age: k, lastName: 'Stone' });
     if (k >= 30) kid.kids = 2 + (k % 2);
+    if (k % 2 === 0) kid.coParentId = ex.id; // round 8: custody cards are about the ex's own child
     h.addRelation(kid, 'child', 65);
   }
   s.player.money = variant % 4 === 3 ? 50 : 500_000;
@@ -50,7 +52,7 @@ function family(age: number, lang: Lang, country: string, variant: number): Game
   s.player.retired = age >= 66;
   s.player.stats = { happiness: 50, health: variant % 2 ? 45 : 80, smarts: 60, looks: 50 };
   if (variant % 5 === 1) s.player.flags.ad_drink = s.year - 2;
-  if (variant % 5 === 2) s.player.flags.ad_sober = s.year - 2;
+  if (variant % 5 === 2) s.player.flags.ad_sober = s.player.flags.ad_was_drink = s.year - 2;
   if (variant % 5 === 3) s.player.flags.ad_cosmetic = s.year - 4;
   s.player.home.owned = variant % 2 === 0;
   s.player.home.value = 100_000;

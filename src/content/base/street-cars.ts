@@ -145,6 +145,8 @@ export function clearCar(c: Ctx, settle: boolean): number {
 export const loanClosedLine = (c: Ctx, owed: number) =>
   owed > 0 ? c.t(` The ${c.h.fmt(owed)} still owed on the car loan was paid off from your savings.`, ` Araba kredisinden kalan ${c.h.fmt(owed)} de birikiminden kapatıldı.`) : '';
 export const hasLicence = (c: Ctx) => c.h.has('license');
+/** Has a car and may drive it. An heir can inherit a car without a licence: it can be sold or serviced, not driven. */
+const owner = (c: Ctx) => free(c) && hasCar(c) && hasLicence(c);
 export const priceOf = (c: Ctx, tier: number) => wage(c, CAR_TIERS[tier].usd);
 const free = (c: Ctx) => c.p.jailYears === 0;
 const carName = (c: Ctx) => {
@@ -216,8 +218,8 @@ export const carActivities: ActivityDef[] = [
     description: (c) => c.t('+Happiness', '+Mutluluk'),
     group: 'Money',
     minAge: 18,
-    available: (c) => free(c) && hasCar(c),
-    lockReason: locks(when((c) => !hasCar(c), 'No car', 'Araban yok')),
+    available: owner,
+    lockReason: locks(when((c) => !hasCar(c), 'No car', 'Araban yok'), when((c) => !hasLicence(c), 'Needs a driving licence', 'Önce ehliyet al')),
     run: (c) => {
       const car = carOf(c.p)!;
       c.h.stat('happiness', c.rng.int(2, 5));
@@ -307,8 +309,6 @@ export function takeCar(c: Ctx, tier: number, price: number, loan?: Mortgage): s
     c.t(`You bought ${t.en} from a collector for ${c.h.fmt(price)}. It smells of old leather and other people's Sundays.`, `${c.h.fmt(price)} verip bir koleksiyoncudan ${t.tr} aldın. Eski deri ve başkalarının pazar sabahları kokuyor.`),
   ][tier];
 }
-
-const owner = (c: Ctx) => free(c) && hasCar(c);
 
 const BREAKDOWN_FIX: ((x: string) => Pair)[] = [
   (x) => [`The mechanic replaced a part with a name like a spell. ${x}.`, `Tamirci büyü gibi bir adı olan bir parçayı değiştirdi. Hesap: ${x}.`],
@@ -686,7 +686,7 @@ export function carsOnYear(c: Ctx): void {
   // a classic is driven little and wears slower (sports classic or coupé alike)
   car.condition = Math.max(0, car.condition - (car.classic ? 4 : 6));
   payCarYear(c, car);
-  if (car.scrap || car.condition < CAR_GOOD || c.age < 18 || c.p.jailYears > 0) return;
+  if (car.scrap || car.condition < CAR_GOOD || c.age < 18 || c.p.jailYears > 0 || !hasLicence(c)) return;
   const showy = car.classic || car.tier === SPORTS_TIER;
   // a classic the family has kept for a generation is more than a car (garage pilot)
   const mood = (showy ? 2 : car.tier >= 2 ? 1 : 0) + (car.classic && car.family?.length ? 1 : 0);

@@ -40,9 +40,9 @@ export const petsAlive = (c: Ctx, kinds?: PetKind | PetKind[]) => alivePets(c.p,
 export const hasPet = (c: Ctx, kinds?: PetKind | PetKind[]) => petsAlive(c, kinds).length > 0;
 export const petById = (c: Ctx, key = 'pet') => petsAlive(c).find((x) => x.id === String(c.vars[key]));
 
-/** Picks one alive pet (of the given kinds) into c.vars[key]; one rng call. */
-export function pickPet(c: Ctx, kinds?: PetKind | PetKind[], key = 'pet'): Pet | undefined {
-  const list = petsAlive(c, kinds);
+/** Picks one alive pet (of the given kinds, passing `ok`) into c.vars[key]; one rng call. */
+export function pickPet(c: Ctx, kinds?: PetKind | PetKind[], key = 'pet', ok: (pet: Pet) => boolean = () => true): Pet | undefined {
+  const list = petsAlive(c, kinds).filter(ok);
   if (!list.length) return undefined;
   const pet = list[c.rng.int(0, list.length - 1)];
   c.vars[key] = pet.id;

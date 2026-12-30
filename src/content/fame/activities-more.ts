@@ -2,7 +2,7 @@ import type { ActivityDef, Ctx } from '../types';
 import { wage } from '../base/util';
 import { say } from '../base/lines';
 import { fameState, gainFans, isPath, loseFans, peekFame } from './state';
-import { compact, fameOf, free, grandmaAlive, hasPath, motherAlive } from './util';
+import { byPath, compact, fameOf, free, grandmaAlive, hasPath, motherAlive } from './util';
 import { aliveKin } from '../base/kin';
 import { because, locks, when } from '../locks';
 import { needFame, needFans, needMusic, needPath, needSocial } from './util';
@@ -189,7 +189,7 @@ export const moreFameActivities: ActivityDef[] = [
       c.h.stat('happiness', 5);
       const what = line(c, [
         ["You read stories at a children's hospital and did all the voices.", 'Bir çocuk hastanesinde masal okudun, bütün karakterleri seslendirdin.'],
-        ['You auctioned your stage outfit for an animal shelter. A dentist bought it.', 'Sahne kıyafetini bir hayvan barınağı için açık artırmaya çıkardın. Bir diş hekimi aldı.'],
+        [`You auctioned your ${byPath(c, ['stage outfit', 'first ring light', 'costume'], ['', '', ''])} for an animal shelter. A dentist bought it.`, `${byPath(c, ['', '', ''], ['Sahne kıyafetini', 'İlk halka ışığını', 'Kostümünü'])} bir hayvan barınağı için açık artırmaya çıkardın. Bir diş hekimi aldı.`],
         ['You planted trees with a school class. A ten-year-old corrected your technique.', 'Bir okul sınıfıyla ağaç diktin. On yaşında bir çocuk tekniğini düzeltti.'],
         ['You served soup at a community kitchen. Nobody recognised you, which was nice.', 'Bir aşevinde çorba dağıttın. Kimse seni tanımadı; bu da hoşuna gitti.'],
       ]);

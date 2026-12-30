@@ -10,15 +10,18 @@ import { T, ch, num, nmv, pv, all, noMourn, partnered, married, setPartner, year
 
 const pid = (c: Ctx) => String(c.vars.pid);
 const P1 = (c: Ctx) => cap(partnerWord(c));
-/** The ex in vars.ex and a child under 18 (vars.kid). */
-const exKid = (c: Ctx, lo = 0, hi = 17) => exes(c).length > 0 && kidsAged(c, lo, hi).length > 0;
+/**
+ * Children of that age whose other parent is one of the exes. A child with no known other parent (adopted or raised
+ * alone, or an old save) gets no custody or child support card: no ex has a say there.
+ */
+const exKids = (c: Ctx, lo: number, hi: number) =>
+  kidsAged(c, lo, hi).filter((k) => !!k.person.coParentId && exes(c).some((e) => e.person.id === k.person.coParentId));
+const exKid = (c: Ctx, lo = 0, hi = 17) => exKids(c, lo, hi).length > 0;
+/** Picks the child (vars.kid) and the other parent (vars.ex); one rng call. */
 function setExKid(c: Ctx, lo = 0, hi = 17) {
-  const kids = kidsAged(c, lo, hi);
-  const kid = c.rng.pick(kids).person;
-  // the child's other parent when we know it, otherwise the most recent ex
-  const ex = exes(c).find((e) => e.person.id === kid.coParentId) ?? exes(c)[exes(c).length - 1];
+  const kid = c.rng.pick(exKids(c, lo, hi)).person;
   c.vars.kid = kid.id;
-  c.vars.ex = ex.person.id;
+  c.vars.ex = kid.coParentId!;
 }
 const ex = (c: Ctx) => nmv(c, 'ex');
 const kid = (c: Ctx) => nmv(c, 'kid');

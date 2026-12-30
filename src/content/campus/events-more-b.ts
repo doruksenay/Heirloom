@@ -4,7 +4,7 @@ import { isCareerUpgrade, titleFor, type JobDef } from '../../engine/careers';
 import { allJobs } from '../registry';
 import { abl, aOrAn, dat, gen, loc, nm, publicRulesBlock, who, wage, wth, earn } from '../base/util';
 import { ifKin } from '../base/kin';
-import { CLUBS, MAJORS, atUni, bumpGpa, campusState, companiesFor, fitsMajor, free, inGrad, majorJobs, peekCampus, type Club } from './state';
+import { CLUBS, MAJORS, atUni, bumpGpa, campusState, companiesFor, fitsMajor, free, inDorm, inGrad, majorJobs, peekCampus, type Club } from './state';
 
 // Campus pack, second set B: social life, romance and friends, internships, exchange, the thesis and graduation week.
 // Everything here reads the pack's own state (CampusState, c.p.schoolYears) and adds none. Randomness: setup picks
@@ -1102,7 +1102,10 @@ const events: EventDef[] = [
     once: true,
     when: (c) => finalYear(c),
     title: (c) => c.t('Your last night on campus.', 'Kampüste son geceniz.'),
-    text: (c) => c.t('The suitcase is half packed. The campus smells of linden blossom, and tomorrow the dorm room goes to a freshman.', 'Bavul yarım yarım toplandı. Kampüs ıhlamur kokuyor, yarın yurt odası bir birinci sınıfa kalacak.'),
+    text: (c) =>
+      inDorm(c)
+        ? c.t('The suitcase is half packed. The campus smells of linden blossom, and tomorrow the dorm room goes to a freshman.', 'Bavul yarım yarım toplandı. Kampüs ıhlamur kokuyor, yarın yurt odası bir birinci sınıfa kalacak.')
+        : c.t('Your locker is empty. The campus smells of linden blossom, and tomorrow your seat in the library goes to a freshman.', 'Dolabını boşalttın. Kampüs ıhlamur kokuyor, yarın kütüphanedeki yerin bir birinci sınıfa kalacak.'),
     choices: [
       choice({
         id: 'party',
@@ -1112,7 +1115,7 @@ const events: EventDef[] = [
           c.h.stat('happiness', 8);
           c.h.stat('health', -3);
           return pickLine(c, [
-            ['You danced until sunrise and left your dorm key on the dance floor. A stranger returned it in the morning, with a hug.', 'Gün doğana kadar dans ettin, yurt anahtarını pistte unuttun. Biri sabah sarılıp geri getirdi.'],
+            ['You danced until sunrise and left your keys on the dance floor. A stranger returned it in the morning, with a hug.', 'Gün doğana kadar dans ettin, anahtarlarını pistte unuttun. Biri sabah sarılıp geri getirdi.'],
             ['You gave a farewell speech standing on a chair. The chair gave a farewell speech too, in pieces.', 'Sandalyenin üstünde veda konuşması yaptın. Sandalye de parçalanarak veda etti.'],
             ['Someone played your first-year song. You had to pretend the tears were from laughing.', 'Biri birinci sınıftaki şarkını çaldı. Gözyaşlarının gülmekten olduğunu söylemek zorunda kaldın.'],
           ]);

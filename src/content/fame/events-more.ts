@@ -3,7 +3,7 @@ import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
 import { acc, cap, dat, gen, kin, wage, wth } from '../base/util';
 import { fameState, gainFans, isPath, loseFans, peekFame, songTitle, type FameState } from './state';
-import { compact, fameOf, free, hasPath, motherAlive } from './util';
+import { byPath, compact, fameOf, free, hasPath, motherAlive } from './util';
 import { aliveKin } from '../base/kin';
 import { mortgagePayoff } from '../../engine/economy';
 import { houseState } from '../../engine/home';
@@ -20,11 +20,6 @@ const pp = (c: Ctx): Person => c.h.person(String(c.vars.pid));
 /** Children of duet age who have not asked yet. */
 const duetKids = (c: Ctx) => kidsAged(c, 10, 35).filter((k) => !c.h.has(`fame_duet:${k.person.id}`));
 const pn = (c: Ctx) => pp(c)?.firstName ?? '';
-/** Same text in both languages, path-dependent: [music, social, acting]. */
-const byPath = (c: Ctx, en: [string, string, string], tr: [string, string, string]) => {
-  const i = { music: 0, social: 1, acting: 2 }[peekFame(c.p)?.path ?? 'music'];
-  return c.t(en[i], tr[i]);
-};
 const scandal = (c: Ctx, share: number) => {
   const f = fs(c);
   f.scandals++;
@@ -1376,7 +1371,10 @@ export const moreFameEvents: EventDef[] = [
       c.vars.pid = c.rng.pick(kidsAged(c, 16, 40)).person.id;
     },
     title: (c) => c.t(`${pn(c)} wants to follow in your footsteps.`, `${pn(c)} senin izinden gitmek istiyor.`),
-    text: (c) => c.t(`${heOf(c) === 'she' ? 'She wants' : 'He wants'} to use your name on stage and is asking for your blessing.`, 'Sahnede senin adını kullanmak için izin istiyor.'),
+    text: (c) => c.t(
+        `${heOf(c) === 'she' ? 'She wants' : 'He wants'} to use your name ${byPath(c, ['on stage', 'online', 'on screen'], ['', '', ''])} and is asking for your blessing.`,
+        `${byPath(c, ['', '', ''], ['Sahnede', 'Kanalında', 'Ekranda'])} senin adını kullanmak için izin istiyor.`,
+      ),
     choices: [
       {
         id: 'bless',
@@ -1386,9 +1384,10 @@ export const moreFameEvents: EventDef[] = [
           c.h.closeness(String(c.vars.pid), 10);
           c.h.stat('happiness', 6);
           const n = pn(c);
-          return c.t(
-            `You gave ${n} your blessing and your old stage jacket. It still smells of smoke machines.`,
-            `${dat(n)} hem iznini hem de eski sahne ceketini verdin. Ceket hâlâ sis makinesi kokuyor.`,
+          return byPath(
+            c,
+            [`You gave ${n} your blessing and your old stage jacket. It still smells of smoke machines.`, `You gave ${n} your blessing and your first ring light. It still flickers when it is cold.`, `You gave ${n} your blessing and your first script. Your notes are still in the margins.`],
+            [`${dat(n)} hem iznini hem de eski sahne ceketini verdin. Ceket hâlâ sis makinesi kokuyor.`, `${dat(n)} hem iznini hem de ilk halka ışığını verdin. Işık soğukta hâlâ titriyor.`, `${dat(n)} hem iznini hem de ilk senaryonu verdin. Notların hâlâ kenarlarında duruyor.`],
           );
         },
         tone: 'good',
@@ -1432,8 +1431,8 @@ export const moreFameEvents: EventDef[] = [
           const n = String(f.legacyOf);
           const g = gainFans(c, f, f.fans * 0.2 + 5000);
           return c.t(
-            `You posted a baby photo of yourself on stage with ${n}. The internet melted. ${compact(c, g)} new fans.`,
-            `${wth(n)} sahnede çekilmiş bebeklik fotoğrafını paylaştın. İnternet eridi. ${compact(c, g)} yeni hayran.`,
+            `You posted a baby photo of yourself ${byPath(c, ['on stage', 'in front of the camera', 'on set'], ['', '', ''])} with ${n}. The internet melted. ${compact(c, g)} new fans.`,
+            `${wth(n)} ${byPath(c, ['', '', ''], ['sahnede', 'kamera karşısında', 'sette'])} çekilmiş bebeklik fotoğrafını paylaştın. İnternet eridi. ${compact(c, g)} yeni hayran.`,
           );
         },
         tone: 'good',
