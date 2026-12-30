@@ -426,6 +426,7 @@ export const TR: Record<string, string> = {
   '{name} family, generation {gen}: {player}, {year}.': '{name} ailesi, {gen}. kuşak: {player}, {year}.',
   'Load this family?': 'Bu aile yüklensin mi?',
   'It takes the place of the family on this phone.': 'Bu telefondaki ailenin yerini alır.',
+  'It takes the place of the family in this browser.': 'Bu tarayıcıdaki ailenin yerini alır.',
   'Yes, load it': 'Evet, yükle',
   'Load a family from a file': 'Aileyi dosyadan yükle',
   'My Heirloom family': 'Heirloom ailem',

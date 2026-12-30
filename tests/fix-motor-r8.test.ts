@@ -1,11 +1,15 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ageUp, choose, continueAsChild, heirJobTitle, newGame, passTorch, torchHeirs } from '../src/engine/game';
+import { ageUp, choose, continueAsChild, heirJobTitle, newGame, passTorch, torchHeirs, type YearMoney } from '../src/engine/game';
 import { DAILY_CATEGORIES, dailyPlan } from '../src/engine/daily';
 import { makeCtx } from '../src/engine/context';
 import { liveStory, syncStory } from '../src/engine/home-story';
 import { findEvent } from '../src/content/registry';
 import { homeStoryView } from '../src/content/base/home-living';
 import { lendForShop } from '../src/content/base/sibling-business';
+import { setUiLang, T, TR } from '../src/i18n/ui';
+import { budgetRows } from '../src/ui/life-money';
 import type { GameState, Lang, Person, Profile } from '../src/engine/types';
 
 // Playtest round 8, engine part (reports t5-web and t1-regresyon).
@@ -216,5 +220,53 @@ describe('82 (T5-02): the daily challenge in a build without the featured pack',
       date: '2026-12-30', seed: 1084199501, countryId: 'de', city: 'Kiel', gender: 'female', firstName: 'Mila', lastName: 'Weber',
       featuredPack: 'boss', categories: ['company', 'wealth', 'loved'],
     });
+  });
+});
+
+const read = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8');
+
+describe('106 (T1-08): what Frugal costs', () => {
+  it('both languages say 10 to 20 points, as measured', () => {
+    const [en] = /Frugal: you spend[^']*/.exec(read('src/ui/screens/Life.tsx'))!;
+    expect(en).toContain('some 10 to 20 points less happy');
+    expect(TR[en]).toContain('10–20 puan daha mutsuz');
+  });
+});
+
+describe('109 (T1-06, T1-07, T5-13, T5-14): screens', () => {
+  const lines = { living: 0, kids: 0, rent: 0, instalment: 0, upkeep: 0, care: 0, lifestyle: 0, wealth: 0, interest: 0, plan: 0 };
+  const year = (over: Partial<typeof lines>, support = 0): YearMoney => ({ year: 2049, age: 23, gross: 0, pay: 0, support, cost: 0, saved: 0, lines: { ...lines, ...over } });
+  const heads = (y: YearMoney) => {
+    const { rows } = budgetRows(y, familyStory(1).player, 'en');
+    return { heads: rows.filter((r) => r.head).map((r) => r.k), rows: rows.length };
+  };
+  it('a budget heading only stands over lines', () => {
+    expect(heads(year({}))).toEqual({ heads: [], rows: 0 });
+    expect(heads(year({ living: 5000 }))).toEqual({ heads: ['Spending'], rows: 2 });
+    expect(heads(year({}, 5000)).heads).toEqual(['Income']);
+    expect(heads(year({ living: 5000 }, 5000)).heads).toEqual(['Income', 'Spending']);
+    expect(TR['No income and no spending that year.']).toBeTruthy();
+  });
+  it('very large text: amounts stay on one line and the heirloom power gets its own row', () => {
+    const css = read('src/ui/styles.css');
+    expect(css).toMatch(/\[data-text='xlarge'\] \.ledger-item \.v \{ white-space: nowrap; \}/);
+    expect(css).not.toMatch(/\[data-text='xlarge'\] \.ledger-item \.v \{ white-space: normal/);
+    expect(css).toMatch(/\[data-text='xlarge'\] \.heirloom-power \{[^}]*flex: 1 0 100%/);
+    expect(read('src/ui/screens/Home.tsx')).toContain('class="chip accent heirloom-power"');
+  });
+  it('the last life of a run shows its own points', () => {
+    expect(read('src/ui/screens/Summary.tsx')).toMatch(/runLife && runOver\) rows\.push\(\[T\('This life'\)/);
+    setUiLang('tr');
+    expect(T('+{score} points · generation {g}/{max}', { score: '957', g: 10, max: 10 })).toBe('+957 puan · kuşak 10/10');
+    setUiLang('en');
+  });
+});
+
+describe('110 (T5-12): loading a file in the browser', () => {
+  it('the web build speaks of the browser, the app of the phone', () => {
+    const src = read('src/ui/screens/Backup.tsx');
+    expect(src).toMatch(/WEB_PUBLIC \? T\('It takes the place of the family in this browser\.'\) : T\('It takes the place of the family on this phone\.'\)/);
+    expect(src.match(/on this phone/g)).toHaveLength(1);
+    expect(TR['It takes the place of the family in this browser.']).toBe('Bu tarayıcıdaki ailenin yerini alır.');
   });
 });

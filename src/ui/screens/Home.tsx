@@ -368,7 +368,7 @@ export function Home({ app }: { app: AppApi }) {
           {s.dynasty.heirlooms.map((h) => {
             const def = heirloomDef(h.defId);
             return (
-              <div class="item" key={h.uid}>
+              <div class="item heirloom-row" key={h.uid}>
                 <HeirloomArt id={h.defId} size={56} />
                 <div class="grow">
                   <div class="item-title">{h.name}</div>
@@ -379,7 +379,7 @@ export function Home({ app }: { app: AppApi }) {
                     {h.story[h.story.length - 1]}
                   </div>
                 </div>
-                <span class="chip accent" style={{ whiteSpace: 'normal', textAlign: 'right', maxWidth: '96px' }}>
+                <span class="chip accent heirloom-power">
                   {app.lang === 'tr' ? def.effectTr : inDialect(def.effect)}
                 </span>
               </div>

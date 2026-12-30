@@ -172,7 +172,9 @@ export function budgetRows(b: YearMoney, p: Player, lang: Lang): { rows: BudgetR
       total -= style;
     }
   }
-  return { rows, total, amount: f };
+  // T1-07: a year out of work can have nothing under "Income" or "Spending": a heading with no line under it is left out
+  const shown = rows.filter((r, i) => !r.head || (!!rows[i + 1] && !rows[i + 1].head));
+  return { rows: shown, total, amount: f };
 }
 
 /** One line of the business card on the Bank sheet (game money; `sub` lines explain the line above). */

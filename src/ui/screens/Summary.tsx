@@ -120,6 +120,8 @@ export function Summary({ app }: { app: AppApi }) {
         : T('+{score} points · total {total} · generation {g}/{max}', { score: fmtInt(runLife.score), total: fmtInt(runTotal), g: run.lives.length, max: CHALLENGE_GENERATIONS }),
       runOver,
     ]);
+  // the last life of a run says what it scored too, not only the run's total (T5-13)
+  if (run && runLife && runOver) rows.push([T('This life'), T('+{score} points · generation {g}/{max}', { score: fmtInt(runLife.score), g: run.lives.length, max: CHALLENGE_GENERATIONS })]);
   if (run && runLife?.parts) {
     const x = runLife.parts;
     const bits = [
