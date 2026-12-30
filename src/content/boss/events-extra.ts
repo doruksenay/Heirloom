@@ -17,7 +17,9 @@ import {
   valuate,
   worthOf,
   type Company,
+  IPO_FLOAT,
   IPO_VALUATION,
+  ipoTerms,
 } from './state';
 
 // Boss pack, second set: twenty more stories from the life of a company. Each one is gated on the company's own
@@ -46,6 +48,12 @@ const staffCost = (c: Ctx) => wage(c, INDUSTRIES[co(c)!.industry].staffCost);
 const pp = (c: Ctx) => c.h.person(String(c.vars.pid));
 const she = (c: Ctx) => c.h.he(pp(c));
 const hisW = (c: Ctx) => c.h.his(pp(c));
+/** What a listing means, on the card whose button rings the bell. */
+const ipoNote = (c: Ctx): [string, string] => {
+  if (worthOf(co(c)!) < wage(c, IPO_VALUATION)) return ['', ''];
+  const [en, tr] = ipoTerms(co(c));
+  return [` ${en}`, ` ${tr}`];
+};
 const WEIGHT = 7;
 const alive = (p: { deathYear?: number }) => p.deathYear === undefined;
 
@@ -1068,7 +1076,7 @@ export const bossExtraEvents: EventDef[] = [
     when: (c) => !!co(c) && co(c)!.stage === 'scaleup' && worthOf(co(c)!) >= wage(c, 1_000_000),
     title: (c) => c.t('Two bankers want to take you public.', 'İki bankacı seni halka arz etmek istiyor.'),
     text: (c) =>
-      c.t('They have matching umbrellas and a slide with a bell on it. "It is not a matter of if," one says. The other nods like it is.', 'Aynı marka şemsiyeleri ve üstünde gong olan bir slaytları var. Biri "Mesele olup olmaması değil" diyor. Diğeri onaylar gibi başını sallıyor.'),
+      c.t('They have matching umbrellas and a slide with a bell on it. "It is not a matter of if," one says. The other nods like it is.' + ipoNote(c)[0], 'Aynı marka şemsiyeleri ve üstünde gong olan bir slaytları var. Biri "Mesele olup olmaması değil" diyor. Diğeri onaylar gibi başını sallıyor.' + ipoNote(c)[1]),
     choices: [
       {
         id: 'bell',
@@ -1078,7 +1086,7 @@ export const bossExtraEvents: EventDef[] = [
           const comp = co(c)!;
           comp.stage = 'public';
           comp.cash += Math.round(comp.valuation * 0.12);
-          comp.ownership *= 0.85;
+          comp.ownership *= 1 - IPO_FLOAT;
           comp.valuation = valuate(comp, c.s.year);
           c.h.achieve('ipo');
           c.h.stat('happiness', 12);

@@ -1,7 +1,7 @@
 import type { GameState, Person, Player } from './types';
 import { getCountry } from './world';
 import { HANDOVER_GIFT, canBorrow, homeEquity, inheritanceTax, mortgagePayoff, newMortgage, usableOutside } from './economy';
-import { allJobs, enabledPacks, packInheritCash, packInheritDebts, packInheritTax, packNetWorth } from '../content/registry';
+import { allJobs, enabledPacks, packInheritCash, packInheritDebts, packInheritExtra, packInheritShift, packInheritTax, packNetWorth } from '../content/registry';
 import { ageOf, heirOwnSavings } from './context';
 import { heirOwnFlat } from './family-invest';
 import { salaryFor } from './careers';
@@ -29,7 +29,7 @@ import { heirRung } from './npc-plans';
  *    living costs, then with a loan on the home (only while the bank would lend it on the heir's pay), else the home
  *    is sold and the money shared. The player may also choose to sell. A child heir (under 18) keeps the home and owes
  *    the rest to the brothers and sisters as family debt. What no sale can pay (a business worth more than the heir's
- *    part, with no home) is family debt too.
+ *    part, with no home) is family debt too. A family trust is not shared: the heir gets it on top of their part.
  * 6. The heir's net worth afterwards is their own savings plus their part (minus any clawed-back gifts); in an
  *    insolvent estate, their own savings minus the gifts clawed back.
  */
@@ -97,6 +97,10 @@ export interface EstateSettlement {
   writtenOff: number;
   /** Death: gifts to this heir in the last CLAWBACK_YEARS years, paid back to the creditors by the heir. */
   clawback: number;
+  /** The part of writtenOff that was the parent's guarantee for a company in the red (missing = 0). */
+  guaranteeOff?: number;
+  /** A family trust, paid to the heir on top of their equal part (in heirPart; missing = 0). */
+  extra?: number;
   /** Each child's equal part of what was shared out (0 in an insolvent estate). */
   fairShare: number;
   siblings: SiblingShare[];
@@ -201,7 +205,12 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
   // 3. taxes
   const tax = inheritanceTax(gift, country.wageFactor);
   const packTax = round(packInheritTax(s));
-  const inKindAll = holdings - packTax;
+  // a company in the red counts up to what its owner signed for, and the heir signs anew (boss onInherit): at a death the
+  // part of the parent's guarantee above the bank's standard line ends with them, a debt written off
+  const shift = round(packInheritShift(s, handover));
+  const inKindAll = holdings + shift - packTax;
+  // a family trust is the heir's on top of their part: brothers and sisters get nothing of it
+  const extra = round(packInheritExtra(s));
   let pot = gift - tax - debt;
 
   // 4. an estate that cannot pay its debts (death only; a hand-over passes all of the debt)
@@ -218,7 +227,7 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
 
   // 5. the split
   const ways = Math.max(1, kids.length + (heir.kind === 'grandchild' ? 1 : 0));
-  const shared = pot + homeEq + inKindAll;
+  const shared = pot + homeEq + inKindAll - extra;
   const fairShare = shared > 0 ? shared / ways : 0;
   const others = heir.kind === 'nibling' ? [] : kids.filter((k) => k.id !== q.id);
   const payable = shared > 0 ? fairShare * (ways - 1) : 0;
@@ -318,8 +327,10 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
     laterShare,
     tax,
     packTax,
-    writtenOff: round(writtenOff),
+    writtenOff: round(writtenOff) + Math.max(0, shift),
     clawback: round(clawback),
+    ...(extra ? { extra } : {}),
+    ...(shift > 0 ? { guaranteeOff: shift } : {}),
     fairShare: round(fairShare),
     siblings,
     homeTo,

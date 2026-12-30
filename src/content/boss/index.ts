@@ -10,7 +10,9 @@ import {
   GUARANTEE_CAP_YEARS,
   DIVIDEND_TAX,
   DIVIDEND_SHARE,
+  IPO_FLOAT,
   IPO_VALUATION,
+  ipoTerms,
   UNICORN_VALUATION,
   RAISE_GAP,
   OVERHEAD_EXTRA,
@@ -1025,7 +1027,7 @@ const activities: ActivityDef[] = [
   {
     id: 'boss_ipo',
     label: (c) => c.t('Take the company public', 'Şirketi halka arz et'),
-    description: (c) => c.t('Ring the bell on the stock exchange', 'Borsada gong çal'),
+    description: (c) => c.t(...ipoTerms(co(c))),
     group: 'Business',
     minAge: 18,
     available: (c) => !!co(c) && co(c)!.stage === 'scaleup' && worthOf(co(c)!) >= wage(c, IPO_VALUATION) && free(c),
@@ -1040,13 +1042,13 @@ const activities: ActivityDef[] = [
       const comp = co(c)!;
       comp.stage = 'public';
       comp.cash += Math.round(comp.valuation * 0.12);
-      comp.ownership *= 0.85;
+      comp.ownership *= 1 - IPO_FLOAT;
       comp.valuation = valuate(comp, c.s.year);
       c.h.achieve('ipo');
       c.h.stat('happiness', 15);
       return c.t(
-        `${comp.name} went public! You rang the bell on the stock exchange. Your shares are worth ${c.h.fmt(comp.valuation * comp.ownership)}.`,
-        `${comp.name} halka arz edildi! Borsada gongu sen çaldın. Hisselerinin değeri ${c.h.fmt(comp.valuation * comp.ownership)}.`,
+        `${comp.name} went public! You rang the bell on the stock exchange. Your shares are worth ${c.h.fmt(equity(comp))}.`,
+        `${comp.name} halka arz edildi! Borsada gongu sen çaldın. Hisselerinin değeri ${c.h.fmt(equity(comp))}.`,
       );
     },
   },
@@ -1155,6 +1157,25 @@ export function bookPanel(s: GameState): PackPanel | null {
   };
 }
 
+/**
+ * What the company counts for its owner: their stake, or below zero, for a company deeper in debt than it is worth
+ * (playtest round 4), up to what they guaranteed.
+ */
+const ownerWorth = (comp: Company, guarantee = comp.guarantee): number => {
+  const short = -worthOf(comp);
+  return short > 0 ? (guarantee ? -Math.min(short, guarantee) : 0) : equity(comp);
+};
+/**
+ * The guarantee the heir signs for. Round 5 (P2): it is a personal signature and ends with the person; the heir signs
+ * the bank's standard credit line, never the emergency loan a parent guaranteed. Econ v2: a hand-over is not a death. The
+ * old boss is alive and the bank keeps the signature the family gave: the heir takes on the guarantee as it stood (at
+ * least the standard line), so passing the torch cannot shrink it.
+ */
+const heirGuarantee = (comp: Company, countryId: string, handover: boolean): number => {
+  const line = Math.round(CREDIT_LINE_YEARS * getCountry(countryId).costOfLiving);
+  return handover ? Math.max(line, comp.guarantee ?? 0) : line;
+};
+
 export const bossPack: ContentPack = {
   id: 'boss',
   title: 'Boss',
@@ -1169,10 +1190,11 @@ export const bossPack: ContentPack = {
   schedule: (c: Ctx, current: string | null) => current ?? (c.p.jailYears === 0 && crisisDue(c) ? 'boss.crisis' : current),
   netWorth: (s) => {
     const comp = companyOf(s.player);
-    if (!comp) return 0;
-    // playtest round 4: a company deeper in debt than it is worth counts against the owner up to what they guaranteed
-    const short = -worthOf(comp);
-    return short > 0 ? (comp.guarantee ? -Math.min(short, comp.guarantee) : 0) : equity(comp);
+    return comp ? ownerWorth(comp) : 0;
+  },
+  inheritShift: (s, handover) => {
+    const comp = companyOf(s.player);
+    return comp ? ownerWorth(comp, heirGuarantee(comp, s.player.countryId, handover)) - ownerWorth(comp) : 0;
   },
   // econ v2 (engine/estate.ts): what onInherit below will take in tax, and the company debt that goes with the company
   inheritTax: (s) => {
@@ -1192,12 +1214,7 @@ export const bossPack: ContentPack = {
     // the cofounder retires with the old boss; milestones and the family generation count carry on
     const g = genOf(comp) + 1;
     // a new generation draws up its own succession plan
-    // round 5 (P2): a guarantee is a personal signature and ends with the person; the heir signs the bank's standard
-    // credit line, never the emergency loan a parent guaranteed
-    const line = Math.round(CREDIT_LINE_YEARS * getCountry(next.countryId).costOfLiving);
-    // econ v2: a hand-over is not a death. The old boss is alive and the bank keeps the signature the family gave: the
-    // heir takes on the guarantee as it stood (at least the standard line), so passing the torch cannot shrink it.
-    const kept = s.dead?.handedOver ? Math.max(line, comp.guarantee ?? 0) : line;
+    const kept = heirGuarantee(comp, next.countryId, !!s.dead?.handedOver);
     nb.company = { ...comp, gen: g, cofounderId: undefined, heirId: undefined, heirAsked: undefined, marks: [...(comp.marks ?? [])], guarantee: kept };
     nb.peakValuation = comp.valuation;
     // an heir owns and runs it; only the founder is "Kurucusu" (same title the yearly tick keeps)

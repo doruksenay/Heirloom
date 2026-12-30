@@ -268,6 +268,21 @@ export const teamCapacity = (employees: number) => Math.pow(Math.max(0, employee
 export const OVERHEAD_EXTRA = 0.15;
 /** A company worth this much (US-baseline dollars) can go public. */
 export const IPO_VALUATION = 25_000_000;
+/** The part of every owner's shares that goes to the public at a listing. */
+export const IPO_FLOAT = 0.15;
+/**
+ * What a listing means, said before the bell (playtest round 9): the part of the shares that goes, and that the company
+ * can then no longer be sold nor its shares cashed in.
+ */
+export function ipoTerms(comp: Company | null): [string, string] {
+  const pct = Math.round(IPO_FLOAT * 100);
+  const now = comp ? Math.round(comp.ownership * 100) : 0;
+  const then = comp ? Math.round(comp.ownership * (1 - IPO_FLOAT) * 100) : 0;
+  return [
+    `${pct}% of the shares go to the public${comp ? ` (your stake: ${now}% → ${then}%)` : ''}. After that you cannot sell the company or cash in your shares, only pay yourself from profit.`,
+    `Hisselerin %${pct} kadarı halka gider${comp ? ` (payın: %${now} → %${then})` : ''}. Ondan sonra şirketi satamaz, hisseni bozduramazsın; yalnız kârdan pay alırsın.`,
+  ];
+}
 /** And this much makes the "Unicorn" ribbon (a billion was out of reach once markets were sized to one family). */
 export const UNICORN_VALUATION = 60_000_000;
 /** Years between two investment rounds. */

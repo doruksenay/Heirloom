@@ -480,7 +480,17 @@ function TorchCard({ app, onOpen }: { app: AppApi; onOpen: () => void }) {
 
 /** What passing the torch means, in one line. The home is named only when it really goes to the heir (round 5, #16). */
 export function torchWords(s: GameState, heir: Person): string {
-  const home = estateSettlement(s, heir.id)?.homeTo === 'heir';
+  const st = estateSettlement(s, heir.id);
+  const home = st?.homeTo === 'heir';
+  const ways = st?.ways ?? 1;
+  // with brothers and sisters the half that is given now is shared out, not one heir's (playtest round 9)
+  if (ways > 1)
+    return T(
+      home
+        ? "Your life as {me} ends here, at {age}. {name} gets the home and the heirlooms. Half your savings is shared between {n} heirs, and the home counts towards your heir's share. What is left after that stays with you until you die."
+        : 'Your life as {me} ends here, at {age}. {name} gets the heirlooms, and half your savings is shared between {n} heirs. What is left after that stays with you until you die.',
+      { me: s.player.firstName, age: playerAge(s), name: heir.firstName, n: ways },
+    );
   return T(
     home
       ? 'Your life as {me} ends here, at {age}. {name} gets the home, the heirlooms and half your savings; the rest stays with you until you die.'

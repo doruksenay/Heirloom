@@ -252,6 +252,10 @@ export const TR: Record<string, string> = {
     '{me} olarak hayatın burada, {age} yaşında bitiyor. Ev, yadigârlar ve birikiminin yarısı {name} adlı varisine geçer; kalanı sen ölene kadar sende kalır.',
   'Your life as {me} ends here, at {age}. {name} gets the heirlooms and half your savings; the rest stays with you until you die.':
     '{me} olarak hayatın burada, {age} yaşında bitiyor. Yadigârlar ve birikiminin yarısı {name} adlı varisine geçer; kalanı sen ölene kadar sende kalır.',
+  "Your life as {me} ends here, at {age}. {name} gets the home and the heirlooms. Half your savings is shared between {n} heirs, and the home counts towards your heir's share. What is left after that stays with you until you die.":
+    '{me} olarak hayatın burada, {age} yaşında bitiyor. Ev ve yadigârlar {name} adlı varisine geçer. Birikiminin yarısı {n} mirasçı arasında paylaşılır; ev de varisinin payına sayılır. Bundan sonra kalan, sen ölene kadar sende kalır.',
+  'Your life as {me} ends here, at {age}. {name} gets the heirlooms, and half your savings is shared between {n} heirs. What is left after that stays with you until you die.':
+    '{me} olarak hayatın burada, {age} yaşında bitiyor. Yadigârlar {name} adlı varisine geçer, birikiminin yarısı {n} mirasçı arasında paylaşılır. Bundan sonra kalan, sen ölene kadar sende kalır.',
   'You owe {debt}. The debt goes to {name} with the family.': '{debt} borcun var. Borç da aileyle birlikte {name} adlı varisine geçer.',
   'Hand over to {name}': 'Bayrağı {name} devralsın',
   'Pick someone first': 'Önce birini seç',

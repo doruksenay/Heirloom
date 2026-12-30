@@ -104,6 +104,12 @@ export function packInheritDebts(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + Math.max(0, p.inheritDebts ? p.inheritDebts(s) : 0), 0);
 }
 
+/** How much more or less the holdings count for the heir than for the parent (ContentPack.inheritShift). */
+export const packInheritShift = (s: GameState, handover: boolean): number => enabled(s.enabledPacks).reduce((sum, p) => sum + (p.inheritShift?.(s, handover) ?? 0), 0);
+
+/** What goes to the heir on top of their share (ContentPack.inheritExtra). */
+export const packInheritExtra = (s: GameState): number => enabled(s.enabledPacks).reduce((sum, p) => sum + (p.inheritExtra?.(s) ?? 0), 0);
+
 /** What the packs hold that could be sold to pay a debt (ContentPack.forSale). */
 export function packForSale(c: Ctx): { list: ForSale[]; total: number } {
   const all = enabled(c.s.enabledPacks).flatMap((p) => (p.forSale ? [p.forSale(c)] : []));

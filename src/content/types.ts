@@ -265,6 +265,13 @@ export interface ContentPack {
    */
   inheritCash?: (s: GameState, cash: number) => InheritCash | undefined;
   /**
+   * How much more (or less) the holdings count for the heir than in netWorth: a personal guarantee that ends with the
+   * parent (Boss). `handover`: the parent is alive. No writes, no RNG.
+   */
+  inheritShift?: (s: GameState, handover: boolean) => number;
+  /** The part of netWorth onInherit pays to the heir on top of their share, not shared out (a family trust). No RNG. */
+  inheritExtra?: (s: GameState) => number;
+  /**
    * What the player could sell to pay a debt (base debt-cascade.ts: the sell card and bankruptcy), in the order it would
    * go, and the most that selling in that order brings (a loan is counted once). No writes, no RNG.
    */

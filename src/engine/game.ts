@@ -21,7 +21,7 @@ import { heirLevel, heirRung, tickNpcPlans } from './npc-plans';
 import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
 import { instalmentSplit, loanAmounts } from './money-story';
-import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, trueUpSupport, tuitionFor, usableOutside, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, pendingTrueUp, trueUpSupport, tuitionFor, usableOutside, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, lavishCutDue, repayFamily } from '../content/base/debt-cascade';
 import { econOf, payScar, trackEconYear } from './econ-status';
@@ -1381,7 +1381,7 @@ export function estateDebt(s: GameState): { owed: number; carried: number } {
 }
 
 /** What the heir will owe if the player passes the torch now (all of the debt; see estateDebt). No RNG. */
-export const torchDebt = (s: GameState): number => Math.max(0, Math.round(-s.player.money));
+export const torchDebt = (s: GameState): number => Math.max(0, Math.round(-s.player.money - pendingTrueUp(s.player, s.year)));
 
 /**
  * Econ v2: the itemised settlement for one heir (engine/estate.ts settleEstate), the same for the heir card and for
@@ -1393,8 +1393,10 @@ export function estateSettlement(s: GameState, heirId: string, choice?: HomeChoi
   const opt = (s.dead ? heirOptions(s) : torchHeirs(s)).find((o) => o.person.id === heirId);
   if (!opt) return undefined;
   const mode: EstateMode = s.dead ? (s.dead.handedOver ? 'handover' : 'death') : 'handover';
-  // V2.1 (P2): before the life closes (pass the torch) the heir's job is not settled yet: preview it as it will be
-  return settleEstate(s, { person: s.dead ? opt.person : settledHeir(s, opt.person), kind: opt.kind }, livingChildren(s), mode, choice);
+  // V2.1 (P2): before the life closes (pass the torch) the heir's job is not settled yet: preview it as it will be; the
+  // same for the year-end true-up of the support, which closes with the life (closeLife settleSupport)
+  const books = s.dead ? s : { ...s, player: { ...s.player, money: s.player.money + pendingTrueUp(s.player, s.year) } };
+  return settleEstate(books, { person: s.dead ? opt.person : settledHeir(s, opt.person), kind: opt.kind }, livingChildren(s), mode, choice);
 }
 
 export { heirOwnSavings } from './context';
@@ -2699,6 +2701,8 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
   const hl = s.dynasty.heirlooms.length > 0;
   // the cash named below is what is left once the tax on the property is paid from it (#54); the property line says how much
   const taxed = (st.packCash ?? 0) < 0;
+  // a family trust comes on top of the equal part: it is in that cash, not in what brothers and sisters got
+  const [inclEn, inclTr] = st.extra ? [' (the family trust included)', ' (aile vakfı dahil)'] : ['', ''];
   const [afterEn, afterTr] = taxed ? [' once the tax on the property was paid', ' (mülk vergisi ödendikten sonra)'] : ['', ''];
   if (handedOver) {
     c2.h.log(
@@ -2711,8 +2715,8 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
     if (st.cashShare > 0)
       c2.h.log(
         splitWays > 1
-          ? c2.t(`${pn} shared out half of the family savings between the heirs. Your part in cash: ${fmt(st.cashShare)}${afterEn}.`, `${pn} aile birikiminin yarısını mirasçılar arasında paylaştırdı. Sana nakit olarak düşen: ${fmt(st.cashShare)}${afterTr}.`)
-          : c2.t(`${prev.firstName} gave you half of the family savings: ${fmt(st.cashShare)}${afterEn}.`, `${prev.firstName} aile birikiminin yarısını sana verdi: ${fmt(st.cashShare)}${afterTr}.`),
+          ? c2.t(`${pn} shared out half of the family savings between the heirs. Your part in cash: ${fmt(st.cashShare)}${inclEn}${afterEn}.`, `${pn} aile birikiminin yarısını mirasçılar arasında paylaştırdı. Sana nakit olarak düşen: ${fmt(st.cashShare)}${inclTr}${afterTr}.`)
+          : c2.t(`${prev.firstName} gave you half of the family savings: ${fmt(st.cashShare)}${inclEn}${afterEn}.`, `${prev.firstName} aile birikiminin yarısını sana verdi: ${fmt(st.cashShare)}${inclTr}${afterTr}.`),
       );
     if (tax > 0) c2.h.log(c2.t(`The tax office took its cut of the gift: ${fmt(tax)}.`, `Vergi dairesi bu bağıştan payını aldı: ${fmt(tax)} intikal vergisi.`));
     if (st.kept > 0)
@@ -2758,8 +2762,8 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
     if (st.cashShare > 0)
       c2.h.log(
         c2.t(
-          `You inherited ${fmt(st.cashShare)}${taxed ? ' in cash after the tax on the property' : ''}${home ? (hl ? ', the family home and the heirlooms' : ' and the family home') : hl ? ' and the family heirlooms' : ''}.`,
-          `Sana ${taxed ? 'mülk vergisinden sonra ' : ''}${fmt(st.cashShare)}${home ? (hl ? ', aile evi ve yadigârlar' : ' ve aile evi') : hl ? ' ve aile yadigârları' : ''} miras kaldı.`,
+          `You inherited ${fmt(st.cashShare)}${inclEn}${taxed ? ' in cash after the tax on the property' : ''}${home ? (hl ? ', the family home and the heirlooms' : ' and the family home') : hl ? ' and the family heirlooms' : ''}.`,
+          `Sana ${taxed ? 'mülk vergisinden sonra ' : ''}${fmt(st.cashShare)}${inclTr}${home ? (hl ? ', aile evi ve yadigârlar' : ' ve aile evi') : hl ? ' ve aile yadigârları' : ''} miras kaldı.`,
         ),
       );
     else if (home)
@@ -2769,13 +2773,14 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
   const parts = st.siblings.filter((x) => x.amount > 0);
   if (parts.length) {
     const names = parts.map((x) => x.name);
+    const [exEn, exTr] = st.extra ? [' (the family trust aside)', ' (aile vakfı hariç)'] : ['', ''];
     const list = (and: string) => (names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} ${and} ${names[names.length - 1]}`);
     c2.h.log(
       gk
-        ? c2.t(`${pn}'s children each got a part of ${fmt(st.fairShare)}, the same as yours: ${list('and')}.`, `${gen_(pn)} çocuklarının her biri seninkiyle aynı, ${fmt(st.fairShare)} pay aldı: ${list('ve')}.`)
+        ? c2.t(`${pn}'s children each got a part of ${fmt(st.fairShare)}, the same as yours${exEn}: ${list('and')}.`, `${gen_(pn)} çocuklarının her biri seninkiyle aynı${exTr}, ${fmt(st.fairShare)} pay aldı: ${list('ve')}.`)
         : one
-          ? c2.t(`${sibEn[0].toUpperCase()}${sibEn.slice(1)} got the same part as you: ${fmt(st.fairShare)}.`, `${capTr(sibTr)} da seninle aynı payı aldı: ${fmt(st.fairShare)}.`)
-          : c2.t(`Your brothers and sisters each got the same part as you, ${fmt(st.fairShare)}: ${list('and')}.`, `Kardeşlerinin her biri seninle aynı payı aldı, ${fmt(st.fairShare)}: ${list('ve')}.`),
+          ? c2.t(`${sibEn[0].toUpperCase()}${sibEn.slice(1)} got the same part as you${exEn}: ${fmt(st.fairShare)}.`, `${capTr(sibTr)} da seninle aynı payı aldı${exTr}: ${fmt(st.fairShare)}.`)
+          : c2.t(`Your brothers and sisters each got the same part as you${exEn}, ${fmt(st.fairShare)}: ${list('and')}.`, `Kardeşlerinin her biri seninle aynı payı aldı${exTr}, ${fmt(st.fairShare)}: ${list('ve')}.`),
     );
   }
   if (st.homeTo === 'sold')
@@ -2819,6 +2824,7 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
   }
   np.money -= st.buyoutOwn + st.familyDebt + st.clawback;
   const owed = Math.max(0, -st.cash);
+  const lost = st.writtenOff - (st.guaranteeOff ?? 0); // of the parent's own debt, not a company's
   if (st.debt > 0 && handedOver) {
     // the old player is alive: never "died owing" (the TR line told a living mother she had died in debt)
     c2.h.log(
@@ -2831,15 +2837,15 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
   } else if (owed > 0) {
     const pron = prev.gender === 'female' ? 'her' : 'him';
     c2.h.log(
-      st.writtenOff >= owed
+      lost >= owed
         ? c2.t(
             `${prev.firstName} died owing ${fmt(owed)}. There was nothing in the estate to pay it with, so the debt died with ${pron}. You owe nothing.`,
             `${prev.firstName} ${fmt(owed)} borçla öldü. Mirasta bunu ödeyecek bir şey yoktu; borç onunla birlikte kapandı. Sana bir borç kalmadı.`,
           )
-        : st.writtenOff > 0
+        : lost > 0
         ? c2.t(
-            `${prev.firstName} died owing ${fmt(owed)}. The estate covers ${fmt(owed - st.writtenOff)} of it, and that is now yours to pay; the rest died with ${pron}.`,
-            `${prev.firstName} ${fmt(owed)} borçla öldü. Bunun ${fmt(owed - st.writtenOff)} kadarını miras karşılıyor ve onu artık sen ödeyeceksin; gerisi onunla birlikte gitti.`,
+            `${prev.firstName} died owing ${fmt(owed)}. The estate covers ${fmt(owed - lost)} of it, and that is now yours to pay; the rest died with ${pron}.`,
+            `${prev.firstName} ${fmt(owed)} borçla öldü. Bunun ${fmt(owed - lost)} kadarını miras karşılıyor ve onu artık sen ödeyeceksin; gerisi onunla birlikte gitti.`,
           )
         : c2.t(
             `${prev.firstName} died owing ${fmt(owed)}. The debt came with the estate, and it is yours to pay now.`,

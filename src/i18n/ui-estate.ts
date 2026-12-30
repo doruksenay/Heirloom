@@ -6,6 +6,7 @@ export const TR_ESTATE: Record<string, string> = {
   'Business, things and holdings': 'İşletme, eşya ve yatırımlar',
   'Cash given to you now': 'Şimdi sana verilen nakit',
   'Cash share of the estate': 'Nakit miras payı',
+  'Of it, the family trust (yours alone)': 'Bunun içinde aile vakfı (yalnız senin)',
   "The heir's own savings": 'Varisin kendi birikimi',
   'Inherited debt': 'Devralınan borç',
   'Unpaid bills and loans': 'Ödenmemiş faturalar ve krediler',

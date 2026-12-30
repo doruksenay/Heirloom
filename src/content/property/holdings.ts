@@ -292,6 +292,9 @@ export function holdingsOnYear(c: Ctx): { rent: number; costs: number } {
   return { rent: rent + dividend, costs: upkeep + instalment };
 }
 
+/** The trust set aside for the heir, on top of their share of the estate (ContentPack.inheritExtra). */
+export const trustOf = (s: GameState): number => raw(s.player)?.trust ?? 0;
+
 /** The trust set aside for the heir, paid out (and emptied) at the hand-over. */
 export function takeTrust(p: Player): number {
   const st = raw(p);
