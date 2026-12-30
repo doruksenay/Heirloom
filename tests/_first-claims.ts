@@ -19,16 +19,19 @@ const EN_SKIP =
 const TR_SKIP =
   /^(yardım|ad|adı|dil|dilinde|sırada|sırasına|başta|önce|kat|katta|hafta|haftadan|tur|turda|adım|baskı|ders|derste|yarı|yarıda|dakika|dakikada|kez|defa|olarak|ve|bakışta|günden|gençlik|ağızda|yumruğu|fiyatın|fiyatının|banknotunu|günü|çalışta|beş|on|notalarını|gelen|sabahtan|bebeği|dans|kimin|sen|bırakan|seferde|iş|birkaç|günkü|buluşma)(?!\p{L})/u;
 
+/** "The first MX$5,400 is an interest-free overdraft": a sum in a currency written with letters, not a first time. */
+const isAmount = (low: string, m: RegExpMatchArray) => /^\$#/.test(low.slice(m.index! + m[0].length));
+
 export function firstClaims(text: string): string[] {
   const out: string[] = [];
   const low = text.toLocaleLowerCase('tr').replace(/[0-9][0-9.,]*/g, '#');
   for (const m of low.matchAll(/(?<![\p{L}-])first(?![\p{L}-])\s+([\p{L}']+)/gu)) {
     if (/\bat first\b/.test(low.slice(Math.max(0, m.index! - 3), m.index! + 5))) continue;
-    if (EN_SKIP.test(m[1])) continue;
+    if (EN_SKIP.test(m[1]) || isAmount(low, m)) continue;
     out.push(`first ${m[1]}`);
   }
   for (const m of low.matchAll(/(?<![\p{L}])(ilk|ilkini|ilkin)(?![\p{L}])\s+([\p{L}']+)/gu)) {
-    if (TR_SKIP.test(m[2])) continue;
+    if (TR_SKIP.test(m[2]) || isAmount(low, m)) continue;
     out.push(`ilk ${m[2]}`);
   }
   if (/\bfor the first time\b/.test(low)) out.push('for the first time');
