@@ -1,6 +1,6 @@
 import type { EventDef } from '../types';
 import { quickEvent, type QuickEvent } from '../base/quick-event';
-import { atUni, bumpGpa, free, inDorm, inGrad, peekCampus, soloStudent } from './state';
+import { atUni, bumpGpa, free, inDorm, inGrad, paysTuition, peekCampus, soloStudent } from './state';
 
 // More Campus moments: the small, funny and stressful parts of student life. Quick events (base/quick-event.ts): no rng,
 // so nobody's seed shifts. Every event keeps at least one free option. GPA moves through `apply` (bumpGpa).
@@ -48,7 +48,7 @@ const MORE: QuickEvent[] = [
     ],
   },
   {
-    ...S, id: 'campus.tuition', ages: U, once: true, when: onCampus,
+    ...S, id: 'campus.tuition', ages: U, once: true, when: (c) => onCampus(c) && paysTuition(c),
     title: ['A letter: tuition is going up next year.', 'Bir mektup: harç gelecek yıl artıyor.'],
     text: ['By an amount that suggests someone has discovered how much students will pay. The student union calls a meeting.', 'Öğrencilerin ne kadar ödeyeceğini biri keşfetmiş gibi bir miktarla. Öğrenci birliği toplantı çağrısı yapıyor.'],
     options: [

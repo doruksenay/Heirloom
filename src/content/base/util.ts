@@ -173,10 +173,11 @@ export function jobGaps(c: Ctx, j: JobDef): JobGap[] {
 
 /**
  * Round 7: the study, record and Türkiye public-sector gaps alone (full-time study, police school, KPSS, askerlik), for
- * content that picks jobs without jobGaps (the Campus fair). True when one of them blocks the job.
+ * content that picks jobs without jobGaps (the Campus fair). True when one of them blocks the job. Round 9 (#112): the
+ * hiring ages too (a judge from 24), except for the job the player already does.
  */
 export function publicRulesBlock(c: Ctx, j: JobDef): boolean {
-  return jobGaps(c, j).some((g) => g === 'student' || g === 'record' || g === 'wanted' || g === 'charged' || g === 'kpss' || g === 'academy' || g === 'askerlik');
+  return jobGaps(c, j).some((g) => (j.id !== c.p.jobId && (g === 'too_young' || g === 'too_old' || g === 'over_age')) || g === 'student' || g === 'record' || g === 'wanted' || g === 'charged' || g === 'kpss' || g === 'academy' || g === 'askerlik');
 }
 
 /** Jobs this player could realistically be hired for (offers, tips, headhunters). The job board lists more: see job-board.ts. */

@@ -2,6 +2,7 @@ import type { Ctx } from '../types';
 import type { Player } from '../../engine/types';
 import type { JobDef } from '../../engine/careers';
 import { EDUCATION_RANK, MAJOR_INFO, majorAllows, type MajorId } from '../../engine/careers';
+import { tuitionFor } from '../../engine/economy';
 import { allJobs } from '../registry';
 
 /** Same ids as the engine's field of study (careers.ts MAJOR_IDS). */
@@ -143,6 +144,14 @@ export function gpaTarget(p: Player, cs: CampusState): number {
 export const atUni = (c: Ctx) => c.p.school === 'university';
 export const free = (c: Ctx) => c.p.jailYears === 0;
 export const inGrad = (c: Ctx) => !!peekCampus(c.p)?.grad;
+
+/** Pays university fees out of their own pocket this year: no scholarship, not a free place, no parents behind a vakıf fee. */
+export function paysTuition(c: Ctx): boolean {
+  if (!atUni(c)) return false;
+  if (tuitionFor(c.p.countryId) > 0) return !c.h.has('scholarship');
+  const tr = c.p.ext?.culture_tr as { vakif?: boolean } | undefined;
+  return !!tr?.vakif && !c.h.relatives(['mother', 'father']).length;
+}
 
 /** Starts tracking a university career the first time we see the player enrolled. */
 export function ensureEnrolled(c: Ctx): CampusState {
