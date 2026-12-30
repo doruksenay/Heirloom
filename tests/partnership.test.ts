@@ -5,7 +5,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { FAMILY_SHOP_BRIDGE } from '../src/engine/family-memory';
 import { cashStatements } from '../src/engine/cash-ledger';
 import { checkGame } from '../src/platform/save-guard';
-import { packInKind, packNetWorth } from '../src/content/registry';
+import { findEvent, packInKind, packNetWorth } from '../src/content/registry';
+import { choose, openEvent } from '../src/engine/game';
 import {
   BUYOUT_YEARS,
   LABOUR_SHARE,
@@ -218,6 +219,33 @@ describe('when a side cannot or will not go on', () => {
     expect(playerShare({ playerPut: 15_000, partnerPut: 6_000 })).toBe(Math.round((100 * 15) / 21) - LABOUR_SHARE);
     expect(playerShare({ playerPut: 7_500, partnerPut: 15_000 })).toBe(33);
     expect(playerShare({ playerPut: 7_500, partnerPut: 0 })).toBe(100);
+  });
+
+  it('putting in more never lowers the share: 10.200 each, the player covers 4.500 alone (was 50% -> 49%)', () => {
+    expect(playerShare({ playerPut: 14_700, partnerPut: 10_200 })).toBe(50);
+    for (const partnerPut of [6_000, 10_200, 14_250]) {
+      let last = 0;
+      for (let playerPut = 0; playerPut <= 60_000; playerPut += 150) {
+        const now = playerShare({ playerPut, partnerPut });
+        expect(now, `${playerPut} / ${partnerPut}`).toBeGreaterThanOrEqual(last);
+        last = now;
+      }
+    }
+  });
+
+  it('the card says the share stays when it does, and grew when it did', () => {
+    const base = clone(playShop(PROFIT, { offer: 'join', call: 'pay', out: 'buyout' }, 'tr', 20).s);
+    for (const [put, text] of [[10_200, /Payın %50 olarak kaldı/], [7_500, /Payın %50 iken %5[1-9] oldu/]] as const) {
+      const s = clone(base);
+      const pt = shop(s);
+      pt.playerPut = pt.partnerPut = put;
+      pt.till = -1500;
+      pt.due = { kind: 'call', y: s.year, need: 4500 };
+      s.player.money = 1e6;
+      expect(openEvent(s, findEvent('base.pt_call')!.def)).toBe(true);
+      choose(s, 'cover');
+      expect(s.player.log.map((l) => l.text).join('\n') + JSON.stringify(s.pending ?? '')).toMatch(text);
+    }
   });
 });
 

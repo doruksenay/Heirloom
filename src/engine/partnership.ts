@@ -14,7 +14,7 @@ import type { GameState, Person, Player } from './types';
  * generation) asks the player to open a shop with them. Both sides put in capital; the friend runs the shop. The
  * partnership keeps its own books, apart from both families' money:
  *  - each side's capital (`playerPut`, `partnerPut`) and from it each side's share (`playerShare`); the side with less
- *    capital who runs the shop full time gets LABOUR_SHARE points more (design doc rule, total always 100);
+ *    capital who runs the shop full time gets LABOUR_SHARE points more, up to an even split (total always 100);
  *  - the shop's till and fittings; a reserve of RESERVE of the starting capital stays in the till, the rest of a good
  *    year is paid out by share: the player's part through changeCash('companyDistribution'), the friend's part into
  *    the household's till;
@@ -166,8 +166,9 @@ export function playerShare(pt: Pick<Partnership, 'playerPut' | 'partnerPut' | '
   if (pt.playerPut <= 0) return 0;
   const raw = (100 * pt.playerPut) / (pt.playerPut + pt.partnerPut);
   // the friend runs the shop: with less capital, the work earns them LABOUR_SHARE points more
-  const labour = pt.partnerPut < pt.playerPut ? LABOUR_SHARE : 0;
-  return Math.max(0, Math.min(100, Math.round(raw - labour)));
+  // but never takes the bigger investor below an even split: covering a capital call alone once turned 50% into 47%
+  const share = pt.partnerPut < pt.playerPut ? Math.max(50, raw - LABOUR_SHARE) : raw;
+  return Math.max(0, Math.min(100, Math.round(share)));
 }
 
 /** What the shop is worth on its books: fittings plus a till that is not overdrawn, less what an overdrawn till owes. */

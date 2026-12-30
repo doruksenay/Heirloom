@@ -306,6 +306,11 @@ export const partnershipCall: EventDef = {
         const need = callParts(pt).need;
         coverCall(c.s, pt);
         if (pt.solo) return c.t(`You put ${c.h.fmt(need)} into the till.`, `Kasaya ${c.h.fmt(need)} koydun.`);
+        if (playerShare(pt) === before)
+          return c.t(
+            `You put in all ${c.h.fmt(need)}. Your share stays at ${before}%: ${pt.partnerName} runs the shop, and that work counts too.`,
+            `${c.h.fmt(need)} tamamını sen koydun. Payın %${before} olarak kaldı: dükkânı ${pt.partnerName} yürütüyor ve bu emek de sayılıyor.`,
+          );
         return c.t(
           `You put in all ${c.h.fmt(need)}. Your share grew from ${before}% to ${playerShare(pt)}%; ${pt.partnerName}'s shrank.`,
           `${c.h.fmt(need)} tamamını sen koydun. Payın %${before} iken %${playerShare(pt)} oldu; ${gen(pt.partnerName)} payı küçüldü.`,
