@@ -43,7 +43,7 @@ const REWINDABLE = new Set<string>([
   'fame.award', 'fame.tour', 'fame.lifetime_award', 'boss.found', 'boss.investors', 'boss.sell', 'boss.successor', 'campus.internship',
   'campus.abroad', 'campus.join_club', 'campus.career_fair', 'campus.honorary', 'tr.sunnet', 'tr.lgs', 'tr.yks', 'tr.askerlik', 'tr.muhtar_announce',
   'tr.muhtar_campaign', 'tr.muhtar_election', 'crime.burglary', 'crime.knockoffs', 'crime.car_theft', 'crime.heist_plan', 'crime.heist_night', 'crime.embezzle',
-  'crime.memoir', 'hl.wakeup', 'hl.treat', 'hl.diet',
+  'crime.memoir', 'crime.gang_front', 'crime.gang_delivery', 'crime.gang_lookout', 'crime.gang_job', 'crime.crew_leave', 'hl.wakeup', 'hl.treat', 'hl.diet',
 ]);
 
 describe('#4: the mantel clock is not offered on what has already happened', () => {
