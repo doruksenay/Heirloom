@@ -34,6 +34,19 @@ export const isCrimeKey = (k: unknown): k is CrimeKey => typeof k === 'string' &
 /** Small crimes the free game tries at a court date; everything else is a Crime World trial. */
 export const isPetty = (k: CrimeKey): boolean => 'petty' in CRIMES[k] && (CRIMES[k] as { petty?: boolean }).petty === true;
 
+/** A crew member's book (Crime World pack, crime/crew.ts). Game money. */
+export interface CrewBook {
+  since: number;
+  /** Jobs offered so far: the next kind is picked in turn. */
+  turn: number;
+  done: number;
+  earned: number;
+  /** Jobs turned down in a row. */
+  skips: number;
+  /** The year of the last offer. */
+  last?: number;
+}
+
 export interface CrimeState {
   /** 0..100: how hard the police are looking at you. Cools down every year. */
   heat: number;
@@ -58,6 +71,8 @@ export interface CrimeState {
   /** The employer it was taken from (the auditors of a later job do not ask about it); older saves have none. */
   embezzledAt?: string;
   fugitive: boolean;
+  /** Only while in the crew (flags.gang); older saves get it at the next year. */
+  crew?: CrewBook;
   /** What you are wanted for while on the run, and the prison time you still owe. */
   wanted?: CrimeKey;
   owed?: number;
