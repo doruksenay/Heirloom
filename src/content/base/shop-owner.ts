@@ -27,11 +27,13 @@ import {
   remember,
   reserveOf,
   saleValue,
+  setbackShare,
   sideBiz,
   sideOnYear,
   tierOf,
   tillOf,
   yearPnlOf,
+  LICENSED_KINDS,
   type BizHistoryEntry,
   type BizKindId,
   type SideExt,
@@ -144,10 +146,10 @@ function forkLabel(c: Ctx, mode: 'open' | 'buy' | 'partner'): string {
   const risk = c.t(`ordinary year ${signed(c, k.ordinary)}, bad year ${signed(c, k.bad)}; no salary`, `olağan yıl ${signed(c, k.ordinary)}, kötü yıl ${signed(c, k.bad)}; maaş yok`);
   const what =
     mode === 'open'
-      ? c.t(`Open your own ${f.own.place[0]}`, `Kendi ${f.own.place[1]} aç`)
+      ? c.t(`Open your own ${f.own.place[0]}`, OWN_PLACE_TR[f.own.place[1]] ? `Kendi ${ownAcc(OWN_PLACE_TR[f.own.place[1]])} aç` : `Kendi işini aç: ${f.own.place[1]}`)
       : mode === 'buy'
         ? c.t(`Buy an established ${f.own.place[0]}`, `Oturmuş bir ${f.own.place[1]} satın al`)
-        : c.t(`Join a ${f.own.place[0]} as a half partner`, `Bir ${f.own.place[1]} için yarı yarıya ortak ol`);
+        : c.t(`Join ${/^[aeiou]/i.test(f.own.place[0]) ? 'an' : 'a'} ${f.own.place[0]} as a half partner`, `Bir ${placeCase(f.own.place[1], 'dat')} yarı yarıya ortak ol`);
   return c.t(`${what}: ${c.h.fmt(k.total)} (${fin}; share ${Math.round(k.share * 100)}%; ${risk})`, `${what}: ${c.h.fmt(k.total)} (${fin}; pay %${Math.round(k.share * 100)}; ${risk})`);
 }
 
@@ -240,6 +242,30 @@ const OWN_PLACE_TR: Record<string, string> = {
   'danışmanlık merkezi': 'danışmanlık merkezin',
   'veteriner kliniği': 'veteriner kliniğin',
 };
+const ROUND: Record<string, string> = { a: 'ı', ı: 'ı', e: 'i', i: 'i', o: 'u', u: 'u', ö: 'ü', ü: 'ü' };
+/** The last vowel of a place's name, for the harmony of its suffix (dükkân: a). */
+const lastVowel = (w: string) => [...w.replace(/â/g, 'a')].reverse().find((ch) => ch in ROUND) ?? 'e';
+/** "fırının" → "fırınını": the accusative after the second-person possessive. */
+const ownAcc = (w: string) => w + ROUND[lastVowel(w)];
+/** A place's accusative or dative: "fırını / fırına", "muayenehaneyi / muayenehaneye", "kasap dükkânını / dükkânına". */
+function placeCase(place: string, to: 'acc' | 'dat'): string {
+  const v = lastVowel(place);
+  // the two-word places are compounds ("kasap dükkânı"): their ending takes an n
+  const buffer = /[aeıioöuü]$/.test(place) ? (place.includes(' ') ? 'n' : 'y') : '';
+  return place + buffer + (to === 'acc' ? ROUND[v] : 'aıou'.includes(v) ? 'a' : 'e');
+}
+/**
+ * Who asks for a professional by name (S2-07): a doctor, a lawyer or a pharmacist does not stand at a shop counter.
+ * Undefined for the trades with a counter.
+ */
+const CLIENTS: Record<string, [en: string, tr: string]> = {
+  doctor: ['your patients', 'hastaların'],
+  dentist: ['your patients', 'hastaların'],
+  vet: ['pet owners', 'hayvan sahipleri'],
+  psychologist: ['your clients', 'danışanların'],
+  lawyer: ['your clients', 'müvekkillerin'],
+  pharmacist: ['people', 'mahalleli'],
+};
 /** The fork's title: "A bakery of your own?" / "Kendi fırının?". Exported for tests. */
 export function ownPlaceTitle(c: Pick<Ctx, 't'>, place: readonly [string, string]): string {
   const [en, tr] = place;
@@ -259,24 +285,30 @@ export const shopChoice: EventDef = {
   text: (c) => {
     const f = ownerFork(c)!;
     const old = sideBiz(c.p);
+    const who = CLIENTS[f.job.id];
     const lines = [
       f.titleOnly
         ? c.t(
-            `On paper you are ${c.h.jobTitle()}, but the payroll still pays you a wage. You can take the shop over for real (and its risks), or stay on the payroll.`,
-            `Kâğıt üstünde ${c.h.jobTitle()} oldun ama bordro hâlâ maaşını ödüyor. Dükkânı gerçekten devralabilir (riskleriyle birlikte) ya da maaşlı kalabilirsin.`,
+            `On paper you are ${c.h.jobTitle()}, but the payroll still pays you a wage. You can take the ${who ? 'place' : 'shop'} over for real (and its risks), or stay on the payroll.`,
+            `Kâğıt üstünde ${c.h.jobTitle()} oldun ama bordro hâlâ maaşını ödüyor. ${who ? 'Burayı' : 'Dükkânı'} gerçekten devralabilir (riskleriyle birlikte) ya da maaşlı kalabilirsin.`,
           )
         : pastOwn(c)
           ? c.t(
-              `${pastOwnLine(pastOwn(c)!)[0]} Since then you are back at the counter, and people ask for you by name again. You could try once more (open, buy or join one as a partner), or stay on a wage.`,
-              `${pastOwnLine(pastOwn(c)!)[1]} O günden beri yine tezgâhtasın, müşteriler seni yine adınla soruyor. Bir kez daha deneyebilir (açabilir, satın alabilir ya da ortak olabilir) ya da maaşlı kalabilirsin.`,
+              `${pastOwnLine(pastOwn(c)!)[0]} Since then you are back ${who ? `on a wage, and ${who[0]} ask` : 'at the counter, and people ask'} for you by name again. You could try once more (open, buy or join one as a partner), or stay on a wage.`,
+              `${pastOwnLine(pastOwn(c)!)[1]} O günden beri yine ${who ? `maaşlısın, ${who[1]}` : 'tezgâhtasın, müşteriler'} seni yine adınla soruyor. Bir kez daha deneyebilir (açabilir, satın alabilir ya da ortak olabilir) ya da maaşlı kalabilirsin.`,
             )
-          : c.t(
+          : who
+            ? c.t(
+                `Years in the profession, and ${who[0]} ask for you by name. You could open your own place, buy an established ${f.own.place[0]}, join one as a partner, or stay on a wage.`,
+                `Yıllardır bu mesleğin içindesin, ${who[1]} seni adınla soruyor. Kendi yerini açabilir, oturmuş bir ${f.own.place[1]} satın alabilir, bir başkasının yerine ortak olabilir ya da maaşlı kalabilirsin.`,
+              )
+            : c.t(
               `Years at the counter, and people ask for you by name. You could open your own place, buy one that already has its regulars, join one as a partner, or stay on a wage.`,
               `Yıllardır tezgâhtasın, müşteriler seni adınla soruyor. Kendi yerini açabilir, müdavimi hazır bir dükkânı satın alabilir, bir dükkâna ortak olabilir ya da maaşlı kalabilirsin.`,
             ),
       c.t(
-        'An owner draws no salary: the till pays what it can after rent, staff and suppliers. A bad year eats the reserve; a hole in the till has to be financed.',
-        'Dükkân sahibi maaş almaz: kasa kira, personel ve tedarikçiden sonra ne kalırsa onu öder. Kötü yıl yedeği yer; kasadaki açığın finansmanı bulunmalı.',
+        `An owner draws no salary: the till pays what it can after rent, staff and ${who ? 'bills' : 'suppliers'}. A bad year eats the reserve; a hole in the till has to be financed.`,
+        `${who ? 'Kendi yerinin' : 'Dükkân'} sahibi maaş almaz: kasa kira, personel ve ${who ? 'faturalardan' : 'tedarikçiden'} sonra ne kalırsa onu öder. Kötü yıl yedeği yer; kasadaki açığın finansmanı bulunmalı.`,
       ),
     ];
     if (old && !growsInto(old, f.own)) lines.push(c.t('You already run a business: sell or close it first.', 'Zaten bir işin var: önce onu sat ya da kapat.'));
@@ -292,7 +324,7 @@ export const shopChoice: EventDef = {
         const f = ownerFork(c);
         if (f) extOf(c.p).shopAsk = { job: f.job.id, y: c.s.year };
         return pastOwn(c)
-          ? c.t('A wage on the first of the month. You slept well; the old books still came back to you now and then.', 'Ayın biri maaş. Rahat uyudun; eski dükkânın defterleri yine de arada bir aklına geldi.')
+          ? c.t('A wage on the first of the month. You slept well; the old books still came back to you now and then.', 'Ayın biri maaş. Rahat uyudun; eski işinin defterleri yine de arada bir aklına geldi.')
           : c.t('A wage on the first of the month. You slept well, and wondered now and then.', 'Ayın biri maaş. Rahat uyudun, arada bir de "ya açsaydım" diye düşündün.');
       },
     },
@@ -644,9 +676,10 @@ export const manageEvent: EventDef = {
     const b = sideBiz(c.p)!;
     const ord = yearPnlOf(c, b, 1);
     const bad = yearPnlOf(c, b, 0.5);
+    const mishap = setbackShare(b, 0.5, false) > 0;
     return c.t(
-      `An ordinary year now: ${signed(c, ord.result)}; a bad year (half the customers): ${signed(c, bad.result)}. Till ${c.h.fmt(tillOf(b))}, reserve it keeps ${c.h.fmt(reserveOf(c, b))}, debts ${c.h.fmt(bizDebts(b))}. Payout: ${b.payout ?? 'normal'}, your wage ${c.h.fmt(b.wage ?? 0)} a year.`,
-      `Şu hâliyle olağan yıl: ${signed(c, ord.result)}; kötü yıl (müşterinin yarısı): ${signed(c, bad.result)}. Kasa ${c.h.fmt(tillOf(b))}, tutulan yedek ${c.h.fmt(reserveOf(c, b))}, borç ${c.h.fmt(bizDebts(b))}. Dağıtım: ${{ keep: 'kasada tut', normal: 'yedeğin üstü', max: 'hepsi' }[b.payout ?? 'normal']}, ücretin yılda ${c.h.fmt(b.wage ?? 0)}.`,
+      `An ordinary year now: ${signed(c, ord.result)}; a bad year (${mishap ? 'something goes badly wrong' : 'half the customers'}): ${signed(c, bad.result)}. Till ${c.h.fmt(tillOf(b))}, reserve it keeps ${c.h.fmt(reserveOf(c, b))}, debts ${c.h.fmt(bizDebts(b))}. Payout: ${b.payout ?? 'normal'}, your wage ${c.h.fmt(b.wage ?? 0)} a year.`,
+      `Şu hâliyle olağan yıl: ${signed(c, ord.result)}; kötü yıl (${mishap ? 'büyük bir aksilik' : 'müşterinin yarısı'}): ${signed(c, bad.result)}. Kasa ${c.h.fmt(tillOf(b))}, tutulan yedek ${c.h.fmt(reserveOf(c, b))}, borç ${c.h.fmt(bizDebts(b))}. Dağıtım: ${{ keep: 'kasada tut', normal: 'yedeğin üstü', max: 'hepsi' }[b.payout ?? 'normal']}, ücretin yılda ${c.h.fmt(b.wage ?? 0)}.`,
     );
   },
   choices: [
@@ -663,7 +696,7 @@ export const manageEvent: EventDef = {
       resolve: (c) => {
         const b = sideBiz(c.p)!;
         b.lean = !b.lean;
-        return b.lean ? c.t('Two people went home with a handshake and a reference.', 'İki kişi bir el sıkışma ve bir referans mektubuyla evine gitti.') : c.t('The old faces came back to the counter.', 'Eski yüzler tezgâha döndü.');
+        return b.lean ? c.t('Two people went home with a handshake and a reference.', 'İki kişi bir el sıkışma ve bir referans mektubuyla evine gitti.') : c.t('The old faces came back to work.', 'Eski yüzler işe döndü.');
       },
     },
     payoutChoice('keep', 'Keep the profit in the till (build a reserve, invest later)', 'Kârı kasada tut (yedek biriktir, sonra yatırım yap)'),
@@ -709,6 +742,9 @@ const oldShopCost = (c: Ctx, e: BizHistoryEntry) => {
   return Math.round((t.fitOut * 0.5 + t.workingCapital) * colOf(c));
 };
 
+/** A practice or a pharmacy: no counter, no shop. */
+const isOffice = (e: BizHistoryEntry | undefined) => !!e && LICENSED_KINDS.has(e.kind);
+
 export const oldShopEvent: EventDef = {
   id: 'base.sb_old_shop',
   category: 'business',
@@ -717,7 +753,7 @@ export const oldShopEvent: EventDef = {
   setup: (c) => {
     extOf(c.p).oldShopY = c.s.year;
   },
-  title: (c) => c.t('The old shop is for rent again.', 'Eski dükkân yeniden kiralık.'),
+  title: (c) => (isOffice(oldShop(c.s)) ? c.t('The old place is for rent again.', 'Eski yer yeniden kiralık.') : c.t('The old shop is for rent again.', 'Eski dükkân yeniden kiralık.')),
   text: (c) => {
     const e = oldShop(c.s)!;
     const help = helpFor(c.s, e);
@@ -753,7 +789,9 @@ export const oldShopEvent: EventDef = {
         (c.p.ext ??= {}).side = b;
         remember(c, b, 'opened', cost);
         c.h.stat('happiness', 6);
-        return c.t('You hung a new sign. The old counter was still there, under a dust sheet.', 'Yeni bir tabela astın. Eski tezgâh hâlâ oradaydı, bir örtünün altında.');
+        return isOffice(e)
+          ? c.t('You hung a new sign. The old desk was still there, under a dust sheet.', 'Yeni bir tabela astın. Eski masa hâlâ oradaydı, bir örtünün altında.')
+          : c.t('You hung a new sign. The old counter was still there, under a dust sheet.', 'Yeni bir tabela astın. Eski tezgâh hâlâ oradaydı, bir örtünün altında.');
       },
     },
     { id: 'pass', label: (c) => c.t('Let it go', 'Bırak, geçsin'), resolve: (c) => c.t('You walked past it slowly, once, and then took another street to work.', 'Önünden bir kez yavaşça geçtin; sonra işe başka sokaktan gitmeye başladın.') },
@@ -841,7 +879,7 @@ export const shopForkActivity: ActivityDef = {
   id: 'career_own_shop',
   label: (c) => {
     const f = ownerFork(c);
-    return f ? (f.titleOnly ? c.t(`Take over the ${f.own.place[0]} for real`, `${cap(c, f.own.place[1])} gerçekten devral`) : c.t(`A shop of your own: ${f.own.place[0]}`, `Kendi işin: ${f.own.place[1]}`)) : '';
+    return f ? (f.titleOnly ? c.t(`Take over the ${f.own.place[0]} for real`, `${cap(c, placeCase(f.own.place[1], 'acc'))} gerçekten devral`) : c.t(`Your own place: ${f.own.place[0]}`, `Kendi işin: ${f.own.place[1]}`)) : '';
   },
   description: (c) => c.t('Open, buy, partner or stay on a wage: down payment, loan, share and risk shown first', 'Aç, satın al, ortak ol ya da maaşlı kal: peşinat, kredi, pay ve risk önce görünür'),
   group: 'Career',

@@ -8,7 +8,7 @@ import { didBefore, markDone, pickFrom, rotate, say, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { LEMONADE_SUMMERS, hadLemonade, lemonadeSummers } from './lemonade';
 import { lemonadeBeat } from './progress-beats';
-import { BIZ_KINDS, LEAN, LOYALTY_MAX, LOYALTY_STEP, OVERDUE, SPOTS, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
+import { BIZ_KINDS, BIZ_TAX, LEAN, LOYALTY_MAX, LOYALTY_STEP, OVERDUE, SPOTS, TAX_FREE, annuity, capacityIndex, cashYear, demandIndex, twoReasons, yearPnl, type BizKind, type CashYear, type Payout, type Pnl, type PriceLevel, type Reason, type Spot, type Tier, type BizHistoryEntry } from '../../engine/business';
 import { OWNER_JOBS, ownsJobBusiness as ownsJobBiz } from '../../engine/income-groups';
 import { bandOf } from '../../engine/households';
 import { because, locks, when } from '../locks';
@@ -112,6 +112,10 @@ export interface BizYear {
   cash: CashYear;
   reasons: Reason[];
   state: 'ok' | 'gap' | 'overdue';
+  /** What this year's setback cost (setbackShare; the smallest side business only). */
+  setback?: number;
+  /** The part of the year's interest that is the penalty on overdue bills (S2-10; older cards lack it). */
+  late?: number;
   /** The family a loan instalment was paid back to this year (its name: the loan is gone once it is paid off). */
   fam?: string;
   /** V2.1: every family paid back this year: its name, the amount and what is still owed to it after the payment. */
@@ -300,8 +304,36 @@ export function bizIndices(c: Ctx, b: SideExt, luck: number, hours = ownerHours(
 /** The year's interest: the loan's and the penalty on overdue bills. */
 export const interestOf = (b: SideExt) => Math.round((b.loan ? b.loan.left * (b.loan.rate ?? SHOP.loanRate) : 0) + (b.overdue ?? 0) * OVERDUE.rate);
 
-/** The profit and loss of one year at this luck (1 = an ordinary year) and these hours. Exported for tests and sims. */
-export function yearPnlOf(c: Ctx, b: SideExt, luck: number, hours = ownerHours(c, b)): Pnl {
+/**
+ * Playtest round 7 (S1-01, Doruk): the smallest size of the six side businesses had no risk at all. It has no rent and no
+ * staff, and beside a job the owner's hours cap the sales, so a slump only shortened the queue: 0 loss years in 6 × 60 × 15,
+ * the same profit to the lira every year. Now a slump year (the year's own luck, LUCK.slump: about one year in eight, no
+ * new draw) brings a setback with a name (SETBACKS): it costs `base` to `base + deep` of the year's operating profit, so
+ * about one year in twenty ends in a loss. Extra hours before the books (sb_push) halve the odds. Bigger sizes, trade
+ * shops and practices already carry their risk in rent and staff and are left alone.
+ */
+export const SETBACK = { base: 0.7, deep: 0.7, worst: 0.5, mild: 0.65 } as const;
+/** The share of the year's operating profit a setback takes at this luck (0 = no setback). No RNG. */
+export function setbackShare(b: Pick<SideExt, 'kind' | 'level' | 'job'>, luck: number, tended: boolean): number {
+  if (!isSmall(b.kind) || b.job || b.level > 0 || luck <= 0 || luck >= SETBACK.mild) return 0;
+  const depth = Math.min(1, (SETBACK.mild - luck) / (SETBACK.mild - SETBACK.worst));
+  const t = tended ? 2 * depth - 1 : depth;
+  return t > 0 ? SETBACK.base + SETBACK.deep * t : 0;
+}
+
+/**
+ * The profit and loss of one year at this luck (1 = an ordinary year) and these hours; `tended`: extra hours were put in
+ * for this year. Exported for tests and sims.
+ */
+export function yearPnlOf(c: Ctx, b: SideExt, luck: number, hours = ownerHours(c, b), tended = b.pushed === c.s.year): Pnl {
+  const k = plainPnl(c, b, luck, hours);
+  const bill = Math.round(setbackShare(b, luck, tended) * Math.max(0, k.operating));
+  if (!bill) return k;
+  const operating = k.operating - bill;
+  const tax = Math.round(BIZ_TAX * Math.max(0, operating - k.interest - TAX_FREE * colOf(c)));
+  return { ...k, other: k.other + bill, operating, tax, result: operating - k.interest - tax };
+}
+function plainPnl(c: Ctx, b: SideExt, luck: number, hours: number): Pnl {
   const { demand, capacity } = bizIndices(c, b, luck, hours);
   return yearPnl({ tier: tierOf(b), col: colOf(c), scale: b.scale, demand, capacity, hours, price: b.price, spot: b.spot, lean: b.lean, interest: interestOf(b), partnerWorks: !!b.partner?.works && (b.share ?? 1) < 1 });
 }
@@ -575,8 +607,8 @@ export function addLoan(b: SideExt, amount: number, rate: number = SHOP.loanRate
 }
 
 const LINE_GOOD: Pair[] = [
-  ['A good year for {x}: {m} in profit, and regulars who know your name.', '{x} için iyi bir yıl: {m} kâr ve adını bilen müdavimler.'],
-  ['{x} made {m} this year. You framed the first banknote of the year by the till.', '{x} bu yıl {m} kazandırdı. Yılın ilk banknotunu çerçeveletip kasanın yanına astın.'],
+  ['A good year for {x}: {m} in profit, and people who ask for you by name.', '{x} için iyi bir yıl: {m} kâr ve seni adınla soran insanlar.'],
+  ['{x} made {m} this year. You framed the first banknote of the year and hung it on the wall.', '{x} bu yıl {m} kazandırdı. Yılın ilk banknotunu çerçeveletip duvara astın.'],
 ];
 const LINE_BAD: Pair[] = [
   ['A slow year for {x}: {m}. You told yourself next year, and you mostly believed it.', '{x} için durgun bir yıl: {m}. Kendine "seneye" dedin ve çoğunlukla inandın.'],
@@ -590,6 +622,35 @@ const LINE_LOSS: Pair[] = [
 const LINE_LOSS_GAP: Pair[] = [
   ['{x} lost {m} this year, and the till could not cover it: bills are left unpaid.', '{x} bu yıl {m} zarar etti ve kasa bunu karşılayamadı: ödenmemiş faturalar kaldı.'],
 ];
+/** What went wrong in a setback year, for the log and (in short) for the card's reasons. Two a kind, by the year. */
+const SETBACKS: Record<SideKind, [log: Pair, why: Pair][]> = {
+  stall: [
+    [['A storm took the awning and soaked everything on the stall', 'Bir fırtına tenteyi uçurdu, tezgâhtaki her şey ıslandı'], ['the storm that hit the stall', 'tezgâhı vuran fırtına']],
+    [['A whole delivery from the wholesaler turned out to be spoiled', 'Toptancıdan aldığın malın hepsi bozuk çıktı'], ['the spoiled delivery', 'bozuk çıkan mal']],
+  ],
+  crafts: [
+    [['A big order arrived in pieces and you paid every customer back', 'Büyük bir sipariş kargoda kırıldı, parasını müşterilere geri ödedin'], ['the order broken in the post', 'kargoda kırılan sipariş']],
+    [['The platform suspended your shop for months and the finished pieces stayed on your hands', 'Platform dükkânını aylarca askıya aldı, hazır parçalar elinde kaldı'], ['the months the platform suspended you', 'platformun dükkânı askıya aldığı aylar']],
+  ],
+  tutor: [
+    [['Two families moved away without paying for the term', 'İki aile dönem parasını ödemeden taşındı'], ['the families that left without paying', 'ödemeden giden aileler']],
+    [['Half your students left for a course in mid-term and you gave their fees back', 'Öğrencilerin yarısı dönem ortasında kursa geçti, ücretlerini geri verdin'], ['the students who left in mid-term', 'dönem ortasında ayrılan öğrenciler']],
+  ],
+  bakery: [
+    [['The oven broke down and you had to buy a new one', 'Fırın bozuldu, yenisini almak zorunda kaldın'], ['the broken oven', 'bozulan fırın']],
+    [['The fridge broke down; you replaced it and everything in it', 'Buzdolabı bozuldu, onu da içindeki malzemeyi de yeniledin'], ['the fridge that broke down', 'bozulan buzdolabı']],
+  ],
+  repair: [
+    [['A machine you had repaired burned out and you replaced it with a new one', 'Tamir ettiğin bir makine yandı, yenisini sen aldın'], ['the machine you had to replace', 'yenisini aldığın makine']],
+    [['Your tools were stolen from the garage in one night', 'Bir gecede garajdaki aletlerin çalındı'], ['the stolen tools', 'çalınan aletler']],
+  ],
+  plants: [
+    [['A late frost burned the seedlings in one night', 'Geç gelen don fideleri bir gecede yaktı'], ['the late frost', 'geç gelen don']],
+    [['Aphids spread through every row and you threw half the seedlings away', 'Yaprak biti bütün sıralara yayıldı, fidelerin yarısını attın'], ['the aphids', 'yaprak biti']],
+  ],
+};
+const setbackOf = (b: SideExt, year: number) => (isSmall(b.kind) ? SETBACKS[b.kind][Math.abs(year + b.since) % 2] : undefined);
+
 const LINE_FULL: Pair[] = [
   ['{x} turned customers away this year: there were not enough hours in your evenings.', '{x} bu yıl müşteri geri çevirdi: akşamların yetmedi.'],
   ['Customers queued at {x} and some gave up. You can only be in two places so often.', '{x} önünde kuyruk vardı, bazıları beklemeden gitti. İnsan iki yerde birden ancak bu kadar olabiliyor.'],
@@ -600,11 +661,15 @@ const REASONS: Record<Reason, Pair> = {
   demandDown: ['fewer customers came (a slow year, a weaker street)', 'müşteri azaldı (durgun yıl, sönen sokak)'],
   capacity: ['not enough hands: customers were turned away', 'el yetmedi: müşteri geri çevrildi'],
   fixed: ['rent and wages ran whatever the sales', 'kira ve maaşlar satıştan bağımsız sürdü'],
-  interest: ['interest on the loans and the late bills', 'kredi ve geciken borç faizi'],
+  interest: ['interest on the loans', 'kredi faizi'],
   price: ['the prices you set', 'koyduğun fiyatlar'],
   margin: ['materials cost more of each sale', 'malzeme satışın daha büyük kısmını yedi'],
   steady: ['the same customers and the same bills as last year', 'müşteri de gider de geçen yılki gibi'],
 };
+
+/** The interest's reason names what it was paid on: the loan, the overdue bills, or both (S2-10). */
+const interestReason = (k: BizYear): Pair =>
+  !k.late ? REASONS.interest : k.pnl.interest > k.late ? ['interest on the loan and the late bills', 'kredi ve geciken borç faizi'] : ['interest on the late bills', 'geciken borç faizi'];
 
 /**
  * The year-end card (brief §4): revenue, costs, result, the till, the debts, the money that went home, and the two main
@@ -620,7 +685,9 @@ export function bizCard(c: Pick<Ctx, 't' | 'h' | 'lang'>, b: SideExt): string {
   const costs = k.pnl.revenue - k.pnl.result;
   const home = k.cash.wage + k.cash.toOwner;
   const debt = bizDebts(b);
-  const why = k.reasons.map((r) => c.t(REASONS[r][0], REASONS[r][1])).join(c.t('; ', '; '));
+  const setback = k.setback ? setbackOf(b, k.y) : undefined;
+  const pairs = [...(setback ? [setback[1]] : []), ...k.reasons.filter((r) => !setback || (r !== 'steady' && r !== 'capacity')).map((r) => (r === 'interest' ? interestReason(k) : REASONS[r]))].slice(0, 2);
+  const why = pairs.map((r) => c.t(r[0], r[1])).join('; ');
   const state =
     k.state === 'overdue'
       ? c.t(` Bills are overdue: ${f(b.overdue ?? 0)}. Suppliers deliver less and charge a penalty.`, ` Vadesi geçmiş borç: ${f(b.overdue ?? 0)}. Tedarikçi malı kısıyor, gecikme faizi işliyor.`)
@@ -692,7 +759,12 @@ export function sideOnYear(c: Ctx): void {
     hours = ownerHours(c, b);
   }
   const prev = b.year?.pnl;
-  const pnl = yearPnlOf(c, b, luck, hours);
+  // the extra hours (sb_push) were put in before the year turned: last year's mark is this year's care
+  const tended = b.pushed !== undefined && b.pushed >= c.s.year - 1;
+  const pnl = yearPnlOf(c, b, luck, hours, tended);
+  const setback = pnl.other - plainPnl(c, b, luck, hours).other;
+  const ordinary = yearPnlOf(c, b, 1, hours).result;
+  const late = Math.min(pnl.interest, Math.round((b.overdue ?? 0) * OVERDUE.rate));
   const loanInterest = b.loan ? Math.round(b.loan.left * (b.loan.rate ?? SHOP.loanRate)) : 0;
   let principal = 0;
   if (b.loan) {
@@ -760,7 +832,7 @@ export function sideOnYear(c: Ctx): void {
   }
   if (!b.payables) delete b.payables;
   if (!b.overdue) delete b.overdue;
-  b.year = { y: c.s.year, pnl, cash, reasons: twoReasons(pnl, prev, tierOf(b).sales * unitOf(c, b)), state, ...(famPaid.length && { fam: famPaid[0].name, fams: famPaid }) };
+  b.year = { y: c.s.year, pnl, cash, reasons: twoReasons(pnl, prev, tierOf(b).sales * unitOf(c, b)), state, ...(setback > 0 && { setback }), ...(late > 0 && { late }), ...(famPaid.length && { fam: famPaid[0].name, fams: famPaid }) };
   SHOP_SIM.onYear?.(c, b, luck);
   delete b.books;
   if (b.kit === undefined) b.kit = kitOf(c, b);
@@ -794,9 +866,23 @@ export function sideOnYear(c: Ctx): void {
     const [en, tr] = lines[(c.s.year + b.since) % lines.length];
     c.h.log(c.t(en, tr).replace(/^\{x\}/, cap(x)).replace('{x}', x).replace('{m}', m), tone);
   };
-  if (pnl.result < 0) put(state === 'ok' ? LINE_LOSS : LINE_LOSS_GAP, 'bad');
-  else if (luck > 1.2) put(LINE_GOOD, 'good');
-  else if (luck < 0.78) put(pnl.result < 0.3 * colOf(c) ? [LINE_BAD[1]] : [LINE_BAD[0]]);
+  const what = setback > 0 ? setbackOf(b, c.s.year) : undefined;
+  if (what) {
+    const cost = c.h.fmt(setback);
+    const [en, tr] = what[0];
+    const end =
+      pnl.result < 0
+        ? state === 'ok'
+          ? c.t(`the year closed ${m} in the red, out of the till.`, `yıl ${m} zararla kapandı, açığı kasa karşıladı.`)
+          : c.t(`the year closed ${m} in the red, more than the till held: bills are left unpaid.`, `yıl ${m} zararla kapandı. Kasa yetmedi, ödenmemiş faturalar kaldı.`)
+        : c.t(`${m} was left of the year.`, `yıldan geriye ${m} kaldı.`);
+    c.h.log(c.t(`${en}. It cost ${cost}; ${end}`, `${tr}. Bedeli ${cost} oldu; ${end}`), 'bad');
+  }
+  // a business with neither rent nor wages does not blame them
+  else if (pnl.result < 0) put(state !== 'ok' ? LINE_LOSS_GAP : tierOf(b).rent && tierOf(b).staff ? LINE_LOSS : [LINE_LOSS[1]], 'bad');
+  // the tone follows the result, not the luck alone (S2-06): sales capped by the owner's hours earn the same in both
+  else if (luck > 1.2 && pnl.result > ordinary * 1.1 && pnl.result > 0.1 * pnl.revenue) put(LINE_GOOD, 'good');
+  else if (luck < 0.78 && pnl.result < ordinary * 0.9) put(pnl.result < Math.min(0.3 * colOf(c), 0.1 * pnl.revenue) ? [LINE_BAD[1]] : [LINE_BAD[0]]);
   else if (pnl.demand > pnl.capacity * 1.25 && hours < 0.9 && c.s.year % 3 === 0) put(LINE_FULL);
   // the card: every year for a shop with rent or staff, or when something happened to the till
   if (tierOf(b).rent + tierOf(b).staff > 0 || state !== 'ok' || pnl.result < 0) c.h.log(bizCard(c, b), state === 'ok' ? undefined : 'bad');
@@ -1392,7 +1478,11 @@ export const sideActivities: ActivityDef[] = [
   {
     id: 'sb_push',
     label: (c) => c.t('Put extra hours into your business', 'İşine fazladan mesai ver'),
-    description: (c) => c.t('More profit, less sleep', 'Daha çok kâr, daha az uyku'),
+    // the smallest size: the care halves the odds of a setback (setbackShare)
+    description: (c) => {
+      const b = peek(c.p);
+      return b && isSmall(b.kind) && !b.job && b.level === 0 ? c.t('Fewer things go wrong, less sleep', 'Daha az aksilik, daha az uyku') : c.t('More profit, less sleep', 'Daha çok kâr, daha az uyku');
+    },
     group: 'Business',
     minAge: 16,
     jailOk: false,
