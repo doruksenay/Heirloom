@@ -896,7 +896,7 @@ export const jobEventsC: EventDef[] = [
         resolve: (c) => {
           c.h.stat('happiness', 3);
           c.h.stat('health', -1);
-          return c.t('You stayed until eight typing them in. A man from the queue came back with a box of lokum.', 'Akşam sekize kadar kalıp hepsini girdin. Sıradaki bir adam bir kutu lokumla geri geldi.') + promo(c);
+          return c.t('You stayed until eight typing them in. A man from the queue came back with a box of ' + (inTr(c) ? 'lokum' : 'chocolates') + '.', `Akşam sekize kadar kalıp hepsini girdin. Sıradaki bir adam bir kutu ${inTr(c) ? 'lokumla' : 'çikolatayla'} geri geldi.`) + promo(c);
         },
         tone: 'good',
       },

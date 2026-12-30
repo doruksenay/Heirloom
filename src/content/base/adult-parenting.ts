@@ -2,6 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import { acc, cap, dat, gen, wage, wth, earn } from './util';
 import { byCountry, he, him, his, inTr, thinWalls, trHome } from './events-flavour';
 import { say, type Pair } from './lines';
+import { hasPet } from './activities-home';
 import { T, ch, num, nmv, pv, noMourn, pickKid, hasKidAged, afford, partnered, setPartner } from './adult-kit';
 
 // Round 4, ages 25+: raising children, from sleepless newborns to grown-ups who move back home.
@@ -59,7 +60,7 @@ export const parentingEvents: EventDef[] = [
       }),
       ch('noise', 'Try a white-noise app', 'Beyaz gürültü uygulaması dene', (c) => {
         c.h.stat('health', 1);
-        return c.t(`The app plays the sound of a hairdryer. ${kid(c)} sleeps. So do you, and so does the dog.`, `Uygulama saç kurutma makinesi sesi çalıyor. ${kid(c)} uyuyor. Sen de; köpek de.`);
+        return c.t(`The app plays the sound of a hairdryer. ${kid(c)} sleeps. So do you${hasPet(c, 'dog') ? ', and so does the dog' : ''}.`, `Uygulama saç kurutma makinesi sesi çalıyor. ${kid(c)} uyuyor. Sen de${hasPet(c, 'dog') ? '; köpek de' : ' öyle'}.`);
       }),
     ],
   }),

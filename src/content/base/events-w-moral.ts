@@ -1,5 +1,5 @@
 import type { Ctx, EventDef } from '../types';
-import { hasCar } from './street-cars';
+import { hasCar, hasLicence } from './street-cars';
 import { hasFriend, hasSibling, near, nmc, opt, out, pickFriend, pickSibling, kw, Kw } from './young-kit';
 import { wage } from './util';
 import { juryCountry } from './street-legal';
@@ -494,7 +494,7 @@ const partC: EventDef[] = [
     minAge: 18,
     weight: 180,
     needs: [],
-    when: (c) => hasCar(c) && adult(c),
+    when: (c) => hasCar(c) && hasLicence(c) && adult(c),
     title: (c) => c.t('A scratch on a parked car', 'Park halindeki araca çizik'),
     text: (c) => c.t('Reversing out of a tight space you hear a soft, expensive scrape. A long white line has appeared along the door of a parked car. The street is empty. Nobody has seen anything, apart from a cat.', 'Dar bir yerden geri çıkarken hafif, pahalı bir sürtme sesi duyuyorsun. Park halindeki bir aracın kapısında uzun beyaz bir çizgi belirmiş. Sokak boş. Bir kedi dışında kimse bir şey görmedi.'),
     choices: [

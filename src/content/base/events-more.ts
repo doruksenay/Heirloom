@@ -1,5 +1,5 @@
 import { playerImprove } from '../../engine/housing';
-import { hasCar, removeCar } from './street-cars';
+import { hasCar, hasLicence, removeCar } from './street-cars';
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { acc, cap, da, dat, gen, kin, loc, nm, single, wage, who, wth, employee, workKind, type WorkKind, quietInMourning } from './util';
 import { catName, syncFlagCat } from '../../engine/pets';
@@ -393,7 +393,7 @@ export const moreEvents: EventDef[] = [
     minAge: 18,
     cooldown: 6,
     // only a player who owns a car (street-cars.ts); base.car_wont_start covers most breakdowns now
-    when: (c) => hasCar(c),
+    when: (c) => hasCar(c) && hasLicence(c),
     setup: (c) => {
       c.vars.amt = wage(c, c.rng.int(400, 2500));
     },

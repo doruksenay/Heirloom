@@ -187,19 +187,24 @@ describe('95: dorm cards', () => {
     home(s, tier, owned);
     return s;
   };
-  it('come to a young student living on their own', () => {
-    for (const id of DORM) expect(can(student(20), id), id).toBe(true);
+  // the game keeps the address at the family home during term, so 'parents' is a dorm student too
+  it('come to a young student on their own, the family home as the address or not', () => {
+    for (const s of [student(20), student(20, 'parents')]) for (const id of DORM) expect(can(s, id), id).toBe(true);
   });
-  it('not at 41, married, with a child, in an own, rented or family home', () => {
+  it('not at 41, married, with a child, in an own or rented home, or for one who chose a flat or relatives (tr.yurt)', () => {
     const married = student(22);
     person(married, 'spouse', 23);
     const parent = student(22);
     person(parent, 'child', 1);
-    for (const s of [student(41), married, parent, student(22, 'flat', true), student(22, 'flat'), student(20, 'parents')])
+    const noDorm = student(20, 'parents');
+    noDorm.player.flags.uni_no_dorm = noDorm.year;
+    for (const s of [student(41), married, parent, student(22, 'flat', true), student(22, 'flat'), noDorm])
       for (const id of DORM) expect(can(s, id), id).toBe(false);
   });
-  it('the other student cards do not mention a dorm to someone at home', () => {
-    for (const id of ['campus.first_flat', 'campus.a_laundry', 'campus.b_last_night']) expect(allText(student(20, 'parents'), id), id).not.toMatch(/yur[td]/i);
+  it('the other student cards do not mention a dorm to someone not in one', () => {
+    const s = student(20, 'parents');
+    s.player.flags.uni_no_dorm = s.year;
+    for (const id of ['campus.first_flat', 'campus.a_laundry', 'campus.b_last_night']) expect(allText(s, id), id).not.toMatch(/yur[td]/i);
   });
 });
 
