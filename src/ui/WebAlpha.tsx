@@ -46,34 +46,37 @@ export function FamilyFileNudge({ app }: { app: AppApi }) {
         ? T('Your family has moved on since the last file. Save a fresh copy?')
         : T('Your family lives only in this browser. Save it to a file so it can never get lost.');
   return (
-    <div class="card" role="status" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px 14px' }}>
-      <div class="row" style={{ gap: '10px', alignItems: 'flex-start' }}>
+    // built like a coaching tip (Tip.tsx): the short-screen rules for `.life .tip` keep the stats in view
+    <div class="tip" role="status">
+      <div class="icon-box" style={{ width: '36px', height: '36px', flex: 'none' }}>
         <Icon name="letters" size={20} />
-        <span class="grow" style={{ fontSize: 'calc(14px * var(--fs, 1))', lineHeight: 1.4 }}>{text}</span>
       </div>
-      <div class="row" style={{ gap: '8px', paddingLeft: '30px' }}>
-        <button
-          type="button"
-          class="btn small primary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await saveFamilyFile(app, `nudge_${reason}`);
-            setBusy(false);
-          }}
-        >
-          {T('Save to a file')}
-        </button>
-        <button
-          type="button"
-          class="btn small ghost"
-          onClick={() => {
-            track('family_nudge_later', { reason });
-            app.updateProfile((p) => ({ ...p, familyNudgeSnoozed: new Date().toISOString() }));
-          }}
-        >
-          {T('Later')}
-        </button>
+      <div class="grow" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ lineHeight: 1.45 }}>{text}</div>
+        <div class="row" style={{ gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            class="btn small primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              await saveFamilyFile(app, `nudge_${reason}`);
+              setBusy(false);
+            }}
+          >
+            {T('Save to a file')}
+          </button>
+          <button
+            type="button"
+            class="btn small ghost"
+            onClick={() => {
+              track('family_nudge_later', { reason });
+              app.updateProfile((p) => ({ ...p, familyNudgeSnoozed: new Date().toISOString() }));
+            }}
+          >
+            {T('Later')}
+          </button>
+        </div>
       </div>
     </div>
   );
