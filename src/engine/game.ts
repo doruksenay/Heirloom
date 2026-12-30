@@ -22,6 +22,7 @@ import { tickFamilyReferral } from './family-referral';
 import { yearlyStatDrift } from './stats';
 import { instalmentSplit, loanAmounts } from './money-story';
 import { ESTATE_DRAWDOWN, ESTATE_FLOOR, PARENTS_HOME_AGE, PENSION_AGE, BENEFIT, DEFAULT_BENEFIT, addServiceYear, homeEquity, inheritanceTax, selfEmployed, payMortgage, safetyNet, pendingTrueUp, trueUpSupport, tuitionFor, usableOutside, yearBudget, lifestyleOf, type BudgetLines, type Lifestyle, type YearLineKey } from './economy';
+import { peakFameTitle, peekFame } from '../content/base/fame-state';
 import { babyOdds, bailoutHelpers, canHaveBaby } from '../content/base/events-scheduled';
 import { debtNudge, debtOf, debtTerms, insolventNow, lavishCutDue, repayFamily } from '../content/base/debt-cascade';
 import { econOf, payScar, trackEconYear } from './econ-status';
@@ -2181,6 +2182,11 @@ export function careerLine(s: GameState, c: Ctx = makeCtx(s)): string {
     return retiredish ? c.t(`Retired ${peakEn}`, `Emekli ${peakTr}`) : c.t(`Former ${peakEn}`, `Eski ${peakTr}`);
   }
   if (p.jobTitle) return p.retired ? c.t(`Retired ${p.jobTitle}`, `Emekli ${p.jobTitle}`) : p.jobTitle;
+  // round 9 (#122): a star who left the spotlight, or whom the public forgot, is no longer titled by it, but was one
+  if (s.enabledPacks.includes('fame')) {
+    const [en, tr] = [peakFameTitle(peekFame(p), 'en'), peakFameTitle(peekFame(p), 'tr')];
+    if (en && tr) return c.t(`Former ${en}`, `Eski ${tr}`);
+  }
   // thirty years of part-time work is still a working life (playtest round 2, #25: "No career")
   if (lastDef) {
     const en = titleFor(lastDef, Math.min(last!.level, lastDef.titles.length - 1), 'en');

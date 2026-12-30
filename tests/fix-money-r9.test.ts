@@ -132,8 +132,9 @@ const firm = (s: GameState, over: Partial<Company> = {}): Company =>
 
 describe('114 (E1): a company in the red with an emergency guarantee', () => {
   for (const mode of ['death', 'handover'] as const)
-    for (const heirAge of [35, 10])
-      it.skipIf(mode === 'handover' && heirAge < 18)(`${mode}, heir of ${heirAge}: the card is what the heir gets, and the books close`, () => {
+    // the torch only goes to a grown heir
+    for (const heirAge of mode === 'death' ? [35, 10] : [35])
+      it(`${mode}, heir of ${heirAge}: the card is what the heir gets, and the books close`, () => {
         const s = life(70);
         const q = kid(s, heirAge);
         kid(s, 30);

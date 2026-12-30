@@ -150,16 +150,22 @@ const LATE: QuickEvent[] = [
     // the blessing is the real one (repair PR): it names the heir of the stage name, as fame.pass_torch does, so it
     // stands aside once that blessing was given
     when: (c) => fans(c) >= 40000 && !peekFame(c.p)?.torch && !!heirToName(c),
-    title: ['A younger relative wants your stage name.', 'Genç bir yakının sahne adını istiyor.'],
+    title: (c) => {
+      const kid = heirToName(c)?.person;
+      const girl = kid?.gender === 'female';
+      return kid
+        ? [`Your ${girl ? 'daughter' : 'son'} ${kid.firstName} wants your stage name.`, `${girl ? 'Kızın' : 'Oğlun'} ${kid.firstName} sahne adını istiyor.`]
+        : ['Your child wants your stage name.', 'Çocuğun sahne adını istiyor.'];
+    },
     text: ['They have grown up inside it, and they say the name still works. They ask carefully, as one asks for a house.', 'Onun içinde büyüdü ve adın hâlâ işe yaradığını söylüyor. Bir ev ister gibi, dikkatle soruyor.'],
     options: [
-      { id: 'bless', label: ['Give your blessing', 'Dileğini ver'], stats: { happiness: 4 }, legacy: 4, closeness: { kinds: ['child'], delta: 6 }, tone: 'good',
+      { id: 'bless', label: ['Give your blessing', 'İzin ver'], stats: { happiness: 4 }, legacy: 4, closeness: { kinds: ['child'], delta: 6 }, tone: 'good',
         apply: (c) => {
           const f = peekFame(c.p);
           const kid = heirToName(c);
           if (f && kid) f.torch = kid.person.id;
-        }, result: ['“Wear it better than I did.” They said they would try. They were wearing your old jacket, and it fit.', '"Benden iyi taşı." Deneyeceklerini söylediler. Eski ceketini giymişlerdi ve tam oturuyordu.'] },
-      { id: 'own', label: ['Suggest they build a name of their own', 'Kendi adını yapmasını öner'], stats: { happiness: 2 }, closeness: { kinds: ['child'], delta: 2 }, result: ['They went quiet, then laughed, then agreed. Years later they thanked you for it, in public, in a name that was theirs.', 'Sustular, sonra güldüler, sonra kabul ettiler. Yıllar sonra bunun için sana, herkesin önünde, kendilerine ait bir adla teşekkür ettiler.'] },
+        }, result: ['“Wear it better than I did.” They said they would try. They were wearing your old jacket, and it fit.', '"Benden iyi taşı." Deneyeceğini söyledi. Eski ceketini giymişti ve tam oturuyordu.'] },
+      { id: 'own', label: ['Suggest they build a name of their own', 'Kendi adını yapmasını öner'], stats: { happiness: 2 }, closeness: { kinds: ['child'], delta: 2 }, result: ['They went quiet, then laughed, then agreed. Years later they thanked you for it, in public, in a name that was theirs.', 'Sustu, sonra güldü, sonra kabul etti. Yıllar sonra bunun için sana, herkesin önünde, kendine ait bir adla teşekkür etti.'] },
     ],
   },
   {

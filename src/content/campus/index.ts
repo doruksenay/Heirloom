@@ -2,9 +2,9 @@ import type { ActivityDef, ChoiceDef, ContentPack, Ctx, EventDef } from '../type
 import { ifKin } from '../base/kin';
 import type { JobDef } from '../../engine/careers';
 import { majorChoices } from '../base/events-careers-majors';
-import { isCareerUpgrade, majorOf, titleFor } from '../../engine/careers';
+import { isCareerUpgrade, KPSS_JOBS, majorOf, titleFor } from '../../engine/careers';
 import { allJobs } from '../registry';
-import { aOrAn, acc, loc, nm, publicRulesBlock, single, wage, earn, canHaveJob } from '../base/util';
+import { aOrAn, acc, loc, nm, ownsWork, PART_TIME_JOBS, publicRulesBlock, single, trRules, wage, earn, canHaveJob } from '../base/util';
 import { isCoastal } from '../../engine/places';
 import { pickFrom, say, sayWith, type Pair } from '../base/lines';
 import { grandmaAlive, motherAlive } from '../shared/family-on-air';
@@ -250,6 +250,31 @@ function fairJobs(c: Ctx, leeway = 10): JobDef[] {
   if (cur && fitsMajor(st.major, cur.id) && c.p.jobLevel + 1 <= cur.titles.length - 2) jobs.unshift(cur);
   return jobs.filter((j) => !publicRulesBlock(c, j) && fitsMajor(st.major, j.id) && (st.fairCount?.[j.id] ?? 0) < FAIR_MAX_OFFERS && isCareerUpgrade(c, j, offerLevel(c, j)));
 }
+
+/** Posts a private employer (a foundation, a firm) cannot hand to its old intern: the state's, a university's, a cockpit. */
+const NOT_FROM_INTERNSHIP = new Set(['judge', 'diplomat', 'civil_servant', 'politician', 'academic', 'atc', 'pilot']);
+/** The job behind the internship's offer (#112): the same rules as every other offer, and only what that employer can hire for. */
+function internJob(c: Ctx): JobDef | undefined {
+  const st = cs(c);
+  if (!st.internOffer) return undefined;
+  const open = (fields: JobDef['field'][]) =>
+    majorJobs(c, fields, 10).filter(
+      (j) => fitsMajor(st.major, j.id) && !NOT_FROM_INTERNSHIP.has(j.id) && !(trRules(c) && j.id in KPSS_JOBS) && !publicRulesBlock(c, j) && isCareerUpgrade(c, j, 0),
+    )[0];
+  // a foundation keeps its word with an ordinary post (a lawyer) when the public ones are not its to give
+  return open([st.internOffer.field]) ?? (st.internOffer.field === 'public' ? open(MAJORS[st.major ?? DEFAULT_MAJOR].fields) : undefined);
+}
+
+/** The "diploma in hand" card belongs to the graduation: its year, or the next two when another moment took the slot (#113). */
+export const AFTER_GRAD_YEARS = 2;
+const afterGradDue = (c: Ctx) => {
+  const st = peekCampus(c.p);
+  if (!st?.startYear || st.gradOffers !== 0 || c.p.retired || c.p.education !== 'university') return false;
+  // asked in the graduation year too, before onYear has written gradYear
+  return !st.gradYear || c.s.year - st.gradYear <= AFTER_GRAD_YEARS;
+};
+/** Already has a real job or a company of their own: the card talks about the diploma, not about finding work. */
+const working = (c: Ctx) => (!!c.p.jobId && !PART_TIME_JOBS.has(c.p.jobId)) || ownsWork(c);
 
 function startGrad(c: Ctx, prog: 'masters' | 'phd'): string {
   const st = cs(c);
@@ -927,19 +952,16 @@ const events: EventDef[] = [
   {
     id: 'campus.after_grad',
     category: 'milestone',
-    minAge: 18,
-    once: true,
-    weight: 800,
-    when: (c) => free(c) && !!peekCampus(c.p)?.gradYear && peekCampus(c.p)!.gradOffers === 0,
+    // opened by the pack's lateSchedule (afterGradDue): from the random pool it could come decades later
+    scheduled: true,
+    when: (c) => free(c) && !!peekCampus(c.p)?.gradYear && afterGradDue(c),
     setup: (c) => {
       const st = cs(c);
-      if (st.internOffer) {
-        const job = majorJobs(c, [st.internOffer.field], 10).filter((j) => fitsMajor(st.major, j.id) && isCareerUpgrade(c, j, 0))[0];
-        if (job) {
-          c.vars.offerJob = job.id;
-          c.vars.offerTitle = titleFor(job, 0, c.lang);
-          c.vars.company = st.internOffer.company;
-        }
+      const job = internJob(c);
+      if (job) {
+        c.vars.offerJob = job.id;
+        c.vars.offerTitle = titleFor(job, 0, c.lang);
+        c.vars.company = st.internOffer!.company;
       }
       const fieldJob = fairJobs(c, 5).filter((j) => offerLevel(c, j) === 0)[0];
       if (fieldJob) {
@@ -948,7 +970,9 @@ const events: EventDef[] = [
       }
     },
     title: (c) => c.t('Diploma in hand. Now what?', 'Diploma elinde. Şimdi ne olacak?'),
-    text: (c) => c.t('Your relatives have started asking "So, where are you working?" at every dinner.', inTR(c) ? 'Akrabalar her bayram yemeğinde "Eee, nerede çalışıyorsun?" diye sormaya başladı.' : 'Akrabalar her aile yemeğinde "Eee, nerede çalışıyorsun?" diye sormaya başladı.'),
+    text: (c) => working(c)
+      ? c.t('You already have work, so your relatives have a new question: "And what will you do with that diploma?"', 'İşin zaten var. Akrabalar da yeni bir soru buldu: "Eee, diplomayı ne yapacaksın?"')
+      : c.t('Your relatives have started asking "So, where are you working?" at every dinner.', inTR(c) ? 'Akrabalar her bayram yemeğinde "Eee, nerede çalışıyorsun?" diye sormaya başladı.' : 'Akrabalar her aile yemeğinde "Eee, nerede çalışıyorsun?" diye sormaya başladı.'),
     choices: [
       {
         id: 'offer',
@@ -1004,10 +1028,11 @@ const events: EventDef[] = [
       },
       {
         id: 'break',
-        label: (c) => c.t('Take a year off', 'Bir yıl kafa dinle'),
+        label: (c) => (working(c) ? c.t('Frame it and carry on as you are', 'Çerçevelet, işine bak') : c.t('Take a year off', 'Bir yıl kafa dinle')),
         resolve: (c) => {
           cs(c).gradOffers = 2;
           c.h.stat('happiness', 8);
+          if (working(c)) return c.t('The diploma went up on the wall at work. Everyone read it, and one person asked if it was real.', 'Diplomayı iş yerinde duvara astın. Herkes okudu, biri de gerçek mi diye sordu.');
           return c.t('You took a year off to "find yourself". You found a great café and a mild tan.', 'Kendini bulmak için bir yıl ara verdin. Kendini bulamadın ama harika bir kafe ve hafif bir bronzluk buldun.');
         },
       },
@@ -1542,6 +1567,7 @@ export const campusPack: ContentPack = {
     campusLaterYear(c);
   },
   schedule: campusSchedule,
+  lateSchedule: (c) => (afterGradDue(c) ? 'campus.after_grad' : null),
   lifeTiles: (s) => {
     const p = s.player;
     const st = peekCampus(p);
