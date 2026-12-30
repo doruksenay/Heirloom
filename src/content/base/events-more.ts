@@ -447,15 +447,16 @@ export const moreEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           const amt = Number(c.vars.amt);
+          // half the time all of it goes; the average is about −1% of the stake (was +30%: always worth taking)
           const roll = c.rng.next();
-          if (roll < 0.35) {
+          if (roll < 0.5) {
             c.h.money(-amt);
             return c.t(
               'The company exploded. Not in the good way. You lost everything you put in.',
               'Şirket uçtu. Ama uçuruma. Yatırdığın her kuruş gitti.',
             );
           }
-          if (roll < 0.85) {
+          if (roll < 0.89) {
             c.h.money(Math.round(amt * 0.4));
             return c.t('The stock went up a little. You made a modest profit.', 'Hisse biraz yükseldi. Mütevazı bir kâr ettin.');
           }
