@@ -51,8 +51,9 @@ function takenThings(c: Ctx, q: DivorceQuote): string {
 /** What happened to the home, naming only what really changed hands. */
 function homeLine(c: Ctx, n: string, q: DivorceQuote): string {
   const fmt = c.h.fmt;
-  if (q.share <= 0) return c.t('You kept the house; the loan on it was as big as its value, so there was no share to pay.', 'Evde sen kaldın; kredisi değeri kadar olduğu için ödenecek bir pay çıkmadı.');
-  if (q.buyout >= q.share) return c.t(`You kept the house; buying out ${n}'s share cost ${fmt(q.buyout)}.`, `Evde sen kaldın; ${gen(n)} payını ödemek ${fmt(q.buyout)} tuttu.`);
+  const kept = c.p.jailYears > 0 ? 'Ev sende kaldı' : 'Evde sen kaldın';
+  if (q.share <= 0) return c.t('You kept the house; the loan on it was as big as its value, so there was no share to pay.', `${kept}; kredisi değeri kadar olduğu için ödenecek bir pay çıkmadı.`);
+  if (q.buyout >= q.share) return c.t(`You kept the house; buying out ${n}'s share cost ${fmt(q.buyout)}.`, `${kept}; ${gen(n)} payını ödemek ${fmt(q.buyout)} tuttu.`);
   const things = takenThings(c, q);
   const head =
     q.buyout > 0
@@ -89,13 +90,17 @@ export function divorceTerms(c: Ctx, pid: string): string {
     if (q.sofa) c.p.home.furniture = c.p.home.furniture.filter((id) => id !== q.sofa);
     parts.push(homeLine(c, n, q));
   }
-  // the children stay family: young ones split the week, grown ones get two dinners
+  // the children stay family: young ones split the week (or stay with the ex during a sentence), grown ones get two dinners
   const kids = c.h.relatives('child');
   const young = kids.filter((k) => c.h.ageOf(k.person) < 18);
   if (young.length) {
     young.forEach((k) => c.h.closeness(k.person.id, -4));
     parts.push(
-      young.length === 1
+      c.p.jailYears > 0
+        ? young.length === 1
+          ? c.t(`${young[0].person.firstName} lives with ${n} while you are inside.`, `Sen içerideyken ${young[0].person.firstName} ${wth(n)} kalacak.`)
+          : c.t(`The kids live with ${n} while you are inside.`, `Sen içerideyken çocuklar ${wth(n)} kalacak.`)
+        : young.length === 1
         ? c.t(
             `${young[0].person.firstName} lives with you in the week and with ${n} at weekends.`,
             `${young[0].person.firstName} hafta içi seninle, hafta sonları ${wth(n)} kalıyor.`,

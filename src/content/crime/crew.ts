@@ -3,7 +3,7 @@ import type { GameState, Player } from '../../engine/types';
 import { sayWith, type Pair } from '../base/lines';
 import { inMourning } from '../../engine/context';
 import { wage } from '../base/util';
-import { arrest, convictFor, crimeState, free, gotAway, heatOf, inCrew, peekCrime, petty, type CrewBook } from './state';
+import { arrest, convictFor, crimeState, free, gotAway, heatOf, inCrew, leaveCrew, peekCrime, petty, type CrewBook } from './state';
 
 // The crew as a membership (Doruk, 2026-12-30: "Üyelik görünür olsun ve düzenli işleri gelsin"). flags.gang says who
 // belongs; p.ext.crime.crew keeps the book. The first job comes the year after joining, then one every CREW_GAP years,
@@ -21,10 +21,6 @@ const EXIT_USD = 6000;
 
 const sinceOf = (p: Player) => peekCrime(p)?.crew?.since ?? p.flags.gang;
 const crewBook = (c: Ctx): CrewBook => (crimeState(c.p).crew ??= { since: c.p.flags.gang ?? c.s.year, turn: 0, done: 0, earned: 0, skips: 0 });
-function leaveCrew(c: Ctx): void {
-  c.h.unflag('gang');
-  delete crimeState(c.p).crew;
-}
 
 /** The year the next job may come. */
 const nextJob = (p: Player): number => {
@@ -113,7 +109,9 @@ const JOBS: CrewJob[] = [
       (x) => [`You stalled the engine once and aged five years. You still left with ${x}.`, `Motoru bir kez stop ettirdin, beş yaş yaşlandın. Yine de ${x} ile ayrıldın.`],
     ],
     win: (c, take) => gotAway(c, 'robbery', take, 15),
-    fail: (c) => convictFor(c, 'robbery', c.rng.int(3, 8)),
+    fail: (c) =>
+      c.t('Two came out running, the third did not. You had the engine on and a police car across the bonnet. ', 'İki kişi koşarak çıktı, üçüncüsü çıkamadı. Motor çalışıyordu ama önünü bir polis arabası kesmişti. ') +
+      convictFor(c, 'robbery', c.rng.int(3, 8)),
   },
 ];
 
@@ -157,8 +155,7 @@ const jobEvent = (j: CrewJob): EventDef => ({
         b.last = c.s.year;
         b.skips++;
         if (b.skips >= CREW_SKIPS) {
-          leaveCrew(c);
-          return c.t('You said no again. The boss sighed, crossed your name out and told you to forget the address. You are out of the crew.', 'Yine hayır dedin. Patron iç çekti, adının üstünü çizdi ve adresi unutmanı söyledi. Artık çetede değilsin.');
+          return c.t('You said no again. The boss sighed, crossed your name out and told you to forget the address.', 'Yine hayır dedin. Patron iç çekti, adının üstünü çizdi ve adresi unutmanı söyledi.') + leaveCrew(c);
         }
         c.h.stat('happiness', -1);
         return b.skips === CREW_SKIPS - 1
@@ -176,9 +173,8 @@ function walkOut(id: string): ChoiceDef {
     id,
     label: (c) => c.t('Walk out of the crew and take what comes', 'Çeteden ayrıl, başına geleceği göze al'),
     resolve: (c) => {
-      leaveCrew(c);
       c.h.stat('health', -10);
-      return c.t('You told them you were out. They made sure you would remember the conversation.', 'Artık yokum dedin. O konuşmayı asla unutmayacağından emin oldular.');
+      return c.t('You told them you were out. They made sure you would remember the conversation.', 'Artık yokum dedin. O konuşmayı asla unutmayacağından emin oldular.') + leaveCrew(c);
     },
   };
 }
@@ -199,9 +195,8 @@ const leaveEvent: EventDef = {
       resolve: (c) => {
         const cost = wage(c, EXIT_USD);
         c.h.money(-cost);
-        leaveCrew(c);
         c.h.stat('happiness', 4);
-        return c.t(`You put ${c.h.fmt(cost)} on the table. The boss counted it, nodded and wished you a boring life.`, `Masaya ${c.h.fmt(cost)} koydun. Patron saydı, başını salladı ve sana sıkıcı bir hayat diledi.`);
+        return c.t(`You put ${c.h.fmt(cost)} on the table. The boss counted it, nodded and wished you a boring life.`, `Masaya ${c.h.fmt(cost)} koydun. Patron saydı, başını salladı ve sana sıkıcı bir hayat diledi.`) + leaveCrew(c);
       },
       tone: 'good',
     },
@@ -235,7 +230,7 @@ export function crewSchedule(c: Ctx): string | null {
   return JOBS[(peekCrime(c.p)?.crew?.turn ?? 0) % JOBS.length].id;
 }
 
-/** ContentPack.onYear: opens the book of a member, closes it for one who left on another card, and retires the old. */
+/** ContentPack.onYear: opens the book of a member, closes one left open by a card of an older version, and retires the old. */
 export function crewYear(c: Ctx): void {
   if (!inCrew(c)) {
     const st = peekCrime(c.p);
