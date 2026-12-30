@@ -735,7 +735,7 @@ export const campusMoreAEvents: EventDef[] = [
             return c.t("The previous owner's margin doodles turned out to be the exam answers. Priceless, though it is not cheating.", 'Önceki sahibin kenar notları sınav soruları çıktı. Paha biçilemez; hile sayılmaz da.');
           }
           bumpGpa(c, -0.05);
-          return c.t('It is the 2009 edition. The chapter on computers recommends a floppy disk.', 'Elindeki 2009 baskısı. Bilgisayar bölümü disket öneriyor.');
+          return c.t('It is a very old edition. The chapter on computers recommends a floppy disk.', 'Elindeki çok eski bir baskı. Bilgisayar bölümü disket öneriyor.');
         },
         tone: 'good',
       },

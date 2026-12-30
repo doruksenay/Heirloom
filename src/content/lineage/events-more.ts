@@ -1,11 +1,14 @@
-import type { EventDef } from '../types';
+import type { Ctx, EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { trHome } from '../base/events-flavour';
+import { youngKin } from './kin';
 
 // More "Lineage" moments: money and the family, the house under pressure, and the stories that get passed on.
 // Quick events again: no rng, so nobody's seed shifts. Every event keeps at least one free option.
 
 const L = { category: 'family' } as const;
+/** How many children in the family are of bedtime-story age. */
+const little = (c: Ctx) => youngKin(c, 2, 11).length;
 
 const MORE: QuickEvent[] = [
   {
@@ -50,7 +53,7 @@ const MORE: QuickEvent[] = [
     id: 'lin.heir_unwilling',
     ages: [55, 85],
     once: true,
-    when: (c) => since(c, 'lin_seat') >= 5 && since(c, 'lin_seat_sold') < 0 && c.h.relatives('child').length > 0,
+    when: (c) => since(c, 'lin_seat') >= 5 && since(c, 'lin_seat_sold') < 0 && c.h.relatives('child').some((k) => c.h.ageOf(k.person) >= 16),
     title: ['Your child says they do not want the family house.', 'Çocuğun aile evini istemediğini söylüyor.'],
     text: ['They say it kindly, with their hands wrapped around a cup. “I love it. I just do not want to live there.”', 'Elleri bir bardağı sararken nazikçe söylüyor. “Seviyorum. Sadece orada yaşamak istemiyorum.”'],
     options: [
@@ -77,7 +80,7 @@ const MORE: QuickEvent[] = [
     cooldown: 12,
     light: true,
     title: ['The family group chat has 94 unread messages.', 'Aile grubunda 94 okunmamış mesaj var.'],
-    text: ['A dispute about a cake has become a dispute about a funeral from 1998. Somebody has changed the group name to “PEACE”.', 'Bir pasta tartışması 1998’deki bir cenaze tartışmasına dönüşmüş. Biri grubun adını “BARIŞ” yapmış.'],
+    text: (c) => [`A dispute about a cake has become a dispute about a funeral from ${c.s.year - 20}. Somebody has changed the group name to “PEACE”.`, `Bir pasta tartışması ${c.s.year - 20} yılındaki bir cenaze tartışmasına dönüşmüş. Biri grubun adını “BARIŞ” yapmış.`],
     options: [
       { id: 'mediate', label: ['Mediate with a single calm message', 'Tek bir sakin mesajla arabuluculuk yap'], legacy: 25, stats: { smarts: 1, happiness: 2 }, tone: 'good', result: ['“Everyone loves the cake. Nobody loves the funeral. Can we go back to the cake?” Eleven hearts, three thumbs, one silence of deep respect.', '“Pastayı herkes seviyor. Cenazeyi kimse sevmiyor. Pastaya dönebilir miyiz?” On bir kalp, üç beğeni ve derin saygı dolu bir sessizlik.'] },
       { id: 'mute', label: ['Mute the group for a month', 'Grubu bir ay sessize al'], stats: { happiness: 3 }, legacy: -5, result: ['Pure bliss. A month later you opened it and found that the cake issue had been resolved and the funeral issue had not.', 'Saf mutluluk. Bir ay sonra açtığında pasta meselesinin çözüldüğünü, cenaze meselesinin çözülmediğini gördün.'] },
@@ -161,10 +164,11 @@ const MORE: QuickEvent[] = [
     id: 'lin.storytelling',
     ages: [48, 95],
     cooldown: 10,
-    title: ['The youngest ones ask you to tell the stories again.', 'En küçükler hikâyeleri yeniden anlatmanı istiyor.'],
-    text: ['They know them already. They want them anyway, with the voices, in the same order, at bedtime.', 'Zaten biliyorlar. Yine de seslerle, aynı sırayla, yatmadan önce istiyorlar.'],
+    when: (c) => little(c) > 0,
+    title: (c) => (little(c) > 1 ? ['The youngest ones ask you to tell the stories again.', 'En küçükler hikâyeleri yeniden anlatmanı istiyor.'] : ['The youngest one asks you to tell the stories again.', 'Ailenin en küçüğü hikâyeleri yeniden anlatmanı istiyor.']),
+    text: (c) => (little(c) > 1 ? ['They know them already. They want them anyway, with the voices, in the same order, at bedtime.', 'Zaten biliyorlar. Yine de seslerle, aynı sırayla, yatmadan önce istiyorlar.'] : ['The stories are old news. They are wanted anyway, with the voices, in the same order, at bedtime.', 'Zaten biliyor. Yine de seslerle, aynı sırayla, yatmadan önce istiyor.']),
     options: [
-      { id: 'tell', label: ['Tell them, voices and all', 'Seslerle birlikte anlat'], legacy: 35, stats: { happiness: 4 }, closeness: { kinds: ['child', 'sibling'], delta: 2 }, tone: 'good', result: ['The great-uncle’s voice got the biggest laugh. By the end three of them were asleep and one was quietly correcting your details.', 'Büyük amcanın sesi en çok gülmeyi kazandı. Sonunda üçü uyumuştu, biri ise sessizce ayrıntılarını düzeltiyordu.'] },
+      { id: 'tell', label: ['Tell them, voices and all', 'Seslerle birlikte anlat'], legacy: 35, stats: { happiness: 4 }, closeness: { kinds: ['child', 'sibling'], delta: 2 }, tone: 'good', result: (c) => (little(c) > 1 ? ['The great-uncle’s voice got the biggest laugh. By the end one was asleep and another was quietly correcting your details.', 'En çok büyük amcanın sesine gülündü. Sonunda biri uyumuştu, bir diğeri sessizce ayrıntılarını düzeltiyordu.'] : ['The great-uncle’s voice got the biggest laugh. Half asleep, your listener was still quietly correcting your details.', 'En çok büyük amcanın sesine gülündü. Küçük dinleyicin yarı uykudayken bile sessizce ayrıntılarını düzeltiyordu.']) },
       { id: 'new', label: ['Tell a new one you have never told', 'Hiç anlatmadığın yeni bir tane anlat'], legacy: 55, stats: { happiness: 3, smarts: 1 }, result: ['It was about how you had once been terrified of the cellar. The silence afterwards was the best compliment you could imagine.', 'Bir zamanlar bodrumdan nasıl korktuğunla ilgiliydi. Ardından gelen sessizlik, düşünebileceğin en güzel iltifattı.'] },
     ],
   },
@@ -199,7 +203,7 @@ const MORE: QuickEvent[] = [
     ages: [38, 85],
     once: true,
     title: ['The old photographs are fading in their shoebox.', 'Eski fotoğraflar ayakkabı kutusunda soluyor.'],
-    text: ['Nobody has seen some of them since the seventies. Half have writing on the back; the other half have writing you cannot read.', 'Bazılarını yetmişlerden beri kimse görmedi. Yarısının arkasında yazı var; öbür yarısının yazısını okuyamıyorsun.'],
+    text: ['Nobody has seen some of them in half a century. Half have writing on the back; the other half have writing you cannot read.', 'Bazılarını yarım yüzyıldır kimse görmedi. Yarısının arkasında yazı var; öbür yarısının yazısını okuyamıyorsun.'],
     options: [
       { id: 'scan', label: ['Have them all scanned and labelled', 'Hepsini taratıp etiketle'], usd: -180, legacy: 55, stats: { happiness: 3, smarts: 1 }, tone: 'good', result: ['A student scanned eleven hundred pictures. Three evenings of identifying faces followed, with a cousin who always said, “That is Aunt Sevgi” and was always wrong.', 'Bir öğrenci bin yüz fotoğrafı taradı. Ardından hep “Bu Sevgi teyze” diyen ve hep yanılan bir kuzenle yüz tanıma geçen üç akşam geldi.'] },
       { id: 'sort', label: ['Sort them by hand at the kitchen table', 'Mutfak masasında elle ayır'], legacy: 25, stats: { happiness: 3 }, result: ['You spent a rainy weekend with a pencil and a pile of faces. Many remain nameless. You wrote “Unknown, but loved” on the back of those.', 'Yağmurlu bir hafta sonunu kurşun kalem ve yüzlerden oluşan bir yığınla geçirdin. Çoğu adsız kaldı. Arkalarına “Bilinmiyor, ama sevilmiş” yazdın.'] },

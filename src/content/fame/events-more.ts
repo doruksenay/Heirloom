@@ -1,3 +1,4 @@
+import { wasMarried } from '../base/relationships';
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
 import { acc, cap, dat, gen, kin, wage, wth } from '../base/util';
@@ -1552,9 +1553,10 @@ export const moreFameEvents: EventDef[] = [
           gainFans(c, f, f.fans * 0.1);
           c.h.relatives(['mother', 'father', 'sibling', 'spouse', 'partner']).forEach((r) => c.h.closeness(r.person.id, -8));
           if (c.rng.chance(0.5)) f.scandals++;
+          const lastEx = c.h.relatives('ex')[0];
           return c.t(
-            `Your tell-all became a bestseller and paid ${c.h.fmt(pay)}. Three relatives and one ex no longer speak to you.`,
-            `İfşa dolu kitabın çok satanlara girdi ve ${c.h.fmt(pay)} kazandırdı. Üç akraban ve bir eski sevgilin artık seninle konuşmuyor.`,
+            `Your tell-all became a bestseller and paid ${c.h.fmt(pay)}. ${lastEx ? 'Three relatives and one ex' : 'Three relatives'} no longer speak to you.`,
+            `İfşa dolu kitabın çok satanlara girdi ve ${c.h.fmt(pay)} kazandırdı. Üç akraban${lastEx ? ` ve bir ${wasMarried(c, lastEx.person.id) ? 'eski eşin' : 'eski sevgilin'}` : ''} artık seninle konuşmuyor.`,
           );
         },
       },

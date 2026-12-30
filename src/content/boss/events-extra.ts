@@ -1095,7 +1095,7 @@ export const bossExtraEvents: EventDef[] = [
           comp.cash -= spend(c, 800_000, 0.03);
           hype(comp, 20);
           grow(c, comp, 1.05);
-          return c.t('Auditors came. They found a missing receipt from 2009 and a very expensive sofa. The books are now beautiful.', 'Denetçiler geldi. 2009\'dan kayıp bir fiş ve çok pahalı bir koltuk buldular. Defterler artık harika.');
+          return c.t('Auditors came. They found a missing receipt from the first year and a very expensive sofa. The books are now beautiful.', 'Denetçiler geldi. İlk yıldan kayıp bir fiş ve çok pahalı bir koltuk buldular. Defterler artık harika.');
         },
       },
       {

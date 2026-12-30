@@ -2,6 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import { atParents, inTr, leftRentalRecently, settled } from './events-flavour';
 import { single, wth } from './util';
 import { aliveKin } from './kin';
+import { exWord } from './relationships';
 import {
   Kw,
   alive,
@@ -544,7 +545,7 @@ export const youngAdultEvents: EventDef[] = [
       const ex = c.p.relations.filter((r) => r.kind === 'ex' && c.s.people[r.personId]?.deathYear === undefined);
       if (ex.length) c.vars.ex = c.rng.pick(ex).personId;
     },
-    title: (c) => (c.vars.ex ? c.t(`Your ex, ${nmc(c, 'ex')}, texts at midnight: "Are you awake?"`, `Eski sevgilin ${nmc(c, 'ex')} gece yarısı yazdı: "Uyanık mısın?"`) : c.t('An old flame texts at midnight: "Are you awake?"', 'Eski bir aşk gece yarısı yazdı: "Uyanık mısın?"')),
+    title: (c) => (c.vars.ex ? c.t(`Your ${exWord(c, String(c.vars.ex))}, ${nmc(c, 'ex')}, texts at midnight: "Are you awake?"`, `${exWord(c, String(c.vars.ex))} ${nmc(c, 'ex')} gece yarısı yazdı: "Uyanık mısın?"`) : c.t('An old flame texts at midnight: "Are you awake?"', 'Eski bir aşk gece yarısı yazdı: "Uyanık mısın?"')),
     text: tt('You are, unfortunately, awake.', 'Ne yazık ki uyanıksın.'),
     choices: [
       opt('reply', ['Reply', 'Cevap ver'], (c) =>

@@ -155,3 +155,10 @@ export function divorcedLine(c: Ctx, pid: string): string {
     `${y} yıllık evliliğin ardından ${wth(n)} boşandınız.`,
   );
 }
+
+/** "ex-wife" / "Eski eşin" for someone the player was married to, "ex" / "Eski sevgilin" otherwise. No rng. */
+export const wasMarried = (c: Ctx, pid: string): boolean => !!c.p.relations.find((r) => r.personId === pid)?.married;
+export function exWord(c: Ctx, pid: string): string {
+  if (!wasMarried(c, pid)) return c.t('ex', 'Eski sevgilin');
+  return c.t(c.s.people[pid]?.gender === 'female' ? 'ex-wife' : 'ex-husband', 'Eski eşin');
+}

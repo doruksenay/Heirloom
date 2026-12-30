@@ -150,6 +150,8 @@ function ev(e: Ev): EventDef {
   };
 }
 
+/** Countries that call ordinary people to a jury (the same three as base.ad_witness; S4-04). */
+export const juryCountry = (c: Ctx) => ['us', 'uk', 'ca'].includes(c.p.countryId);
 const renting = (c: Ctx) => !c.p.home.owned && currentTier(c.p) !== 'parents' && c.age >= 18;
 const employed = (c: Ctx) => !!c.p.jobId && !c.p.retired;
 const smartsOdds = (base: number) => (c: Ctx) => Math.min(0.9, base + c.p.stats.smarts / 300);
@@ -161,6 +163,7 @@ const EVERYDAY: EventDef[] = [
     id: 'jury',
     category: 'random',
     ages: [21, 72],
+    when: juryCountry,
     once: true,
     title: ['A letter: you have been called for jury duty.', 'Bir mektup: jüri görevine çağrıldın.'],
     text: ['Two weeks in a courtroom deciding a stranger\'s fate. The letter is very firm about it.', 'İki hafta boyunca bir mahkeme salonunda bir yabancının kaderine karar vereceksin. Mektup bu konuda çok kesin.'],

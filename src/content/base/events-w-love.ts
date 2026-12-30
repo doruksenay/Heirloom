@@ -2,7 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import { abl, acc, dat, gen, wage, wth, earn } from './util';
 import { dateGender } from './events-scheduled';
 import { afford, ch, married, nmv, noMourn, setPartner, yearsTogether } from './adult-kit';
-import { divorceTerms, divorcedLine } from './relationships';
+import { divorceTerms, divorcedLine, wasMarried } from './relationships';
 import { HeK, heK, hasFriend, near, out, pickParent, Kw, friendsOf } from './young-kit';
 
 // Love wave: romance and relationships across the whole life (ids base.lv_*). Crushes, notes and first dates for the
@@ -50,6 +50,11 @@ function split(c: Ctx, id: string, en: string, tr: string): string {
   const head = divorcedLine(c, id);
   return `${line} ${head} ${divorceTerms(c, id)}`.replace(/\s+/g, ' ').trim();
 }
+/** "Eski eşinin" / "Eski sevgilinin": the one the rebound is from, the most recent ex. */
+const lastExGen = (c: Ctx) => {
+  const last = [...recentEx(c, 3)].sort((a, b) => b.rel.sinceYear - a.rel.sinceYear)[0];
+  return last && wasMarried(c, last.person.id) ? 'Eski eşinin' : 'Eski sevgilinin';
+};
 /** A recent ex (split within `years` years), stored in vars.pid. */
 const recentEx = (c: Ctx, years = 2) => c.h.relatives('ex').filter((r) => c.s.year - r.rel.sinceYear <= years);
 const widowed = (c: Ctx) =>
@@ -784,10 +789,10 @@ const exGroup: EventDef[] = [
     when: (c) => recentEx(c, 3).length > 0,
     setup: (c) => newDate(c, 14, 60),
     title: (c) => c.t('A rebound', 'Ayrılıktan sonra bir sıçrama'),
-    text: (c) => c.t(`${nn(c)} is attractive, available and has no history with you at all. Your friends say it's a rebound, and you reply that it's a "bounce". The ex's photo is still in your phone.`, `${nn(c)} çekici, müsait ve seninle hiçbir geçmişi yok. Arkadaşların buna "sıçrama" diyor, sen "zıplama" diyorsun. Eski sevgilinin fotoğrafı hâlâ telefonunda.`),
+    text: (c) => c.t(`${nn(c)} is attractive, available and has no history with you at all. Your friends say it's a rebound, and you reply that it's a "bounce". The ex's photo is still in your phone.`, `${nn(c)} çekici, müsait ve seninle hiçbir geçmişi yok. Arkadaşların buna "sıçrama" diyor, sen "zıplama" diyorsun. ${lastExGen(c)} fotoğrafı hâlâ telefonunda.`),
     choices: [
       ch('go', 'Go for it', 'Hadi bakalım', (c) => {
-        if (c.rng.chance(0.4) && startDating(c, 'pid', 55)) return out(c, { hap: 5 }, `It started as a rebound and quietly turned into something else. The ex's photo was deleted on a Sunday, without ceremony.`, 'Bir sıçrama olarak başladı ve sessizce başka bir şeye dönüştü. Eski sevgilinin fotoğrafı bir pazar günü, törensiz silindi.');
+        if (c.rng.chance(0.4) && startDating(c, 'pid', 55)) return out(c, { hap: 5 }, `It started as a rebound and quietly turned into something else. The ex's photo was deleted on a Sunday, without ceremony.`, `Bir sıçrama olarak başladı ve sessizce başka bir şeye dönüştü. ${lastExGen(c)} fotoğrafı bir pazar günü, törensiz silindi.`);
         return out(c, { hap: -2 }, `It lasted six weeks, nine dinners and one very honest sentence: "I think I'm using you to forget someone." ${nn(c)} took it well. You took it badly.`, `Altı hafta, dokuz akşam yemeği ve çok dürüst bir cümle sürdü: "Sanırım birini unutmak için seni kullanıyorum." ${nn(c)} iyi karşıladı. Sen kötü karşıladın.`);
       }, { badge: 'Risky' }),
       ch('wait', 'Not yet', 'Henüz değil', (c) => out(c, { hap: 2, hea: 1 }, 'You said "not yet" and meant it. Weeks later, you were still alone and still fine, which is a new kind of strength.', '"Henüz değil" dedin ve bunu kastettin. Haftalar sonra hâlâ yalnızdın ve hâlâ iyiydin; bu yeni bir tür güç.'), { tone: 'good' }),

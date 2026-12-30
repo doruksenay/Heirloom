@@ -1,3 +1,4 @@
+import { juryCountry } from '../base/street-legal';
 import type { Ctx, EventDef } from '../types';
 import { cap, dat, gen, nm, wage, who, eligibleJobs, earn } from '../base/util';
 import { trHome } from '../base/events-flavour';
@@ -924,7 +925,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxAge: 70,
     weight: 6,
     cooldown: 8,
-    when: (c) => free(c) && c.p.criminalRecord > 0 && !peekCrime(c.p)?.charge && !peekCrime(c.p)?.fugitive,
+    when: (c) => juryCountry(c) && free(c) && c.p.criminalRecord > 0 && !peekCrime(c.p)?.charge && !peekCrime(c.p)?.fugitive,
     setup: (c) => {
       c.vars.fine = wage(c, 1500);
     },

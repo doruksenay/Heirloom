@@ -48,9 +48,10 @@ const gpa = (c: Ctx) => fmtGpa(campusState(c.p).gpa, c.lang);
 const cs = (c: Ctx) => campusState(c.p);
 const enrolled = (c: Ctx) => atUni(c) && free(c);
 const jobById = (c: Ctx, id: string) => allJobs(c.s.enabledPacks).find((j) => j.id === id);
-const jobTitle0 = (c: Ctx, id: string) => {
+/** The title these offers start at: setJob + promote hires a graduate one rung up, so the button says that rung (S4-14). */
+const hiredTitle = (c: Ctx, id: string) => {
   const j = jobById(c, id);
-  return j ? titleFor(j, 0, c.lang) : id;
+  return j ? titleFor(j, 1, c.lang) : id;
 };
 // Repeatable campus lines (one rng call per pick; no repeat until most of a list has been seen).
 const STUDY: Pair[] = [
@@ -407,7 +408,7 @@ const events: EventDef[] = [
       const prof = c.h.person(String(c.vars.pid));
       return c.t(`Professor ${prof.lastName} fails half of every class.`, `${prof.firstName} Hoca her dönem sınıfın yarısını bırakıyor.`);
     },
-    text: (c) => c.t('Rumor says the last A was given in 1998, and that student is now a minister.', 'Rivayete göre son AA 1998 yılında verilmiş; o öğrenci de şimdi bakan.'),
+    text: (c) => c.t(`Rumor says the last A was given in ${c.s.year - 27}, and that student is now a minister.`, `Rivayete göre son AA ${c.s.year - 27} yılında verilmiş; o öğrenci de şimdi bakan.`),
     choices: [
       {
         id: 'office',
@@ -1021,7 +1022,7 @@ const events: EventDef[] = [
       return free(c) && !!st && st.masters && !st.phd && !st.grad && st.gradOffers === 1;
     },
     title: (c) => c.t('Your thesis advisor wants you to stay for a PhD.', 'Tez danışmanın doktoraya devam etmeni istiyor.'),
-    text: (c) => c.t('"Three years, it flies by," says your advisor, who has been in this corridor since 1987.', '"Üç yıl, göz açıp kapayıncaya kadar geçer" diyor danışmanın. Kendisi 1987 yılından beri bu koridorda.'),
+    text: (c) => c.t(`"Three years, it flies by," says your advisor, who has been in this corridor since ${c.s.year - 28}.`, `"Üç yıl, göz açıp kapayıncaya kadar geçer" diyor danışmanın. Kendisi ${c.s.year - 28} yılından beri bu koridorda.`),
     choices: [
       {
         id: 'yes',
@@ -1099,7 +1100,7 @@ const events: EventDef[] = [
     choices: [
       {
         id: 'academia',
-        label: (c) => c.t(`Become ${aOrAn(jobTitle0(c, 'academic'))}`, `${jobTitle0(c, 'academic')} ol`),
+        label: (c) => c.t(`Become ${aOrAn(hiredTitle(c, 'academic'))}`, `${hiredTitle(c, 'academic')} ol`),
         resolve: (c) => {
           c.h.setJob('academic');
           c.h.promote();
@@ -1110,7 +1111,7 @@ const events: EventDef[] = [
       },
       {
         id: 'lab',
-        label: (c) => c.t(`Join the lab as ${aOrAn(jobTitle0(c, 'research'))}`, `Laboratuvara ${jobTitle0(c, 'research')} olarak katıl`),
+        label: (c) => c.t(`Join the lab as ${aOrAn(hiredTitle(c, 'research'))}`, `Laboratuvara ${hiredTitle(c, 'research')} olarak katıl`),
         resolve: (c) => {
           c.h.setJob('research');
           c.h.promote();

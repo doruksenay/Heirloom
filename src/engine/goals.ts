@@ -13,6 +13,8 @@ export interface GoalDef {
   /** May contain {amount}, filled with WEALTH_GOAL in the player's currency. */
   label: string;
   labelTr?: string;
+  /** The Turkish label opens with a proper name, which keeps its capital inside a sentence (S3-08). */
+  properTr?: boolean;
   check: (s: GameState) => boolean;
   /** Only draw this goal for lives where it makes sense (e.g. Türkiye-only goals). Default: always. */
   available?: (s: GameState) => boolean;
@@ -162,7 +164,7 @@ export function assignGoals(s: GameState, rng: Rng): void {
   s.player.goals = picked.map((g) => ({ id: g.id, done: false }));
   // chapters already behind this player (an heir who takes over at 45) are not replayed
   for (const n of GOAL_CHAPTERS) if (age(s) >= n) s.player.flags[chapterFlag(n)] = s.year;
-  const list = picked.map((g) => lowerFirst(goalLabel(g, s.lang, s), s.lang)).join(', ');
+  const list = picked.map((g) => goalPhrase(g, s)).join(', ');
   s.player.log.push({ age: age(s), year: s.year, text: s.lang === 'tr' ? `Hayat hedeflerin: ${list}.` : `Life goals: ${list}.` });
 }
 
@@ -212,7 +214,7 @@ export function goalChapter(s: GameState): void {
   if (!added.length && !retired) return;
   s.player.goals = [...kept, ...added.map((g) => ({ id: g.id, done: false }))];
   if (!added.length) return;
-  const list = added.map((g) => lowerFirst(goalLabel(g, s.lang, s), s.lang));
+  const list = added.map((g) => goalPhrase(g, s));
   const tr = s.lang === 'tr';
   const text = tr
     ? `Hayat hedeflerin: yeni bir dönem başladı. ${list.length > 1 ? 'Yeni hedeflerin' : 'Yeni hedefin'}: ${list.join(', ')}.`
@@ -229,7 +231,7 @@ export function checkGoals(s: GameState): void {
       g.done = true;
       g.year = s.year;
       s.dynasty.legacyScore += GOAL_REWARD;
-      const text = s.lang === 'tr' ? `Hedef tamam: ${lowerFirst(goalLabel(def, 'tr', s), 'tr')}. +${GOAL_REWARD} miras puanı.` : `Goal complete: ${goalLabel(def, 'en', s)}. +${GOAL_REWARD} legacy.`;
+      const text = s.lang === 'tr' ? `Hedef tamam: ${goalPhrase(def, s)}. +${GOAL_REWARD} miras puanı.` : `Goal complete: ${goalLabel(def, 'en', s)}. +${GOAL_REWARD} legacy.`;
       s.player.log.push({ age: age(s), year: s.year, text, tone: 'good' });
     }
   }
@@ -262,8 +264,8 @@ function replaceMissed(s: GameState): void {
       const group = OVERLAPS.find((o) => o.includes(next.id)) ?? [next.id];
       for (let k = pool.length - 1; k >= 0; k--) if (group.includes(pool[k].id)) pool.splice(k, 1);
     } else goals.splice(i, 1);
-    const was = lowerFirst(goalLabel(goalDef(m.id)!, s.lang, s), s.lang);
-    const now = next ? lowerFirst(goalLabel(next, s.lang, s), s.lang) : '';
+    const was = goalPhrase(goalDef(m.id)!, s);
+    const now = next ? goalPhrase(next, s) : '';
     const text = tr
       ? `Hayat hedeflerin: ${was} artık mümkün değil.${next ? ` Yeni hedefin: ${now}.` : ''}`
       : `Life goals: ${was} is out of reach now.${next ? ` New goal: ${now}.` : ''}`;
@@ -277,6 +279,12 @@ export function goalLabel(g: GoalDef, lang?: string, s?: GameState): string {
   if (!text.includes('{amount}')) return text;
   return text.replace('{amount}', s ? wealthAmount(s, lang) : lang === 'tr' ? '250 bin dolarlık' : '$250K');
 }
+
+/** The goal's label inside a sentence, in the story's language: lower-cased unless it opens with a proper name. */
+const goalPhrase = (g: GoalDef, s: GameState): string => {
+  const label = goalLabel(g, s.lang, s);
+  return s.lang === 'tr' && g.properTr ? label : lowerFirst(label, s.lang);
+};
 
 /** "$250K" / "₺4,5 milyonluk": the wealth goal in local money, written so no suffix follows a digit. */
 function wealthAmount(s: GameState, lang?: string): string {

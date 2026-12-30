@@ -3,6 +3,7 @@ import { cap, dat, gen, wage, wth, acc } from './util';
 import { byCountry, he } from './events-flavour';
 import { dateGender } from './events-scheduled';
 import { say, type Pair } from './lines';
+import { exWord, wasMarried } from './relationships';
 import { T, ch, num, nmv, pv, all, noMourn, partnered, married, setPartner, yearsTogether, exes, kidsAged, partnerWord, afford, working } from './adult-kit';
 
 // Round 4, ages 30+: partners and marriage, and life after a divorce (custody, co-parenting, dating again).
@@ -320,7 +321,7 @@ export const loveEvents: EventDef[] = [
       setPartner(c);
       c.vars.ex = c.rng.pick(exes(c)).person.id;
     },
-    title: (c) => c.t(`Your ex ${ex(c)} has sent you a message: "Been thinking about you."`, `Eski sevgilin ${ex(c)} sana mesaj attı: "Aklıma geldin."`),
+    title: (c) => c.t(`Your ${exWord(c, String(c.vars.ex))} ${ex(c)} has sent you a message: "Been thinking about you."`, `${exWord(c, String(c.vars.ex))} ${ex(c)} sana mesaj attı: "Aklıma geldin."`),
     text: T('It arrived at twelve minutes to midnight. Nothing good arrives at that hour.', 'Mesaj gece yarısına on iki dakika kala geldi. O saatte iyi bir şey gelmez.'),
     choices: [
       ch('ignore', 'Delete it', 'Sil', (c) => {
@@ -521,7 +522,7 @@ export const loveEvents: EventDef[] = [
     setup: (c) => {
       c.vars.ex = c.rng.pick(exes(c)).person.id;
     },
-    title: (c) => c.t(`${ex(c)}, your ex, has invited you to the wedding.`, `Eski eşin ${ex(c)} seni düğününe davet etti.`),
+    title: (c) => c.t(`${ex(c)}, your ${exWord(c, String(c.vars.ex))}, has invited you to the wedding.`, `${exWord(c, String(c.vars.ex))} ${ex(c)} seni düğününe davet etti.`),
     text: T('The invitation says "plus one". It feels like a dare.', 'Davetiyede "artı bir kişi" yazıyor. Meydan okuma gibi.'),
     choices: [
       ch('go', 'Go, and dance', 'Git ve dans et', (c) => {
@@ -549,7 +550,7 @@ export const loveEvents: EventDef[] = [
     when: (c) => exKid(c, 3, 12),
     setup: (c) => setExKid(c, 3, 12),
     title: (c) => c.t(`${kid(c)} wants one birthday party, with both parents there.`, `${kid(c)} anne ve babasının ikisinin de olduğu tek bir doğum günü partisi istiyor.`),
-    text: (c) => c.t(`You and ${ex(c)} have not been in the same room for this long since the divorce.`, `Boşandığınızdan beri ${wth(ex(c))} bu kadar uzun süre aynı odada bulunmadınız.`),
+    text: (c) => c.t(`You and ${ex(c)} have not been in the same room for this long since ${wasMarried(c, String(c.vars.ex)) ? 'the divorce' : 'you split up'}.`, `${wasMarried(c, String(c.vars.ex)) ? 'Boşandığınızdan' : 'Ayrıldığınızdan'} beri ${wth(ex(c))} bu kadar uzun süre aynı odada bulunmadınız.`),
     choices: [
       ch('together', 'Host it together', 'Birlikte düzenleyin', (c) => {
         c.h.closeness(String(c.vars.kid), 8);
@@ -562,10 +563,10 @@ export const loveEvents: EventDef[] = [
         c.h.closeness(String(c.vars.kid), 2);
         return c.t(`${kid(c)} got two parties, two cakes and a slightly confused feeling. Mostly delighted.`, `${kid(c)} iki parti, iki pasta ve biraz kafa karışıklığı kazandı. Çoğunlukla da mutlu oldu.`);
       }),
-      ch('skip', 'Let the ex host it', 'Eski eşin düzenlesin', (c) => {
+      { ...ch('skip', '', '', (c) => {
         c.h.closeness(String(c.vars.kid), -5);
         return c.t(`You stayed away to keep the peace. ${kid(c)} looked for you at the door all afternoon.`, `Ortalık karışmasın diye gitmedin. ${kid(c)} bütün öğleden sonra seni kapıda bekledi.`);
-      }),
+      }), label: (c) => c.t('Let the ex host it', `${exWord(c, String(c.vars.ex))} düzenlesin`) },
     ],
   },
 
@@ -629,7 +630,7 @@ export const loveEvents: EventDef[] = [
           return c.t(`You talked until the restaurant stacked the chairs around you. ${nmv(c)} is your partner now. You feel twenty-five and also very tired.`, `Restoran sandalyeleri etrafınıza dizene kadar konuştunuz. ${nmv(c)} artık sevgilin. Kendini hem yirmi beş yaşında hem de çok yorgun hissediyorsun.`);
         }
         c.h.stat('happiness', 1);
-        return c.t(`${nmv(c)} was lovely and talked about an ex for two hours. So did you. You parted as friends with a lot of shared grievances.`, `${nmv(c)} çok tatlıydı ve iki saat eski eşini anlattı. Sen de öyle. Bir sürü ortak dertle, arkadaş olarak ayrıldınız.`);
+        return c.t(`${nmv(c)} was lovely and talked about an ex for two hours. So did you. You parted as friends with a lot of shared grievances.`, `${nmv(c)} çok tatlıydı ve iki saat eski sevgilisini anlattı. Sen de öyle. Bir sürü ortak dertle, arkadaş olarak ayrıldınız.`);
       }, { badge: 'Risky' }),
       ch('app', 'Try a dating app instead', 'Onun yerine bir uygulama dene', (c) => {
         c.h.stat('happiness', -1);

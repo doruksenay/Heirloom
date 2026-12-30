@@ -22,7 +22,7 @@ const activities: ActivityDef[] = [
       const lines: [string, string][] = [
         [
           `${c.s.year}, the age called ${era.en}. You sat for a while and watched how people carry things, speak to each other and wait. It all seemed ordinary, which is how every era feels from inside.`,
-          `Yıl ${c.s.year}; çağın adı “${era.tr}”. Bir süre oturup insanların nasıl taşıdığına, birbiriyle nasıl konuştuğuna ve nasıl beklediğine baktın. Her şey sıradan geldi; her çağ içeriden böyle görünür.`,
+          `Yıl ${c.s.year}; çağın adı “${era.tr}”. Bir süre oturup insanların eşyalarını nasıl taşıdığına, birbiriyle nasıl konuştuğuna ve nasıl beklediğine baktın. Her şey sıradan geldi; her çağ içeriden böyle görünür.`,
         ],
         [
           `You looked at the shop windows in ${c.s.year} and tried to guess what a grandchild would find old-fashioned about them. You could not, which is the point of an era.`,
@@ -56,8 +56,8 @@ const ribbons: RibbonDef[] = [
 ];
 
 const goals: GoalDef[] = [
-  { id: 'era_warm', label: 'See the Warm Decades', labelTr: 'Sıcak On Yıllar’ı gör', check: (s) => s.year >= ERAS[1].from },
-  { id: 'era_mend', label: 'See the Long Mend', labelTr: 'Uzun Onarım’ı gör', check: (s) => s.year >= ERAS[2].from },
+  { id: 'era_warm', label: 'See the Warm Decades', labelTr: 'Sıcak On Yıllar’ı gör', properTr: true, check: (s) => s.year >= ERAS[1].from },
+  { id: 'era_mend', label: 'See the Long Mend', labelTr: 'Uzun Onarım’ı gör', properTr: true, check: (s) => s.year >= ERAS[2].from },
 ];
 
 export const erasPack: ContentPack = {
