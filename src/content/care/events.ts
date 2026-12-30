@@ -1,29 +1,97 @@
 import type { Ctx, EventDef } from '../types';
-import { quickEvent, since, type QuickEvent } from '../base/quick-event';
+import type { Person } from '../../engine/types';
+import { quickEvent, since, type QuickEvent, type QuickOption } from '../base/quick-event';
 import { byCircle, circle } from '../base/kin';
+import { cap, kin } from '../base/util';
+import type { Pair } from '../base/lines';
+import { careSince, inCareHome, markCare, movedIn, placed } from '../shared/care-parent';
 
 // "Care": looking after the people who looked after you, and the slower years of your own body. Gentle, practical,
 // sometimes funny. Quick events (base/quick-event.ts): no rng, so nobody's seed shifts. Every event keeps a free option.
-// Flags (they carry the year): care_noticed, care_parent, care_home, care_condition, care_partner.
+// Flags (they carry the year): care_noticed, care_parent, care_moved, care_home (shared/care-parent.ts: also kept per
+// parent), care_condition, care_partner.
 
 const H = { category: 'health' } as const;
 const F = { category: 'family' } as const;
 
-const elderParent = (c: Ctx) => c.h.relatives(['mother', 'father']).some((r) => c.h.ageOf(r.person) >= 62);
-/** Looking after a parent, whether you took it on or only keep an eye out. */
-const carer = (c: Ctx) => (since(c, 'care_parent') >= 0 || since(c, 'care_noticed') >= 0) && c.h.relatives(['mother', 'father']).length > 0;
 const unwell = (c: Ctx) => since(c, 'care_condition') >= 0;
-/** The parent's living arrangements are settled (the base game's parent_care, or this pack's move-in / care home). */
-const placed = (c: Ctx) => since(c, 'care_home') >= 0 || since(c, 'care_moved') >= 0;
-/** A parent who died in the last year or so. */
-const parentJustDied = (c: Ctx) =>
-  c.p.relations.some((r) => (r.kind === 'mother' || r.kind === 'father') && !r.step && c.s.people[r.personId]?.deathYear !== undefined && c.s.year - c.s.people[r.personId].deathYear! <= 1);
 
-const CARE: QuickEvent[] = [
+// ---- cards about one parent (playtest round 7, #60): each is bound to a person, whose own situation decides
+const elder = (c: Ctx, p: Person) => c.h.ageOf(p) >= 62;
+const noticed = (c: Ctx, p: Person) => careSince(c, 'care_noticed', p.id);
+const caring = (c: Ctx, p: Person) => careSince(c, 'care_parent', p.id);
+/** Looking after this parent, whether you took it on or only keep an eye out. */
+const looked = (c: Ctx, p: Person) => caring(c, p) >= 0 || noticed(c, p) >= 0;
+const ownHome = (c: Ctx, p: Person) => !placed(c, p.id);
+const inHome = (c: Ctx, p: Person) => inCareHome(c, p.id);
+const withYou = (c: Ctx, p: Person) => movedIn(c, p.id);
+
+const livingParents = (c: Ctx) => c.h.relatives(['mother', 'father']).map((r) => r.person);
+/** The living parent a card is about: the one already looked after first, then the older one. No rng. */
+const pickParent = (c: Ctx, fits: (c: Ctx, p: Person) => boolean): Person | undefined =>
+  livingParents(c)
+    .filter((p) => fits(c, p))
+    .sort((a, b) => Number(looked(c, b)) - Number(looked(c, a)) || a.birthYear - b.birthYear)[0];
+/** A parent you looked after who died in the last year or so. */
+const lostParent = (c: Ctx): Person | undefined =>
+  c.p.relations
+    .filter((r) => (r.kind === 'mother' || r.kind === 'father') && !r.step)
+    .map((r) => c.s.people[r.personId])
+    .find((p) => p?.deathYear !== undefined && c.s.year - p.deathYear <= 1 && caring(c, p) >= 0);
+
+/** The parent of the open card (a card opened by an older save has none on it: the first that is there). */
+const theParent = (c: Ctx): Person => c.h.person(String(c.vars.pid)) ?? livingParents(c)[0];
+interface Words {
+  /** English: mom / dad, he, him, his. */
+  k: string; he: string; He: string; him: string; his: string;
+  /** Turkish: annen / baban with its cases. */
+  tr: string; Tr: string; acc: string; dat: string; gen: string;
+}
+function words(c: Ctx): Words {
+  const p = theParent(c);
+  const f = p.gender === 'female';
+  const w = kin(c, p, f ? 'mother' : 'father');
+  const v = f ? 'i' : 'ı';
+  return {
+    k: w, he: f ? 'she' : 'he', He: f ? 'She' : 'He', him: f ? 'her' : 'him', his: f ? 'her' : 'his',
+    tr: w, Tr: cap(w), acc: w + v, dat: w + (f ? 'e' : 'a'), gen: `${w}${v}n`,
+  };
+}
+const W = (fn: (w: Words, c: Ctx) => Pair) => (c: Ctx): Pair => fn(words(c), c);
+
+interface ParentCard extends QuickEvent {
+  /** Which living parent the card can be about. */
+  parent: (c: Ctx, p: Person) => boolean;
+}
+
+/** Closeness to "mother and father" and the care flags go to the card's own parent. */
+function bind(o: QuickOption): QuickOption {
+  const toParent = !!o.closeness?.kinds.includes('mother');
+  return {
+    ...o,
+    closeness: toParent ? undefined : o.closeness,
+    flags: undefined,
+    apply: (c) => {
+      const p = theParent(c);
+      if (toParent) c.h.closeness(p.id, o.closeness!.delta);
+      for (const f of o.flags ?? []) markCare(c, f, p.id);
+      o.apply?.(c);
+    },
+  };
+}
+const about = (q: QuickEvent, pick: (c: Ctx) => Person | undefined): EventDef => ({
+  ...quickEvent({ ...q, when: (c) => !!pick(c) && (q.when ? q.when(c) : true), options: q.options.map(bind) }),
+  setup: (c) => {
+    c.vars.pid = pick(c)?.id ?? '';
+  },
+});
+const parentCard = (q: ParentCard): EventDef => about(q, (c) => pickParent(c, q.parent));
+
+const PARENT: ParentCard[] = [
   // ---------------------------------------------------------------- a parent grows older
   {
-    ...F, id: 'care.first_signs', ages: [30, 70], once: true, weight: 30, when: elderParent,
-    title: ['Your parent repeats a story twice in one afternoon.', 'Ebeveynin bir öğleden sonra aynı hikâyeyi iki kez anlatıyor.'],
+    ...F, id: 'care.first_signs', ages: [30, 70], once: true, weight: 30, parent: (c, p) => elder(c, p) && ownHome(c, p),
+    title: W((w) => [`Your ${w.k} repeats a story twice in one afternoon.`, `${w.Tr} bir öğleden sonra aynı hikâyeyi iki kez anlatıyor.`]),
     text: ['It is a lovely story. You have heard it forty times. This time you notice that the ending changed.', 'Güzel bir hikâye. Kırk kez dinledin. Bu sefer sonunun değiştiğini fark ediyorsun.'],
     options: [
       { id: 'gently', label: ['Notice quietly, and keep an eye out', 'Sessizce fark et ve dikkat et'], flags: ['care_noticed'], stats: { smarts: 1, happiness: -1 }, result: ['You did not say a word, but from that day you started to write the dates of things on the calendar by the phone.', 'Tek kelime etmedin ama o günden sonra telefonun yanındaki takvime bir şeylerin tarihlerini yazmaya başladın.'] },
@@ -31,35 +99,35 @@ const CARE: QuickEvent[] = [
     ],
   },
   {
-    ...F, id: 'care.doctor_visit', ages: [32, 75], once: true, when: (c) => since(c, 'care_noticed') >= 1 && elderParent(c) && !placed(c),
-    title: ['You take your parent for a check-up.', 'Ebeveynini bir kontrole götürüyorsun.'],
-    text: ['They put on their best coat, as if for a wedding. The doctor asks questions in a kind, level voice. Your parent answers with great dignity.', 'En güzel paltosunu giymiş, düğüne gidermiş gibi. Doktor nazik ve düz bir sesle sorular soruyor. Ebeveynin büyük bir vakarla cevaplıyor.'],
+    ...F, id: 'care.doctor_visit', ages: [32, 75], once: true, parent: (c, p) => elder(c, p) && noticed(c, p) >= 1 && ownHome(c, p),
+    title: W((w) => [`You take your ${w.k} for a check-up.`, `${cap(w.acc)} bir kontrole götürüyorsun.`]),
+    text: W((w) => [`${w.He} put on ${w.his} best coat, as if for a wedding. The doctor asks questions in a kind, level voice. Your ${w.k} answers with great dignity.`, `En güzel paltosunu giymiş, düğüne gidermiş gibi. Doktor nazik ve düz bir sesle sorular soruyor. ${w.Tr} büyük bir vakarla cevaplıyor.`]),
     options: [
-      { id: 'attend', label: ['Sit with them for every appointment', 'Her randevuda yanlarında otur'], flags: ['care_parent'], stats: { happiness: 2, health: -1 }, closeness: { kinds: ['mother', 'father'], delta: 6 }, tone: 'good', result: ['It meant a lot of waiting rooms and the same magazine. In the car afterwards, your parent patted your hand and said nothing, which was enough.', 'Çok bekleme odası ve hep aynı dergi demekti. Sonrasında arabada ebeveynin elini okşadı ve bir şey söylemedi; bu yetti.'] },
-      { id: 'drop', label: ['Drop them off and pick them up', 'Bırak ve al'], stats: { happiness: -1 }, closeness: { kinds: ['mother', 'father'], delta: -2 }, result: ['It saved time. In the car, your parent looked out of the window for a long while and said that the trees had grown.', 'Zaman kazandırdı. Arabada ebeveynin uzun süre pencereden baktı ve ağaçların büyüdüğünü söyledi.'] },
+      { id: 'attend', label: W((w) => [`Sit with ${w.him} for every appointment`, `Her randevuda yanında otur`]), flags: ['care_parent'], stats: { happiness: 2, health: -1 }, closeness: { kinds: ['mother', 'father'], delta: 6 }, tone: 'good', result: W((w) => [`It meant a lot of waiting rooms and the same magazine. In the car afterwards, your ${w.k} patted your hand and said nothing, which was enough.`, `Çok bekleme odası ve hep aynı dergi demekti. Sonrasında arabada ${w.tr} elini okşadı ve bir şey söylemedi; bu yetti.`]) },
+      { id: 'drop', label: W((w) => [`Drop ${w.him} off and pick ${w.him} up`, `Bırak ve al`]), stats: { happiness: -1 }, closeness: { kinds: ['mother', 'father'], delta: -2 }, result: W((w) => [`It saved time. In the car, your ${w.k} looked out of the window for a long while and said that the trees had grown.`, `Zaman kazandırdı. Arabada ${w.tr} uzun süre pencereden baktı ve ağaçların büyüdüğünü söyledi.`]) },
     ],
   },
   {
-    ...F, id: 'care.move_in', ages: [34, 75], once: true, when: (c) => elderParent(c) && since(c, 'care_noticed') >= 0 && !placed(c),
-    title: ['Your parent can no longer manage the old house alone.', 'Ebeveynin artık eski evde tek başına idare edemiyor.'],
+    ...F, id: 'care.move_in', ages: [34, 75], once: true, parent: (c, p) => elder(c, p) && noticed(c, p) >= 0 && ownHome(c, p),
+    title: W((w) => [`Your ${w.k} can no longer manage the old house alone.`, `${w.Tr} artık eski evde tek başına idare edemiyor.`]),
     text: ['The garden is overgrown, the fridge is full of the same jar of pickles and the stairs have become an argument.', 'Bahçe çalılık olmuş, buzdolabı aynı turşu kavanozuyla dolu ve merdivenler bir tartışma konusu oldu.'],
     options: [
-      { id: 'movein', label: ['Invite them to live with you', 'Seninle yaşamaya davet et'], flags: ['care_parent', 'care_moved'], stats: { happiness: -2, health: -1 }, closeness: { kinds: ['mother', 'father'], delta: 10 }, tone: 'good', result: ['The spare room became theirs by the end of the week, along with the best chair and a say in the thermostat. It is crowded, and it is warm.', 'Hafta sonuna kadar boş oda onların oldu; en iyi koltuk ve termostat üzerindeki söz hakkı da. Kalabalık, ama sıcak.'] },
-      { id: 'help', label: ['Arrange help to visit them at home', 'Evde yardım ayarla'], usd: -300, flags: ['care_parent'], stats: { happiness: 1 }, closeness: { kinds: ['mother', 'father'], delta: 3 }, result: ['A helper came three mornings a week and was soon on first-name terms with the pickles. Independence, with a net underneath.', 'Bir yardımcı haftada üç sabah geldi ve çok geçmeden turşularla ahbap oldu. Altında ağ olan bir bağımsızlık.'] },
-      { id: 'asis', label: ['Respect their wish to stay as they are', 'Olduğu gibi kalma isteğine saygı göster'], stats: { happiness: -1 }, closeness: { kinds: ['mother', 'father'], delta: -2 }, result: ['They said thank you with a stubborn smile. You phoned more often, and listened carefully to the pauses.', 'İnatçı bir gülümsemeyle teşekkür ettiler. Daha sık aradın ve duraklamaları dikkatle dinledin.'] },
+      { id: 'movein', label: W((w) => [`Invite ${w.him} to live with you`, `Seninle yaşamaya davet et`]), flags: ['care_parent', 'care_moved'], stats: { happiness: -2, health: -1 }, closeness: { kinds: ['mother', 'father'], delta: 10 }, tone: 'good', result: W((w) => [`The spare room became ${w.his === 'her' ? 'hers' : 'his'} by the end of the week, along with the best chair and a say in the thermostat. It is crowded, and it is warm.`, `Hafta sonuna kadar boş oda onun oldu; en iyi koltuk ve termostat üzerindeki söz hakkı da. Kalabalık, ama sıcak.`]) },
+      { id: 'help', label: W((w) => [`Arrange help to visit ${w.him} at home`, `Evde yardım ayarla`]), usd: -300, flags: ['care_parent'], stats: { happiness: 1 }, closeness: { kinds: ['mother', 'father'], delta: 3 }, result: ['A helper came three mornings a week and was soon on first-name terms with the pickles. Independence, with a net underneath.', 'Bir yardımcı haftada üç sabah geldi ve çok geçmeden turşularla ahbap oldu. Altında ağ olan bir bağımsızlık.'] },
+      { id: 'asis', label: W((w) => [`Respect ${w.his} wish to stay as ${w.he} is`, `Olduğu gibi kalma isteğine saygı göster`]), stats: { happiness: -1 }, closeness: { kinds: ['mother', 'father'], delta: -2 }, result: W((w) => [`${w.He} said thank you with a stubborn smile. You phoned more often, and listened carefully to the pauses.`, `İnatçı bir gülümsemeyle teşekkür etti. Daha sık aradın ve duraklamaları dikkatle dinledin.`]) },
     ],
   },
   {
-    ...F, id: 'care.night_call', ages: [34, 80], cooldown: 8, when: carer,
+    ...F, id: 'care.night_call', ages: [34, 80], cooldown: 8, parent: (c, p) => looked(c, p) && ownHome(c, p),
     title: ['Your phone rings at 3 a.m.', 'Telefonun gece üçte çalıyor.'],
-    text: ['It is your parent. They are not hurt, only awake, lonely and sure that they have left the gas on.', 'Ebeveynin. Yaralı değil, sadece uyanık, yalnız ve gazı açık bıraktığından emin.'],
+    text: W((w) => [`It is your ${w.k}. ${w.He} is not hurt, only awake, lonely and sure that ${w.he} has left the gas on.`, `Arayan ${w.tr}. Yaralı değil, sadece uyanık, yalnız ve gazı açık bıraktığından emin.`]),
     options: [
       { id: 'go', label: ['Go over right away', 'Hemen git'], stats: { health: -2, happiness: 1 }, closeness: { kinds: ['mother', 'father'], delta: 4 }, tone: 'good', result: ['The gas was off. You sat in the kitchen until it was light, drinking tea and listening to a story about a bus. You slept badly, and well.', 'Gaz kapalıydı. Ortalık aydınlanana kadar mutfakta çay içip bir otobüs hikâyesi dinledin. Kötü uyudun ve iyi uyudun.'] },
-      { id: 'phone', label: ['Talk them through it by phone', 'Telefonda adım adım konuş'], stats: { health: -1 }, closeness: { kinds: ['mother', 'father'], delta: 1 }, result: ['You checked the knobs together, one by one, until they were satisfied. Then you lay awake for an hour thinking of all the ways it could have gone.', 'Düğmeleri birlikte, tek tek kontrol ettiniz, ikna olana kadar. Sonra bir saat boyunca olabilecek her şeyi düşünüp uyanık yattın.'] },
+      { id: 'phone', label: W((w) => [`Talk ${w.him} through it by phone`, `Telefonda adım adım konuş`]), stats: { health: -1 }, closeness: { kinds: ['mother', 'father'], delta: 1 }, result: W((w) => [`You checked the knobs together, one by one, until ${w.he} was satisfied. Then you lay awake for an hour thinking of all the ways it could have gone.`, `Düğmeleri birlikte, tek tek kontrol ettiniz, ikna olana kadar. Sonra bir saat boyunca olabilecek her şeyi düşünüp uyanık yattın.`]) },
     ],
   },
   {
-    ...F, id: 'care.burnout', ages: [35, 80], cooldown: 10, when: (c) => carer(c) && since(c, 'care_parent') >= 2,
+    ...F, id: 'care.burnout', ages: [35, 80], cooldown: 10, parent: (c, p) => caring(c, p) >= 2 && !inHome(c, p),
     title: ['You realise you cannot remember the last time you did something for yourself.', 'En son ne zaman kendin için bir şey yaptığını hatırlayamadığını fark ediyorsun.'],
     text: ['You are tired in a way that sleep does not fix. A friend says, very gently, that you look like a person holding up a house.', 'Uykunun düzeltmediği bir şekilde yorgunsun. Bir arkadaş çok nazikçe, bir evi omuzlayan birine benzediğini söylüyor.'],
     options: [
@@ -68,53 +136,55 @@ const CARE: QuickEvent[] = [
     ],
   },
   {
-    ...F, id: 'care.sibling_split', ages: [35, 80], once: true, weight: 25, when: (c) => carer(c) && c.h.relatives('sibling').length > 0,
+    ...F, id: 'care.sibling_split', ages: [35, 80], once: true, weight: 25, parent: (c, p) => looked(c, p) && !inHome(c, p), when: (c) => c.h.relatives('sibling').length > 0,
     title: ['Your sibling says it is not fair that you do most of the caring.', 'Kardeşin bakımın çoğunu senin yapmanın adil olmadığını söylüyor.'],
     text: ['It is the first time anyone has said it out loud. You had been waiting for that for years.', 'Birinin bunu yüksek sesle söylemesi bir ilk. Yıllardır bunu bekliyordun.'],
     options: [
       { id: 'rota', label: ['Draw up a rota together', 'Birlikte bir nöbet listesi hazırla'], stats: { happiness: 3, smarts: 1 }, closeness: { kinds: ['sibling'], delta: 6 }, tone: 'good', result: ['A sheet of paper, stuck to the fridge, with names and days. It was not perfect, but your sibling kept to it, and one weekday evening that was entirely yours.', 'Buzdolabına yapıştırılmış, isimler ve günler yazılı bir kâğıt. Mükemmel değildi ama kardeşin ona uydu ve bir hafta içi akşam tamamen senin oldu.'] },
-      { id: 'quarrel', label: ['Say what you have wanted to say for years', 'Yıllardır söylemek istediğini söyle'], stats: { happiness: -3 }, closeness: { kinds: ['sibling'], delta: -6 }, result: ['It all came out, and so did the old ones. You both stood in your parent’s kitchen, shaking, until a voice from the other room said, “Is everything all right?”', 'Hepsi döküldü, eskiler de. İkiniz de ebeveyninin mutfağında titreyerek durdunuz, ta ki diğer odadan bir ses “her şey yolunda mı?” diyene kadar.'] },
+      { id: 'quarrel', label: ['Say what you have wanted to say for years', 'Yıllardır söylemek istediğini söyle'], stats: { happiness: -3 }, closeness: { kinds: ['sibling'], delta: -6 }, result: W((w, c) => (withYou(c, theParent(c))
+        ? ['It all came out, and so did the old ones. You both stood in your kitchen, shaking, until a voice from the other room said, “Is everything all right?”', 'Hepsi döküldü, eskiler de. İkiniz de senin mutfağında titreyerek durdunuz, ta ki diğer odadan bir ses “her şey yolunda mı?” diyene kadar.']
+        : [`It all came out, and so did the old ones. You both stood in your ${w.k}’s kitchen, shaking, until a voice from the other room said, “Is everything all right?”`, `Hepsi döküldü, eskiler de. İkiniz de ${w.gen} mutfağında titreyerek durdunuz, ta ki diğer odadan bir ses “her şey yolunda mı?” diyene kadar.`])) },
     ],
   },
   {
-    ...F, id: 'care.care_home', ages: [38, 85], once: true, when: (c) => carer(c) && since(c, 'care_parent') >= 2 && !placed(c),
+    ...F, id: 'care.care_home', ages: [38, 85], once: true, parent: (c, p) => caring(c, p) >= 2 && ownHome(c, p),
     title: ['A place has come up in a good care home.', 'İyi bir bakımevinde yer çıktı.'],
     text: ['It has a garden, a piano and a nurse who knows everyone’s name. The waiting list was two years long. This is the only chance.', 'Bahçesi, piyanosu ve herkesin adını bilen bir hemşiresi var. Bekleme listesi iki yıllıktı. Tek şans bu.'],
     options: [
-      { id: 'accept', label: ['Take the place; it is the safest thing', 'Yeri al; en güvenlisi bu'], usd: -600, flags: ['care_home'], stats: { happiness: -3, health: 2 }, tone: 'big', result: ['The move took a day. Your parent sat on the new bed with their coat on for an hour, then asked where the tea was. You cried in the car park.', 'Taşınma bir gün sürdü. Ebeveynin paltosu üstünde bir saat yeni yatağın üstünde oturdu, sonra çayın nerede olduğunu sordu. Otoparkta ağladın.'] },
-      { id: 'home', label: ['Keep them at home, with more help', 'Evde tut, daha çok yardımla'], usd: -200, stats: { happiness: 1, health: -2 }, closeness: { kinds: ['mother', 'father'], delta: 4 }, result: ['You said no, to the great relief of both of you and the horror of your calendar. They did not use the word “home” for the care home once.', 'Hayır dedin; ikiniz için büyük bir rahatlama, takviminiz için bir dehşet oldu. Ebeveynin bakımevi için bir kez bile “ev” kelimesini kullanmadı.'] },
+      { id: 'accept', label: ['Take the place; it is the safest thing', 'Yeri al; en güvenlisi bu'], usd: -600, flags: ['care_home'], stats: { happiness: -3, health: 2 }, tone: 'big', result: W((w) => [`The move took a day. Your ${w.k} sat on the new bed with ${w.his} coat on for an hour, then asked where the tea was. You cried in the car park.`, `Taşınma bir gün sürdü. ${w.Tr} paltosu üstünde yeni yatakta bir saat oturdu, sonra çayın nerede olduğunu sordu. Otoparkta ağladın.`]) },
+      { id: 'home', label: W((w) => [`Keep ${w.him} at home, with more help`, `Evde tut, daha çok yardımla`]), usd: -200, stats: { happiness: 1, health: -2 }, closeness: { kinds: ['mother', 'father'], delta: 4 }, result: W((w) => [`You said no, to the great relief of both of you and the horror of your calendar. ${w.He} did not use the word “home” for the care home once.`, `Hayır dedin; ikiniz için büyük bir rahatlama, takvimin için bir dehşet oldu. ${w.Tr} bakımevi için bir kez bile “ev” kelimesini kullanmadı.`]) },
       { id: 'wait', label: ['Say you need time to think', 'Düşünmek için zaman iste'], stats: { happiness: -1 }, result: ['They held the place for two weeks. You used every day, and in the end you were not sure whether you had decided or the days had.', 'Yeri iki hafta tuttular. Her günü kullandın ve sonunda karar verenin sen mi yoksa günler mi olduğundan emin olamadın.'] },
     ],
   },
   {
-    ...F, id: 'care.home_visit', ages: [38, 90], cooldown: 6, when: (c) => since(c, 'care_home') >= 0 && c.h.relatives(['mother', 'father']).length > 0,
+    ...F, id: 'care.home_visit', ages: [38, 90], cooldown: 6, parent: inHome,
     title: ['It is Sunday, and you have a visit to make.', 'Pazar günü ve yapman gereken bir ziyaret var.'],
     text: ['The care home smells of soup and lavender. A man in the corridor waves at you as if you were an old friend, and you wave back.', 'Bakımevi çorba ve lavanta kokuyor. Koridordaki bir adam sana eski bir dost gibi el sallıyor ve sen de sallıyorsun.'],
     options: [
-      { id: 'cook', label: ['Bring a homemade dish they used to love', 'Eskiden sevdiği bir yemeği evden getir'], usd: -15, stats: { happiness: 4 }, closeness: { kinds: ['mother', 'father'], delta: 6 }, tone: 'good', result: ['They ate it slowly with their eyes closed. “Needs more salt,” they said, with great satisfaction. You laughed until the nurse looked in.', 'Gözleri kapalı, yavaş yavaş yediler. “Tuzu az olmuş” dediler, büyük bir memnuniyetle. Hemşire içeri bakana kadar güldün.'] },
-      { id: 'sit', label: ['Just sit with them for the afternoon', 'Öğleden sonra sadece yanlarında otur'], stats: { happiness: 2 }, closeness: { kinds: ['mother', 'father'], delta: 3 }, result: ['You watched a quiz programme together and your parent knew every answer. You did not mention that they had been wrong about your name twice.', 'Birlikte bir yarışma programı izlediniz ve ebeveynin bütün cevapları biliyordu. Adını iki kez yanlış söylediğini belirtmedin.'] },
+      { id: 'cook', label: W((w) => [`Bring a homemade dish ${w.he} used to love`, `Eskiden sevdiği bir yemeği evden getir`]), usd: -15, stats: { happiness: 4 }, closeness: { kinds: ['mother', 'father'], delta: 6 }, tone: 'good', result: W((w) => [`${w.He} ate it slowly with ${w.his} eyes closed. “Needs more salt,” ${w.he} said, with great satisfaction. You laughed until the nurse looked in.`, `Gözleri kapalı, yavaş yavaş yedi. “Tuzu az olmuş” dedi, büyük bir memnuniyetle. Hemşire içeri bakana kadar güldün.`]) },
+      { id: 'sit', label: W((w) => [`Just sit with ${w.him} for the afternoon`, `Öğleden sonra sadece yanında otur`]), stats: { happiness: 2 }, closeness: { kinds: ['mother', 'father'], delta: 3 }, result: W((w) => [`You watched a quiz programme together and your ${w.k} knew every answer. You did not mention that ${w.he} had been wrong about your name twice.`, `Birlikte bir yarışma programı izlediniz ve ${w.tr} bütün cevapları biliyordu. Adını iki kez yanlış söylediğini belirtmedin.`]) },
     ],
   },
   {
-    ...F, id: 'care.fall', ages: [34, 85], once: true, when: (c) => elderParent(c) && since(c, 'care_noticed') >= 0,
-    title: ['Your parent has had a fall.', 'Ebeveynin düştü.'],
-    text: ['They are fine, they insist, apart from a bruise the size of a plum and a great deal of injured pride.', 'İyiyim diye ısrar ediyor; erik büyüklüğünde bir morluk ve büyük bir gurur yarası dışında.'],
+    ...F, id: 'care.fall', ages: [34, 85], once: true, parent: (c, p) => elder(c, p) && noticed(c, p) >= 0 && ownHome(c, p),
+    title: W((w) => [`Your ${w.k} has had a fall.`, `${w.Tr} düştü.`]),
+    text: W((w) => [`${w.He} is fine, ${w.he} insists, apart from a bruise the size of a plum and a great deal of injured pride.`, `İyiyim diye ısrar ediyor; erik büyüklüğünde bir morluk ve büyük bir gurur yarası dışında.`]),
     options: [
-      { id: 'adapt', label: ['Fit rails, rugs and a night light', 'Tırabzan, halı bantları ve gece lambası tak'], usd: -200, stats: { smarts: 1, happiness: 1 }, closeness: { kinds: ['mother', 'father'], delta: 3 }, result: ['Your parent grumbled that the house looked like a hospital. Three weeks later they were using the rail all the time and holding it with affection.', 'Ebeveynin evin hastaneye benzediğinden yakındı. Üç hafta sonra tırabzanı sürekli kullanıyor ve sevgiyle tutuyordu.'] },
-      { id: 'careful', label: ['Ask them to be more careful', 'Daha dikkatli olmalarını iste'], stats: { happiness: -1 }, result: ['“I am being careful,” they said, in the voice of a person who had been careful for eighty years. They were, for a month.', '“Dikkatliyim,” dediler, seksen yıldır dikkatli olan birinin sesiyle. Bir ay boyunca öyleydiler.'] },
+      { id: 'adapt', label: ['Fit rails, rugs and a night light', 'Tırabzan, halı bantları ve gece lambası tak'], usd: -200, stats: { smarts: 1, happiness: 1 }, closeness: { kinds: ['mother', 'father'], delta: 3 }, result: W((w) => [`Your ${w.k} grumbled that the house looked like a hospital. Three weeks later ${w.he} was using the rail all the time and holding it with affection.`, `${w.Tr} evin hastaneye benzediğinden yakındı. Üç hafta sonra tırabzanı sürekli kullanıyor ve sevgiyle tutuyordu.`]) },
+      { id: 'careful', label: W((w) => [`Ask ${w.him} to be more careful`, `Daha dikkatli olmasını iste`]), stats: { happiness: -1 }, result: W((w) => [`“I am being careful,” ${w.he} said, in the voice of a person who had been careful for a whole lifetime. ${w.He} was, for a month.`, `“Dikkatliyim,” dedi, ömrü boyunca dikkatli olmuş birinin sesiyle. Bir ay boyunca öyleydi.`]) },
     ],
   },
   {
-    ...F, id: 'care.car_keys', ages: [38, 75], once: true, when: elderParent,
-    title: ['Your parent’s driving has started to worry you.', 'Ebeveyninin araba kullanması seni endişelendirmeye başladı.'],
-    text: ['The wing mirror has acquired a new scratch. They say it was a gatepost, which they say has been moved.', 'Dikiz aynasına yeni bir çizik gelmiş. Kapı direğiymiş, onu da yerinden oynatmışlar.'] ,
+    ...F, id: 'care.car_keys', ages: [38, 75], once: true, parent: (c, p) => elder(c, p) && ownHome(c, p),
+    title: W((w) => [`Your ${w.k}’s driving has started to worry you.`, `${cap(w.gen)} araba kullanması seni endişelendirmeye başladı.`]),
+    text: W((w) => [`The wing mirror has acquired a new scratch. ${w.He} says it was a gatepost, which ${w.he} says has been moved.`, `Dikiz aynasına yeni bir çizik gelmiş. Kapı direğiymiş, onu da yerinden oynatmışlar.`]) ,
     options: [
-      { id: 'talk', label: ['Talk to them, kindly, and offer lifts', 'Nazikçe konuş ve götürmeyi teklif et'], stats: { happiness: -2, smarts: 1 }, closeness: { kinds: ['mother', 'father'], delta: 2 }, tone: 'good', result: ['They handed over the keys on a Tuesday, holding your hand. Every Thursday you drive them to the market, where they tell you exactly how to park.', 'Anahtarları bir salı günü, elini tutarak teslim ettiler. Her perşembe onları pazara götürüyorsun; nasıl park edeceğini tam olarak anlatıyorlar.'] },
-      { id: 'avoid', label: ['Avoid the subject for now', 'Şimdilik konuyu açma'], stats: { happiness: 1 }, result: ['Next time you saw the car, it had a second scratch. The gatepost, they say, has moved again.', 'Arabayı bir sonraki görüşünde ikinci bir çizik vardı. Direk, diyorlar, yine yer değiştirmiş.'] },
+      { id: 'talk', label: W((w) => [`Talk to ${w.him}, kindly, and offer lifts`, `Nazikçe konuş ve götürmeyi teklif et`]), stats: { happiness: -2, smarts: 1 }, closeness: { kinds: ['mother', 'father'], delta: 2 }, tone: 'good', result: W((w) => [`${w.He} handed over the keys on a Tuesday, holding your hand. Every Thursday you drive ${w.him} to the market, where ${w.he} tells you exactly how to park.`, `Anahtarları bir salı günü, elini tutarak teslim etti. Her perşembe onu pazara götürüyorsun; nasıl park edeceğini tam olarak anlatıyor.`]) },
+      { id: 'avoid', label: ['Avoid the subject for now', 'Şimdilik konuyu açma'], stats: { happiness: 1 }, result: W((w) => [`Next time you saw the car, it had a second scratch. The gatepost, ${w.he} says, has moved again.`, `Arabayı bir sonraki görüşünde ikinci bir çizik vardı. Direk, diyor, yine yer değiştirmiş.`]) },
     ],
   },
   {
-    ...F, id: 'care.paperwork', ages: [30, 85], once: true, when: carer,
+    ...F, id: 'care.paperwork', ages: [30, 85], once: true, parent: looked,
     title: ['There is a mountain of forms to fill in.', 'Doldurulacak bir dağ gibi form var.'],
     text: ['Allowances, signatures, a certificate from another office that is only open on Wednesday mornings.', 'Ödenekler, imzalar, yalnızca çarşamba sabahları açık olan başka bir daireden bir belge.'],
     options: [
@@ -123,41 +193,75 @@ const CARE: QuickEvent[] = [
     ],
   },
   {
-    ...F, id: 'care.pride', ages: [34, 85], once: true, when: elderParent,
-    title: ['Your parent refuses all help.', 'Ebeveynin her yardımı reddediyor.'],
-    text: ['“I raised you, not the other way round,” they say. They are, however, holding the shopping with both hands and leaning on the door.', '“Ben seni büyüttüm, tersi değil” diyor. Ama alışveriş torbasını iki eliyle tutuyor ve kapıya yaslanıyor.'],
+    ...F, id: 'care.pride', ages: [34, 85], once: true, parent: (c, p) => elder(c, p) && ownHome(c, p),
+    title: W((w) => [`Your ${w.k} refuses all help.`, `${w.Tr} her yardımı reddediyor.`]),
+    text: W((w) => [`“I raised you, not the other way round,” ${w.he} says. ${w.He} is, however, holding the shopping with both hands and leaning on the door.`, `“Ben seni büyüttüm, tersi değil” diyor. Ama alışveriş torbasını iki eliyle tutuyor ve kapıya yaslanıyor.`]),
     options: [
-      { id: 'respect', label: ['Help in small ways without saying so', 'Söylemeden küçük şekillerde yardım et'], stats: { smarts: 2, happiness: 1 }, closeness: { kinds: ['mother', 'father'], delta: 4 }, tone: 'good', result: ['You “happened” to be passing with a spare hand. Nobody mentioned it. Your parent said “I could have done it” and then “thank you”, in that order.', 'Boş bir elle “tesadüfen” oradan geçiyordun. Kimse bundan söz etmedi. Ebeveynin önce “ben yapabilirdim”, sonra “sağ ol” dedi.'] },
-      { id: 'insist', label: ['Insist that they accept help', 'Yardımı kabul etmeleri için ısrar et'], stats: { happiness: -2 }, closeness: { kinds: ['mother', 'father'], delta: -3 }, result: ['You were right, and it did not help at all. The shopping got home. The mood did not.', 'Haklıydın ve hiç işe yaramadı. Alışveriş eve ulaştı. Hava ulaşmadı.'] },
+      { id: 'respect', label: ['Help in small ways without saying so', 'Söylemeden küçük şekillerde yardım et'], stats: { smarts: 2, happiness: 1 }, closeness: { kinds: ['mother', 'father'], delta: 4 }, tone: 'good', result: W((w) => [`You “happened” to be passing with a spare hand. Nobody mentioned it. Your ${w.k} said “I could have done it” and then “thank you”, in that order.`, `Boş bir elle “tesadüfen” oradan geçiyordun. Kimse bundan söz etmedi. ${w.Tr} önce “ben yapabilirdim”, sonra “sağ ol” dedi.`]) },
+      { id: 'insist', label: W((w) => [`Insist that ${w.he} accepts help`, `Yardımı kabul etmesi için ısrar et`]), stats: { happiness: -2 }, closeness: { kinds: ['mother', 'father'], delta: -3 }, result: ['You were right, and it did not help at all. The shopping got home. The mood did not.', 'Haklıydın ve hiç işe yaramadı. Alışveriş eve ulaştı. Hava ulaşmadı.'] },
     ],
   },
   {
-    ...F, id: 'care.pills', ages: [34, 85], once: true, when: carer,
+    ...F, id: 'care.pills', ages: [34, 85], once: true, parent: (c, p) => looked(c, p) && !inHome(c, p),
     title: ['The medicines have become a complicated timetable.', 'İlaçlar karmaşık bir çizelgeye dönüştü.'],
     text: ['Seven bottles, four times a day, two of which must not be taken with milk. Nobody can find the instructions.', 'Yedi şişe, günde dört kez, ikisi sütle alınmamalı. Talimatları kimse bulamıyor.'],
     options: [
-      { id: 'box', label: ['Buy a weekly pill box and make a chart', 'Haftalık ilaç kutusu al ve bir çizelge yap'], usd: -25, stats: { smarts: 2 }, tone: 'good', result: ['A colourful chart and a seven-day box. Your parent said it was patronising, and has used it every day since.', 'Renkli bir çizelge ve yedi günlük bir kutu. Ebeveynin küçümseyici olduğunu söyledi ve o günden beri her gün kullandı.'] },
-      { id: 'trust', label: ['Trust them to know their own pills', 'İlaçlarını kendilerinin bildiğine güven'], stats: { happiness: 1 }, result: ['They did know, mostly. One Thursday, they took double, and you found out through a very long phone call.', 'Çoğunlukla biliyorlardı. Bir perşembe iki katını aldılar ve bunu çok uzun bir telefon görüşmesiyle öğrendin.'] },
+      { id: 'box', label: ['Buy a weekly pill box and make a chart', 'Haftalık ilaç kutusu al ve bir çizelge yap'], usd: -25, stats: { smarts: 2 }, tone: 'good', result: W((w) => [`A colourful chart and a seven-day box. Your ${w.k} said it was patronising, and has used it every day since.`, `Renkli bir çizelge ve yedi günlük bir kutu. ${w.Tr} bunun küçümseyici olduğunu söyledi ve o günden beri her gün kullandı.`]) },
+      { id: 'trust', label: W((w) => [`Trust ${w.him} to know ${w.his} own pills`, `İlaçlarını kendisinin bildiğine güven`]), stats: { happiness: 1 }, result: W((w, c) => (withYou(c, theParent(c))
+        ? [`${w.He} did know, mostly. One Thursday, ${w.he} took double, and you found out over a very long breakfast.`, 'Çoğunlukla biliyordu. Bir perşembe iki katını aldı ve bunu çok uzun bir kahvaltıda öğrendin.']
+        : [`${w.He} did know, mostly. One Thursday, ${w.he} took double, and you found out through a very long phone call.`, 'Çoğunlukla biliyordu. Bir perşembe iki katını aldı ve bunu çok uzun bir telefon görüşmesiyle öğrendin.'])) },
     ],
   },
   {
-    ...F, id: 'care.recording', ages: [30, 85], once: true, when: (c) => c.h.relatives(['mother', 'father']).some((r) => c.h.ageOf(r.person) >= 65),
-    title: ['You ask your parent to tell you their life story, on tape.', 'Ebeveynine hayat hikâyesini kayda anlatmasını söylüyorsun.'],
-    text: ['They say, “Nobody wants to hear that.” They sit up straight, clear their throat and begin with the year they were born.', '“Kimse bunu dinlemek istemez” diyor. Dikleşiyor, boğazını temizliyor ve doğduğu yılla başlıyor.'],
+    ...F, id: 'care.recording', ages: [30, 85], once: true, parent: (c, p) => c.h.ageOf(p) >= 65,
+    title: W((w) => [`You ask your ${w.k} to tell you ${w.his} life story, on tape.`, `${cap(w.dat)} hayat hikâyesini kayda anlatmasını söylüyorsun.`]),
+    text: W((w) => [`${w.He} says, “Nobody wants to hear that.” Then ${w.he} sits up straight, clears ${w.his} throat and begins with the year ${w.he} was born.`, `“Kimse bunu dinlemek istemez” diyor. Dikleşiyor, boğazını temizliyor ve doğduğu yılla başlıyor.`]),
     options: [
-      { id: 'record', label: ['Record it over several afternoons', 'Birkaç öğleden sonra boyunca kaydet'], stats: { happiness: 5, smarts: 1 }, closeness: { kinds: ['mother', 'father'], delta: 8 }, flags: ['care_recorded'], tone: 'good', result: ['Nine hours of tape, a lot of tea and a story about a bicycle you will carry for the rest of your life. They asked to hear it afterwards, and cried at their own laugh.', 'Dokuz saatlik kayıt, bol çay ve hayatın boyunca taşıyacağın bir bisiklet hikâyesi. Sonra dinlemek istediler ve kendi kahkahalarına ağladılar.'] },
+      { id: 'record', label: ['Record it over several afternoons', 'Birkaç öğleden sonra boyunca kaydet'], stats: { happiness: 5, smarts: 1 }, closeness: { kinds: ['mother', 'father'], delta: 8 }, flags: ['care_recorded'], tone: 'good', result: W((w) => [`Nine hours of tape, a lot of tea and a story about a bicycle you will carry for the rest of your life. ${w.He} asked to hear it afterwards, and cried at ${w.his} own laugh.`, `Dokuz saatlik kayıt, bol çay ve hayatın boyunca taşıyacağın bir bisiklet hikâyesi. Sonra dinlemek istedi ve kendi kahkahasına ağladı.`]) },
       { id: 'notes', label: ['Take careful notes instead', 'Onun yerine dikkatle not al'], stats: { happiness: 3 }, closeness: { kinds: ['mother', 'father'], delta: 4 }, result: ['Two notebooks, some of it in a handwriting only you can read. It was not the whole story, but it was more than anyone else has.', 'İki defter, bir kısmı yalnızca senin okuyabileceğin bir el yazısıyla. Hikâyenin tamamı değildi ama kimsede olandan fazlaydı.'] },
     ],
   },
   {
-    ...F, id: 'care.guilt', ages: [30, 85], cooldown: 10, when: elderParent,
-    title: ['Your parent says, “It is fine, I know you are busy.”', 'Ebeveynin “Önemli değil, meşgul olduğunu biliyorum” diyor.'],
+    ...F, id: 'care.guilt', ages: [30, 85], cooldown: 10, parent: (c, p) => elder(c, p) && !withYou(c, p),
+    title: W((w) => [`Your ${w.k} says, “It is fine, I know you are busy.”`, `${w.Tr} “Önemli değil, meşgul olduğunu biliyorum” diyor.`]),
     text: ['It is the most unsettling sentence in the language. Your calendar and your conscience are having a quiet argument.', 'Dildeki en tedirgin edici cümle. Takvimin ve vicdanın sessiz bir tartışma yürütüyor.'],
     options: [
-      { id: 'visit', label: ['Cancel something and go this week', 'Bir şeyi iptal et ve bu hafta git'], stats: { happiness: 3, health: -1 }, closeness: { kinds: ['mother', 'father'], delta: 6 }, tone: 'good', result: ['They were pleased and pretended not to be. You stayed to supper. The thing you cancelled turned out not to matter very much.', 'Memnun oldular ve olmamış gibi davrandılar. Akşam yemeğine kaldın. İptal ettiğin şeyin pek önemli olmadığı ortaya çıktı.'] },
+      { id: 'visit', label: ['Cancel something and go this week', 'Bir şeyi iptal et ve bu hafta git'], stats: { happiness: 3, health: -1 }, closeness: { kinds: ['mother', 'father'], delta: 6 }, tone: 'good', result: W((w) => [`${w.He} was pleased and pretended not to be. You stayed to supper. The thing you cancelled turned out not to matter very much.`, `Memnun oldu ve olmamış gibi davrandı. Akşam yemeğine kaldın. İptal ettiğin şeyin pek önemli olmadığı ortaya çıktı.`]) },
       { id: 'call', label: ['Call, and promise a visit soon', 'Ara ve yakında ziyaret sözü ver'], stats: { happiness: -1 }, closeness: { kinds: ['mother', 'father'], delta: 1 }, result: ['The call was long and warm. “Soon” is a word with a very strange length when you say it to someone old.', 'Görüşme uzun ve sıcaktı. “Yakında”, yaşlı birine söylendiğinde çok tuhaf bir uzunluğa sahip bir kelime.'] },
     ],
   },
+  {
+    ...F, id: 'care.parent_birthday', ages: [32, 80], cooldown: 8, light: true, parent: (c, p) => elder(c, p) && !withYou(c, p),
+    title: W((w) => [`It is your ${w.k}’s birthday, and ${w.he} says ${w.he} wants nothing.`, `${cap(w.gen)} doğum günü ve hiçbir şey istemediğini söylüyor.`]),
+    text: W((w) => [`${w.He} has said this every year since you were small. Every year ${w.he} has, strangely, wanted something.`, `Sen küçüklüğünden beri her yıl bunu söyledi. Her yıl, tuhaf biçimde, bir şey istedi.`]),
+    options: [
+      { id: 'surprise', label: ['Gather the family for a small surprise', 'Aileyi küçük bir sürpriz için topla'], usd: -90, stats: { happiness: 4 }, closeness: { kinds: ['mother', 'father'], delta: 6 }, tone: 'good', result: W((w) => [`${w.He} said “you shouldn’t have” eleven times and ate three slices of cake. At the door, ${w.he} asked quietly whether you could do it again next year.`, `On bir kez “ne gerek vardı” dedi ve üç dilim pasta yedi. Kapıda, seneye de yapıp yapmayacağını sessizce sordu.`]) },
+      { id: 'call', label: ['Call, and sing badly down the phone', 'Ara ve telefonda kötü şarkı söyle'], stats: { happiness: 2 }, closeness: { kinds: ['mother', 'father'], delta: 2 }, result: W((w) => [`${w.He} laughed so hard ${w.he} had to sit down. It was the best part of ${w.his} day, and ${w.he} told everyone.`, `O kadar güldü ki oturmak zorunda kaldı. Gününün en güzel kısmıydı ve herkese anlattı.`]) },
+    ],
+  },
+];
+
+/** The goodbye, in the words of where they lived. */
+const FAREWELL: QuickEvent = {
+  ...F, id: 'care.farewell', ages: [30, 100], once: true, weight: 60,
+  title: W((w, c) => (withYou(c, theParent(c))
+    ? [`Your ${w.k}’s room is quiet now.`, `${cap(w.gen)} odası şimdi sessiz.`]
+    : inHome(c, theParent(c))
+      ? ['The care home has one name fewer on its doors.', 'Bakımevindeki kapılardan bir isim eksildi.']
+      : ['The house you used to visit every week is quiet now.', 'Her hafta gittiğin ev şimdi sessiz.'])),
+  text: W((_w, c) => (withYou(c, theParent(c))
+    ? ['For years your Sundays had a shape: the good chair, the thermostat, the kettle. Now the shape is still there and nothing fills it.', 'Yıllarca pazarlarının bir biçimi vardı: en iyi koltuk, termostat, çaydanlık. Şimdi biçim yerinde duruyor ve hiçbir şey onu doldurmuyor.']
+    : inHome(c, theParent(c))
+      ? ['For years your Sundays had a shape: the bus, the corridor, the soup. Now the shape is still there and nothing fills it.', 'Yıllarca pazarlarının bir biçimi vardı: otobüs, koridor, çorba. Şimdi biçim yerinde duruyor ve hiçbir şey onu doldurmuyor.']
+      : ['For years your Sundays had a shape: the bus, the stairs, the kettle. Now the shape is still there and nothing fills it.', 'Yıllarca pazarlarının bir biçimi vardı: otobüs, merdiven, çaydanlık. Şimdi biçim yerinde duruyor ve hiçbir şey onu doldurmuyor.'])),
+  options: [
+    { id: 'sunday', label: ['Keep your Sunday free, for a while', 'Pazarını bir süre boş bırak'], stats: { happiness: 1, health: 1 }, tone: 'good', result: ['You sat by the window with the kettle on and, for once, did not mind having nothing to do. It helped more than you expected.', 'Çaydanlık ocakta, pencerenin kenarına oturdun ve ilk kez yapacak bir şeyin olmamasını dert etmedin. Beklediğinden çok işe yaradı.'] },
+    { id: 'thank', label: W((w) => [`Write down what looking after ${w.him} taught you`, `Ona bakmanın sana öğrettiklerini yaz`]), stats: { happiness: 2, smarts: 1 }, legacy: 2, tone: 'good', result: ['Two pages, then six. It was mostly about patience, and about a very specific way of folding a tea towel.', 'İki sayfa, sonra altı. Çoğu sabırla ve bir çay bezini katlamanın çok özel bir yoluyla ilgiliydi.'] },
+    { id: 'busy', label: ['Fill the Sundays with errands', 'Pazarları işlerle doldur'], stats: { happiness: -2 }, result: W((w) => [`The cupboards had never been so tidy. In March you caught yourself turning round to tell your ${w.k} about it.`, `Dolaplar hiç bu kadar düzenli olmamıştı. Mart ayında bunu ${w.dat} anlatmaya kalktığını fark ettin.`]) },
+  ],
+};
+
+const CARE: QuickEvent[] = [
   {
     ...F, id: 'care.partner_ill', ages: [40, 95], once: true, when: (c) => !!c.h.partner() && c.h.ageOf(c.h.partner()!.person) >= 50,
     title: ['Your partner has been diagnosed with something that will not go away.', 'Eşin geçmeyecek bir rahatsızlıkla teşhis edildi.'],
@@ -344,7 +448,7 @@ const CARE: QuickEvent[] = [
   },
   {
     ...H, id: 'care.thanks', ages: [40, 100], cooldown: 15,
-    when: (c) => since(c, 'care_parent') >= 3 && (c.h.relatives(['mother', 'father']).length > 0 || (since(c, 'care_partner') >= 0 && !!c.h.partner())),
+    when: (c) => since(c, 'care_parent') >= 3 && (livingParents(c).some((p) => caring(c, p) >= 3 && !inHome(c, p)) || (since(c, 'care_partner') >= 0 && !!c.h.partner())),
     title: ['Someone you looked after says thank you, properly.', 'Baktığın biri sana düzgünce teşekkür ediyor.'],
     text: ['It is not a speech. They say it quietly, over the dishes, looking at the soap.', 'Bir konuşma değil. Bulaşıkların başında, sabuna bakarak sessizce söylüyor.'],
     options: [
@@ -361,25 +465,6 @@ const CARE: QuickEvent[] = [
       { id: 'cane', label: ['Buy a stylish walking stick', 'Şık bir baston al'], stats: { happiness: 2 }, result: ['It has a silver handle and a surprisingly good grip. You tap it on the pavement like a retired detective.', 'Gümüş bir sapı ve şaşırtıcı derecede iyi bir tutuşu var. Emekli bir dedektif gibi kaldırıma vuruyorsun.'] },
     ],
   },
-  {
-    ...F, id: 'care.farewell', ages: [30, 100], once: true, weight: 60, when: (c) => since(c, 'care_parent') >= 0 && parentJustDied(c),
-    title: ['The house you used to visit every week is quiet now.', 'Her hafta gittiğin ev şimdi sessiz.'],
-    text: ['For years your Sundays had a shape: the bus, the stairs, the kettle. Now the shape is still there and nothing fills it.', 'Yıllarca pazarlarının bir biçimi vardı: otobüs, merdiven, çaydanlık. Şimdi biçim yerinde duruyor ve hiçbir şey onu doldurmuyor.'],
-    options: [
-      { id: 'sunday', label: ['Keep your Sunday free, for a while', 'Pazarını bir süre boş bırak'], stats: { happiness: 1, health: 1 }, tone: 'good', result: ['You sat by the window with the kettle on and, for once, did not mind having nothing to do. It helped more than you expected.', 'Çaydanlık ocakta, pencerenin kenarına oturdun ve ilk kez yapacak bir şeyin olmamasını dert etmedin. Beklediğinden çok işe yaradı.'] },
-      { id: 'thank', label: ['Write down what looking after them taught you', 'Onlara bakmanın sana öğrettiklerini yaz'], stats: { happiness: 2, smarts: 1 }, legacy: 2, tone: 'good', result: ['Two pages, then six. It was mostly about patience, and about a very specific way of folding a tea towel.', 'İki sayfa, sonra altı. Çoğu sabırla ve bir çay bezini katlamanın çok özel bir yoluyla ilgiliydi.'] },
-      { id: 'busy', label: ['Fill the Sundays with errands', 'Pazarları işlerle doldur'], stats: { happiness: -2 }, result: ['The cupboards had never been so tidy. In March you caught yourself reaching for the phone to tell them about it.', 'Dolaplar hiç bu kadar düzenli olmamıştı. Mart ayında bunu onlara anlatmak için telefona uzandığını fark ettin.'] },
-    ],
-  },
-  {
-    ...F, id: 'care.parent_birthday', ages: [32, 80], cooldown: 8, light: true, when: elderParent,
-    title: ['It is your parent’s birthday, and they say they want nothing.', 'Ebeveyninin doğum günü ve hiçbir şey istemediğini söylüyor.'],
-    text: ['They have said this every year since you were small. Every year they have, strangely, wanted something.', 'Sen küçüklüğünden beri her yıl bunu söyledi. Her yıl, tuhaf biçimde, bir şey istedi.'],
-    options: [
-      { id: 'surprise', label: ['Gather the family for a small surprise', 'Aileyi küçük bir sürpriz için topla'], usd: -90, stats: { happiness: 4 }, closeness: { kinds: ['mother', 'father'], delta: 6 }, tone: 'good', result: ['They said “you shouldn’t have” eleven times and ate three slices of cake. At the door, they asked quietly whether you could do it again next year.', 'On bir kez “yapmamalıydınız” dediler ve üç dilim pasta yediler. Kapıda sessizce gelecek yıl da yapıp yapamayacağını sordular.'] },
-      { id: 'call', label: ['Call, and sing badly down the phone', 'Ara ve telefonda kötü şarkı söyle'], stats: { happiness: 2 }, closeness: { kinds: ['mother', 'father'], delta: 2 }, result: ['They laughed so hard they had to sit down. It was the best part of their day, and they told everyone.', 'O kadar güldüler ki oturmak zorunda kaldılar. Günlerinin en güzel kısmıydı ve herkese anlattılar.'] },
-    ],
-  },
 ];
 
-export const careEvents: EventDef[] = CARE.map(quickEvent);
+export const careEvents: EventDef[] = [...PARENT.map(parentCard), ...CARE.map(quickEvent), about(FAREWELL, lostParent)];
