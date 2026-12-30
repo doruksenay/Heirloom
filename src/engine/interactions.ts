@@ -993,7 +993,7 @@ export function interactionsFor(s: GameState, personId: string): InteractionOpti
     const lim = ENDINGS.has(d.id) ? blocked : limitHit;
     return {
       id: d.id,
-      label: d.labelFn ? d.labelFn(c) : s.lang === 'tr' ? d.labelTr : d.label,
+      label: d.labelFn ? d.labelFn(c) : c.t(d.label, d.labelTr),
       disabled: lim || (d.available ? !d.available(c, person, rel) : false),
       // playtest round 7 (S4-12): seventeen grey buttons in prison and no word why
       reason: jailed && !blocked && !ENDINGS.has(d.id) ? c.t('You are in prison', 'Cezaevindesin') : !lim && d.available && !d.available(c, person, rel) ? whyNot(c, d, person, rel) : undefined,

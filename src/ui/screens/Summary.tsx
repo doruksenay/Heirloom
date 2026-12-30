@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { getRibbon, ribbonDesc, ribbonName } from '../../engine/ribbons';
-import { T, Tn, fmtInt } from '../../i18n/ui';
+import { T, Tn, fmtInt, inDialect } from '../../i18n/ui';
 import { ConfirmEnd, familyLoss } from '../ConfirmEnd';
 import { causeTr } from '../../engine/game';
 import { goalDef, goalLabel } from '../../engine/goals';
@@ -52,7 +52,7 @@ export function Summary({ app }: { app: AppApi }) {
   const chosen = cards.find((x) => x.person.id === picked);
   const settlement = chosen ? (choice ? estateSettlement(s, chosen.person.id, choice) : chosen.settlement) : undefined;
   const tr = app.lang === 'tr';
-  const rName = ribbon ? ribbonName(ribbon, app.lang) : '';
+  const rName = ribbon ? inDialect(ribbonName(ribbon, app.lang)) : '';
   // a first-time ribbon is marked on the ribbon chip itself, not with a toast over the heir cards (review item 5)
   const [confirmNew, setConfirmNew] = useState(false);
   const [newRibbon] = useState(() => !!ribbon && !(app.profile.ribbons ?? []).includes(ribbon.id));
@@ -191,7 +191,7 @@ export function Summary({ app }: { app: AppApi }) {
         {ribbon && (
           <div class="chip accent" style={{ fontSize: 'calc(14px * var(--fs, 1))', padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: '2px', whiteSpace: 'normal' }}>
             <span>{newRibbon ? T('New ribbon: {name}', { name: rName }) : T('Ribbon: {name}', { name: rName })}</span>
-            <span style={{ fontWeight: 500, opacity: 0.85 }}>{ribbonDesc(ribbon, app.lang)}</span>
+            <span style={{ fontWeight: 500, opacity: 0.85 }}>{inDialect(ribbonDesc(ribbon, app.lang))}</span>
           </div>
         )}
         {(s.player.goals ?? []).length > 0 && (
