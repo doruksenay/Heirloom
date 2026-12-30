@@ -8,6 +8,8 @@ import { justiceEvents } from './events-justice';
 import { prisonEvents } from './events-prison';
 import { closeOldBooks, heistDue, streetEvents } from './events-street';
 import { crimeLaterActivities, crimeLaterEvents, crimeLaterGoals } from './later';
+import { crewActivities, crewEvents, crewPanel, crewSchedule, crewTile, crewYear } from './crew';
+import { fmtMoneyShort } from '../../engine/context';
 import { convictFor, crimeState, isPetty, localMoney, peekCrime, yearsServed } from './state';
 import { crimeMoreAEvents } from './events-more-a';
 import { crimeMoreBEvents } from './events-more-b';
@@ -23,6 +25,7 @@ import { fixedWeight } from '../base/quick-event';
 // Files:
 //   state.ts          re-exports base/street-law.ts: crime state, convict() / arrest() / sentence caps
 //   events-street.ts  the crime ladder: burglary, gang, knockoffs, car theft, heist, embezzlement, tax fraud, raid
+//   crew.ts           the membership: regular jobs, the way out, the tile and the card
 //   events-justice.ts trial, detective, statute of limitations
 //   events-prison.ts  fights, classes, parole, cellmate, letters, riot, escape
 //   events-after.ts   job hunting with a record, kids asking, old crew, redemption, the attic
@@ -45,17 +48,21 @@ export const crimePack: ContentPack = {
   description: 'Burglary, gangs, heists, big trials and prison life in depth. Builds on the free street crime: every choice has a cost, and your family remembers.',
   rating: 'mature',
   entitlement: CRIME_ENTITLEMENT,
-  events: [...streetEvents, ...justiceEvents, ...prisonEvents, ...afterEvents, ...crimeLaterEvents, ...crimeMoreAEvents, ...crimeMoreBEvents, ...fixedWeight(crimeMoreEvents, 15)],
-  activities: [...crimeActivities, ...crimeLaterActivities],
+  events: [...streetEvents, ...crewEvents, ...justiceEvents, ...prisonEvents, ...afterEvents, ...crimeLaterEvents, ...crimeMoreAEvents, ...crimeMoreBEvents, ...fixedWeight(crimeMoreEvents, 15)],
+  activities: [...crimeActivities, ...crewActivities, ...crimeLaterActivities],
 
   // playtest round 7 (#55): the planned night was one card in a pool of thousands, so most plans never happened and the
   // activity stayed locked. It takes the first free slot from the year after the plan; a trial, prison or a death in the
   // family only pushes it back, because the plan itself stays on the record (old saves too).
   schedule: (c, current) => current ?? (heistDue(c) ? 'crime.heist_night' : null),
 
+  // a crew member's regular job, in a year nothing else asked for the slot
+  lateSchedule: crewSchedule,
+
   // heat cooling and noticing a release run in the free game (base/street.ts streetOnYear) on the same state
   onYear: (c) => {
     closeOldBooks(c);
+    crewYear(c);
     // a big charge that waited three years for crime.trial (the year's slot kept going to life-stage moments) is
     // tried anyway: the plea deal, half the sentence asked for
     const ch = peekCrime(c.p)?.charge;
@@ -80,12 +87,16 @@ export const crimePack: ContentPack = {
     const tr = s.lang === 'tr';
     const tiles: { label: string; value: string }[] = [];
     if (p.criminalRecord > 0) tiles.push({ label: tr ? 'Sabıka' : 'Record', value: tr ? `${p.criminalRecord} kayıt` : `${p.criminalRecord} conviction${p.criminalRecord > 1 ? 's' : ''}` });
+    const crew = crewTile(s);
+    if (crew) tiles.push(crew);
     if (!st || p.jailYears > 0) return tiles;
     if (st.charge) tiles.push({ label: tr ? 'Dava' : 'Trial', value: tr ? 'Kefaletle dışarıda' : 'Out on bail' });
     else if (st.fugitive) tiles.push({ label: tr ? 'Durum' : 'Status', value: tr ? 'Firari' : 'Fugitive' });
     else if (st.heat >= 30) tiles.push({ label: tr ? 'Polis' : 'Police', value: st.heat >= 60 ? (tr ? 'Peşinde' : 'On your trail') : tr ? 'Şüpheleniyor' : 'Suspicious' });
     return tiles;
   },
+
+  panel: (s) => crewPanel(s, (n) => fmtMoneyShort(n, s.player.countryId, s.lang)),
 
   goals: [
     { id: 'crime_heist', label: 'Pull off a heist', labelTr: 'Bir soygunu başarıyla tamamla', check: (s) => s.player.achievements.includes('heist') },

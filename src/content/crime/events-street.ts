@@ -4,7 +4,7 @@ import { companyOf } from '../shared/boss-state';
 import { inMourning } from '../../engine/context';
 import { say, sayWith, type Pair } from '../base/lines';
 import { inTr } from '../base/events-flavour';
-import { arrest, convict, convictFor, crimeState, free, gotAway, heatOf, peekCrime, petty, sentenceFor } from './state';
+import { arrest, convictFor, crimeState, free, gotAway, heatOf, peekCrime, petty, sentenceFor } from './state';
 
 // The crime ladder: from market-stall knockoffs to a crew heist, plus white-collar crime.
 
@@ -225,48 +225,14 @@ export const streetEvents: EventDef[] = [
           c.h.flag('gang');
           c.h.money(earn(c, 5000));
           c.h.stat('happiness', -4);
-          return c.t('You joined the crew. The money is good. The sleep is not.', 'Çeteye katıldın. Para iyi. Uyku o kadar değil.');
+          return c.t('You joined the crew. The money is good. The sleep is not. They will call you with a job every couple of years.', 'Çeteye katıldın. Para iyi. Uyku o kadar değil. İki yılda bir seni bir iş için arayacaklar.');
         },
         tone: 'bad',
       },
       { id: 'refuse', label: (c) => c.t('Walk away', 'Arkanı dön ve git'), resolve: (c) => c.t('You walked away. He smiled like he would see you again.', 'Arkanı dönüp gittin. Adam, yine görüşeceğiz der gibi gülümsedi.') },
     ],
   },
-  {
-    id: 'crime.gang_job',
-    category: 'crime',
-    minAge: 18,
-    // the crew stops calling a getaway driver in their seventies
-    maxAge: 70,
-    cooldown: 2,
-    when: (c) => c.h.has('gang') && free(c),
-    title: (c) => c.t('The crew needs a driver tonight.', 'Çetenin bu gece bir şoföre ihtiyacı var.'),
-    text: (c) => c.t('No questions. Double the usual cut.', 'Soru sormak yok. Payın her zamankinin iki katı.'),
-    choices: [
-      {
-        id: 'drive',
-        label: (c) => c.t('Drive', 'Direksiyona geç'),
-        resolve: (c) => {
-          if (c.rng.chance(0.7 - heatOf(c) / 300)) {
-            const take = wage(c, 12000);
-            c.h.money(take);
-            gotAway(c, 'robbery', take, 15);
-            return c.t('The job went smoothly. You counted the money with shaking hands.', 'İş tıkırında gitti. Parayı titreyen ellerle saydın.');
-          }
-          return convict(c, c.rng.int(3, 8), 'armed robbery', 'Silahlı soygun');
-        },
-      },
-      {
-        id: 'out',
-        label: (c) => c.t('Tell them you are out', 'Bu işte yokum de'),
-        resolve: (c) => {
-          c.h.unflag('gang');
-          c.h.stat('health', -10);
-          return c.t('You told them you were out. They made sure you would remember the conversation.', 'Artık yokum dedin. O konuşmayı asla unutmayacağından emin oldular.');
-        },
-      },
-    ],
-  },
+  // the crew's regular jobs: crew.ts
 
   // ------------------------------------------------------------ the ladder
   {
