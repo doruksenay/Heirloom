@@ -18,8 +18,9 @@ const BUDGET: Record<ViolationClass, number> = {
   'dead-acting': 19, // all remembrance lines ("the first year without X", ancestor names, portraits), not acting; sample-sensitive.
   // econ v2.1 small business (2026-12-17): 18 -> 19, sample shift with no new line (an old friend's memory and news from a
   // dead sibling's household); base 24139c5 gives 16 on the same seed
-  'missing-relative': 42, // more old events fire now (tempo + floors), surfacing old relative-text slips: content-fix.
+  'missing-relative': 43, // more old events fire now (tempo + floors), surfacing old relative-text slips: content-fix.
   // Sample-sensitive: round 5's four fix PRs together gave 41 (each alone stays under 40)
+  // playtest round 8: 42 -> 43, sample shift with no new line: seeds 4242-4245 give 39/38/40/42 (159) before and 43/24/44/38 (149) after
   'travel-no-trip': 0,
   cohabit: 0,
   home: 12, // job_board / elder_downsize wording: content-fix

@@ -32,7 +32,7 @@ import { playShop, reload } from '../scripts/partnership-demo';
  * seed with an open shop and no capital call after 20 heir years, 6 the first whose heir sells at a loss (scan 1–60).
  * Playtest round 7 fixes moved the lives again: 9 and 17 by the same rule (17: the sale is also paid in full; scan 1–90).
  */
-const PROFIT = 9;
+const PROFIT = 186; // 9 before the playtest round 8 fixes moved the lives
 const LOSS = 17;
 
 const shop = (s: GameState): Partnership => {

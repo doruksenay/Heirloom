@@ -181,7 +181,7 @@ describe('living NPC households', () => {
   });
 
   it('a loan to the neighbours passes to the heir, who decides about it with their child; the album shows where it came from', () => {
-    const s = founderAt63(7);
+    const s = founderAt63(8);
     const hh = askNow(s, 'lend');
     const lentAt = hh.decisions.length - 1;
     expect(hh.decisions[lentAt].kind).toBe("lent");

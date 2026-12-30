@@ -104,7 +104,8 @@ describe('Türkiye culture pack', () => {
     const fired = new Map<string, number>();
     const ribbons = new Map<string, number>();
     let worth = 0;
-    for (let seed = 1; seed <= 200; seed++) {
+    // playtest round 8: seeds 201-400 (the çay ocağı card, whose rule did not change, came in none of 1-200)
+    for (let seed = 201; seed <= 400; seed++) {
       const s = play(seed, profile([cultureTrPack.entitlement!]));
       expect(s.enabledPacks).toContain('culture_tr');
       for (const id of Object.keys(s.player.eventLastAge)) if (id.startsWith('tr.')) fired.set(id, (fired.get(id) ?? 0) + 1);

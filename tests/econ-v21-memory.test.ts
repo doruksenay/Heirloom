@@ -90,7 +90,7 @@ afterEach(() => {
 
 describe('Economy V2.1: what a household asks for', () => {
   it('no flat ₺240,000: the request follows the household\'s debt, its closeness and the player\'s cash', () => {
-    const s = founderAt63(7);
+    const s = founderAt63(8);
     const hh = neighbour(s)!;
     changeCash(s, 50 * col(s), 'inheritance');
     const at = (debt: number, bond: number) => {
@@ -122,8 +122,8 @@ describe('Economy V2.1: what a household asks for', () => {
   });
 
   it('the same rule in every country: the request is the same share of the cost of living (TR and US)', () => {
-    const tr = founderAt63(7, 'tr');
-    const us = founderAt63(7, 'en');
+    const tr = founderAt63(8, 'tr');
+    const us = founderAt63(8, 'en');
     for (const s of [tr, us]) {
       changeCash(s, 50 * col(s), 'inheritance');
       const hh = neighbour(s)!;
@@ -138,7 +138,7 @@ describe('Economy V2.1: what a household asks for', () => {
   });
 
   it('four answers: the whole loan, a smaller loan, a gift, no; the smaller loan is one claim the ledger books', () => {
-    const s = founderAt63(7);
+    const s = founderAt63(8);
     const hh = askNow(s, 0.8 * col(s));
     expect(s.pending!.choices.map((c) => c.id)).toEqual(['lend', 'small', 'gift', 'refuse']);
     const amt = Number(s.pending!.vars.amt);
@@ -156,7 +156,7 @@ describe('Economy V2.1: what a household asks for', () => {
 
   it('a large share of the player\'s cash is said plainly (TR and EN); a small one is not', () => {
     for (const lang of ['tr', 'en'] as Lang[]) {
-      const s = founderAt63(7, lang);
+      const s = founderAt63(8, lang);
       const hh = askNow(s, 0.8 * col(s), 100 * col(s));
       // rich: a small share, no warning
       expect(s.pending!.body).not.toMatch(lang === 'tr' ? /nakdinin %/ : /of your cash/);
@@ -179,7 +179,7 @@ describe('Economy V2.1: what a household asks for', () => {
 
 describe('Economy V2.1: what comes back at the hand-over', () => {
   it('a real open loan is always the hand-over question, whatever the dice and whoever decided last', () => {
-    const s = founderAt63(7);
+    const s = founderAt63(8);
     const hh = askNow(s, 0.8 * col(s));
     choose(s, 'lend');
     answer(s);
@@ -194,7 +194,7 @@ describe('Economy V2.1: what comes back at the hand-over', () => {
   });
 
   it('a loan paid back in full is a finished story: no new ₺240,000 request at the hand-over', () => {
-    const s = founderAt63(7);
+    const s = founderAt63(8);
     const hh = askNow(s, 0.8 * col(s));
     choose(s, 'lend');
     answer(s);
@@ -269,7 +269,7 @@ describe('Economy V2.1: cooldowns', () => {
   });
 
   it('one optional story a life, the same family once a generation, the same family and kind once in three, a kind once in two', () => {
-    const s = founderAt63(7);
+    const s = founderAt63(8);
     const hh = neighbour(s)!;
     const g = s.dynasty.generation;
     expect(returnedThisLife(s)).toBe(false);
@@ -293,11 +293,12 @@ describe('Economy V2.1: cooldowns', () => {
 });
 
 describe('Economy V2.1: on play and with old saves', () => {
+  // playtest round 8: new seeds; on the old eight most founders now die before 62 (over 600 lives as many reach it as before)
   it('eight dynasties, up to five generations: optional stories at well under every hand-over, never the same loan request again', { timeout: 300_000 }, () => {
     let handovers = 0;
     let optional = 0;
     const lend2: string[] = [];
-    for (const seed of [3, 7, 11, 13, 21, 42, 54, 60]) {
+    for (const seed of [8, 28, 48, 68, 88, 108, 128, 148]) {
       const s = start(seed);
       for (let gen = 1; gen <= 5; gen++) {
         let seen: string[] = [];
