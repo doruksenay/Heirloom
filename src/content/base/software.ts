@@ -14,7 +14,7 @@
 // Money goes through c.h.money with the existing statement keys only: work (signing bonus), education (interview
 // course), companyCapital (money put into the business), companyDistribution (money taken out), companySale (shares
 // or the business sold), loan (the business loan). No new key.
-import type { ActivityDef, ChoiceDef, Ctx, EventDef, PackPanel } from '../types';
+import type { ActivityDef, ChoiceDef, Ctx, EventDef, ForSale, PackPanel } from '../types';
 import type { GameState, Player } from '../../engine/types';
 import { addVariedPerformance, fmtMoney } from '../../engine/context';
 import { recordCareerEvidence } from '../../engine/career-paths';
@@ -611,6 +611,27 @@ function clearLoan(c: Ctx, st: SwStartup): number {
   if (owed > 0) c.h.money(-owed, 'loan');
   delete st.loan;
   return owed;
+}
+/** The software business sold to pay the founder's debts (debt-cascade.ts), at the price a buyer offers this year. No RNG. */
+export function startupForSale(c: Ctx): ForSale | undefined {
+  const st = startupOf(c.p);
+  if (!st) return undefined;
+  const price = offerFor(c, st);
+  const value = price - loanPayoff(st.loan);
+  if (value <= 0) return undefined;
+  const n = bizName(c, st.name);
+  return {
+    what: [`${n}, your software business`, `${n} adlı yazılım işini`],
+    value,
+    sell: (x) => {
+      const own = startupOf(x.p)!;
+      x.h.money(price, 'companySale');
+      clearLoan(x, own);
+      own.cash = 0;
+      closeStartup(x, own, 'sold');
+      return value;
+    },
+  };
 }
 const sameBiz = (c: Ctx) => startupOf(c.p)?.uid === String(c.vars.uid ?? '');
 
