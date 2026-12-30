@@ -31,6 +31,8 @@ interface HolidayDef {
   usd: number;
   abroad: boolean;
   minAge?: number;
+  /** A holiday on foot or on skis: not offered past this age or below this health (playtest round 7, #73). */
+  fit?: { maxAge: number; health: number };
   happy: number;
   health?: number;
   lines: Pair[];
@@ -60,6 +62,7 @@ const HOLIDAYS: HolidayDef[] = [
     usd: 1800,
     abroad: true,
     minAge: 12,
+    fit: { maxAge: 75, health: 35 },
     happy: 7,
     health: 1,
     lines: [
@@ -95,6 +98,7 @@ const HOLIDAYS: HolidayDef[] = [
     usd: 2200,
     abroad: true,
     minAge: 18,
+    fit: { maxAge: 80, health: 35 },
     happy: 9,
     health: 2,
     lines: [
@@ -144,10 +148,10 @@ const HOLIDAYS: HolidayDef[] = [
 ];
 
 /** One twist in four, the same roll in both languages. */
-const TWISTS: { line: Pair; stats?: Partial<Record<StatKey, number>>; usd?: number; abroad?: boolean }[] = [
-  { line: ['On the first day you fell asleep in the sun and spent the second looking like a tomato.', 'İlk gün güneşte uyuyakaldın, ikinci günü domates gibi geçirdin.'], stats: { health: -1 } },
-  { line: ['Your suitcase went somewhere else for three days. You bought a shirt with a palm tree on it and kept it.', 'Bavulun üç gün boyunca başka bir yere gitti. Üzerinde palmiye olan bir gömlek aldın ve hâlâ duruyor.'], usd: -80, abroad: true },
-  { line: ['Something you ate disagreed with you for two days. You know exactly which prawn it was.', 'Yediğin bir şey iki gün boyunca seninle anlaşamadı. Hangi karides olduğunu çok iyi biliyorsun.'], stats: { health: -3 } },
+const TWISTS: { line: Pair; stats?: Partial<Record<StatKey, number>>; usd?: number; abroad?: boolean; warm?: boolean }[] = [
+  { line: ['On the first day you fell asleep in the sun and spent the second looking like a tomato.', 'İlk gün güneşte uyuyakaldın, ikinci günü domates gibi geçirdin.'], stats: { health: -1 }, warm: true },
+  { line: ['Your suitcase went somewhere else for three days. You bought a shirt with a palm tree on it and kept it.', 'Bavulun üç gün boyunca başka bir yere gitti. Üzerinde palmiye olan bir gömlek aldın ve hâlâ duruyor.'], usd: -80, abroad: true, warm: true },
+  { line: ['Something you ate disagreed with you for two days. You know exactly which prawn it was.', 'Yediğin bir şey iki gün boyunca seninle anlaşamadı. Hangi karides olduğunu çok iyi biliyorsun.'], stats: { health: -3 }, warm: true },
   { line: ['A mix-up at the desk gave you the best room in the place. You did not correct them.', 'Resepsiyondaki bir karışıklık yüzünden en güzel oda sana verildi. Düzeltmedin.'], stats: { happiness: 2 } },
   { line: ['A local took you to a place no guidebook knows. You still talk about that dinner.', 'Yerel biri seni hiçbir rehberde olmayan bir yere götürdü. O akşam yemeğinden hâlâ bahsediyorsun.'], stats: { happiness: 2 } },
   { line: ['It rained every single day. You saw a lot of museums and a lot of cafés, and liked it more than you expected.', 'Her gün yağmur yağdı. Bir sürü müze ve bir sürü kafe gördün ve beklediğinden çok sevdin.'] },
@@ -176,7 +180,7 @@ const HOLIDAY: EventDef = {
       (h): ChoiceDef => ({
         id: h.id,
         label: (c) => `${c.t(...h.label)} (${c.h.fmt(holidayCost(c, h))})`,
-        hidden: (c) => (h.minAge !== undefined && c.age < h.minAge) || (h.id === 'resort' && kidsAtHome(c).length === 0),
+        hidden: (c) => (h.minAge !== undefined && c.age < h.minAge) || (!!h.fit && (c.age > h.fit.maxAge || c.p.stats.health < h.fit.health)) || (h.id === 'resort' && kidsAtHome(c).length === 0),
         requires: (c) => c.p.money >= holidayCost(c, h),
         requiresLabel: 'Not enough money',
         tone: 'good',
@@ -192,7 +196,7 @@ const HOLIDAY: EventDef = {
           // one roll for the twist, whatever happens
           const r = c.rng.next();
           const tw = TWISTS[Math.floor(r * 4 * TWISTS.length) % TWISTS.length];
-          if (r < 0.25 && (h.abroad || !tw.abroad)) {
+          if (r < 0.25 && (h.abroad || !tw.abroad) && !(tw.warm && h.id === 'ski')) {
             stats(c, tw.stats);
             if (tw.usd) c.h.money(earnOrPay(c, tw.usd));
             return `${line} ${c.t(...tw.line)}`;

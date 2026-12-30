@@ -1,7 +1,8 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
 import { cap, dat, wage } from './util';
 import { byCountry, inTr } from './events-flavour';
-import { inPrison, say, type Pair } from './lines';
+import { inPrison, rotate, say, type Pair } from './lines';
+import { hasCond } from '../health/state';
 import { T, ch, num, nmv, noMourn, afford, working, partnered, setPartner } from './adult-kit';
 import { aliveKin } from './kin';
 
@@ -25,13 +26,35 @@ function recover(c: Ctx) {
   c.h.flag(SOBER);
 }
 
+/** Said the first year, then every fourth while it lasts; each line at most once in a life (playtest round 7, #64). */
+const DRINK_YEARS: Pair[] = [
+  ['The bottle has a place in the weekly shop now. Your sleep, your temper and your wallet all feel it.', 'Şişenin artık haftalık alışverişte bir yeri var. Uykun, sinirlerin ve cüzdanın bunu hissediyor.'],
+  ['The people at home have learned to read your evenings by the sound of the glass.', 'Yakınların akşamlarını bardağın sesinden okumayı öğrendi.'],
+  ['You promised yourself a dry month. It lasted nine days.', 'Kendine içkisiz bir ay sözü verdin. Dokuz gün sürdü.'],
+  ['The mornings are getting heavier. You blame the pillow, then the weather.', 'Sabahlar ağırlaşıyor. Suçu önce yastığa, sonra havaya atıyorsun.'],
+  ['You added up what the drinking cost this year, and then folded the paper away.', 'İçkinin bu yıl neye mal olduğunu hesapladın, sonra kâğıdı katlayıp kaldırdın.'],
+  ['You left early again, before anyone could count your glasses.', 'Kimse kaç kadeh içtiğini saymadan yine erken kalktın.'],
+];
+const PILL_YEARS: Pair[] = [
+  ['The painkillers are no longer about the pain. You know the opening hours of three pharmacies.', 'Ağrı kesiciler artık ağrı için değil. Üç eczanenin çalışma saatlerini ezbere biliyorsun.'],
+  ['There is a strip of tablets in every coat you own.', 'Sahip olduğun her paltonun cebinde bir şerit hap var.'],
+  ['You counted the tablets twice this week and got a different number each time.', 'Bu hafta hapları iki kez saydın; ikisinde de başka bir sayı çıktı.'],
+  ['You went a day without them. By evening your hands had told everyone.', 'Bir günü hapsız geçirdin. Akşama ellerin herkese anlatmıştı.'],
+  ['The pharmacist asked, kindly, how the pain was. You changed pharmacies.', 'Eczacı nazikçe ağrının nasıl olduğunu sordu. Eczaneni değiştirdin.'],
+  ['The days are softer at the edges, and a little shorter than they should be.', 'Günlerin kenarları yumuşak; bir de olması gerekenden biraz kısa.'],
+];
+
 /** The yearly cost of an addiction (no rng). */
 export function healthOnYear(c: Ctx) {
   if (!struggling(c) || inPrison(c)) return;
   c.h.stat('health', -2);
   c.h.stat('happiness', -1);
-  c.h.money(-wage(c, 300));
+  c.h.money(-wage(c, 300), 'addiction');
   c.h.relatives(['spouse', 'partner', 'child']).forEach((r) => c.h.closeness(r.person.id, -1));
+  const drink = c.h.has(DRINK);
+  const lines = drink ? DRINK_YEARS : PILL_YEARS;
+  const year = Math.max(1, sinceFlag(c, drink ? DRINK : PILLS));
+  if (year % 4 === 1 && year < lines.length * 4) c.h.log(rotate(c, drink ? 'ad.drink' : 'ad.pills', lines), 'bad');
 }
 
 const CHECKUP_FINE: Pair[] = [
@@ -46,6 +69,7 @@ export const healthEvents: EventDef[] = [
     minAge: 40,
     once: true,
     weight: 6,
+    when: (c) => !hasCond(c.p, 'hypertension'), // not news to someone already treated for it
     title: T('Your blood pressure is high. The nurse took it three times, frowning.', 'Tansiyonun yüksek. Hemşire kaşlarını çatarak üç kez ölçtü.'),
     text: T('"Salt, stress or genes," says the doctor. "Probably all three."', 'Doktor "Tuz, stres ya da genetik" diyor. "Muhtemelen üçü birden."'),
     choices: [
@@ -450,7 +474,7 @@ export const healthEvents: EventDef[] = [
     minAge: 45,
     once: true,
     weight: 5,
-    when: noMourn,
+    when: (c) => noMourn(c) && !hasCond(c.p, 'cholesterol'),
     title: (c) => c.t(`The doctor has banned your favourite food: ${favFood(c)[0]}.`, `Doktor en sevdiğin yemeği yasakladı: ${favFood(c)[1]}.`),
     text: T('Your cholesterol has gone up "like a lift with no brakes".', 'Kolesterolün "freni patlamış asansör gibi" yükselmiş.'),
     choices: [
