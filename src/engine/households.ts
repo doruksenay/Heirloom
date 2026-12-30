@@ -637,7 +637,35 @@ export function householdsOnYear(s: GameState): HouseholdNews[] {
     for (const e of news) if (!hh.far || e.k === 'lost') out.push({ hh, e });
     if (HOUSEHOLDS.visible) repay(s, hh);
   }
+  pruneHouseholds(s);
   return out;
+}
+
+/** Above this many people of the households' own, the forgotten dead are dropped. An ordinary family never gets there. */
+export const PRUNE = { over: 300 };
+
+/**
+ * Playtest round 7 (S5-07): a very long dynasty carried thousands of dead relatives of its neighbours in the save (31
+ * generations: 5,246 people, over 1 MB of a browser's 5). Drops the record of a dead person nothing else in the save
+ * names (the player's people, decisions, claims, shops, a waiting card…), and the wedding and parent links that no
+ * living person is part of. To every reader a missing person reads as a dead one (aliveIn), and `memberIds` stays whole
+ * because a household's size is read from it, so the years to come are the same with or without this. No RNG.
+ */
+export function pruneHouseholds(s: GameState): void {
+  const b = s.households;
+  if (!b || Object.keys(b.people).length <= PRUNE.over) return;
+  const { households: _, ...game } = s;
+  // the log keeps names, not people: its ids are never looked up
+  const books = b.list.map(({ memberIds: _m, spouses: _s, parentsOf: _p, gone: _g, log: _l, ...rest }) => rest);
+  const named = new Set(JSON.stringify([game, books]).match(/\bn\d+\b/g));
+  for (const hh of b.list) {
+    const alive = (id: string) => aliveIn(s, hh, id);
+    const parentOfLiving = new Set(Object.entries(hh.parentsOf).flatMap(([kid, ps]) => (alive(kid) ? ps : [])));
+    // a dead child still counts among the children of a living couple; a dead parent links a grandchild
+    for (const [kid, ps] of Object.entries(hh.parentsOf)) if (!alive(kid) && !ps.some(alive) && !parentOfLiving.has(kid)) delete hh.parentsOf[kid];
+    for (const [x, z] of Object.entries(hh.spouses)) if (!alive(x) && !alive(z)) delete hh.spouses[x];
+  }
+  for (const [id, q] of Object.entries(b.people)) if (q.deathYear !== undefined && !named.has(id)) delete b.people[id];
 }
 
 /** The yearly instalment of a loan the household owes the player, when the till allows. Once a year at most. */
