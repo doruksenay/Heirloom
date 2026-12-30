@@ -1,7 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { aOrAn, cap, dat, eligibleJobs, gen, kin, nm, wage } from '../base/util';
 import { titleFor } from '../../engine/careers';
-import { arrest, crimeState, free, hadCrew, gotAway, goneStraight, heatOf, peekCrime, reform } from './state';
+import { arrest, crimeState, free, hadCrew, gotAway, goneStraight, heatOf, inCrew, leaveCrew, peekCrime, reform } from './state';
 
 // After prison: a record that follows you, kids who ask questions, old friends who want "one last job",
 // a way back, and secrets the next generation finds in the attic.
@@ -131,7 +131,8 @@ export const afterEvents: EventDef[] = [
     cooldown: 10,
     when: (c) => {
       const st = peekCrime(c.p);
-      return free(c) && !!st && !st.charge && !st.fugitive && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear >= 6 && (c.p.criminalRecord > 0 || st.scores >= 2 || c.h.has('gang'));
+      // a member still has a crew, not an old one
+      return free(c) && !inCrew(c) && !!st && !st.charge && !st.fugitive && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear >= 6 && (c.p.criminalRecord > 0 || st.scores >= 2);
     },
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ age: c.age + c.rng.int(-5, 5) }).id;
@@ -161,7 +162,6 @@ export const afterEvents: EventDef[] = [
         id: 'refuse',
         label: (c) => c.t('Say you are done', 'Ben bu işleri bıraktım de'),
         resolve: (c) => {
-          c.h.unflag('gang');
           c.h.stat('happiness', 4);
           const partner = c.h.partner();
           if (partner) c.h.closeness(partner.person.id, 5);
@@ -169,7 +169,7 @@ export const afterEvents: EventDef[] = [
           return c.t(
             `You told ${nm(c)} you were done, then went home and fixed the kitchen tap. It felt better than any score.`,
             `${dat(nm(c))} bu işleri bıraktığını söyledin, sonra eve gidip mutfak musluğunu tamir ettin. Hiçbir vurgun bu kadar iyi hissettirmemişti.`,
-          );
+          ) + leaveCrew(c);
         },
         tone: 'good',
       },
@@ -178,14 +178,14 @@ export const afterEvents: EventDef[] = [
         label: (c) => c.t('Tip off the police', 'Polise ihbar et'),
         resolve: (c) => {
           const st = crimeState(c.p);
-          c.h.unflag('gang');
+          const out = leaveCrew(c);
           st.heat = 0;
           if (c.rng.chance(0.4)) {
             c.h.stat('happiness', -6);
-            return c.t('Someone left a dead fish on your doorstep the next morning. Message received.', 'Ertesi sabah kapının önünde ölü bir balık buldun. Mesaj alındı.');
+            return c.t('Someone left a dead fish on your doorstep the next morning. Message received.', 'Ertesi sabah kapının önünde ölü bir balık buldun. Mesaj alındı.') + out;
           }
           c.h.stat('happiness', 2);
-          return c.t(`${nm(c)} was arrested that week. You never told anyone it was you.`, `${nm(c)} o hafta tutuklandı. Onu senin ihbar ettiğini kimseye söylemedin.`);
+          return c.t(`${nm(c)} was arrested that week. You never told anyone it was you.`, `${nm(c)} o hafta tutuklandı. Onu senin ihbar ettiğini kimseye söylemedin.`) + out;
         },
       },
     ],
