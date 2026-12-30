@@ -129,8 +129,14 @@ export function askerlikPending(c: Ctx): boolean {
   return true;
 }
 
+/** Wanted by the police, or out on bail with a trial to come: read straight from p.ext.crime (street-law.ts imports this file). */
+export function lawTrouble(c: Ctx): 'wanted' | 'charged' | undefined {
+  const st = c.p.ext?.crime as { fugitive?: boolean; charge?: unknown } | undefined;
+  return st?.fugitive ? 'wanted' : st?.charge ? 'charged' : undefined;
+}
+
 /** Why a shown job would not hire this player, most important first ([] = they qualify). No RNG. */
-export type JobGap = 'too_old' | 'too_young' | 'over_age' | 'student' | 'education' | 'major' | 'smarts' | 'health' | 'record' | 'kpss' | 'academy' | 'askerlik' | 'other';
+export type JobGap = 'too_old' | 'too_young' | 'over_age' | 'student' | 'education' | 'major' | 'smarts' | 'health' | 'record' | 'wanted' | 'charged' | 'kpss' | 'academy' | 'askerlik' | 'other';
 export function jobGaps(c: Ctx, j: JobDef): JobGap[] {
   const gaps: JobGap[] = [];
   const r = j.req ?? {};
@@ -149,6 +155,9 @@ export function jobGaps(c: Ctx, j: JobDef): JobGap[] {
   const hasDegree = !!degree && jobMajors(j).includes(degree) && p.stats.smarts >= MAJOR_INFO[degree].minSmarts;
   if (!hasDegree && (j.minSmarts > p.stats.smarts + 10 || (r.smarts !== undefined && p.stats.smarts < r.smarts))) gaps.push('smarts');
   if (r.health !== undefined && p.stats.health < r.health) gaps.push('health');
+  // round 8 (#78): a warrant or an open case shows up in the same background check as a conviction
+  const trouble = r.cleanRecord ? lawTrouble(c) : undefined;
+  if (trouble) gaps.push(trouble);
   if (r.cleanRecord && p.criminalRecord > 0) gaps.push('record');
   if (trRules(c)) {
     // round 7: Türkiye's state posts: the police school (or a degree) for the police, a KPSS score for memur posts,
@@ -163,11 +172,11 @@ export function jobGaps(c: Ctx, j: JobDef): JobGap[] {
 }
 
 /**
- * Round 7: the study and Türkiye public-sector gaps alone (full-time study, police school, KPSS, askerlik), for
+ * Round 7: the study, record and Türkiye public-sector gaps alone (full-time study, police school, KPSS, askerlik), for
  * content that picks jobs without jobGaps (the Campus fair). True when one of them blocks the job.
  */
 export function publicRulesBlock(c: Ctx, j: JobDef): boolean {
-  return jobGaps(c, j).some((g) => g === 'student' || g === 'kpss' || g === 'academy' || g === 'askerlik');
+  return jobGaps(c, j).some((g) => g === 'student' || g === 'record' || g === 'wanted' || g === 'charged' || g === 'kpss' || g === 'academy' || g === 'askerlik');
 }
 
 /** Jobs this player could realistically be hired for (offers, tips, headhunters). The job board lists more: see job-board.ts. */
