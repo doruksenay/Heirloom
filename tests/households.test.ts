@@ -58,7 +58,7 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // the wake-up call's repeat titles, and the family's memory of which variant it read last (dynasty.lineMemory: the
 // wake-up call, the parents' cover); with those undone the old 16 hashes come back, and the events are the same.
 // Checked against a scratch run with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['86852030a178cd1e', '64548d48ade85f62', '855d33a9c51c19f9', '5fcaae999348d253', 'eaa3c5315454b94f', '3bbc3c83b7425e33', '6300b632b523ec1a', 'db625b97e08fe88c', '668820363cf6ade0', 'e94e79b20fa4ac7e', '8637f640d8ebe475', 'c9726d4fc3f57b81', '1336875e408a3b26', '0f8382e17d5a9868', 'da48b35835283246', '42b549e1e98d1aa5'];
+const PRE_HOUSEHOLD_HASHES = ['d3a86864c1fa0f08', '065204872ce4e4d1', '7ccad04be76d9c50', 'c0fac9f2eca47c65', 'b0380819e5f12023', '8285334ee1119281', '511cd031282edb97', 'c36339497ad8ae80', '6eda6a2952ef705c', '2a3e2647d90a8a28', '8b1b79ed9466253e', '8c183cb1ec1bf66e', '968a8db374a4cd38', '2ab3d37b578481a7', '8b699b3621d970e2', '2e563b8687fc0c73'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>
@@ -181,7 +181,7 @@ describe('living NPC households', () => {
   });
 
   it('a loan to the neighbours passes to the heir, who decides about it with their child; the album shows where it came from', () => {
-    const s = founderAt63(7);
+    const s = founderAt63(8);
     const hh = askNow(s, 'lend');
     const lentAt = hh.decisions.length - 1;
     expect(hh.decisions[lentAt].kind).toBe("lent");

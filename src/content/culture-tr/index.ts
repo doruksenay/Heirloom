@@ -636,6 +636,7 @@ const youth: EventDef[] = [
         resolve: (c) => {
           c.h.money(-wage(c, 1200));
           c.h.stat('happiness', 5);
+          c.h.flag('uni_no_dorm'); // campus/state.ts inDorm
           return c.t('You rented a flat with friends: three flatmates, one sink and an endless war over the dishes. Freedom tastes like burnt menemen (eggs and peppers).', 'Arkadaşlarla ev tuttunuz: üç ev arkadaşı, tek lavabo, bitmeyen bir bulaşık savaşı. Özgürlüğün tadı yanık menemen gibi.');
         },
       },
@@ -645,6 +646,7 @@ const youth: EventDef[] = [
         badge: 'Free',
         resolve: (c) => {
           c.h.stat('happiness', -2);
+          c.h.flag('uni_no_dorm');
           closeAll(c, ['mother', 'father'], 2);
           return hasMom(c) || hasDad(c)
             ? c.t(

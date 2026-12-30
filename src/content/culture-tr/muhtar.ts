@@ -1,6 +1,6 @@
 import type { ActivityDef, ChoiceDef, Ctx, EventDef } from '../types';
 import type { Player } from '../../engine/types';
-import { wage } from '../base/util';
+import { lawTrouble, wage } from '../base/util';
 import { inTR } from './common';
 import { emig } from '../base/abroad';
 
@@ -304,7 +304,7 @@ export const muhtarEvents: EventDef[] = [announce, campaign, election];
 // ------------------------------------------------------------------ the activity
 
 /** A local with a clean record (someone who moved to Türkiye from abroad is not on the neighborhood's voter roll). */
-const canRun = (c: Ctx) => inTR(c) && !emig(c) && c.p.jailYears === 0 && c.p.criminalRecord === 0 && !isMuhtar(c.p);
+const canRun = (c: Ctx) => inTR(c) && !emig(c) && c.p.jailYears === 0 && c.p.criminalRecord === 0 && !lawTrouble(c) && !isMuhtar(c.p);
 
 export const muhtarActivities: ActivityDef[] = [
   {

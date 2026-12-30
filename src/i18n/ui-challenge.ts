@@ -8,6 +8,8 @@ export const TR_CHALLENGE: Record<string, string> = {
   'Best: {n} points': 'En iyi: {n} puan',
   'Challenge': 'Mücadele',
   '+{score} points · total {total} · generation {g}/{max}': '+{score} puan · toplam {total} · kuşak {g}/{max}',
+  'This life': 'Bu hayat',
+  '+{score} points · generation {g}/{max}': '+{score} puan · kuşak {g}/{max}',
   'Challenge complete: {total} points': 'Mücadele tamamlandı: {total} puan',
   'The line ended early: {total} points': 'Soy erken bitti: {total} puan',
   'New best!': 'Yeni rekor!',

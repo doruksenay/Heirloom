@@ -741,7 +741,7 @@ export const careerEventsR4c: EventDef[] = [
       {
         id: 'explain',
         label: L('Explain the bakery has only hot bread', 'Fırında sadece sıcak ekmek olduğunu anlat'),
-        resolve: (c) => c.t('She accepted it as if you had announced a national tragedy. Then she gave you a slice of börek.', 'Sanki ulusal bir felaket duyurmuşsun gibi kabullendi. Sonra sana bir dilim börek verdi.'),
+        resolve: (c) => c.t('She accepted it as if you had announced a national tragedy. Then she gave you a slice of ' + (inTr(c) ? 'börek' : 'cake') + '.', `Sanki ulusal bir felaket duyurmuşsun gibi kabullendi. Sonra sana bir dilim ${inTr(c) ? 'börek' : 'kek'} verdi.`),
       },
     ],
   },

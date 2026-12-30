@@ -1,7 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { aOrAn, cap, dat, eligibleJobs, gen, kin, nm, wage } from '../base/util';
 import { titleFor } from '../../engine/careers';
-import { arrest, crimeState, free, gotAway, goneStraight, heatOf, peekCrime, reform } from './state';
+import { arrest, crimeState, free, hadCrew, gotAway, goneStraight, heatOf, peekCrime, reform } from './state';
 
 // After prison: a record that follows you, kids who ask questions, old friends who want "one last job",
 // a way back, and secrets the next generation finds in the attic.
@@ -136,7 +136,7 @@ export const afterEvents: EventDef[] = [
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ age: c.age + c.rng.int(-5, 5) }).id;
     },
-    title: (c) => c.t(`${nm(c)} from the old crew is back in town.`, `Eski ekipten ${nm(c)} şehre dönmüş.`),
+    title: (c) => hadCrew(c) ? c.t(`${nm(c)} from the old crew is back in town.`, `Eski ekipten ${nm(c)} şehre dönmüş.`) : c.t(`${nm(c)} from the old days is back in town.`, `Eski günlerden ${nm(c)} şehre dönmüş.`),
     text: (c) => c.t(`"One last job," ${nm(c)} says. "Then we all retire somewhere with a beach."`, `"Son bir iş," diyor ${nm(c)}. "Sonra hepimiz deniz kenarında bir yerde emekli oluruz."`),
     choices: [
       {

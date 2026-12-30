@@ -24,6 +24,7 @@ import { acc, dat, gen, loc, wage, wth } from './util';
 import { cityName, isCoastal } from '../../engine/places';
 import { pickIndex, say } from './lines';
 import { kinNamesTr } from './kin-names';
+import { localizeEn } from '../../i18n/dialect';
 import { clearStory, inheritStory, notePieces, startStory, syncStory } from '../../engine/home-story';
 import { inheritHomeLine, renovateBlock } from './home-living';
 import { because, locks, when } from '../locks';
@@ -40,9 +41,9 @@ export const petsAlive = (c: Ctx, kinds?: PetKind | PetKind[]) => alivePets(c.p,
 export const hasPet = (c: Ctx, kinds?: PetKind | PetKind[]) => petsAlive(c, kinds).length > 0;
 export const petById = (c: Ctx, key = 'pet') => petsAlive(c).find((x) => x.id === String(c.vars[key]));
 
-/** Picks one alive pet (of the given kinds) into c.vars[key]; one rng call. */
-export function pickPet(c: Ctx, kinds?: PetKind | PetKind[], key = 'pet'): Pet | undefined {
-  const list = petsAlive(c, kinds);
+/** Picks one alive pet (of the given kinds, passing `ok`) into c.vars[key]; one rng call. */
+export function pickPet(c: Ctx, kinds?: PetKind | PetKind[], key = 'pet', ok: (pet: Pet) => boolean = () => true): Pet | undefined {
+  const list = petsAlive(c, kinds).filter(ok);
   if (!list.length) return undefined;
   const pet = list[c.rng.int(0, list.length - 1)];
   c.vars[key] = pet.id;
@@ -217,10 +218,10 @@ const HOME_NAME: Record<HomeTier, [string, string]> = {
   house: ['Your house', 'Bahçeli evin'],
   villa: ['Your villa', 'Villan'],
 };
-export const homeTitle = (tier: HomeTier, city: string, lang: 'en' | 'tr' | undefined) => {
+export const homeTitle = (tier: HomeTier, city: string, lang: 'en' | 'tr' | undefined, countryId = '') => {
   const [en, tr] = HOME_NAME[tier];
   if (tier === 'parents') return lang === 'tr' ? tr : en;
-  return lang === 'tr' ? `${loc(cityName(city, 'tr'))}ki ${tr.toLocaleLowerCase('tr')}` : `${en} in ${city}`;
+  return lang === 'tr' ? `${loc(cityName(city, 'tr'))}ki ${tr.toLocaleLowerCase('tr')}` : localizeEn(`${en} in ${city}`, countryId);
 };
 
 /** Short tier word for sentences: "the studio" / "stüdyo daire". */
@@ -270,7 +271,7 @@ export function moveTo(c: Ctx, tier: HomeTier, mode: 'rent' | 'buy'): string {
   // round 7: leaving a rented place this year (flag year), so a deposit dispute only follows a real move-out
   if (!p.home.owned && currentTier(p) !== 'parents') c.h.flag('left_rental');
   const stored = [...(p.home.stored ?? []), ...p.home.furniture.filter((f) => !furniture.includes(f))];
-  p.home = { name: homeTitle(tier, p.city, c.lang), value: price, owned: mode === 'buy', furniture };
+  p.home = { name: homeTitle(tier, p.city, c.lang, p.countryId), value: price, owned: mode === 'buy', furniture };
   if (stored.length) p.home.stored = stored;
   if (mortgage) p.home.loan = mortgage;
   const st = houseState(p);

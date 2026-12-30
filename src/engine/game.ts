@@ -1,7 +1,7 @@
 import { RESTORE_LEGACY, bestJob } from './family-invest';
 import type { Ctx, EventDef, ChoiceDef, ActivityDef } from '../content/types';
 import type { GameState, LifeRecord, Person, Player, Profile, Gender, Education } from './types';
-import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
+import { makeCtx, ageOf, clamp, freshFirstNames, driftPerformance, jobBehindTitle, lastJobOf, leftWorkAge, localTitle, minYearsAtLevel, relocaliseJobs, yearsAtLevel } from './context';
 import { createRng, randomSeed, stableSeed, type Rng } from './rng';
 import { getCountry } from './world';
 import { ownsJobBusiness } from './income-groups';
@@ -997,7 +997,7 @@ function familyHomeLease(c: Ctx): void {
   const { p, h, age } = c;
   if (age < PARENTS_HOME_AGE || p.home.owned || p.jailYears > 0 || currentTier(p) !== 'parents' || h.relatives(['mother', 'father']).length) return;
   houseState(p).tier = 'flat';
-  p.home.name = homeTitle('flat', p.city, c.lang);
+  p.home.name = homeTitle('flat', p.city, c.lang, p.countryId);
   const b = lastYearMoney(p);
   const rent = b?.parentsHome && b.lines?.rent ? h.fmt(b.lines.rent) : '';
   h.log(
@@ -2279,7 +2279,7 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
     lastName: p.lastName,
     gender: p.gender,
     birthYear: p.birthYear,
-    deathYear: handover ? undefined : s.year,
+    ...(!handover && { deathYear: s.year }),
     stats: { ...p.stats },
     jobTitle: p.retired && p.jobTitle ? c.t(`Retired ${p.jobTitle}`, `Emekli ${p.jobTitle}`) : p.jobTitle,
     kids: children.length,
@@ -2288,6 +2288,12 @@ function closeLife(s: GameState, handover?: { heir: Person }): LifeRecord {
     // the portrait keeps its tone once the life is a relative of the heir (engine/skin.ts)
     skin: skinTone(s, p),
   };
+  if (handover) {
+    // the job they held or retired from stays theirs (T5-01); a life without one stays without one
+    const hint = p.jobId ?? lastJobOf(p)?.id ?? engineExt(p).peakJob?.id;
+    if (hint) asPerson.jobId = hint;
+    keepOwnJob(s, asPerson, record);
+  }
   s.people[p.id] = asPerson;
   return record;
 }
@@ -2316,6 +2322,26 @@ function heirJobPool(s: GameState, education: Education, smarts: number, gender?
   return matched.length ? matched : options;
 }
 
+/** The finished life behind a relative who once was the player. */
+const lifeOf = (s: GameState, q: Person): LifeRecord | undefined => s.dynasty.lives.find((l) => l.personId === q.id);
+
+/**
+ * T5-01: a former player keeps the working life they really had, as the album tells it. The job is found behind the
+ * record's career line ("Retired Master Mechanic", "Emekli Usta Tamirci"), which also mends saves where another job had
+ * been drawn for them. No RNG.
+ */
+function keepOwnJob(s: GameState, q: Person, life: LifeRecord): void {
+  const job = jobBehindTitle(s, life.career, q.jobId);
+  if (job) {
+    q.jobId = job.id;
+    q.jobTitle = life.career;
+  } else if (!q.jobTitle || !life.career.endsWith(q.jobTitle.replace(/^(Retired|Emekli) /, ''))) {
+    // the record names no job (studies, "No career"): neither do they
+    q.jobId = null;
+    delete q.jobTitle;
+  }
+}
+
 /**
  * Relatives settle their education and a job when they reach 22, so the heir picker and the family screen show
  * what they do (review item 5) and an heir keeps that job when they take over. Round 5 (review 5 §3.9): every adult
@@ -2337,8 +2363,12 @@ function growUpHeirs(c: Ctx): void {
     if (q.deathYear !== undefined || q.id === s.player.id) continue;
     const age = ageOf(s, q);
     if (age < 22) continue;
-    // The career a former course participant actually played is final when they pass the torch.
-    if ((q.npcPlan || q.careerDistinction) && q.estate !== undefined) continue;
+    // The career a former player actually played is final when they pass the torch.
+    const life = lifeOf(s, q);
+    if (life) {
+      keepOwnJob(s, q, life);
+      continue;
+    }
     // a relative created with only a title (the player's parents): find the job behind it, no RNG
     if (q.jobId === undefined && q.jobTitle) {
       const j = jobs.find((x) => x.titles.includes(q.jobTitle!) || !!x.titlesTr?.includes(q.jobTitle!));
@@ -2404,6 +2434,7 @@ export function settledHeir(s: GameState, q: Person): Person {
 /** An heir's (or any relative's) job title at their current age, in the story language (undefined without a job). */
 export function heirJobTitle(s: GameState, q: Person): string | undefined {
   if (!q.jobId) return q.jobId === null ? undefined : q.jobTitle;
+  if (lifeOf(s, q)) return q.jobTitle; // a former player's rung does not move with age
   const job = allJobs(s.enabledPacks).find((j) => j.id === q.jobId);
   if (!job) return q.jobTitle;
   const t = titleFor(job, heirRung(q, job, ageOf(s, q)), s.lang);

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { dialectOf, localizeEn } from '../src/i18n/dialect';
+import { interactionsFor } from '../src/engine/interactions';
+import { allRibbons, ribbonDesc, ribbonName } from '../src/engine/ribbons';
+import { homeTitle } from '../src/content/base/activities-home';
+import { newGame } from '../src/engine/game';
+import { inDialect, setUiCountry, setUiLang, T, TR } from '../src/i18n/ui';
 
 describe('English dialects', () => {
   it('picks the dialect from the country of the life', () => {
@@ -80,5 +85,79 @@ describe('torch idiom', () => {
 describe('flat-pack', () => {
   it('stays flat-pack in every dialect', () => {
     for (const c of ['us', 'ca', 'uk']) expect(localizeEn('You bought a flat-pack wardrobe and the flat pack was heavy.', c)).toBe('You bought a flat-pack wardrobe and the flat pack was heavy.');
+  });
+});
+
+describe('playtest round 8: words the dialects had missed (102, 103)', () => {
+  const at = (country: string) => (s: string) => localizeEn(s, country);
+
+  it('American: schedule, two weeks, in the hospital', () => {
+    const t = at('us');
+    expect(t('Accept the rota')).toBe('Accept the schedule');
+    expect(t('A rota went up on the fridge. Draw up a rota together.')).toBe('A schedule went up on the fridge. Draw up a schedule together.');
+    expect(t('She spent a week in hospital. An old friend is in hospital.')).toBe('She spent a week in the hospital. An old friend is in the hospital.');
+    expect(t('Go to hospital')).toBe('Go to the hospital');
+    expect(t('A fortnight later. In a fortnight. The first fortnight. A miserable fortnight.')).toBe('Two weeks later. In two weeks. The first two weeks. A miserable two weeks.');
+    expect(t('A doctor in A&E sighed.')).toBe('A doctor in the ER sighed.');
+    // the building, not the stay
+    expect(t('You live in hospital corridors, on food from hospital staff, in the hospital.')).toBe('You live in hospital corridors, on food from hospital staff, in the hospital.');
+  });
+
+  it('British: petrol only at the pump, A&E, biscuits', () => {
+    const t = at('uk');
+    expect(t('Go (£176 for gas and snacks). Ask for gas money. The gas station coffee. A gas-station burrito.')).toBe('Go (£176 for petrol and snacks). Ask for petrol money. The petrol station coffee. A petrol-station burrito.');
+    const same = 'The gas bill dropped. The gas alarm went off. You left the gas on. They turned off the gas. You ran out of gas; your hands felt like bricks.';
+    expect(t(same)).toBe(same);
+    expect(t('Six hours later in the ER, you ate the cookies. Go to the emergency room.')).toBe('Six hours later in A&E, you ate the biscuits. Go to A&E.');
+    expect(t('Her answer, the error, a fortune cookie. Your cat Cookie sleeps.')).toBe('Her answer, the error, a fortune cookie. Your cat Cookie sleeps.');
+    expect(at('us')('Your dog Biscuit ate the biscuits.')).toBe('Your dog Biscuit ate the cookies.');
+  });
+
+  it('British: whoever shares the ward or the dorm room is a roommate, the flat a flatmate', () => {
+    expect(at('uk')('A few nights in hospital. Your roommate Archie talks in their sleep.')).toBe('A few nights in hospital. Your roommate Archie talks in their sleep.');
+    expect(at('uk')('Your flatmate cooked.')).toBe('Your flatmate cooked.');
+    expect(at('us')('Your flatmate cooked.')).toBe('Your roommate cooked.');
+  });
+
+  it('Canadian: the Canadian spelling back from an American one', () => {
+    const t = at('ca');
+    expect(t('Your favorite neighbor traveled to the center for gray jewelry of every color.')).toBe('Your favourite neighbour travelled to the centre for grey jewellery of every colour.');
+    expect(t('Ask for gas money. You ate the cookies.')).toBe('Ask for gas money. You ate the cookies.');
+  });
+
+  it('stays the same when it is run twice', () => {
+    const lines = ['A fortnight in hospital, then A&E, the ER and the emergency room.', 'Gas money, a gas-station, petrol, cookies and a rota.', 'Color, colour, traveled, travelled, center, gray.'];
+    for (const c of ['us', 'ca', 'uk']) for (const l of lines) expect(localizeEn(at(c)(l), c)).toBe(at(c)(l));
+  });
+
+  it('labels: interactions, the home title, ribbons and interface strings', () => {
+    const game = (countryId: string, city: string) =>
+      newGame({ firstName: 'Ann', lastName: 'Stone', gender: 'female', countryId, city, seed: 1, scenario: 'family_loan' }, { version: 1, entitlements: [], settings: { lang: 'en', language: 'en' }, ribbons: [], tips: [] } as never);
+    const labels = (countryId: string, city: string) => {
+      const s = game(countryId, city);
+      return s.player.relations.flatMap((r) => interactionsFor(s, r.personId).map((o) => o.label));
+    };
+    expect(labels('us', 'Boston')).toEqual(expect.arrayContaining(['Apologize', 'Go on vacation together']));
+    expect(labels('uk', 'Leeds')).toEqual(expect.arrayContaining(['Apologise', 'Go on holiday together']));
+    expect(homeTitle('flat', 'Boston', 'en', 'us')).toBe('Your apartment in Boston');
+    expect(homeTitle('flat', 'Leeds', 'en', 'uk')).toBe('Your flat in Leeds');
+    setUiLang('en');
+    setUiCountry('us');
+    try {
+      const text = allRibbons().flatMap((r) => [inDialect(ribbonName(r, 'en')), inDialect(ribbonDesc(r, 'en'))]).join(' ');
+      expect(text).toMatch(/neighborhood/);
+      expect(text).not.toMatch(/neighbour|kilometre|favour|colour/);
+      expect(T('Your own flat (a family gift)')).toBe('Your own apartment (a family gift)');
+      expect(T('Instalment: up to {amount} a year, when the shop can pay', { amount: '$1' })).toBe('Installment: up to $1 a year, when the shop can pay');
+      // no {placeholder} of any label is reworded
+      for (const k of Object.keys(TR)) expect(T(k).match(/\{\w+\}/g), k).toEqual(k.match(/\{\w+\}/g));
+      setUiCountry('uk');
+      expect(T('Your own flat (a family gift)')).toBe('Your own flat (a family gift)');
+      setUiLang('tr');
+      expect(inDialect('colour')).toBe('colour');
+    } finally {
+      setUiCountry(undefined);
+      setUiLang('en');
+    }
   });
 });

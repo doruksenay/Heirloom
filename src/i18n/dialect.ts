@@ -92,7 +92,7 @@ function build(): { shared: Table; us: Table; ca: Table; uk: Table } {
     ['torchlight', 'flashlight'], ['takeaway', 'takeout'], ['takeaways', 'takeouts'], ['flatmate', 'roommate'], ['flatmates', 'roommates'], ['headmaster', 'principal'], ['headmistress', 'principal'],
     ['queue', 'line'], ['queues', 'lines'], ['torch', 'flashlight'], ['torches', 'flashlights'], ['tyre', 'tire'], ['tyres', 'tires'], ['kerb', 'curb'],
     ['pyjamas', 'pajamas'], ['dreamt', 'dreamed'], ['learnt', 'learned'], ['spelt', 'spelled'], ['leapt', 'leaped'], ['spoilt', 'spoiled'],
-    ['whilst', 'while'], ['programme', 'program'], ['programmes', 'programs'], ['cosy', 'cozy'],
+    ['whilst', 'while'], ['rota', 'schedule'], ['rotas', 'schedules'], ['programme', 'program'], ['programmes', 'programs'], ['cosy', 'cozy'],
   ];
   for (const [a, b] of both) shared.set(a, b);
   // spellings Canadians keep, so only the American table has them (cheque, grey, moustache, centre, licence, -our, double l)
@@ -102,11 +102,25 @@ function build(): { shared: Table; us: Table; ca: Table; uk: Table } {
     ['mom', 'mum'], ['moms', 'mums'], ['mommy', 'mummy'], ['gray', 'grey'], ['grayer', 'greyer'], ['grayest', 'greyest'], ['graying', 'greying'],
     ['sidewalk', 'pavement'], ['sidewalks', 'pavements'], ['diaper', 'nappy'], ['diapers', 'nappies'], ['sneakers', 'trainers'], ['candy', 'sweets'],
     ['trash', 'rubbish'], ['garbage', 'rubbish'], ['vacation', 'holiday'], ['vacations', 'holidays'], ['math', 'maths'], ['stroller', 'pram'], ['strollers', 'prams'],
-    ['roommate', 'flatmate'], ['roommates', 'flatmates'], ['bangs', 'fringe'], ['flashlight', 'torch'], ['flashlights', 'torches'], ['pajamas', 'pyjamas'],
+    ['cookie', 'biscuit'], ['cookies', 'biscuits'], ['bangs', 'fringe'], ['flashlight', 'torch'], ['flashlights', 'torches'], ['pajamas', 'pyjamas'],
     ['curb', 'kerb'], ['tire', 'tyre'], ['tires', 'tyres'], ['toward', 'towards'], ['aging', 'ageing'], ['learned', 'learnt'],
   ];
+  // no roommate → flatmate: whoever shares a hospital ward or a dorm room is no flatmate, and a shared flat is written "flatmate"
   // "tire" is also a verb, "curb" a verb, "bangs" a noun in other senses, "learned" an adjective: keep only the safe ones
   for (const [a, b] of ukBack) if (!['tire', 'tires', 'curb', 'bangs', 'learned', 'aging', 'toward'].includes(a)) uk.set(a, b);
+
+  // Canadian and British readers: the spellings they share, back from the American ones the content also uses
+  const doubled = ['travel', 'cancel', 'label', 'model', 'signal', 'level', 'fuel', 'total', 'marshal', 'unravel'];
+  const back: [string, string][] = [
+    ...doubled.flatMap((v): [string, string][] => [[`${v}ed`, `${v}led`], [`${v}ing`, `${v}ling`]]),
+    ['traveler', 'traveller'], ['travelers', 'travellers'], ['jeweler', 'jeweller'], ['jewelers', 'jewellers'], ['jewelry', 'jewellery'],
+    ['counselor', 'counsellor'], ['counselors', 'counsellors'], ['counseling', 'counselling'], ['defense', 'defence'], ['offense', 'offence'], ['offenses', 'offences'],
+    ['mustache', 'moustache'], ['mustaches', 'moustaches'],
+  ];
+  for (const t of [ca, uk]) for (const [a, b] of back) t.set(a, b);
+  for (const [a, b] of ukBack) if (a.startsWith('gray')) ca.set(a, b);
+  for (const stem of OUR) if (stem !== 'saviour') for (const suf of OUR_SUF) ca.set(stem.replace('our', 'or') + suf, stem + suf);
+  for (const stem of RE) if (stem !== 'metre' && stem !== 'litre') for (const suf of RE_SUF) ca.set(stem.replace(/re$/, 'er') + suf, stem + suf);
   return { shared, us, ca, uk };
 }
 
@@ -120,6 +134,10 @@ type Rule = [RegExp, string | ((m: string, ...g: string[]) => string)];
 const NOT_FLAT = '(?![ -](?:tyre|tire|battery|white|screen|rate|fee|note|shoes|surface|line|road|pack|bread|rock|cap|beer|soda|stone|out\\b))';
 const FLAT_ADJ = '(?:the|each|every|another|same|other|whole|entire|your|my|his|her|their|our|new|small|shared|first|own|this|that|old|tiny|rented|little|cheap|bigger|nicer|one-bedroom|two-bedroom|three-bedroom|studio|top-floor|ground-floor)';
 const SHARED_RULES: Rule[] = [
+  [/^Flat$/, 'Apartment'], // a label of its own (the list of homes)
+  [/\bA fortnight\b/g, 'Two weeks'],
+  [/\b(?:a )?fortnight\b/g, 'two weeks'],
+  [/\bA&E\b/g, 'the ER'],
   [/\b(a|A) block of flats\b/g, (_m, a) => (a === 'A' ? 'An apartment building' : 'an apartment building')],
   [/\bblocks of flats\b/g, 'apartment buildings'],
   [new RegExp(`\\b(A|a) flat\\b${NOT_FLAT}`, 'g'), (_m, a) => (a === 'A' ? 'An apartment' : 'an apartment')],
@@ -143,12 +161,20 @@ const SHARED_RULES: Rule[] = [
   [/\bqueued up\b/g, 'lined up'],
   [/\bqueue(?:d|ing)\b/g, (m) => (m === 'queueing' ? 'waiting in line' : 'waited in line')],
 ];
-const US_RULES: Rule[] = [[/\bholiday cottage\b/g, 'vacation cottage'], [/\bpostcode\b/gi, 'zip code']];
+// "in hospital" is the stay; "in hospital corridors" is the building
+const HOSPITAL_THING = '(?![ -](?:bed|food|gown|room|ward|corridor|bill|staff|visit|coffee|car|work|manage|wing|letter|appointment|porter|shop|standard))';
+const US_RULES: Rule[] = [
+  [new RegExp(`\\b(in|to|into|from|of|leave|left) hospital\\b${HOSPITAL_THING}`, 'g'), '$1 the hospital'],
+  [/\bholiday cottage\b/g, 'vacation cottage'], [/\bpostcode\b/gi, 'zip code']];
 const CA_RULES: Rule[] = [[/\bholiday cottage\b/g, 'cottage'], [/\bpostcode\b/gi, 'postal code']];
 const UK_RULES: Rule[] = [
   [/\belementary school\b/g, 'primary school'],
   [/\bElementary school\b/g, 'Primary school'],
-  [/\bgas station\b/g, 'petrol station'],
+  // gas is petrol only at the pump: a gas leak, a gas bill and a fighter out of gas stay as they are
+  [/\bgas([ -])station(s?)\b/g, 'petrol$1station$2'],
+  [/\bgas (money|and snacks|pump|pumps|mileage)\b/g, 'petrol $1'],
+  [/\b(tank|full|gallons?|litres?) of gas\b/g, '$1 of petrol'],
+  [/\bthe (?:ER|emergency room)\b/g, 'A&E'],
   [/\bcell phone\b/g, 'mobile phone'],
   [/\bparking lot\b/g, 'car park'],
   [/\bzip code\b/gi, 'postcode'],
@@ -175,9 +201,9 @@ function lookupFor(d: Dialect): (w: string) => string | undefined {
 const LOOKUP: Record<Dialect, (w: string) => string | undefined> = { us: lookupFor('us'), ca: lookupFor('ca'), uk: lookupFor('uk') };
 /** Cheap test: most lines contain none of the phrases, so the phrase rules are skipped for them. */
 const TRIGGER: Record<Dialect, RegExp> = {
-  us: /flat|primary|head ?teacher|car boot|car park|holiday|cinema|queue|mobile phone|postcode/i,
-  ca: /flat|primary|head ?teacher|car boot|car park|holiday|cinema|queue|mobile phone|postcode/i,
-  uk: /elementary|gas station|cell phone|parking lot|zip code/i,
+  us: /flat|primary|head ?teacher|car boot|car park|holiday|cinema|queue|mobile phone|postcode|hospital|fortnight|a&e/i,
+  ca: /flat|primary|head ?teacher|car boot|car park|holiday|cinema|queue|mobile phone|postcode|fortnight|a&e/i,
+  uk: /elementary|\bgas\b|\bthe er\b|emergency room|cell phone|parking lot|zip code/i,
 };
 const RULES: Record<Dialect, Rule[]> = { us: [...SHARED_RULES, ...US_RULES], ca: [...SHARED_RULES, ...CA_RULES], uk: UK_RULES };
 
@@ -194,6 +220,8 @@ export function localizeEn(text: string, countryId: string): string {
     if (r === undefined) return w;
     // "flat-pack" furniture is the same in every dialect
     if (/^flat$/i.test(w) && /^-?pack/i.test(whole.slice(offset + w.length, offset + w.length + 6))) return w;
+    // a pet's name, and the one cookie that is called that everywhere
+    if (w === 'Biscuit' || w === 'Cookie' || (/^cookies?$/i.test(w) && /\bfortune $/i.test(whole.slice(0, offset)))) return w;
     // "passed the torch" is the idiom (the dynasty hand-over), not the lamp: it is written "torch" everywhere
     if (/^torch(es)?$/i.test(w) && IDIOM_BEFORE.test(whole.slice(Math.max(0, offset - 40), offset))) return w;
     return matchCase(w, r);

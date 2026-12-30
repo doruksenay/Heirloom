@@ -549,7 +549,8 @@ const NUDGE_EVENTS: EventDef[] = [
         id: 'try',
         label: (c) => c.t('Try for a baby', 'Bebek için deneyin'),
         requires: (c) => canHaveBaby(c),
-        requiresLabel: 'Not possible for you two', // playtest round 3: a greyed-out choice with no reason
+        // playtest round 3: a greyed-out choice with no reason; round 8: "you two" to someone single
+        requiresLabel: (c) => (c.h.partner() ? 'Not possible for you two' : 'No partner'),
         resolve: (c) => {
           c.h.flag('trying');
           return sayWith(c, 'nudge.try', TRY_LINES, c.h.partner()!.person.firstName);

@@ -19,6 +19,7 @@ import {
 } from '../src/content/base/street-cars';
 import { garagePanel, garageOnYear, garageSchedule, longCommute } from '../src/content/base/garage';
 import { streetNetWorth } from '../src/content/base/street';
+import { houseState } from '../src/engine/home';
 import type { GameState, Lang } from '../src/engine/types';
 
 function start(countryId = 'tr', lang: Lang = 'tr', seed = 11): GameState {
@@ -304,6 +305,7 @@ describe('garage pilot: a car changes real choices, and there is a way without o
   it('an ageing parent far away: a car, a hired car, the coach or the phone', () => {
     const def = findEvent('base.garage_family_visit')!.def;
     const s = start();
+    houseState(s.player).tier = 'flat'; // round 8: a parent you still live with is not far away
     const c = makeCtx(s);
     const mum = c.h.newPerson({ gender: 'female', age: 70 });
     c.h.addRelation(mum, 'mother', 50);

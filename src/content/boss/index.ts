@@ -44,7 +44,7 @@ import {
   needCompany,
   refoundGap,
 } from './state';
-import { afterYear, moraleGrowth, moreActivities, moreEvents, tillNote } from './extra';
+import { afterYear, companyForSale, moraleGrowth, moreActivities, moreEvents, tillNote } from './extra';
 import { say, sayWith, type Pair } from '../base/lines';
 import { inTr } from '../base/events-flavour';
 import { kinNamesTr } from '../base/kin-names';
@@ -61,15 +61,35 @@ const bossAge = (s: { year: number; player: { birthYear: number } }) => s.year -
 const local = (countryId: string, usd: number) => usd * getCountry(countryId).wageFactor;
 const NEXT_STAGE = { garage: 'startup', startup: 'scaleup', scaleup: 'scaleup', public: 'public' } as const;
 
+/** No bank lends while a bankruptcy is on the record (base debt-cascade.ts). */
+const creditBlocked = (c: Ctx) => c.p.flags.credit_blocked !== undefined;
+const NO_CREDIT = because('No bank lends while the bankruptcy is on your record', 'İflas kaydın silinene kadar banka kredi vermiyor');
+const CHEAPEST_START = Math.min(...Object.values(INDUSTRIES).map((x) => x.startCost));
+/** What the founder pays from savings, and what the bank lends for the rest. */
+const foundingMoney = (c: Ctx, cost: number) => {
+  const own = Math.min(cost, Math.max(0, c.p.money));
+  return { own, loan: cost - own };
+};
+
 function industryChoice(id: Industry): ChoiceDef {
   const ind = INDUSTRIES[id];
   return {
     id,
-    label: (c) =>
-      `${c.t(ind.name, ind.nameTr)} · ${c.h.fmt(wage(c, ind.startCost))}${c.p.money < wage(c, ind.startCost) ? c.t(' (bank loan, you repay it)', ' (banka kredisi, sen ödersin)') : ''}`,
+    label: (c) => {
+      const cost = wage(c, ind.startCost);
+      const { own, loan } = foundingMoney(c, cost);
+      const how = !loan
+        ? ''
+        : own
+          ? c.t(` (${c.h.fmt(own)} savings + ${c.h.fmt(loan)} bank loan, you repay it)`, ` (${c.h.fmt(own)} birikim + ${c.h.fmt(loan)} banka kredisi, sen ödersin)`)
+          : c.t(' (bank loan, you repay it)', ' (banka kredisi, sen ödersin)');
+      return `${c.t(ind.name, ind.nameTr)} · ${c.h.fmt(cost)}${how}`;
+    },
+    requires: (c) => !creditBlocked(c) || c.p.money >= wage(c, ind.startCost),
+    requiresLabel: (c) => NO_CREDIT(c),
     resolve: (c) => {
       const cost = wage(c, ind.startCost);
-      const loan = c.p.money < cost;
+      const { own, loan } = foundingMoney(c, cost);
       c.h.money(-cost, 'companyCapital'); // without savings this becomes a bank loan (negative balance)
       // one RNG call picks the row; Turkish flavour (Rize, tavşan kanı) only for lives in Türkiye
       const names = companyNames(id, c.p.countryId);
@@ -96,16 +116,21 @@ function industryChoice(id: Industry): ChoiceDef {
       // round 5 (P1): the founding loan is the founder's own, not an overdraft the parents quietly pay off
       if (loan) c.p.flags[OWN_LOAN] = c.s.year;
       c.h.achieve('founder');
-      const line = c.t(
-        ` The bank opened a credit line for the company; you signed for up to ${c.h.fmt(company.guarantee!)} of it yourself.`,
-        ` Banka şirkete bir kredi hesabı açtı; ${c.h.fmt(company.guarantee!)} tutarına kadar kefil sensin.`,
-      );
+      const line = creditBlocked(c)
+        ? c.t(
+            ` If the company's account goes into the red, you answer for up to ${c.h.fmt(company.guarantee!)} of it yourself.`,
+            ` Şirketin hesabı eksiye düşerse ${c.h.fmt(company.guarantee!)} tutarına kadar sen sorumlusun.`,
+          )
+        : c.t(
+            ` The bank opened a credit line for the company; you signed for up to ${c.h.fmt(company.guarantee!)} of it yourself.`,
+            ` Banka şirkete bir kredi hesabı açtı; ${c.h.fmt(company.guarantee!)} tutarına kadar kefil sensin.`,
+          );
       if (c.lang === 'tr')
         return (loan
-          ? `${name} adında bir ${ind.kindTr} kurmak için ${c.h.fmt(cost)} banka kredisi çektin; bu borç senin. Hiç baskı yok.`
+          ? `${name} adında bir ${ind.kindTr} kurmak için ${own ? `${c.h.fmt(own)} birikimini koydun, ${c.h.fmt(loan)} da` : c.h.fmt(loan)} banka kredisi çektin; bu borç senin. Hiç baskı yok.`
           : `${c.h.fmt(cost)} yatırıp ${name} adında bir ${ind.kindTr} kurdun. Kurucu da sensin, CEO da, yerleri silen de.`) + line;
       return (loan
-        ? `You took a ${c.h.fmt(cost)} bank loan in your own name to start ${ind.pitch.toLowerCase()} called ${name}. No pressure.`
+        ? `You ${own ? `put in ${c.h.fmt(own)} of savings and ` : ''}took a ${c.h.fmt(loan)} bank loan in your own name to start ${ind.pitch.toLowerCase()} called ${name}. No pressure.`
         : `You put ${c.h.fmt(cost)} into ${ind.pitch.toLowerCase()} called ${name}. You are the founder, the CEO and the person who cleans the floor.`) + line;
     },
     tone: 'big',
@@ -810,13 +835,20 @@ const activities: ActivityDef[] = [
   {
     id: 'boss_found',
     label: (c) => c.t('Start a company', 'Şirket kur'),
-    description: (c) => c.t('Café, tea, fashion, delivery, tech or games. No savings? The bank will help.', 'Kafe, çay, moda, yemek siparişi, teknoloji ya da oyun. Birikimin yok mu? Banka yardım eder.'),
+    description: (c) =>
+      creditBlocked(c)
+        ? c.t('Café, tea, fashion, delivery, tech or games. From savings only while the bankruptcy is on your record.', 'Kafe, çay, moda, yemek siparişi, teknoloji ya da oyun. İflas kaydın varken yalnız kendi birikiminle.')
+        : c.t('Café, tea, fashion, delivery, tech or games. No savings? The bank will help.', 'Kafe, çay, moda, yemek siparişi, teknoloji ya da oyun. Birikimin yok mu? Banka yardım eder.'),
     group: 'Business',
     minAge: 18,
     maxAge: FOUND_MAX_AGE,
     // after a sale or a bankruptcy, a few years pass before the next company (longer each time)
-    available: (c) => !co(c) && free(c) && canFound(c.p, c.s.year),
-    lockReason: locks(when((c) => !!co(c), 'You already run a company', 'Zaten bir şirketin var'), (c) => inYears(c, refoundGap(peekBoss(c.p)!) - (c.s.year - (peekBoss(c.p)!.lastEnd ?? 0)))),
+    available: (c) => !co(c) && free(c) && canFound(c.p, c.s.year) && (!creditBlocked(c) || c.p.money >= wage(c, CHEAPEST_START)),
+    lockReason: locks(
+      when((c) => !!co(c), 'You already run a company', 'Zaten bir şirketin var'),
+      (c) => !canFound(c.p, c.s.year) && inYears(c, refoundGap(peekBoss(c.p)!) - (c.s.year - (peekBoss(c.p)!.lastEnd ?? 0))),
+      (c) => creditBlocked(c) && c.p.money < wage(c, CHEAPEST_START) && NO_CREDIT(c),
+    ),
     run: () => ({ event: 'boss.found' }),
   },
   {
@@ -1147,6 +1179,7 @@ export const bossPack: ContentPack = {
     const comp = companyOf(s.player);
     return comp ? Math.round(inheritanceTax(Math.max(0, worthOf(comp) * comp.ownership), getCountry(s.player.countryId).wageFactor) * 0.5) : 0;
   },
+  forSale: companyForSale,
   inheritDebts: (s) => {
     const comp = companyOf(s.player);
     return comp ? debtOf(comp) : 0;
@@ -1171,20 +1204,27 @@ export const bossPack: ContentPack = {
     if (!next.jobId) next.jobTitle = tr ? `${comp.name} Sahibi ve CEO'su` : `Owner & CEO of ${comp.name}`;
     // inheritance tax on the family's stake, with 50% business relief: paid from company cash first, then by selling shares
     const stake = Math.max(0, worthOf(comp) * comp.ownership);
-    let due = Math.round(inheritanceTax(stake, getCountry(next.countryId).wageFactor) * 0.5);
+    const due = Math.round(inheritanceTax(stake, getCountry(next.countryId).wageFactor) * 0.5);
     let taxLine = '';
     if (due > 0) {
       const nc = nb.company!;
       const tax = fmtMoneyShort(due, next.countryId, s.lang);
-      const fromCash = Math.min(due, Math.max(0, nc.cash));
-      nc.cash -= fromCash;
-      due -= fromCash;
-      const sold = due > 0 && nc.valuation > 0;
-      if (sold) nc.ownership = Math.max(0.05, nc.ownership * (1 - Math.min(0.5, due / nc.valuation)));
+      // playtest round 8 (T3-02): the tax is the heir's alone. Money taken out of the company belongs to all its owners, so
+      // the heir's part of a payout pays the tax and the others get theirs; what the account cannot cover is paid by
+      // selling shares at what the company is then worth. Either way the heir's stake falls by exactly the tax.
+      // (cash stays unrounded, so the heir ends on the figure the preview showed)
+      const o = nc.ownership;
+      const payout = Math.min(due / o, Math.max(0, nc.cash));
+      nc.cash -= payout;
+      const rest = due - payout * o;
+      const sold = rest > 0.5 && worthOf(nc) > 0;
+      if (sold) nc.ownership = o - rest / worthOf(nc);
+      const others = o < 0.995 && payout > 0 ? (tr ? ' Öbür ortaklar da kasadan paylarına düşeni aldı.' : ' The other owners took their part of that cash too.') : '';
       // round 5 (P2): say where the tax came from, and how much it was
       taxLine = tr
-        ? sold ? ` ${tax} veraset vergisi şirketin kasasından ve bir miktar hisse satışıyla ödendi.` : ` ${tax} veraset vergisi şirketin kasasından ödendi.`
-        : sold ? ` ${tax} of inheritance tax was paid from company cash and a small share sale.` : ` ${tax} of inheritance tax was paid from company cash.`;
+        ? sold ? ` ${tax} veraset vergisi ${payout > 0 ? 'şirketin kasasından ve ' : ''}bir miktar hisse satışıyla ödendi.` : ` ${tax} veraset vergisi şirketin kasasından ödendi.`
+        : sold ? ` ${tax} of inheritance tax was paid ${payout > 0 ? 'from company cash and ' : 'with '}a small share sale.` : ` ${tax} of inheritance tax was paid from company cash.`;
+      taxLine += others;
     }
     taxLine += tr
       ? ` Banka şirketin kredi hesabı için senin kefaletini istedi: ${fmtMoneyShort(kept, next.countryId, s.lang)}.`

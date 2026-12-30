@@ -1,7 +1,8 @@
 import type { Ctx, EventDef } from '../types';
-import { hasCar } from './street-cars';
+import { hasCar, hasLicence } from './street-cars';
 import { hasFriend, hasSibling, near, nmc, opt, out, pickFriend, pickSibling, kw, Kw } from './young-kit';
 import { wage } from './util';
+import { juryCountry } from './street-legal';
 
 // Moral wave: conscience against advantage, and what the family name is worth (ids base.mr_*).
 // Money goes through young-kit's fx (scaled by the country's wage factor); costs sit behind `afford`.
@@ -157,9 +158,9 @@ const partA: EventDef[] = [
     weight: 35,
     cooldown: 10,
     maxPerLife: 1,
-    when: adult,
+    when: (c) => adult(c) && juryCountry(c),
     title: (c) => c.t('Summoned to sit in judgement', 'Hâkim koltuğunun yanına çağrıldın'),
-    text: (c) => c.t('A court letter: you are called to serve on a panel in a theft trial. The pay is a joke, the room smells of old carpet and the defendant looks about nineteen.', 'Mahkemeden bir mektup: bir hırsızlık davasında heyet üyeliğine çağrıldın. Ücret şaka gibi, oda eski halı kokuyor ve sanık on dokuz yaşında görünüyor.'),
+    text: (c) => c.t('A court letter: you are called to serve on the jury in a theft trial. The pay is a joke, the room smells of old carpet and the defendant looks about nineteen.', 'Mahkemeden bir mektup: bir hırsızlık davasında jüri üyeliğine çağrıldın. Ücret şaka gibi, oda eski halı kokuyor ve sanık on dokuz yaşında görünüyor.'),
     choices: [
       opt('serve', ['Serve and weigh it carefully', 'Görevi üstlen, dikkatle tart'], (c) => {
         c.h.stat('smarts', 1);
@@ -493,7 +494,7 @@ const partC: EventDef[] = [
     minAge: 18,
     weight: 180,
     needs: [],
-    when: (c) => hasCar(c) && adult(c),
+    when: (c) => hasCar(c) && hasLicence(c) && adult(c),
     title: (c) => c.t('A scratch on a parked car', 'Park halindeki araca çizik'),
     text: (c) => c.t('Reversing out of a tight space you hear a soft, expensive scrape. A long white line has appeared along the door of a parked car. The street is empty. Nobody has seen anything, apart from a cat.', 'Dar bir yerden geri çıkarken hafif, pahalı bir sürtme sesi duyuyorsun. Park halindeki bir aracın kapısında uzun beyaz bir çizgi belirmiş. Sokak boş. Bir kedi dışında kimse bir şey görmedi.'),
     choices: [

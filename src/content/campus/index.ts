@@ -24,6 +24,7 @@ import {
   fmtGpa,
   free,
   gpaTarget,
+  inDorm,
   inGrad,
   isAcademic,
   majorJobs,
@@ -68,7 +69,7 @@ const STUDY: Pair[] = [
 const ALLNIGHTER: Pair[] = [
   ['You pulled an all-nighter with four coffees and a sense of doom. It worked.', 'Dört kahve ve bir kıyamet hissiyle sabahladın. İşe yaradı.'],
   ['You studied until the birds started singing. You wrote the exam on pure adrenaline, and it went well.', 'Kuşlar ötmeye başlayana kadar çalıştın. Sınavı saf adrenalinle yazdın ve iyi geçti.'],
-  ['An all-nighter in the dorm kitchen, fuelled by instant noodles. You aced the first question and guessed the rest well.', 'Yurt mutfağında hazır erişteyle sabahladın. İlk soruyu tam yaptın, gerisini de iyi tahmin ettin.'],
+  ['An all-nighter in the kitchen, fuelled by instant noodles. You aced the first question and guessed the rest well.', 'Mutfakta hazır erişteyle sabahladın. İlk soruyu tam yaptın, gerisini de iyi tahmin ettin.'],
   ['You and a friend kept each other awake all night with quiz questions. You both passed, barely awake.', 'Bir arkadaşınla bütün gece birbirinize soru sorup uyanık kaldınız. İkiniz de geçtiniz, gözleriniz açık kalabildiği kadarıyla.'],
   ['You saw the sunrise from the library steps. The exam felt like a dream, a good one.', 'Güneşin doğuşunu kütüphane merdivenlerinden izledin. Sınav bir rüya gibi geçti, güzel bir rüya.'],
 ];
@@ -354,7 +355,7 @@ const events: EventDef[] = [
     minAge: 16,
     once: true,
     weight: 14,
-    when: (c) => enrolled(c),
+    when: inDorm,
     setup: (c) => {
       c.vars.pid = classmate(c, c.p.gender).id;
       c.vars.q = c.rng.int(0, ROOMMATE_QUIRKS.length - 1);
@@ -750,7 +751,9 @@ const events: EventDef[] = [
         inTR(c)
           ? c.t('The cafeteria served lentil soup for the 40th day in a row. You have started to like it, which is worrying.', 'Yemekhane kırkıncı gün üst üste mercimek çorbası çıkardı. Sevmeye başladın, bu endişe verici.')
           : c.t('The cafeteria served the same pasta bake for the 40th day in a row. You have started to like it, which is worrying.', 'Yemekhane kırkıncı gün üst üste aynı fırın makarnayı çıkardı. Sevmeye başladın, bu endişe verici.'),
-        c.t('Someone stole your slippers from the dorm shower. Again.', 'Yurt banyosundan terliklerini yine çaldılar. Bu dönem üçüncü.'),
+        inDorm(c)
+          ? c.t('Someone stole your slippers from the dorm shower. Again.', 'Yurt banyosundan terliklerini yine çaldılar. Bu dönem üçüncü.')
+          : c.t('Someone took your umbrella from the library. Again.', 'Kütüphanede şemsiyeni yine aldılar. Bu dönem üçüncü.'),
         c.t('You found an archive of old exams at the photocopy shop. Pure gold.', 'Fotokopicide eski yıllardan kalma çıkmış soru arşivi buldun. Altın değerinde.'),
         c.t('You skipped one lecture and it was the only day the professor took attendance.', 'Bir derse girmedin, hoca da tam o gün yoklama aldı. Devamsızlık sınırındasın.'),
       ][i];

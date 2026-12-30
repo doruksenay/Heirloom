@@ -176,6 +176,10 @@ export function gapReason(c: Ctx, j: JobDef, gap: JobGap): string {
       return c.t(`Needs Smarts ${Math.max(r.smarts ?? 0, j.minSmarts - 10)}+.`, `Zekâ ${Math.max(r.smarts ?? 0, j.minSmarts - 10)}+ gerekiyor.`);
     case 'health':
       return c.t(`Needs Health ${r.health}+.`, `Sağlık ${r.health}+ gerekiyor.`);
+    case 'wanted':
+      return c.t('They run a background check, and you are wanted by the police.', 'Sicil kontrolü yapıyorlar ve polis tarafından aranıyorsun.');
+    case 'charged':
+      return c.t('They run a background check, and you have a court case pending.', 'Sicil kontrolü yapıyorlar ve hakkında açık bir dava var.');
     case 'record':
       return c.t('Needs a clean criminal record.', 'Sabıka kaydının temiz olması gerekiyor.');
     default:

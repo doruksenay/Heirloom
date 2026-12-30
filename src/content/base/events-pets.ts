@@ -3,7 +3,7 @@ import { GARDEN_TABLE } from './leisure';
 import { mortgagePayoff } from '../../engine/economy';
 import type { Ctx, EventDef } from '../types';
 import { MAX_PETS, addPet, displayName, findPet, nextNum, petAge, petDies, petKind, petNames, petState, petsOf, type Pet, type PetKind } from '../../engine/pets';
-import { currentTier, homeTier, type HomeTier } from '../../engine/home';
+import { currentTier, hasGarden, homeTier, type HomeTier } from '../../engine/home';
 import { acc, cap, da, dat, gen, officeJob, wage, wth, earn } from './util';
 import { coastal, inFlat, inTr } from './events-flavour';
 import { rotate, say as sayLine, type Pair } from './lines';
@@ -342,7 +342,10 @@ const petEventsOnly: EventDef[] = [
       pickFrom(c, low.length ? low : pool);
     },
     title: sayP('{n} is missing.', '{n} kayıp.'),
-    text: (c) => c.t('The gate was open this morning. The bowl is still full.', 'Bu sabah bahçe kapısı açıktı. Mama kabı hâlâ dolu.'),
+    text: (c) =>
+      hasGarden(c.p)
+        ? c.t('The gate was open this morning. The bowl is still full.', 'Bu sabah bahçe kapısı açıktı. Mama kabı hâlâ dolu.')
+        : c.t('The door was open this morning. The bowl is still full.', 'Bu sabah kapı açıktı. Mama kabı hâlâ dolu.'),
     choices: [
       {
         id: 'search',
@@ -357,7 +360,7 @@ const petEventsOnly: EventDef[] = [
           }
           petGone(c, pet);
           c.h.stat('happiness', -8);
-          return say(c, pet, 'You searched until sunrise. {n} never came home. You leave the gate open, just in case.', 'Gün doğana kadar aradın. {n} bir daha eve dönmedi. Ne olur ne olmaz diye kapıyı açık bırakıyorsun.');
+          return say(c, pet, 'You searched until sunrise. {n} never came home. You leave the door open, just in case.', 'Gün doğana kadar aradın. {n} bir daha eve dönmedi. Ne olur ne olmaz diye kapıyı açık bırakıyorsun.');
         },
         tone: (c) => (petById(c) ? 'good' : 'bad'),
       },

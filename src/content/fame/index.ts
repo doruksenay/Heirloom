@@ -3,7 +3,7 @@ import type { ActivityDef, ChoiceDef, ContentPack, Ctx, EventDef } from '../type
 import type { GameState, Player } from '../../engine/types';
 import { aOrAn, cap, gen, wage, earn } from '../base/util';
 import { fameLevel, fameState, fameTitle, gainFans, isPath, loseFans, pathOrLast, payingFans, peekFame, songTitle, type FamePath } from './state';
-import { compact, fameOf, free, hasPath } from './util';
+import { byPath, compact, fameOf, free, hasPath } from './util';
 import { moreFameEvents } from './events-more';
 import { lateFameEvents } from './events-late';
 import { fixedWeight } from '../base/quick-event';
@@ -564,16 +564,18 @@ const events: EventDef[] = [
     choices: [
       {
         id: 'comeback',
-        label: (c) => c.t('Do the comeback', 'Sahnelere dön'),
+        label: (c) => byPath(c, ['Do the comeback', 'Do the comeback', 'Do the comeback'], ['Sahnelere dön', 'Yayınlara dön', 'Setlere dön']),
         resolve: (c) => {
           const f = fameState(c.p);
           const g = gainFans(c, f, f.fans * 1.5 + 30000);
           c.h.money(earn(c, 60000));
           c.h.stat('happiness', 10);
           if (c.age >= 50) c.h.achieve('comeback50');
-          return c.t(
-            `Your comeback sold out in minutes. ${compact(c, g)} fans, old and new, are back.`,
-            `Dönüş konserinin biletleri dakikalar içinde tükendi. Eski yeni ${compact(c, g)} hayran geri döndü.`,
+          const n = compact(c, g);
+          return byPath(
+            c,
+            [`Your comeback sold out in minutes. ${n} fans, old and new, are back.`, `Your comeback video broke your own record in a day. ${n} fans, old and new, are back.`, `Your comeback series topped the ratings from its first episode. ${n} fans, old and new, are back.`],
+            [`Dönüş konserinin biletleri dakikalar içinde tükendi. Eski yeni ${n} hayran geri döndü.`, `Dönüş videon bir günde kendi rekorunu kırdı. Eski yeni ${n} hayran geri döndü.`, `Dönüş dizin ilk bölümden reytinglerin zirvesine çıktı. Eski yeni ${n} hayran geri döndü.`],
           );
         },
         tone: 'big',

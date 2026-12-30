@@ -177,7 +177,7 @@ const EVERYDAY: EventDef[] = [
     id: 'parking',
     category: 'money',
     ages: [18, 85],
-    when: hasCar,
+    when: (c) => hasCar(c) && hasLicence(c),
     title: ['A parking ticket under your wiper.', 'Silecek altında bir park cezası.'],
     text: ['You were gone for six minutes. The sign was behind a tree. Probably.', 'Altı dakika yoktun. Tabela bir ağacın arkasındaydı. Herhalde.'],
     options: [

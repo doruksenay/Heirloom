@@ -26,12 +26,12 @@ import {
 import type { GameState, Player } from '../src/engine/types';
 import { playShop, reload } from '../scripts/partnership-demo';
 
-/** Seeds from scripts/partnership-demo.ts: 58 trades at a profit, 377 loses its till in 2088 (the kanıt samples).
- *  Playtest round 7 moved the lives: 79 no longer reaches a shop; 377 has the same shop numbers and sale years, but money in the
- *  bank, so POOR (182) shows paying by share closed for want of money. */
-const PROFIT = 58;
-const LOSS = 377;
-const POOR = 182;
+/** Seeds from scripts/partnership-demo.ts: 9 trades at a profit, 324 loses its till in 2085 (the kanıt samples).
+ *  Playtest round 7 moved the lives: 79 no longer reaches a shop; round 8 moved them again. 324 has the same shop numbers, but money in the
+ *  bank, so POOR (524) shows paying by share closed for want of money. */
+const PROFIT = 9;
+const LOSS = 324;
+const POOR = 524;
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const shop = (s: GameState): Partnership => {
@@ -104,17 +104,17 @@ describe('the kanıt samples, rebuilt and checked', () => {
     expect(bo.remaining).toBe(0);
     const deals = pt.book.flatMap((e) => (e.deals ?? []).map((d) => ({ y: e.y, ...d })));
     expect(deals.map((d) => [d.y, d.payer, d.amt])).toEqual([
-      [2090, 'partner', 940],
-      [2091, 'partner', 940],
-      [2092, 'partner', 940],
+      [2087, 'partner', 940],
+      [2088, 'partner', 940],
+      [2089, 'partner', 940],
     ]);
     expect(deals.every((d) => d.holderId === pt.holderId)).toBe(true);
     // the life log says the same instalments, in ₺
     const lines = loss.s.player.log.filter((l) => /pay bedelinden/.test(l.text));
     expect(lines.map((l) => [l.year, l.text.includes('₺37.600')])).toEqual([
-      [2090, true],
-      [2091, true],
-      [2092, true],
+      [2087, true],
+      [2088, true],
+      [2089, true],
     ]);
     // the album's sale line names the full price
     const hh = partnershipHousehold(loss.s, pt)!;
@@ -157,8 +157,8 @@ describe('the kanıt samples, rebuilt and checked', () => {
 describe('a share price owed passes to the heir once', () => {
   /** The loss family at the sale: one instalment paid, two still owed. */
   function midSale() {
-    // 14 heir years end in 2090, after the first of the three instalments (2090–2092)
-    const s = clone(playShop(LOSS, { offer: 'join', call: 'sell', out: 'buyout' }, 'tr', 14).s);
+    // 18 heir years end in 2087, after the first of the three instalments (2087–2089)
+    const s = clone(playShop(LOSS, { offer: 'join', call: 'sell', out: 'buyout' }, 'tr', 18).s);
     const pt = shop(s);
     expect(pt.buyout!.remaining).toBeGreaterThan(0);
     partnershipHousehold(s, pt)!.cash = 1e7;

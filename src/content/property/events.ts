@@ -3,7 +3,7 @@ import { startStory } from '../../engine/home-story';
 import type { EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { wage } from '../base/util';
-import { DEPOSIT, buy, canBuy, owns, priceOf, propOf, revalue, saleQuote, sell, type HoldingId } from './holdings';
+import { DEPOSIT, STOCKS_RETURN, buy, canBuy, owns, priceOf, propOf, revalue, saleQuote, sell, type HoldingId } from './holdings';
 import { carOf } from '../base/street-cars';
 import type { Pair } from '../base/lines';
 import { furniture, homeTier } from '../../engine/home';
@@ -36,6 +36,17 @@ const saleLabel = ([en, tr]: Pair, id: HoldingId, factor = 1) => (c: Ctx): Pair 
   const x = c.h.fmt(q.got);
   return q.loan ? [`${en} (${x} after 5% costs and the loan)`, `${tr} (%5 masraf ve kredi düşünce ${x})`] : [`${en} (${x} after 5% costs)`, `${tr} (%5 masraf düşünce ${x})`];
 };
+/** Playtest round 8: a cost in US dollars, on the button. */
+const costs = ([en, tr]: Pair, usd: number) => ({ usd: -usd, label: (c: Ctx): Pair => [`${en} (${c.h.fmt(wage(c, usd))})`, `${tr} (${c.h.fmt(wage(c, usd))})`] });
+/** The same for (part of) the fund, which costs 1% to sell. */
+const fundLabel = ([en, tr]: Pair, share = 1, factor = 1) => (c: Ctx): Pair => {
+  const x = c.h.fmt(saleQuote(c.p, 'stocks', share, factor).got);
+  return [`${en} (${x} after 1% costs)`, `${tr} (%1 masraf düşünce ${x})`];
+};
+/** A crash takes this much of the fund's value before a panic sale. */
+const CRASH_FACTOR = 0.7;
+/** This year's dividend, as holdingsOnYear has just paid it into the account. */
+const dividendOf = (c: Ctx) => Math.round((propOf(c.p).v.stocks ?? 0) * STOCKS_RETURN);
 const LOAN_RESULT: [string, string] = ['The bank took a week, three copies of everything and the deposit. The rent will pay part of the instalment; the rest is on you.', 'Banka bir hafta, her şeyin üç kopyasını ve peşinatı aldı. Kira taksitin bir kısmını ödeyecek; gerisi sende.'];
 /** Value the renovation is about: the let flat, else the home. */
 const renoBase = (c: Ctx) => (landlord(c) ? Math.max(propOf(c.p).v.flat ?? 0, propOf(c.p).v.flat2 ?? 0, propOf(c.p).v.auction ?? 0) : c.p.home.value);
@@ -148,8 +159,8 @@ const PROPERTY: QuickEvent[] = [
     title: ['You could give some of this away now, instead of later.', 'Bunun bir kısmını sonra değil, şimdi verebilirsin.'],
     text: ['There is a school, a hospital ward and a niece with a business plan that is almost sensible. Money feels different in a hand that is still warm.', 'Bir okul, bir hastane servisi ve neredeyse makul bir iş planı olan bir yeğen var. Para, hâlâ sıcak bir elde farklı duruyor.'],
     options: [
-      { id: 'give', label: ['Give a large gift, and watch it work', 'Büyük bir bağış yap ve işleyişini izle'], usd: -50000, legacy: 120, stats: { happiness: 7 }, tone: 'big', result: ['A plaque you asked them not to make, a hall full of people who stood up, and a letter from a child that you read standing in the kitchen.', 'Yapmamalarını istediğin bir levha, ayağa kalkan insanlarla dolu bir salon ve mutfakta ayakta okuduğun bir çocuktan mektup.'] },
-      { id: 'some', label: ['Give a smaller gift to someone close', 'Yakın birine daha küçük bir hediye ver'], usd: -8000, legacy: 30, stats: { happiness: 4 }, closeness: { kinds: ['child', 'sibling'], delta: 4 }, tone: 'good', result: ['They tried to refuse, then cried, then made a list. You liked the list.', 'Reddetmeye çalıştılar, sonra ağladılar, sonra bir liste yaptılar. Listeyi sevdin.'] },
+      { id: 'give', ...costs(['Give a large gift, and watch it work', 'Büyük bir bağış yap ve işleyişini izle'], 50000), legacy: 120, stats: { happiness: 7 }, tone: 'big', result: ['A plaque you asked them not to make, a hall full of people who stood up, and a letter from a child that you read standing in the kitchen.', 'Yapmamalarını istediğin bir levha, ayağa kalkan insanlarla dolu bir salon ve mutfakta ayakta okuduğun bir çocuktan mektup.'] },
+      { id: 'some', ...costs(['Give a smaller gift to someone close', 'Yakın birine daha küçük bir hediye ver'], 8000), legacy: 30, stats: { happiness: 4 }, closeness: { kinds: ['child', 'sibling'], delta: 4 }, tone: 'good', result: ['They tried to refuse, then cried, then made a list. You liked the list.', 'Reddetmeye çalıştılar, sonra ağladılar, sonra bir liste yaptılar. Listeyi sevdin.'] },
       { id: 'keep', label: ['Keep it for now', 'Şimdilik sakla'], result: ['The money sat where it always sat, being sensible. You decided that “later” was a perfectly good plan, as it has been for ten years.', 'Para her zamanki yerinde mantıklı davranarak durdu. “Sonra”nın on yıldır olduğu gibi gayet iyi bir plan olduğuna karar verdin.'] },
     ],
   },
@@ -291,8 +302,8 @@ const PROPERTY: QuickEvent[] = [
     text: ['The news uses words like “bloodbath”. Your fund app is a sea of red. A colleague is selling everything.', 'Haberler “kan gölü” gibi kelimeler kullanıyor. Fon uygulaman kırmızı bir deniz. Bir iş arkadaşı her şeyi satıyor.'],
     options: [
       { id: 'hold', label: ['Hold, and look away', 'Tut ve başka yere bak'], stats: { smarts: 2, happiness: -2 }, flags: ['prop_held'], tone: 'good', result: ['It was one of the hardest things you have done for no visible reward. In two years the line was back, and so was your sleep.', 'Görünür bir ödül olmadan yaptığın en zor şeylerden biriydi. İki yıl içinde çizgi geri geldi, uykun da.'] },
-      { id: 'sell', label: ['Sell before it gets worse', 'Daha kötü olmadan sat'], apply: (c) => {
-        revalue(c, 'stocks', 0.7);
+      { id: 'sell', label: fundLabel(['Sell before it gets worse', 'Daha kötü olmadan sat'], 1, CRASH_FACTOR), apply: (c) => {
+        revalue(c, 'stocks', CRASH_FACTOR);
         sell(c, 'stocks');
       }, stats: { happiness: 1 }, tone: 'bad', result: ['You sold near the bottom. The relief lasted a month, the regret considerably longer. Next time, you say, you will be calmer.', 'Dibe yakın bir yerde sattın. Rahatlama bir ay, pişmanlık çok daha uzun sürdü. Bir dahaki sefere daha sakin olacaksın, diyorsun.'] },
     ],
@@ -302,7 +313,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['Your fund has risen by half, and everyone is talking about it.', 'Fonun yarı oranında yükseldi ve herkes bundan söz ediyor.'],
     text: ['At the barbecue, a stranger explains what you should do with your money. He is not a financial expert; he is selling sausages.', 'Mangalda bir yabancı parayla ne yapman gerektiğini anlatıyor. Finans uzmanı değil; sosis satıyor.'],
     options: [
-      { id: 'trim', label: ['Take a little off the table', 'Biraz bozdur'], apply: (c) => void sell(c, 'stocks', 0.15), stats: { happiness: 3 }, tone: 'good', result: ['You sold a modest slice and kept the rest. You bought something sensible, which felt luxurious.', 'Küçük bir dilimi sattın, gerisini tuttun. Mantıklı bir şey aldın ve bu lüks hissettirdi.'] },
+      { id: 'trim', label: fundLabel(['Take a little off the table', 'Biraz bozdur'], 0.15), apply: (c) => void sell(c, 'stocks', 0.15), stats: { happiness: 3 }, tone: 'good', result: ['You sold a modest slice and kept the rest. You bought something sensible, which felt luxurious.', 'Küçük bir dilimi sattın, gerisini tuttun. Mantıklı bir şey aldın ve bu lüks hissettirdi.'] },
       { id: 'stay', label: ['Do nothing', 'Hiçbir şey yapma'], stats: { smarts: 1 }, result: ['The sausage man was disappointed. Your fund went on being boring, which is the whole point.', 'Sosisçi hayal kırıklığına uğradı. Fonun sıkıcı olmaya devam etti; mesele zaten bu.'] },
     ],
   },
@@ -318,10 +329,15 @@ const PROPERTY: QuickEvent[] = [
   {
     ...M, id: 'prop.dividend', ages: [30, 95], cooldown: 7, when: holdsShares,
     title: ['A dividend lands in your account.', 'Hesabına bir temettü düşüyor.'],
-    text: ['It is not a lot of money, but it came from nowhere, which is a different sort of feeling.', 'Çok para değil ama yoktan geldi ve bu başka türlü bir his.'],
+    text: (c) => [`Your fund paid ${c.h.fmt(dividendOf(c))} this year. It came from nowhere, which is a different sort of feeling.`, `Fonun bu yıl ${c.h.fmt(dividendOf(c))} ödedi. Yoktan geldi ve bu başka türlü bir his.`],
     options: [
-      { id: 'reinvest', label: ['Reinvest it', 'Yeniden yatır'], stats: { smarts: 1, happiness: 1 }, result: ['The graph went up by a pixel. You felt like a tiny industrialist.', 'Grafik bir piksel yükseldi. Kendini küçük bir sanayici gibi hissettin.'] },
-      { id: 'treat', label: ['Spend it on something nice', 'Güzel bir şeye harca'], usd: 120, stats: { happiness: 3 }, result: ['A dinner for two with no discussion of what it cost. You called it “income”, and everyone allowed it.', 'İkisi için, ne kadar tuttuğunu hiç konuşmadan bir akşam yemeği. Adına “gelir” dedin ve herkes buna izin verdi.'] },
+      { id: 'reinvest', label: (c) => [`Reinvest it (${c.h.fmt(dividendOf(c))})`, `Yeniden yatır (${c.h.fmt(dividendOf(c))})`], requires: (c) => c.p.money >= dividendOf(c), apply: (c) => {
+        const x = dividendOf(c);
+        c.h.money(-x, 'investment');
+        propOf(c.p).v.stocks! += x;
+      }, stats: { smarts: 1, happiness: 1 }, result: ['The graph went up by a pixel. You felt like a tiny industrialist.', 'Grafik bir piksel yükseldi. Kendini küçük bir sanayici gibi hissettin.'] },
+      { id: 'treat', ...costs(['Spend some of it on something nice', 'Bir kısmını güzel bir şeye harca'], 120), stats: { happiness: 3 }, result: ['A dinner for two with no discussion of what it cost. You called it “income”, and everyone allowed it.', 'İkisi için, ne kadar tuttuğunu hiç konuşmadan bir akşam yemeği. Adına “gelir” dedin ve herkes buna izin verdi.'] },
+      { id: 'leave', label: ['Leave it in the account', 'Hesapta bırak'], stats: { happiness: 1 }, result: ['It joined the rest of your money and looked like all the other numbers within a day.', 'Paranın geri kalanına karıştı; bir gün içinde öbür rakamlardan farkı kalmadı.'] },
     ],
   },
   {
@@ -437,7 +453,7 @@ const PROPERTY: QuickEvent[] = [
     ],
   },
   {
-    ...M, id: 'prop.refinance', ages: [32, 80], once: true, when: (c) => landlord(c) || c.p.home.owned,
+    ...M, id: 'prop.refinance', ages: [32, 80], once: true, when: (c) => (c.p.home.owned && !!c.p.home.loan) || !!propOf(c.p).loan,
     title: ['Your bank calls about your mortgage.', 'Bankan kredin hakkında arıyor.'],
     text: ['“We can offer you better terms,” says a voice that sounds as if it has said this before. It has.', '“Size daha iyi şartlar sunabiliriz” diyor; bunu daha önce söylemiş gibi bir ses. Söylemiş.'],
     options: [

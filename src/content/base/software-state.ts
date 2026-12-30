@@ -157,10 +157,12 @@ export const RESERVE_SHARE = 1;
 export const SALE_MULTIPLE = 2.5;
 
 /** What a buyer would pay for the company today (revenue × multiple, plus the cash in it). */
-export function startupValue(st: SwStartup | undefined, wageFactor: number): number {
+export const startupValue = (st: SwStartup | undefined, wageFactor: number): number => startupPrice(st, wageFactor, 1);
+/** A buyer's price: `factor` (a discount or a premium) is on the business; the cash in its account changes hands in full. */
+export function startupPrice(st: SwStartup | undefined, wageFactor: number, factor: number): number {
   if (!st) return 0;
   const revenue = st.customers * FEE_USD * wageFactor;
-  return Math.max(0, Math.round(revenue * SALE_MULTIPLE + Math.max(0, st.cash)));
+  return Math.max(0, Math.round(revenue * SALE_MULTIPLE * factor + Math.max(0, st.cash)));
 }
 export const loanPayoff = (loan: Mortgage | undefined) => mortgagePayoff(loan);
 

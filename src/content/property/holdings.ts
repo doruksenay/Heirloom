@@ -1,4 +1,4 @@
-import type { Ctx, InheritCash } from '../types';
+import type { Ctx, ForSale, InheritCash } from '../types';
 import type { GameState, Mortgage, Player } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { HOME_GROWTH, HOME_UPKEEP, canBorrow, creditIncome, mortgagePayoff, newMortgage } from '../../engine/economy';
@@ -160,6 +160,8 @@ export function sell(c: Ctx, id: HoldingId, share = 1): number {
   if (share >= 1) {
     delete st.v[id];
     if (SOLD[id]) c.h.flag(SOLD[id]!);
+    // the flag stays for the story: without this propOf would give a sold shop or second flat back
+    if (!st.migrated?.includes(id)) (st.migrated ??= []).push(id);
     // the loan goes with the last let property
     if (!LET.some((k) => (st.v[k] ?? 0) > 0)) delete st.loan;
   } else st.v[id] = Math.round(value * (1 - share));
@@ -319,6 +321,35 @@ export const PROPERTY_ALLOWANCE_USD = 70_000;
 /** The order in which holdings are sold when the heir's cash cannot pay the tax: the most liquid first. */
 const SELL_ORDER: HoldingId[] = ['stocks', 'parking', 'land', 'shop', 'summer', 'auction', 'flat2', 'flat'];
 const LET: HoldingId[] = ['flat', 'flat2', 'auction', 'shop', 'parking'];
+
+/** Whether anything held earns rent (land, a fund and a summer house do not). */
+export const hasRent = (p: Player) => LET.some((id) => owns(p, id));
+
+const WHAT: Record<HoldingId, [string, string]> = {
+  flat: ['the flat you let', 'kiradaki daireyi'],
+  flat2: ['the second flat', 'ikinci daireyi'],
+  auction: ['the house from the auction', 'müzayededen alınan evi'],
+  shop: ['the shop you let', 'kiradaki dükkânı'],
+  parking: ['the parking space', 'otopark yerini'],
+  land: ['the land', 'arsayı'],
+  summer: ['the summer house', 'yazlığı'],
+  stocks: ['your fund', 'fonunu'],
+};
+/** The holdings a debt could be paid from (ContentPack.forSale), the most liquid first. The trust is the heir's. No RNG. */
+export function forSaleOf(c: Ctx): { list: ForSale[]; total: number } {
+  if (!raw(c.p) && !Object.values(FLAG).some((f) => c.p.flags[f] !== undefined)) return { list: [], total: 0 };
+  const held = SELL_ORDER.filter((id) => owns(c.p, id));
+  const lastLet = held.filter((id) => LET.includes(id)).pop();
+  const loan = mortgagePayoff(propOf(c.p).loan);
+  let run = 0;
+  let total = 0;
+  for (const id of held) {
+    const q = saleQuote(c.p, id);
+    run += q.got + q.loan - (id === lastLet ? loan : 0);
+    total = Math.max(total, run);
+  }
+  return { list: held.map((id) => ({ what: WHAT[id], value: saleQuote(c.p, id).got, sell: (x) => sell(x, id) })), total };
+}
 
 /** The tax due on this player's holdings if they passed to an heir now, game money. No RNG. */
 export function propertyTaxOf(p: Player): number {

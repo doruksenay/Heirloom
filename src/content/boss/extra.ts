@@ -1,4 +1,4 @@
-import type { ActivityDef, Ctx, EventDef } from '../types';
+import type { ActivityDef, Ctx, EventDef, ForSale } from '../types';
 import { abl, acc, cap, dat, gen, kin, kinWord, loc, nm, wage, wth, inYears } from '../base/util';
 import { getCountry } from '../../engine/world';
 import { cityName } from '../../engine/places';
@@ -82,6 +82,16 @@ function sellOut(c: Ctx, price: number): number {
   c.h.achieve('exit');
   if (!c.p.jobId) c.p.jobTitle = c.t(`Former owner of ${comp.name}`, `${comp.name} Eski Sahibi`);
   return payout;
+}
+
+/** What the owner could sell to pay a debt (ContentPack.forSale): a buyer in no hurry pays the low end of a sale. No RNG. */
+export function companyForSale(c: Ctx): { list: ForSale[]; total: number } {
+  const comp = co(c);
+  const price = comp ? Math.round((comp.valuation * SALE_RANGE.sell[0]) / 100) : 0;
+  const value = comp ? saleShare(price, comp.ownership, comp.cash) : 0;
+  if (!comp || value <= 0) return { list: [], total: 0 };
+  const what: [string, string] = comp.ownership > 0.995 ? [`${comp.name}, your company`, `${comp.name} şirketini`] : [`your share of ${comp.name}`, `${comp.name} şirketindeki payını`];
+  return { list: [{ what, value, sell: (x) => sellOut(x, price) }], total: value };
 }
 
 const BIG_CLIENTS: [string, string][] = [
@@ -886,7 +896,7 @@ export const moreEvents: EventDef[] = [
     choices: [
       {
         id: 'buyout',
-        label: (c) => c.t(`Buy ${nm(c)} out`, `${gen(nm(c))} payını satın al`),
+        label: (c) => c.t(`Buy ${nm(c)} out (${c.h.fmt(Number(c.vars.price))})`, `${gen(nm(c))} payını satın al (${c.h.fmt(Number(c.vars.price))})`),
         requires: (c) => c.p.money >= Number(c.vars.price),
         requiresLabel: 'Not enough savings',
         resolve: (c) => {
@@ -989,7 +999,9 @@ export const moreEvents: EventDef[] = [
     choices: [
       {
         id: 'vacation',
-        label: (c) => c.t('Take a real vacation', 'Gerçek bir tatile çık'),
+        label: (c) => c.t(`Take a real vacation (${c.h.fmt(wage(c, 1500))})`, `Gerçek bir tatile çık (${c.h.fmt(wage(c, 1500))})`),
+        requires: (c) => c.p.money >= wage(c, 1500),
+        requiresLabel: 'Not enough money',
         resolve: (c) => {
           c.h.money(-wage(c, 1500));
           c.h.stat('health', 6);
@@ -1496,7 +1508,7 @@ export const moreEvents: EventDef[] = [
     choices: [
       {
         id: 'buy',
-        label: (c) => c.t(`Buy out ${his(c)} claim`, 'Hakkını satın al'),
+        label: (c) => c.t(`Buy out ${his(c)} claim (${c.h.fmt(Number(c.vars.price))})`, `Hakkını satın al (${c.h.fmt(Number(c.vars.price))})`),
         requires: (c) => c.p.money >= Number(c.vars.price),
         requiresLabel: 'Not enough savings',
         resolve: (c) => {
@@ -1765,10 +1777,10 @@ export const moreActivities: ActivityDef[] = [
   {
     id: 'boss_vacation',
     label: (c) => c.t('Take time off from the company', 'Şirketten izin al'),
-    description: (c) => c.t('+Health, +Happiness, −Hype', '+Sağlık, +Mutluluk, −Gaz'),
+    description: (c) => c.t(`${c.h.fmt(wage(c, 1200))} · +Health, +Happiness, −Hype`, `${c.h.fmt(wage(c, 1200))} · +Sağlık, +Mutluluk, −Gaz`),
     group: 'Business',
     minAge: 18,
-    available: (c) => !!co(c) && c.p.jailYears === 0,
+    available: (c) => !!co(c) && c.p.jailYears === 0 && c.p.money >= wage(c, 1200),
     onlyWhere: canHaveCompany,
     lockReason: locks(needCompany),
     run: (c) => {

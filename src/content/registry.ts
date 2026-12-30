@@ -1,4 +1,4 @@
-import type { ActivityDef, ContentPack, EventDef, InheritCash, PackPanel } from './types';
+import type { ActivityDef, ContentPack, Ctx, EventDef, ForSale, InheritCash, PackPanel } from './types';
 import type { GameState, Profile } from '../engine/types';
 import type { RibbonDef } from '../engine/ribbons';
 import { BASE_JOBS, type JobDef } from '../engine/careers';
@@ -102,6 +102,12 @@ export function packInheritCash(s: GameState, cash: number): InheritCash {
 /** Business and partnership debts that go to the heir with the business (ContentPack.inheritDebts). */
 export function packInheritDebts(s: GameState): number {
   return enabled(s.enabledPacks).reduce((sum, p) => sum + Math.max(0, p.inheritDebts ? p.inheritDebts(s) : 0), 0);
+}
+
+/** What the packs hold that could be sold to pay a debt (ContentPack.forSale). */
+export function packForSale(c: Ctx): { list: ForSale[]; total: number } {
+  const all = enabled(c.s.enabledPacks).flatMap((p) => (p.forSale ? [p.forSale(c)] : []));
+  return { list: all.flatMap((x) => x.list), total: all.reduce((sum, x) => sum + x.total, 0) };
 }
 
 export function packPanels(s: GameState): PackPanel[] {

@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, type QuickEvent } from '../base/quick-event';
 import { peekFame } from '../base/fame-state';
+import { byPathPair, knownFor } from './util';
 
 // Fame, after the spotlight: the long quiet decades of a person once known. Quick events (no rng, so seeds stay put),
 // each with a free option. Gated on fans, not on the current path: a retired star is still remembered.
@@ -12,6 +13,8 @@ const fans = (c: Ctx) => peekFame(c.p)?.fans ?? 0;
 /** The year the player was `age`: these stories look back on a life that began in 2026 or later (S4-11). */
 const lived = (c: Ctx, age: number) => c.p.birthYear + age;
 const known = (n: number) => (c: Ctx) => fans(c) >= n && c.p.jailYears === 0;
+/** Known for music, now or before retiring: shows, records and choruses are only theirs. */
+const music = (c: Ctx) => knownFor(c) === 'music';
 /** The grown child who asks for the stage name: the closest one 16 or older (no rng, so seeds stay put). */
 const heirToName = (c: Ctx) =>
   c.h
@@ -23,7 +26,12 @@ const LATE: QuickEvent[] = [
   {
     ...F, id: 'fame.late_royalties', ages: [40, 95], cooldown: 8, when: known(5000),
     title: ['A royalty statement arrives, small and loyal.', 'Telif bildirimi geliyor; küçük ama sadık.'],
-    text: ['Somewhere a radio, a shop or a lift played your work this year. The cheque says so, to the penny.', 'Bir yerlerde bir radyo, bir dükkân ya da bir asansör bu yıl işini çaldı. Çek, kuruşu kuruşuna bunu söylüyor.'],
+    text: (c) =>
+      byPathPair(
+        c,
+        ['Somewhere a radio, a shop or a lift played your work this year. The cheque says so, to the penny.', 'Somewhere, people watched your old videos again this year. The cheque says so, to the penny.', 'Somewhere a channel repeated your old series this year. The cheque says so, to the penny.'],
+        ['Bir yerlerde bir radyo, bir dükkân ya da bir asansör bu yıl işini çaldı. Çek, kuruşu kuruşuna bunu söylüyor.', 'Bir yerlerde birileri bu yıl eski videolarını yeniden izledi. Çek, kuruşu kuruşuna bunu söylüyor.', 'Bir yerlerde bir kanal bu yıl eski dizini tekrar yayınladı. Çek, kuruşu kuruşuna bunu söylüyor.'],
+      ),
     options: [
       { id: 'frame', label: ['Frame the first one and cash the rest', 'İlkini çerçevele, gerisini bozdur'], usd: 260, stats: { happiness: 2 }, tone: 'good', result: ['The old work still pays for coffee. You hung the framed cheque in the hall, next to the barometer.', 'Eski işin hâlâ kahveyi ödüyor. Çerçeveli çeki koridora, barometrenin yanına astın.'] },
       { id: 'cash', label: ['Cash it and carry on', 'Bozdur ve devam et'], usd: 260, result: ['A modest, dependable sum. It arrives every year like a postcard from your younger self.', 'Mütevazı, güvenilir bir tutar. Her yıl, genç halinden gelen bir kartpostal gibi geliyor.'] },
@@ -40,7 +48,7 @@ const LATE: QuickEvent[] = [
     ],
   },
   {
-    ...F, id: 'fame.late_tribute', ages: [50, 95], cooldown: 12, light: true, when: known(30000),
+    ...F, id: 'fame.late_tribute', ages: [50, 95], cooldown: 12, light: true, when: (c) => known(30000)(c) && music(c),
     title: ['A tribute evening is planned in your honour.', 'Onuruna bir anma gecesi planlanıyor.'],
     text: ['Younger people will perform your work, slightly faster than you ever did. You are invited to sit in the front row.', 'Daha genç insanlar işini, senin hiç yapmadığın kadar hızlı seslendirecek. Ön sıraya oturman rica ediliyor.'],
     options: [
@@ -55,7 +63,7 @@ const LATE: QuickEvent[] = [
     text: ['Thirty teenagers, a warm hall and a front row that sits very straight.', 'Otuz genç, ılık bir salon ve çok dik oturan bir ön sıra.'],
     options: [
       { id: 'teach', label: ['Teach properly, with exercises', 'Alıştırmalarla düzgünce öğret'], stats: { smarts: 2, happiness: 3 }, legacy: 2, tone: 'good', result: ['One girl in the back asked the question you had asked at her age. You answered it better than anyone had answered you.', 'Arkadaki bir kız, senin onun yaşında sorduğun soruyu sordu. Sana verilen cevaplardan daha iyi cevapladın.'] },
-      { id: 'stories', label: ['Tell stories and sign things', 'Hikâyeler anlat ve bir şeyler imzala'], stats: { happiness: 2 }, result: ['They loved the one about the broken van. You signed a ruler, a hand and, regrettably, a school desk.', 'Bozulan minibüs hikâyesini çok sevdiler. Bir cetveli, bir eli ve ne yazık ki bir okul sırasını imzaladın.'] },
+      { id: 'stories', label: ['Tell stories and sign things', 'Hikâyeler anlat ve bir şeyler imzala'], stats: { happiness: 2 }, result: (c) => [`They loved the one about the ${byPathPair(c, ['broken van', 'broken camera', 'collapsing set'], ['', '', ''])[0]}. You signed a ruler, a hand and, regrettably, a school desk.`, `${byPathPair(c, ['', '', ''], ['Bozulan minibüs', 'Bozulan kamera', 'Çöken dekor'])[1]} hikâyesini çok sevdiler. Bir cetveli, bir eli ve ne yazık ki bir okul sırasını imzaladın.`] },
       { id: 'pass', label: ['Politely decline', 'Kibarca reddet'], result: ['You sent a signed poster and good wishes. The poster is in the staff room, slightly crooked.', 'İmzalı bir poster ve iyi dilekler gönderdin. Poster öğretmenler odasında, hafif eğri duruyor.'] },
     ],
   },
@@ -74,18 +82,18 @@ const LATE: QuickEvent[] = [
     title: ['A letter from a fan, thirty years late.', 'Bir hayrandan, otuz yıl gecikmiş bir mektup.'],
     text: ['It was posted decades ago, lost in a sorting office and found behind a radiator. Every word is in careful pencil.', 'Onlarca yıl önce postalanmış, bir dağıtım merkezinde kaybolmuş ve bir kalorifer arkasında bulunmuş. Her kelime özenli kurşun kalemle yazılmış.'],
     options: [
-      { id: 'reply', label: ['Track them down and reply', 'Onu bul ve cevap yaz'], stats: { happiness: 5 }, legacy: 2, tone: 'good', result: ['They were seventy now and had kept every record. The reply you got made you sit down on the stairs.', 'Artık yetmiş yaşındaydı ve bütün plakları saklamıştı. Gelen cevap seni merdivene oturttu.'] },
+      { id: 'reply', label: ['Track them down and reply', 'Onu bul ve cevap yaz'], stats: { happiness: 5 }, legacy: 2, tone: 'good', result: (c) => [`They were seventy now and had kept every ${byPathPair(c, ['record', 'video', 'poster'], ['', '', ''])[0]}. The reply you got made you sit down on the stairs.`, `Artık yetmiş yaşındaydı ve bütün ${byPathPair(c, ['', '', ''], ['plakları', 'videoları', 'afişleri'])[1]} saklamıştı. Gelen cevap seni merdivene oturttu.`] },
       { id: 'keep', label: ['Keep the letter safe', 'Mektubu güvenle sakla'], stats: { happiness: 3 }, result: ['You read it on difficult days. It said, simply, that you had made someone’s year bearable.', 'Zor günlerde okudun. Basitçe, birinin yılını katlanılır kıldığını söylüyordu.'] },
     ],
   },
   {
     ...F, id: 'fame.late_museum', ages: [55, 95], once: true, when: known(60000),
     title: ['A museum would like some of your things.', 'Bir müze eşyalarından bazılarını istiyor.'],
-    text: ['A stage costume, a battered notebook, the first thing you ever earned. A curator in white gloves is very polite about it.', 'Bir sahne kostümü, yıpranmış bir defter, ilk kazandığın şey. Beyaz eldivenli bir küratör bu konuda çok kibar.'],
+    text: (c) => [`${byPathPair(c, ['A stage costume', 'Your first camera', 'A costume'], ['', '', ''])[0]}, a battered notebook, the first thing you ever earned. A curator in white gloves is very polite about it.`, `${byPathPair(c, ['', '', ''], ['Bir sahne kostümü', 'İlk kameran', 'Bir kostüm'])[1]}, yıpranmış bir defter, ilk kazandığın şey. Beyaz eldivenli bir küratör bu konuda çok kibar.`],
     options: [
       { id: 'give', label: ['Donate it all', 'Hepsini bağışla'], stats: { happiness: 4 }, legacy: 6, tone: 'good', result: ['Behind glass, it looked like it belonged to someone else, someone remarkable. A school group stopped and pointed.', 'Camın ardında başkasına, dikkate değer birine ait gibi göründü. Bir okul grubu durup parmakla gösterdi.'] },
-      { id: 'loan', label: ['Lend a few pieces', 'Birkaç parçayı ödünç ver'], stats: { happiness: 2 }, legacy: 3, result: ['A compromise. The notebook stayed with you, and you visited the costume as one visits an old friend.', 'Bir uzlaşma. Defter sende kaldı; kostümü eski bir arkadaşı ziyaret eder gibi ziyaret ettin.'] },
-      { id: 'keep', label: ['Keep everything at home', 'Her şeyi evde tut'], stats: { happiness: 1 }, result: ['The cupboard of memories stays shut, with a smell of cedar and a few silver sequins in the corners.', 'Anı dolabı kapalı kalıyor; sedir kokusu ve köşelerde birkaç gümüş pul ile.'] },
+      { id: 'loan', label: ['Lend a few pieces', 'Birkaç parçayı ödünç ver'], stats: { happiness: 2 }, legacy: 3, result: ['A compromise. The notebook stayed with you, and you visited the rest as one visits an old friend.', 'Bir uzlaşma. Defter sende kaldı; gerisini eski bir arkadaşı ziyaret eder gibi ziyaret ettin.'] },
+      { id: 'keep', label: ['Keep everything at home', 'Her şeyi evde tut'], stats: { happiness: 1 }, result: ['The cupboard of memories stays shut, with a smell of cedar and a few old photos in the corners.', 'Anı dolabı kapalı kalıyor; içinde sedir kokusu, köşelerde birkaç eski fotoğraf.'] },
     ],
   },
   {
@@ -128,7 +136,7 @@ const LATE: QuickEvent[] = [
     ],
   },
   {
-    ...F, id: 'fame.late_one_more', ages: [50, 85], cooldown: 14, light: true, when: known(60000),
+    ...F, id: 'fame.late_one_more', ages: [50, 85], cooldown: 14, light: true, when: (c) => known(60000)(c) && music(c),
     title: ['“One more show?” — they ask, and keep asking.', '"Bir gösteri daha?" diye soruyorlar ve sormaya devam ediyorlar.'],
     text: ['The promoter has brought a hall, a date and a chair on stage "just in case".', 'Organizatör bir salon, bir tarih ve "ne olur ne olmaz" diye sahnede bir sandalye getirmiş.'],
     options: [
@@ -166,14 +174,17 @@ const LATE: QuickEvent[] = [
   {
     ...F, id: 'fame.late_old_audience', ages: [45, 95], cooldown: 8, when: known(3000),
     title: ['A stranger on the bus knows who you are.', 'Otobüste bir yabancı kim olduğunu biliyor.'],
-    text: ['They are very old and very sure. “You,” they say, pointing a stick. “You were on the wireless.”', 'Çok yaşlı ve çok emin. "Sen," diyor, bir bastonla işaret ederek. "Sen radyodaydın."'],
+    text: (c) => [
+      `They are very old and very sure. “You,” they say, pointing a stick. “You were on ${byPathPair(c, ['the wireless', 'the internet', 'the television'], ['', '', ''])[0]}.”`,
+      `Çok yaşlı ve çok emin. "Sen," diyor, bir bastonla işaret ederek. "Sen ${byPathPair(c, ['', '', ''], ['radyodaydın', 'internetteydin', 'televizyondaydın'])[1]}."`,
+    ],
     options: [
-      { id: 'chat', label: ['Sit down and talk', 'Otur ve konuş'], stats: { happiness: 3 }, tone: 'good', result: (c) => [`They told you the whole of ${lived(c, 25)} and where they had been when they first heard you. You missed your stop and did not mind.`, `Sana bütün ${lived(c, 25)} yılını ve seni ilk duyduklarında nerede olduklarını anlattılar. Durağını kaçırdın ve umursamadın.`] },
+      { id: 'chat', label: ['Sit down and talk', 'Otur ve konuş'], stats: { happiness: 3 }, tone: 'good', result: (c) => [`They told you the whole of ${lived(c, 25)} and where they had been when they first saw or heard you. You missed your stop and did not mind.`, `Sana bütün ${lived(c, 25)} yılını ve seni ilk tanıdıklarında nerede olduklarını anlattılar. Durağını kaçırdın ve umursamadın.`] },
       { id: 'smile', label: ['Smile and nod', 'Gülümse ve başını salla'], stats: { happiness: 1 }, result: ['You nodded the nod of a person caught in a good memory. They nodded back. The bus did the rest.', 'İyi bir anıya yakalanmış birinin başını sallayışıyla salladın. Onlar da karşılık verdi. Gerisini otobüs halletti.'] },
     ],
   },
   {
-    ...F, id: 'fame.late_copyists', ages: [40, 85], cooldown: 12, when: known(50000),
+    ...F, id: 'fame.late_copyists', ages: [40, 85], cooldown: 12, when: (c) => known(50000)(c) && music(c),
     title: ['A new act sounds a lot like you.', 'Yeni bir isim sana çok benziyor.'],
     text: ['The phrasing, the hair, even the pause before the chorus. Friends send you links with captions such as “??”.', 'Cümle kuruşu, saçı, hatta nakaratın öncesindeki duraklama. Arkadaşların sana "??" notuyla bağlantılar atıyor.'],
     options: [
@@ -185,7 +196,7 @@ const LATE: QuickEvent[] = [
   {
     ...F, id: 'fame.late_health_scare', ages: [50, 92], cooldown: 12, when: (c) => fans(c) >= 10000 && c.p.stats.health < 65,
     title: ['Your body asks to be taken seriously.', 'Vücudun ciddiye alınmak istiyor.'],
-    text: ['Years of late nights, bad coaches and standing in draughts have added up. A doctor says “let us talk about your schedule”.', 'Yıllarca geç saatler, kötü otobüsler ve cereyanda beklemek birikmiş. Doktor "programınız hakkında konuşalım" diyor.'],
+    text: ['Years of late nights, bad food and standing in draughts have added up. A doctor says “let us talk about your schedule”.', 'Yıllarca geç saatler, kötü yemekler ve cereyanda beklemek birikmiş. Doktor "programınız hakkında konuşalım" diyor.'],
     options: [
       { id: 'rest', label: ['Take a proper long rest', 'Gerçekten uzun bir dinlen'], stats: { health: 4, happiness: 1 }, flags: [], tone: 'good', result: ['Three months of porridge and sleep. You returned with a calmer voice and a very small suitcase.', 'Üç ay lapa ve uyku. Daha sakin bir sesle ve çok küçük bir bavulla döndün.'] },
       { id: 'slow', label: ['Cut the schedule in half', 'Programı yarıya indir'], stats: { health: 2 }, result: ['Half the dates, twice the dinner. You were surprised how little the world minded.', 'Yarı tarih, iki kat akşam yemeği. Dünyanın ne kadar az umursadığına şaşırdın.'] },
@@ -203,7 +214,7 @@ const LATE: QuickEvent[] = [
     ],
   },
   {
-    ...F, id: 'fame.late_garden_gig', ages: [55, 95], cooldown: 6, light: true, when: known(2000),
+    ...F, id: 'fame.late_garden_gig', ages: [55, 95], cooldown: 6, light: true, when: (c) => known(2000)(c) && music(c),
     title: ['A neighbour asks you to play at a garden party.', 'Bir komşu bahçe partisinde sahne almanı rica ediyor.'],
     text: ['Eight guests, a trestle table and a speaker held up with a book. It is the smallest show of your career.', 'Sekiz konuk, bir katlanır masa ve bir kitapla ayakta tutulan bir hoparlör. Kariyerinin en küçük gösterisi.'],
     options: [
@@ -212,7 +223,7 @@ const LATE: QuickEvent[] = [
     ],
   },
   {
-    ...F, id: 'fame.late_anniversary_release', ages: [45, 90], cooldown: 12, when: known(50000),
+    ...F, id: 'fame.late_anniversary_release', ages: [45, 90], cooldown: 12, when: (c) => known(50000)(c) && music(c),
     title: ['The label plans an anniversary reissue.', 'Plak şirketi yıldönümü baskısı planlıyor.'],
     text: ['New sleeve, remastered sound, a booklet of photographs you do not remember agreeing to.', 'Yeni kapak, yeniden masterlanmış ses ve onayladığını hatırlamadığın fotoğraflardan bir kitapçık.'],
     options: [

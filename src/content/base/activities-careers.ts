@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx } from '../types';
 import { rankPromote } from '../../engine/context';
-import { PART_TIME_JOBS, atAcademy, careersExt, inYears, kpssStatus, trRules, wage, workKind, wth, canHaveJob } from './util';
+import { PART_TIME_JOBS, atAcademy, careersExt, inYears, kpssStatus, lawTrouble, trRules, wage, workKind, wth, canHaveJob } from './util';
 import { RANK_RULES, majorOf } from '../../engine/careers';
 import { rotate, say, sayWith, type Pair } from './lines';
 import { addPerformance, promoteAnyway, yearsAtLevel } from '../../engine/context';
@@ -61,6 +61,7 @@ export const canEnlist = (c: Ctx) =>
   !atAcademy(c) &&
   c.p.jailYears === 0 &&
   c.p.criminalRecord === 0 &&
+  !lawTrouble(c) &&
   (c.p.education === 'highschool' || c.p.education === 'university') &&
   !inCareer(c);
 
@@ -908,6 +909,7 @@ const trCareerActivities: ActivityDef[] = [
         trRules(c) &&
         c.p.jailYears === 0 &&
         c.p.criminalRecord === 0 &&
+        !lawTrouble(c) &&
         c.p.school === null &&
         c.p.education === 'highschool' &&
         c.p.stats.health >= 50 &&

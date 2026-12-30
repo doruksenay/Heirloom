@@ -12,6 +12,9 @@ import { WEB_PUBLIC } from '../../platform/channel';
 import { keptFamilies, type KeptFamily } from '../../platform/storage';
 import type { GameState } from '../../engine/types';
 
+/** What a loaded family replaces: a browser is not a phone (T5-12). */
+const takesPlace = () => (WEB_PUBLIC ? T('It takes the place of the family in this browser.') : T('It takes the place of the family on this phone.'));
+
 const col = { display: 'flex', flexDirection: 'column', gap: '10px' } as const;
 
 /** Copies text; true when it worked (the clipboard API can be missing or refused). */
@@ -151,7 +154,7 @@ export function FamilyImport({ app, replaces }: { app: AppApi; replaces: boolean
       {picker.input}
       {found ? (
         replaces ? (
-          <ConfirmEnd title={T('Load this family?')} body={`${what} ${T('It takes the place of the family on this phone.')}`} yes={T('Yes, load it')} onYes={load} onNo={() => setFound(null)} />
+          <ConfirmEnd title={T('Load this family?')} body={`${what} ${takesPlace()}`} yes={T('Yes, load it')} onYes={load} onNo={() => setFound(null)} />
         ) : (
           <div class="card confirm-end" role="alertdialog">
             <strong>{T('Load this family?')}</strong>
@@ -215,7 +218,7 @@ function KeptFamilies({ app }: { app: AppApi }) {
           <ConfirmEnd
             key={k.raw}
             title={T('Go back to this family?')}
-            body={`${familyLine(k.game)} ${T('It takes the place of the family on this phone.')} ${T('To keep that one, save it to a file first.')}`}
+            body={`${familyLine(k.game)} ${takesPlace()} ${T('To keep that one, save it to a file first.')}`}
             yes={T('Yes, go back')}
             onYes={() => restore(k)}
             onNo={() => setAsked(null)}

@@ -2,7 +2,8 @@
 // Engine state: engine/home-story.ts. The living room draws the renovation's paint (ui/scene/Salon.tsx salonFrom).
 import type { Ctx, EventDef } from '../types';
 import type { GameState, Player } from '../../engine/types';
-import { furniture, houseState } from '../../engine/home';
+import { currentTier, furniture, houseState } from '../../engine/home';
+import { localizeEn } from '../../i18n/dialect';
 import { ALL_WALL_FINISHES, WALL_FINISHES, familyPieces, finishWords, homeLook, liveStory, noteRenovation, type HomeStory, type WallFinish } from '../../engine/home-story';
 import { abl, gen, wage } from './util';
 import { playerImprove, previewImprove, replacementCost } from '../../engine/housing';
@@ -63,11 +64,11 @@ export const homeLivingEvents: EventDef[] = [
       c.vars.cost = renovationCost(c);
       c.vars.gain = renovationGain(c);
     },
-    title: (c) => c.t('The house could do with some work.', 'Ev biraz elden geçmeyi bekliyor.'),
+    title: (c) => c.t(`The ${placeWord(c.p)} could do with some work.`, 'Ev biraz elden geçmeyi bekliyor.'),
     text: (c) => {
       const cost = Number(c.vars.cost);
       return c.t(
-        `New paint and an oak floor would cost ${c.h.fmt(cost)}. The house would be worth about ${c.h.fmt(Number(c.vars.gain))} more, and the wear would stop showing. Or keep the money in the bank.`,
+        `New paint and an oak floor would cost ${c.h.fmt(cost)}. The ${placeWord(c.p)} would be worth about ${c.h.fmt(Number(c.vars.gain))} more, and the wear would stop showing. Or keep the money in the bank.`,
         `Yeni boya ve meşe parke ${c.h.fmt(cost)} tutar. Evin değeri yaklaşık ${c.h.fmt(Number(c.vars.gain))} artar, yıpranmışlığı da geçer. Ya da para bankada kalsın.`,
       );
     },
@@ -138,16 +139,28 @@ export function homeStoryView(p: Player, lang: 'en' | 'tr' | undefined): HomeSto
       );
     }
   }
-  return { look, state, lines };
+  return { look, state, lines: tr ? lines : lines.map((l) => localizeEn(l, p.countryId)) };
 }
+
+/** What the family calls the place in English: a flat is not a house (T5-03). */
+const placeWord = (p: Player) => {
+  const tier = currentTier(p);
+  return tier === 'parents' || tier === 'room' ? 'home' : tier === 'farm' ? 'farmhouse' : tier;
+};
 
 function ownersLine(story: HomeStory, p: Player, tr: boolean): string {
   const first = story.owners[0];
   const before = story.owners.filter((o) => o.id !== p.id).map((o) => o.name);
   if (story.owners.length === 1) {
+    // a home that was theirs before the records began names no year (HomeStory.yearUnknown)
+    if (story.yearUnknown) return tr ? 'Bu ev senin.' : 'This home is your own.';
     const bought = tr ? `${story.since} yılında aldın.` : `You bought it in ${story.since}.`;
     return story.first ? `${bought} ${tr ? 'Ailenin ilk kendi evi.' : 'The family’s first home of its own.'}` : bought;
   }
+  if (story.yearUnknown)
+    return before.length === 1
+      ? tr ? `Senden önce ${gen(first.name)} eviydi. Ev artık sende.` : `It was ${first.name}'s before you. Now it is yours.`
+      : tr ? `Senden önce ${names(before, true)} burada yaşadı.` : `${names(before, false)} lived here before you.`;
   if (before.length === 1) return tr ? `${first.name} ${story.since} yılında aldı. Ev artık sende.` : `${first.name} bought it in ${story.since}. Now it is yours.`;
   return tr
     ? `${first.name} ${story.since} yılında aldı. Senden önce ${names(before, true)} burada yaşadı.`
@@ -165,15 +178,18 @@ export function inheritHomeLine(s: GameState, next: Player): string | undefined 
     const first = story.owners[0];
     parts.push(
       tr
-        ? `${first.name} ${story.since} yılında aldığından beri ev ailede; artık senin evin.`
-        : `The house has been in the family since ${first.name} bought it in ${story.since}. Now it is yours.`,
+        ? story.yearUnknown ? `${gen(first.name)} evi ailede kaldı; artık senin evin.` : `${first.name} ${story.since} yılında aldığından beri ev ailede; artık senin evin.`
+        : localizeEn(
+            story.yearUnknown ? `The ${placeWord(next)} stays in the family after ${first.name}. Now it is yours.` : `The ${placeWord(next)} has been in the family since ${first.name} bought it in ${story.since}. Now it is yours.`,
+            next.countryId,
+          ),
     );
   }
   if (piece)
     parts.push(
       tr
         ? `${gen(piece.note.by)} ${piece.note.year} yılında aldığı ${pieceName(piece.id, true).toLocaleLowerCase('tr')} hâlâ evde.`
-        : `${piece.note.by}'s ${pieceName(piece.id, false).toLowerCase()} from ${piece.note.year} is still in the house.`,
+        : localizeEn(`${piece.note.by}'s ${pieceName(piece.id, false).toLowerCase()} from ${piece.note.year} is still in the ${placeWord(next)}.`, next.countryId),
     );
   return parts.length ? parts.join(' ') : undefined;
 }

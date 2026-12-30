@@ -118,7 +118,7 @@ const archive = gx({
     const n = pastLives(c).length;
     const a = pastLives(c)[0];
     return c.t(
-      `A cousin is moving house and leaves you a box: ${n} lives of paper. Payslips, receipts nobody can explain, and on top, in faded ink, the name ${a.name}.`,
+      `A cousin is moving house and leaves you a box: the papers of ${n} lifetimes. Payslips, receipts nobody can explain, and on top, in faded ink, the name ${a.name}.`,
       `Taşınan bir kuzen sana bir kutu bırakıyor: ${n} hayatın kâğıtları. Maaş bordroları, kimsenin açıklayamadığı makbuzlar ve en üstte, solmuş mürekkeple ${a.name} adı.`,
     );
   },

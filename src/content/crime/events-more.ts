@@ -1,6 +1,10 @@
 import type { Ctx, EventDef } from '../types';
 import { quickEvent, type QuickEvent } from '../base/quick-event';
-import { goneStraight, inside, peekCrime } from '../base/street-law';
+import { inTr } from '../base/events-flavour';
+import { employee } from '../base/util';
+import { promoteAnyway, yearsAtLevel } from '../../engine/context';
+import { RANK_RULES } from '../../engine/careers';
+import { crimeState, goneStraight, inside, peekCrime, sealAsked } from './state';
 
 // More Crime World moments. Tone: satirical, with real consequences and no how-to. These are the human parts around the
 // crimes: the record that follows you, the neighbours, the family, the prison routine, the long road back. Quick events
@@ -31,11 +35,20 @@ const MORE: QuickEvent[] = [
     ],
   },
   {
-    ...A, id: 'crime.sealed', ages: [25, 90], once: true, when: (c) => goneStraight(c, 5) && c.p.criminalRecord >= 1,
+    ...A, id: 'crime.sealed', ages: [25, 90], once: true, when: (c) => goneStraight(c, 5) && hasRecord(c) && !crimeState(c.p).fugitive && !crimeState(c.p).charge && !sealAsked(c, 'crime.sealed'),
     title: ['You are eligible to have your record sealed.', 'Sicilinin kapatılması için uygun hâle geldin.'],
     text: ['A form, a fee and a hearing in front of a judge who has seen everything. You have been straight for five years, and it has taken every one of them.', 'Bir form, bir harç ve her şeyi görmüş bir hâkimin önünde bir duruşma. Beş yıldır düzgünsün ve bu beş yılın her biri gerekti.'],
     options: [
-      { id: 'apply', label: ['Apply, and say what you have done since', 'Başvur ve o zamandan beri yaptıklarını anlat'], usd: -120, stats: { happiness: 6, smarts: 1 }, tone: 'big', result: ['The judge read your letter twice and said, “I see someone here who has put in the work.” The record was sealed on a Thursday. You walked home the long way, feeling lighter than you had in a decade.', 'Hâkim mektubunu iki kez okudu ve “Burada emek vermiş birini görüyorum” dedi. Sicil bir perşembe günü kapatıldı. Eve uzun yoldan yürüdün, on yıldır olmadığın kadar hafif.'] },
+      { id: 'apply', label: ['Apply, and say what you have done since', 'Başvur ve o zamandan beri yaptıklarını anlat'], usd: -120, stats: { happiness: 6, smarts: 1 }, tone: 'big',
+        apply: (c) => { c.p.criminalRecord = Math.max(0, c.p.criminalRecord - 1); }, // one conviction a hearing, as in crime.a_expunge
+        result: (c) => {
+          const left = c.p.criminalRecord - 1; // the words are read before the effects
+          return [
+            `The judge read your letter twice and said, “I see someone here who has put in the work.” ${left > 0 ? `One conviction was sealed on a Thursday; ${left} more stay on your file.` : 'The record was sealed on a Thursday.'} You walked home the long way, feeling lighter than you had in a decade.`,
+            `Hâkim mektubunu iki kez okudu ve “Burada emek vermiş birini görüyorum” dedi. ${left > 0 ? `Bir mahkûmiyetin bir perşembe günü kapatıldı; dosyanda ${left} kayıt daha duruyor.` : 'Sicil bir perşembe günü kapatıldı.'} Eve uzun yoldan yürüdün, on yıldır olmadığın kadar hafif.`,
+          ];
+        },
+      },
       { id: 'wait', label: ['Leave it, for fear of reopening it all', 'Hepsini yeniden açmaktan korkup bırak'], stats: { happiness: -1 }, result: ['The form stayed in the drawer. You noticed, every few months, that you were afraid of a piece of paper, and that was something to think about.', 'Form çekmecede kaldı. Birkaç ayda bir bir kâğıttan korktuğunu fark ettin ve bu düşünülecek bir şeydi.'] },
     ],
   },
@@ -44,7 +57,7 @@ const MORE: QuickEvent[] = [
     title: ['A charity asks for volunteers, and the manager does not ask about records.', 'Bir hayır kurumu gönüllü arıyor ve müdürü sicil sormuyor.'],
     text: ['Sorting clothes, serving tea, stacking tins. The work is dull. The room is warm. Nobody there knows who you were.', 'Kıyafet ayırmak, çay dağıtmak, konserve dizmek. İş sıkıcı. Oda sıcak. Orada kim olduğunu kimse bilmiyor.'],
     options: [
-      { id: 'serve', label: ['Give them your Saturdays', 'Cumartesilerini onlara ver'], stats: { happiness: 5, health: 1 }, tone: 'good', result: ['It was the first place you were known for what you did that day. A volunteer called Mrs Aydın taught you to stack a tin pyramid and asked about nothing at all.', 'O günkü yaptığınla tanındığın ilk yerdi. Aydın Hanım adında bir gönüllü sana konserve piramidi dizmeyi öğretti ve hiçbir şey sormadı.'] },
+      { id: 'serve', label: ['Give them your Saturdays', 'Cumartesilerini onlara ver'], stats: { happiness: 5, health: 1 }, tone: 'good', result: (c) => [`It was the first place you were known for what you did that day. A volunteer called ${inTr(c) ? 'Mrs Aydın' : 'Mrs Porter'} taught you to stack a tin pyramid and asked about nothing at all.`, `O günkü yaptığınla tanındığın ilk yerdi. ${inTr(c) ? 'Aydın Hanım' : 'Bayan Porter'} adında bir gönüllü sana konserve piramidi dizmeyi öğretti ve hiçbir şey sormadı.`] },
       { id: 'once', label: ['Go once, to see', 'Bir kez git, bak'], stats: { happiness: 2 }, result: ['You stacked tins for an afternoon and felt shy. Someone gave you a cup of tea and said, “See you next week.” You are still deciding whether to go.', 'Bir öğleden sonra konserve dizdin ve utandın. Biri sana bir fincan çay verdi ve “Haftaya görüşürüz” dedi. Gidip gitmemeye hâlâ karar veriyorsun.'] },
     ],
   },
@@ -60,7 +73,7 @@ const MORE: QuickEvent[] = [
   {
     ...A, id: 'crime.whispers', ages: [20, 80], cooldown: 10, when: (c) => hasRecord(c) && c.p.relations.length > 0,
     title: ['The neighbours go quiet when you come into the shop.', 'Dükkâna girdiğinde komşular susuyor.'],
-    text: ['A woman tidies a shelf that was already tidy. The shopkeeper counts your change twice. A child asks loudly, “Is that him?”', 'Bir kadın zaten düzenli olan bir rafı düzeltiyor. Dükkâncı paranı iki kez sayıyor. Bir çocuk yüksek sesle “Bu mu o?” diye soruyor.'],
+    text: (c) => [`A woman tidies a shelf that was already tidy. The shopkeeper counts your change twice. A child asks loudly, “Is that ${c.p.gender === 'female' ? 'her' : 'him'}?”`, 'Bir kadın zaten düzenli olan bir rafı düzeltiyor. Dükkâncı paranı iki kez sayıyor. Bir çocuk yüksek sesle “Bu mu o?” diye soruyor.'],
     options: [
       { id: 'greet', label: ['Greet everyone by name and buy your bread', 'Herkesi adıyla selamla ve ekmeğini al'], stats: { happiness: 1, smarts: 1 }, tone: 'good', result: ['It cost you your pride and a lot of nerve. By the third week, the woman said “good morning” to your face. By the second month, she told you the bread was fresher on Fridays.', 'Gururuna ve çok cesarete mal oldu. Üçüncü haftada kadın yüzüne “günaydın” dedi. İkinci ayda ekmeğin cumaları daha taze olduğunu söyledi.'] },
       { id: 'drive', label: ['Shop in the next town instead', 'Onun yerine bir sonraki kasabadan alışveriş yap'], stats: { happiness: -2 }, result: ['Fifteen minutes each way. It saved you looks and cost you petrol. You told yourself it was a choice.', 'Gidiş dönüş on beş dakika. Bakışlardan kurtardı, benzine mal oldu. Bunun bir seçim olduğunu kendine söyledin.'] },
@@ -76,11 +89,11 @@ const MORE: QuickEvent[] = [
     ],
   },
   {
-    ...A, id: 'crime.second_chance', ages: [20, 70], once: true, when: (c) => goneStraight(c, 1) && !!c.h.job(),
+    ...A, id: 'crime.second_chance', ages: [20, 70], once: true, when: (c) => goneStraight(c, 1) && employee(c) && !c.h.job()?.freelance && yearsAtLevel(c.s) >= 1,
     title: ['Your boss says she has noticed how steady you have been.', 'Patronun ne kadar düzgün olduğunu fark ettiğini söylüyor.'],
-    text: ['She knows about your record. She hired you anyway. “I am putting your name forward for the supervisor post,” she says. “Don’t make me look foolish.”', 'Sicilinden haberi var. Yine de seni işe aldı. “Adını amir kadrosu için öneriyorum,” diyor. “Beni gülünç duruma düşürme.”'],
+    text: ['She knows about your record. She hired you anyway. “I am putting your name forward for a promotion,” she says. “Don’t make me look foolish.”', 'Sicilinden haberi var. Yine de seni işe aldı. “Seni terfi için öneriyorum,” diyor. “Beni gülünç duruma düşürme.”'],
     options: [
-      { id: 'yes', label: ['Accept, and mean it', 'Kabul et ve gerçekten öyle ol'], stats: { happiness: 6, smarts: 2 }, usd: 300, tone: 'big', result: ['You said yes in a small voice. Your first day as supervisor, you arrived forty minutes early and checked the locks, the lights and the coffee. You have never felt so awake.', 'Küçük bir sesle evet dedin. Amir olarak ilk günün, kırk dakika erken gelip kilitleri, ışıkları ve kahveyi kontrol ettin. Hiç bu kadar uyanık hissetmemiştin.'] },
+      { id: 'yes', label: ['Accept, and mean it', 'Kabul et ve gerçekten öyle ol'], stats: { happiness: 6, smarts: 2 }, usd: 300, tone: 'big', result: ['You said yes in a small voice. The post went to someone with more years behind them, but your name is on the list now. The next morning you came in forty minutes early all the same.', 'Küçük bir sesle evet dedin. Kadroya daha kıdemli biri geçti ama adın artık listede. Ertesi sabah yine de kırk dakika erken geldin.'] }, // promoted: see bossCard
       { id: 'no', label: ['Decline; it is too much too soon', 'Reddet; çok fazla ve çok erken'], stats: { happiness: -1 }, result: ['She nodded and said, “When you are ready.” She meant it. You went home and thought about that for a week.', 'Başını salladı ve “Hazır olduğunda” dedi. Gerçekten öyle diyordu. Eve gidip bir hafta bunu düşündün.'] },
     ],
   },
@@ -132,10 +145,10 @@ const MORE: QuickEvent[] = [
   {
     ...J, id: 'crime.first_phone_call', ages: [18, 90], cooldown: 5, when: (c) => inside(c) && c.h.relatives(['mother', 'father', 'sibling', 'child', 'spouse', 'partner']).length > 0,
     title: ['You have ten minutes on the telephone.', 'Telefonda on dakikan var.'],
-    text: ['A queue of men in a corridor, each pretending not to listen. You can call one person. You know already who it must be.', 'Koridorda bir sıra adam, her biri dinlemiyormuş gibi yapıyor. Bir kişiyi arayabilirsin. Kim olması gerektiğini zaten biliyorsun.'],
+    text: ['A long queue in a corridor, everyone pretending not to listen. You can call one person. You know already who it must be.', 'Koridorda uzun bir sıra, herkes dinlemiyormuş gibi yapıyor. Bir kişiyi arayabilirsin. Kim olması gerektiğini zaten biliyorsun.'],
     options: [
       { id: 'family', label: ['Call home, and talk about nothing', 'Eve ara ve hiçbir şeyden konuş'], stats: { happiness: 4 }, closeness: { kinds: ['mother', 'father', 'sibling', 'child', 'spouse', 'partner'], delta: 5 }, tone: 'good', result: ['They talked about the weather, a leaking tap, what was for dinner. Nobody said the big things. When the line clicked off, you leaned your forehead on the wall for a moment, warm.', 'Havadan, damlayan bir musluktan, akşam yemeğinden konuştular. Büyük şeyleri kimse söylemedi. Hat kesilince bir an alnını duvara yasladın, sıcacıktı.'] },
-      { id: 'save', label: ['Save the minutes; you cannot face it', 'Dakikaları sakla; buna katlanamazsın'], stats: { happiness: -3 }, result: ['You gave your slot to a man behind you, who thanked you three times. The rest of the day you walked a little taller and felt a little smaller.', 'Sırayı arkandaki bir adama verdin ve üç kez teşekkür etti. Günün geri kalanında biraz daha dik yürüdün ve biraz daha küçük hissettin.'] },
+      { id: 'save', label: ['Save the minutes; you cannot face it', 'Dakikaları sakla; buna katlanamazsın'], stats: { happiness: -3 }, result: ['You gave your slot to the next in line, who thanked you three times. The rest of the day you walked a little taller and felt a little smaller.', 'Sıranı arkandakine verdin; sana üç kez teşekkür etti. Günün geri kalanında biraz daha dik yürüdün ve biraz daha küçük hissettin.'] },
     ],
   },
   {
@@ -158,4 +171,32 @@ const MORE: QuickEvent[] = [
   },
 ];
 
-export const crimeMoreEvents: EventDef[] = MORE.map(quickEvent);
+/** One rung up on the boss's word (round 8, #89). Never the top rung, and never a ladder with its own rank rules. */
+function stepUp(c: Ctx): boolean {
+  const job = c.h.job();
+  if (!job || job.ranked || RANK_RULES[job.id] || c.p.jobLevel + 1 >= job.titles.length - 1) return c.h.promote();
+  return promoteAnyway(c);
+}
+/** crime.second_chance: "yes" is a real promotion; the quick event's own words are for when there is none to give. */
+function bossCard(e: EventDef): EventDef {
+  return {
+    ...e,
+    choices: e.choices!.map((ch) =>
+      ch.id !== 'yes'
+        ? ch
+        : {
+            ...ch,
+            resolve: (c) => {
+              const passed = ch.resolve(c);
+              if (!stepUp(c)) return passed;
+              return c.t(
+                `You said yes in a small voice, and the post was yours: ${c.h.jobTitle()}. On your first day you arrived forty minutes early and checked the locks, the lights and the coffee. You have never felt so awake.`,
+                `Küçük bir sesle evet dedin ve kadro senin oldu: ${c.h.jobTitle()}. İlk gün kırk dakika erken gelip kilitleri, ışıkları ve kahveyi kontrol ettin. Hiç bu kadar uyanık hissetmemiştin.`,
+              );
+            },
+          },
+    ),
+  };
+}
+
+export const crimeMoreEvents: EventDef[] = MORE.map(quickEvent).map((e) => (e.id === 'crime.second_chance' ? bossCard(e) : e));

@@ -44,6 +44,8 @@ export interface HomeStory {
   /** The tier it was recorded for: a move or a downsize to another tier is another home. */
   tier: HomeTier;
   since: number;
+  /** `since` is only the first year on record: the home was theirs before, and the texts name no year (T5-03). */
+  yearUnknown?: true;
   owners: HomeOwner[];
   changes: HomeChange[];
   /** The first home this family ever owned. Unset for a later home, and in a save from before it was recorded. */
@@ -121,7 +123,8 @@ export function syncStory(p: StoryHolder, year: number): void {
   if (p.home.owned && !liveStory(p)) {
     // an older save: the home has been theirs since the last move; a home that changed under the story: from now
     const moved = (p.ext?.house as { movedYear?: number } | undefined)?.movedYear;
-    startStory(p, stale ? year : moved ?? year);
+    const story = startStory(p, stale ? year : moved ?? year);
+    if (!stale && moved === undefined) story.yearUnknown = true;
   }
 }
 

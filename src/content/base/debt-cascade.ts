@@ -10,6 +10,8 @@ import { thingsWorth } from './estate';
 import { moveTo } from './activities-home';
 import { wage } from './util';
 import { HOUSEHOLDS } from '../../engine/households';
+import { packForSale } from '../registry';
+import { peekSw, stakeValue, vested } from './software-state';
 
 /**
  * Economy V2, P0: the debt cascade (Doruk, 2026-12-15). When a debt grows, the bank and the family answer step by step,
@@ -82,12 +84,17 @@ export function debtTerms(c: Ctx, d: DebtInterest = debtOf(c)): string {
 // ---------------------------------------------------------------- what can be sold
 
 interface Sellable {
-  id: 'car' | 'things' | 'furniture';
+  id: 'car' | 'things' | 'shares' | 'furniture';
   value: number;
 }
 const furnitureValue = (c: Ctx) => {
   const wf = wage(c, 1000) / 1000;
   return Math.round([...c.p.home.furniture, ...(c.p.home.stored ?? [])].reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
+};
+/** Shares in an employer that can be sold: all vested, inherited, or kept after leaving. The price is base.sw_heir's. */
+const sharesValue = (c: Ctx) => {
+  const st = peekSw(c.p)?.stake;
+  return st && (st.left !== undefined || vested(st, c.s.year) >= 1) ? Math.round(stakeValue(st, c.s.year) * 0.85) : 0;
 };
 export function sellables(c: Ctx): Sellable[] {
   const out: Sellable[] = [];
@@ -98,11 +105,21 @@ export function sellables(c: Ctx): Sellable[] {
   }
   const th = thingsWorth(c.p, c.s.year);
   if (th > 0) out.push({ id: 'things', value: th });
+  const sh = sharesValue(c);
+  if (sh > 0) out.push({ id: 'shares', value: sh });
   const fu = furnitureValue(c);
   if (fu > 0) out.push({ id: 'furniture', value: fu });
   return out;
 }
 const sellableTotal = (c: Ctx) => sellables(c).reduce((a, x) => a + x.value, 0);
+/** What the packs hold that brings money today: let property, land, a fund, a company (playtest round 8). */
+const packSellables = (c: Ctx) => packForSale(c).list.filter((x) => x.value > 0);
+const storedValue = (c: Ctx) => {
+  const wf = wage(c, 1000) / 1000;
+  return Math.round((c.p.home.stored ?? []).reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
+};
+/** Everything a bankruptcy would sell (fileBankruptcy): the packs' holdings too, not the furniture in use. */
+export const bankruptcySale = (c: Ctx) => packForSale(c).total + storedValue(c) + sellables(c).reduce((a, x) => a + (x.id === 'furniture' ? 0 : x.value), 0);
 
 function sellOne(c: Ctx, id: Sellable['id']): number {
   if (id === 'car') {
@@ -117,6 +134,12 @@ function sellOne(c: Ctx, id: Sellable['id']): number {
     const v = thingsWorth(c.p, c.s.year);
     if (c.p.ext) c.p.ext.assets = [];
     c.h.money(v, 'assetSale');
+    return v;
+  }
+  if (id === 'shares') {
+    const v = sharesValue(c);
+    delete peekSw(c.p)!.stake;
+    c.h.money(v, 'companySale');
     return v;
   }
   const v = furnitureValue(c);
@@ -332,10 +355,11 @@ export function debtNudge(c: Ctx, letterOk: boolean): string | null {
   // household income V2 (Doruk 12:52 item 1): support never pays a home loan's principal, so a borrower out of work
   // is offered a payment break first (interest only, the loan runs longer), once a loan
   if (mortgageBreakDue(c)) return 'base.mortgage_break';
-  // 7: bankruptcy, only with nothing left to sell, no home, and a debt the income cannot carry
+  // 7: bankruptcy, only with no car or things worth selling, no home, holdings that would not cover the debt, and a debt
+  // the income cannot carry
   if (
     stage >= 3 && (e.insolvent ?? 0) >= BANKRUPT_INSOLVENT_YEARS && d.unsecured > BANKRUPT_AT * cl && !p.home.owned &&
-    sellableTotal(c) < NOTHING_LEFT * cl && (e.bankruptY === undefined || c.s.year - e.bankruptY >= BANKRUPT_GAP) && since(c, 7) >= 2
+    sellableTotal(c) < NOTHING_LEFT * cl && bankruptcySale(c) < debt && (e.bankruptY === undefined || c.s.year - e.bankruptY >= BANKRUPT_GAP) && since(c, 7) >= 2
   )
     return 'base.debt_bankrupt';
   // 6: the home: an owner whose loan against the home the household cannot carry, or a renter above a flat in trouble
@@ -348,7 +372,7 @@ export function debtNudge(c: Ctx, letterOk: boolean): string | null {
   // 3: the bank's letter
   if (letterOk && since(c, 3) >= LETTER_GAP && (d.unsecured > LETTER_AT * cl || insolvent)) return 'base.debt_letter';
   // 5: things to sell, once the bank has written
-  if (stage >= 3 && since(c, 5) >= SELL_GAP && debt > 0.5 * cl && sellableTotal(c) >= 0.05 * cl) return 'base.debt_sell';
+  if (stage >= 3 && since(c, 5) >= SELL_GAP && debt > 0.5 * cl && sellableTotal(c) + packSellables(c).reduce((a, x) => a + x.value, 0) >= 0.05 * cl) return 'base.debt_sell';
   // 4: family, once the bank has written
   if (stage >= 3 && since(c, 4) >= SELL_GAP && debt > 0.5 * cl && askableHelpers(c).length) return 'base.debt_family';
   // 2: a year in the red: the spending question, once an episode
@@ -469,10 +493,10 @@ const LETTER: EventDef = {
       id: 'sell',
       label: (c) => (c.p.home.owned ? c.t('Sell something, or the house', 'Bir şeyler ya da evi sat') : c.t('Sell something', 'Bir şeyler sat')),
       badge: 'Big change',
-      requires: (c) => c.p.home.owned || sellables(c).length > 0,
+      requires: (c) => c.p.home.owned || sellables(c).length > 0 || packSellables(c).length > 0,
       requiresLabel: 'Nothing to sell',
       resolve: () => '',
-      next: (c) => (sellables(c).length ? 'base.debt_sell' : 'base.debt_home'),
+      next: (c) => (sellables(c).length || packSellables(c).length ? 'base.debt_sell' : 'base.debt_home'),
       tone: 'big',
     },
     {
@@ -548,6 +572,7 @@ const FAMILY: EventDef = {
 const SELL_LABEL: Record<Sellable['id'], [string, string]> = {
   car: ['Sell the car', 'Arabayı sat'],
   things: ['Sell your things (collections, valuables)', 'Eşyalarını sat (koleksiyonlar, değerli eşyalar)'],
+  shares: ['Sell your company shares', 'Şirket payını sat'],
   furniture: ['Sell the furniture', 'Mobilyaları sat'],
 };
 const sellChoice = (id: Sellable['id']): ChoiceDef => ({
@@ -560,9 +585,28 @@ const sellChoice = (id: Sellable['id']): ChoiceDef => ({
   resolve: (c) => {
     const got = sellOne(c, id);
     c.h.stat('happiness', id === 'furniture' ? -4 : -3);
-    const left = c.p.money < 0 ? c.t(` You still owe ${owes(c)}.`, ` Hâlâ ${owes(c)} borcun var.`) : c.t(' The account is back above zero.', ' Hesabın yeniden artıda.');
-    const what = id === 'car' ? c.t('the car', 'arabayı') : id === 'things' ? c.t('your things', 'eşyalarını') : c.t('the furniture', 'mobilyaları');
-    return c.t(`You sold ${what} for ${c.h.fmt(got)}.${left}`, `${cap1(what)} ${c.h.fmt(got)} karşılığında sattın.${left}`);
+    const what = id === 'car' ? c.t('the car', 'arabayı') : id === 'things' ? c.t('your things', 'eşyalarını') : id === 'shares' ? c.t('your shares', 'şirket payını') : c.t('the furniture', 'mobilyaları');
+    return soldLine(c, what, got);
+  },
+});
+const soldLine = (c: Ctx, what: string, got: number) => {
+  const left = c.p.money < 0 ? c.t(` You still owe ${owes(c)}.`, ` Hâlâ ${owes(c)} borcun var.`) : c.t(' The account is back above zero.', ' Hesabın yeniden artıda.');
+  return c.t(`You sold ${what} for ${c.h.fmt(got)}.${left}`, `${cap1(what)} ${c.h.fmt(got)} karşılığında sattın.${left}`);
+};
+/** The i-th thing the packs hold that could be sold (a let flat, land, a fund, a company). */
+const packSellChoice = (i: number): ChoiceDef => ({
+  id: `hold${i}`,
+  hidden: (c) => !packSellables(c)[i],
+  label: (c) => {
+    const x = packSellables(c)[i];
+    return x ? c.t(`Sell ${x.what[0]} (about ${c.h.fmt(x.value)})`, `${cap1(x.what[1])} sat (yaklaşık ${c.h.fmt(x.value)})`) : '-';
+  },
+  resolve: (c) => {
+    const x = packSellables(c)[i];
+    if (!x) return '';
+    const got = x.sell(c);
+    c.h.stat('happiness', -3);
+    return soldLine(c, c.t(...x.what), got);
   },
 });
 const cap1 = (s: string) => (s ? s.charAt(0).toLocaleUpperCase('tr') + s.slice(1) : s);
@@ -571,13 +615,16 @@ const SELL: EventDef = {
   id: 'base.debt_sell',
   category: 'money',
   scheduled: true,
-  when: (c) => c.p.money < 0 && sellables(c).length > 0,
+  when: (c) => c.p.money < 0 && (sellables(c).length > 0 || packSellables(c).length > 0),
   title: (c) => c.t('What could go?', 'Ne satılabilir?'),
   text: (c) => c.t(`You owe ${owes(c)}. A dealer named a price for each thing you own.`, `${owes(c)} borcun var. Bir alım satımcı sahip olduğun her şeye bir fiyat biçti.`),
   setup: (c) => reachStage(c.p, 5, c.s.year),
   choices: [
     sellChoice('car'),
     sellChoice('things'),
+    sellChoice('shares'),
+    // the most liquid first; with more than five, the rest come up once these are gone
+    ...[0, 1, 2, 3, 4].map(packSellChoice),
     sellChoice('furniture'),
     {
       id: 'keep',
@@ -643,20 +690,29 @@ const HOME: EventDef = {
 /**
  * Bankruptcy: what is left is sold, the unsecured debt is written off, and no bank lends for CREDIT_BLOCK_YEARS years
  * (no mortgage, no car loan, no property loan). Money owed to family is not a bank debt and stays. The things that
- * keep a household going (the furniture in use, a small business that earns) stay too.
+ * keep a household going (the furniture in use, a small business that earns) stay too. Playtest round 8: what the packs
+ * hold (let property, land, a fund, a company) is sold as well. Should the sales pay the whole debt, there is no
+ * bankruptcy: nothing more is sold, nothing is written off and credit stays open (`written` is 0).
  */
 export function fileBankruptcy(c: Ctx): { sold: number; written: number } {
   let sold = 0;
+  for (let i = 0; i < 20 && c.p.money < 0; i++) {
+    const next = packForSale(c).list[0];
+    if (!next) break;
+    sold += next.sell(c);
+  }
+  if (sold > 0 && c.p.money >= 0) return { sold, written: 0 };
   if (carOf(c.p)) sold += sellOne(c, 'car');
   if (assets(c.p).length) sold += sellOne(c, 'things');
+  if (sharesValue(c) > 0) sold += sellOne(c, 'shares');
   if (c.p.home.stored?.length) {
-    const wf = wage(c, 1000) / 1000;
-    const v = Math.round(c.p.home.stored.reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
+    const v = storedValue(c);
     delete c.p.home.stored;
     c.h.money(v, 'assetSale');
     sold += v;
   }
   const written = Math.max(0, -c.p.money);
+  if (sold > 0 && !written) return { sold, written };
   if (written > 0) c.h.money(written, 'debtRelief');
   const e = econOf(c.p);
   e.bankrupt = (e.bankrupt ?? 0) + 1;
@@ -679,20 +735,29 @@ export function bankruptWhy(c: Ctx): [string, string] {
   const income = yearIncome(c);
   const d = debtOf(c);
   const debt = Math.max(d.unsecured, 0);
-  if (income < 0.1 * col(c)) return ['there is nothing left to sell, and no income to pay it from', 'satacak bir şey kalmadı ve borcu ödeyecek bir gelirin yok'];
+  // playtest round 8 (T3-08): never "nothing left" to the owner of a flat, land, a fund or a company
+  const sale = bankruptcySale(c);
+  const [en, tr] =
+    packForSale(c).list.length > 0 && sale > 0
+      ? [`what you could still sell (about ${c.h.fmt(sale)}) would not cover it`, `satabileceklerin (yaklaşık ${c.h.fmt(sale)}) borcu kapatmaya yetmiyor`]
+      : ['there is nothing left to sell', 'satacak bir şey kalmadı'];
+  if (income < 0.1 * col(c)) return [`${en}, and there is no income to pay it from`, `${tr} ve borcu ödeyecek bir gelirin yok`];
   if (d.interest > 0.5 * income)
     return [
-      `there is nothing left to sell, and the interest alone (${c.h.fmt(d.interest)} a year) takes more than half of your income`,
-      `satacak bir şey kalmadı ve yalnız faizi (yılda ${c.h.fmt(d.interest)}) gelirinin yarısından fazlasını götürüyor`,
+      `${en}, and the interest alone (${c.h.fmt(d.interest)} a year) takes more than half of your income`,
+      `${tr} ve yalnız faizi (yılda ${c.h.fmt(d.interest)}) gelirinin yarısından fazlasını götürüyor`,
     ];
   const times = Math.floor(debt / income);
   if (times >= INSOLVENT_INCOME_YEARS)
     return [
-      `more than ${times} times your yearly income of ${c.h.fmt(income)}, and there is nothing left to sell`,
-      `bu, yılda ${c.h.fmt(income)} olan gelirinin ${times} katından fazla ve satacak bir şey kalmadı`,
+      `more than ${times} times your yearly income of ${c.h.fmt(income)}, and ${en}`,
+      `bu, yılda ${c.h.fmt(income)} olan gelirinin ${times} katından fazla ve ${tr}`,
     ];
-  return ['there is nothing left to sell, and for years the income has not kept up with the debt', 'satacak bir şey kalmadı ve gelirin yıllardır borca yetişemiyor'];
+  return [`${en}, and for years the income has not kept up with the debt`, `${tr} ve gelirin yıllardır borca yetişemiyor`];
 }
+
+/** The holdings would pay the whole debt (a card opened before round 8, or values that moved): sell, no bankruptcy. */
+const saleCovers = (c: Ctx) => c.p.money < 0 && bankruptcySale(c) >= -c.p.money;
 
 const BANKRUPT: EventDef = {
   id: 'base.debt_bankrupt',
@@ -701,18 +766,27 @@ const BANKRUPT: EventDef = {
   when: (c) => c.p.money < 0,
   title: (c) => c.t('A lawyer mentions bankruptcy', 'Bir avukat iflası anıyor'),
   text: (c) =>
-    c.t(
-      `You owe ${owes(c)}, ${bankruptWhy(c)[0]}. A lawyer explains the way out: what you still own is sold, the bank debt is written off, and no bank will lend to you for ${CREDIT_BLOCK_YEARS} years.`,
-      `${owes(c)} borcun var; ${bankruptWhy(c)[1]}. Bir avukat çıkış yolunu anlatıyor: elinde kalan ne varsa satılır, banka borcu silinir ve ${CREDIT_BLOCK_YEARS} yıl boyunca hiçbir banka sana kredi vermez.`,
-    ),
+    saleCovers(c)
+      ? c.t(
+          `You owe ${owes(c)}. A lawyer goes through your papers: what you could sell would bring about ${c.h.fmt(bankruptcySale(c))}, enough to pay it all. No bankruptcy is needed.`,
+          `${owes(c)} borcun var. Bir avukat evraklarına bakıyor: satabileceklerin yaklaşık ${c.h.fmt(bankruptcySale(c))} eder ve borcun tamamını kapatır. İflasa gerek yok.`,
+        )
+      : c.t(
+          `You owe ${owes(c)}, ${bankruptWhy(c)[0]}. A lawyer explains the way out: what you still own is sold, the bank debt is written off, and no bank will lend to you for ${CREDIT_BLOCK_YEARS} years.`,
+          `${owes(c)} borcun var; ${bankruptWhy(c)[1]}. Bir avukat çıkış yolunu anlatıyor: elinde kalan ne varsa satılır, banka borcu silinir ve ${CREDIT_BLOCK_YEARS} yıl boyunca hiçbir banka sana kredi vermez.`,
+        ),
   setup: (c) => reachStage(c.p, 7, c.s.year),
   choices: [
     {
       id: 'file',
-      label: (c) => c.t('File for bankruptcy', 'İflas başvurusu yap'),
+      label: (c) => (saleCovers(c) ? c.t('Sell what it takes and pay the debt', 'Gerektiği kadarını sat, borcu kapat') : c.t('File for bankruptcy', 'İflas başvurusu yap')),
       badge: 'Big change',
       resolve: (c) => {
         const { sold, written } = fileBankruptcy(c);
+        if (sold > 0 && !written) {
+          c.h.stat('happiness', -4);
+          return c.t(`The sales brought ${c.h.fmt(sold)} and paid the whole debt. No bankruptcy, no black mark at the bank.`, `Satışlardan ${c.h.fmt(sold)} geldi ve borcun tamamı kapandı. İflas yok, bankadaki sicilin de temiz.`);
+        }
         return c.t(
           `You filed for bankruptcy. ${sold > 0 ? `What was left went for ${c.h.fmt(sold)}; ` : ''}${c.h.fmt(written)} of debt was written off. No credit until ${c.s.year + CREDIT_BLOCK_YEARS}. The silence afterwards was strange, and then, slowly, a relief.`,
           `İflas başvurusu yaptın. ${sold > 0 ? `Elde kalanlar ${c.h.fmt(sold)} karşılığında satıldı; ` : ''}${c.h.fmt(written)} borç silindi. ${c.s.year + CREDIT_BLOCK_YEARS} yılına kadar kredi yok. Ardından gelen sessizlik tuhaftı, sonra yavaş yavaş bir rahatlamaya dönüştü.`,

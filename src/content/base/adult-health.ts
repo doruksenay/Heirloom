@@ -14,6 +14,9 @@ import { aliveKin } from './kin';
 export const DRINK = 'ad_drink';
 export const PILLS = 'ad_pills';
 export const SOBER = 'ad_sober';
+/** What the recovery is from; set with SOBER. Older saves have neither and get no relapse or anniversary card. */
+export const WAS_DRINK = 'ad_was_drink';
+export const WAS_PILLS = 'ad_was_pills';
 const COSMETIC = 'ad_cosmetic';
 
 export const struggling = (c: Ctx) => c.h.has(DRINK) || c.h.has(PILLS);
@@ -21,10 +24,21 @@ const sinceFlag = (c: Ctx, f: string) => c.s.year - (c.p.flags[f] ?? c.s.year);
 
 /** Starts or restarts recovery: clears the struggle, sets the sober flag to this year. */
 function recover(c: Ctx) {
+  const drink = c.h.has(DRINK);
+  c.h.unflag(drink ? WAS_PILLS : WAS_DRINK);
+  c.h.flag(drink ? WAS_DRINK : WAS_PILLS);
   c.h.unflag(DRINK);
   c.h.unflag(PILLS);
   c.h.flag(SOBER);
 }
+
+/** In recovery from a real addiction, and not struggling again. */
+const recovering = (c: Ctx) => c.h.has(SOBER) && (c.h.has(WAS_DRINK) || c.h.has(WAS_PILLS)) && !struggling(c);
+/** Close family; for the talk only those old enough to have it (16+). */
+const family = (c: Ctx) => c.h.relatives(['spouse', 'partner', 'child', 'sibling', 'mother', 'father']);
+const talkers = (c: Ctx) => family(c).filter((r) => c.h.ageOf(r.person) >= 16);
+const YEARS_WORD: Pair[] = [['two', 'iki'], ['three', 'üç'], ['four', 'dört'], ['five', 'beş']];
+const soberWord = (c: Ctx) => YEARS_WORD[Math.max(0, Math.min(3, sinceFlag(c, SOBER) - 2))];
 
 /** Said the first year, then every fourth while it lasts; each line at most once in a life (playtest round 7, #64). */
 const DRINK_YEARS: Pair[] = [
@@ -312,7 +326,6 @@ export const healthEvents: EventDef[] = [
       ch('help', 'Talk to your doctor', 'Doktoruna anlat', (c) => {
         c.h.money(-wage(c, 200));
         c.h.stat('health', 3);
-        c.h.flag(SOBER);
         return c.t('Your doctor did not judge. She gave you a plan and a phone number. You used both.', 'Doktorun yargılamadı. Bir plan ve bir telefon numarası verdi. İkisini de kullandın.');
       }, { tone: 'good' }),
       ch('fine', 'Decide it is fine', 'Bir şey olmadığına karar ver', (c) => {
@@ -335,7 +348,6 @@ export const healthEvents: EventDef[] = [
     choices: [
       ch('doctor', 'Tell your doctor the truth', 'Doktoruna doğruyu söyle', (c) => {
         c.h.stat('health', 3);
-        c.h.flag(SOBER);
         return c.t('It was hard to say out loud. The doctor helped you taper off over two months. Your back is fine. So are you.', 'Yüksek sesle söylemek zordu. Doktor iki ay içinde yavaş yavaş bırakmana yardım etti. Belin iyi. Sen de.');
       }, { tone: 'good' }),
       ch('alone', 'Stop on your own', 'Kendi başına bırak', (c) => {
@@ -359,9 +371,9 @@ export const healthEvents: EventDef[] = [
     minAge: 28,
     weight: 30,
     cooldown: 3,
-    when: (c) => struggling(c) && sinceFlag(c, c.h.has(DRINK) ? DRINK : PILLS) >= 1 && c.h.relatives(['spouse', 'partner', 'child', 'sibling', 'mother', 'father']).length > 0,
+    when: (c) => struggling(c) && sinceFlag(c, c.h.has(DRINK) ? DRINK : PILLS) >= 1 && talkers(c).length > 0,
     setup: (c) => {
-      c.vars.pid = c.rng.pick(c.h.relatives(['spouse', 'partner', 'child', 'sibling', 'mother', 'father'])).person.id;
+      c.vars.pid = c.rng.pick(talkers(c)).person.id;
     },
     title: (c) => c.t(`${nmv(c)} sits you down. "We need to talk about the ${c.h.has(DRINK) ? 'drinking' : 'pills'}."`, `${nmv(c)} seni karşısına oturtuyor. "${c.h.has(DRINK) ? 'İçki' : 'Haplar'} hakkında konuşmamız lazım."`),
     text: T('There is a list of moments you do not remember. It is not a short list.', 'Hatırlamadığın anların bir listesi var. Kısa bir liste değil.'),
@@ -394,7 +406,7 @@ export const healthEvents: EventDef[] = [
     minAge: 28,
     once: true,
     weight: 10,
-    when: (c) => c.h.has(SOBER) && sinceFlag(c, SOBER) >= 1 && sinceFlag(c, SOBER) <= 6,
+    when: (c) => recovering(c) && sinceFlag(c, SOBER) >= 1 && sinceFlag(c, SOBER) <= 6,
     title: T('A terrible week. An old craving comes back, louder than ever.', 'Berbat bir hafta. Eski bir istek, hiç olmadığı kadar yüksek sesle geri geliyor.'),
     text: T('It would be so easy. Just this once. You know exactly how that sentence ends.', 'Çok kolay olurdu. Sadece bu seferlik. O cümlenin nasıl bittiğini çok iyi biliyorsun.'),
     choices: [
@@ -410,7 +422,7 @@ export const healthEvents: EventDef[] = [
         c.h.stat('health', -3);
         c.h.stat('happiness', -4);
         c.h.unflag(SOBER);
-        c.h.flag(DRINK);
+        c.h.flag(c.h.has(WAS_PILLS) ? PILLS : DRINK);
         return c.t('It was not just this once. A slip is not the end, but it is a long way back.', 'Sadece bu seferlik olmadı. Bir kayma son değildir ama dönüş yolu uzun.');
       }),
     ],
@@ -421,15 +433,18 @@ export const healthEvents: EventDef[] = [
     minAge: 28,
     once: true,
     weight: 25,
-    when: (c) => c.h.has(SOBER) && sinceFlag(c, SOBER) >= 2,
-    title: T('It has been two years. Two whole years.', 'İki yıl oldu. Koca iki yıl.'),
+    when: (c) => recovering(c) && sinceFlag(c, SOBER) >= 2 && sinceFlag(c, SOBER) <= 5,
+    title: (c) => {
+      const [en, tr] = soberWord(c);
+      return c.t(`It has been ${en} years. ${cap(en)} whole years.`, `${cap(tr)} yıl oldu. Koca ${tr} yıl.`);
+    },
     text: T('Someone at the group hands you a little coin. Your hands shake for a different reason this time.', 'Gruptan biri sana küçük bir madalyon veriyor. Ellerin bu sefer başka bir sebepten titriyor.'),
     choices: [
       ch('family', 'Celebrate with the family', 'Aileyle kutla', (c) => {
         c.h.stat('happiness', 6);
-        c.h.relatives(['spouse', 'partner', 'child', 'sibling', 'mother', 'father']).forEach((r) => c.h.closeness(r.person.id, 4));
+        family(c).forEach((r) => c.h.closeness(r.person.id, 4));
         return c.t('Cake, lemonade and a toast with orange juice. Someone gave a speech. You let them.', 'Pasta, limonata ve portakal suyuyla kaldırılan kadehler. Biri konuşma yaptı. İzin verdin.');
-      }, { tone: 'good' }),
+      }, { tone: 'good', hidden: (c) => family(c).length === 0 }),
       ch('sponsor', 'Offer to help someone new', 'Yeni gelen birine yardım teklif et', (c) => {
         c.h.stat('happiness', 5);
         c.h.stat('smarts', 1);
@@ -709,7 +724,10 @@ export const healthEvents: EventDef[] = [
       c.vars.pid = c.h.newPerson({ age: c.age + c.rng.int(-5, 15) }).id;
     },
     title: (c) => c.t(`A few nights in hospital. Your roommate ${nmv(c)} talks in their sleep.`, `Hastanede birkaç gece. Oda arkadaşın ${nmv(c)} uykusunda konuşuyor.`),
-    text: T('Mostly about a dog named Paşa and a debt from 1987.', 'Çoğunlukla Paşa adında bir köpekten ve eski bir borçtan bahsediyor.'),
+    text: (c) => {
+      const dog = c.p.countryId === 'tr' ? 'Paşa' : 'Max';
+      return c.t(`Mostly about a dog named ${dog} and a debt from 1987.`, `Çoğunlukla ${dog} adında bir köpekten ve eski bir borçtan bahsediyor.`);
+    },
     choices: [
       ch('friend', 'Become friends', 'Arkadaş ol', (c) => {
         c.h.addRelation(c.h.person(String(c.vars.pid)), 'friend', 55);

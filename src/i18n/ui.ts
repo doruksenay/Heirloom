@@ -4,6 +4,7 @@ import { TR_MONEY } from './ui-money';
 import { TR_V21 } from './ui-v21';
 import { TR_HOUSEHOLDS } from './ui-households';
 import type { Lang } from '../engine/types';
+import { localizeEn } from './dialect';
 import { TR_DAILY } from './ui-daily';
 import { TR_UI4 } from '../ui/tr-strings';
 import { TR_WEB } from '../ui/tr-web';
@@ -24,6 +25,26 @@ export const setUiLang = (l: Lang | undefined) => {
   current = l ?? 'en';
   if (typeof document !== 'undefined') document.documentElement.lang = current;
 };
+/** The country of the life on screen: English labels are worded as its log is (dialect.ts). None: as written. */
+let country: string | undefined;
+export const setUiCountry = (id: string | undefined) => {
+  if (id !== country) worded.clear();
+  country = id;
+};
+const worded = new Map<string, string>();
+/** An English label in the life's dialect; {placeholders} are left alone. */
+function wordEn(en: string): string {
+  if (!country) return en;
+  let out = worded.get(en);
+  if (out === undefined) {
+    const id = country;
+    out = en.split(/(\{\w+\})/).map((part) => (part.startsWith('{') ? part : localizeEn(part, id))).join('');
+    worded.set(en, out);
+  }
+  return out;
+}
+/** The same for an English name or line kept in the data (furniture, ribbons) instead of a T() key. */
+export const inDialect = (text: string) => (current === 'en' ? wordEn(text) : text);
 export const uiLang = (): Lang => current;
 
 export const TR: Record<string, string> = {
@@ -405,6 +426,7 @@ export const TR: Record<string, string> = {
   '{name} family, generation {gen}: {player}, {year}.': '{name} ailesi, {gen}. kuşak: {player}, {year}.',
   'Load this family?': 'Bu aile yüklensin mi?',
   'It takes the place of the family on this phone.': 'Bu telefondaki ailenin yerini alır.',
+  'It takes the place of the family in this browser.': 'Bu tarayıcıdaki ailenin yerini alır.',
   'Yes, load it': 'Evet, yükle',
   'Load a family from a file': 'Aileyi dosyadan yükle',
   'My Heirloom family': 'Heirloom ailem',
@@ -575,7 +597,7 @@ const DICTS: Partial<Record<Lang, Record<string, string>>> = { tr: TR };
 
 /** Translate an interface string into the current language, filling {placeholders}. */
 export function T(en: string, vars?: Record<string, string | number>): string {
-  let out = DICTS[current]?.[en] ?? en;
+  let out = DICTS[current]?.[en] ?? (current === 'en' ? wordEn(en) : en);
   if (vars) for (const k in vars) out = out.split(`{${k}}`).join(String(vars[k]));
   return out;
 }

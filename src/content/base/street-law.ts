@@ -55,6 +55,8 @@ export interface CrimeState {
   acquittals: number;
   /** Money skimmed at work that the auditors have not found yet. */
   embezzled: number;
+  /** The employer it was taken from (the auditors of a later job do not ask about it); older saves have none. */
+  embezzledAt?: string;
   fugitive: boolean;
   /** What you are wanted for while on the run, and the prison time you still owe. */
   wanted?: CrimeKey;
@@ -205,6 +207,10 @@ export function convict(c: Ctx, years: number, crime: string, crimeTr: string): 
   c.p.criminalRecord++;
   st.lastCrimeYear = c.s.year;
   st.heat = 0;
+  // the job goes with the sentence, and the employer's file with it (round 8, #90: auditors came to the next job)
+  st.embezzled = 0;
+  delete st.embezzledAt;
+  if (crime === CRIMES.embezzlement.en && st.coldCase?.crime === 'embezzlement') st.coldCase = null;
   st.fugitive = false;
   st.wanted = undefined;
   st.owed = 0;

@@ -1,5 +1,5 @@
 import { playerImprove } from '../../engine/housing';
-import { hasCar, removeCar } from './street-cars';
+import { hasCar, hasLicence, removeCar } from './street-cars';
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { acc, cap, da, dat, gen, kin, loc, nm, single, wage, who, wth, employee, workKind, type WorkKind, quietInMourning } from './util';
 import { catName, syncFlagCat } from '../../engine/pets';
@@ -393,7 +393,7 @@ export const moreEvents: EventDef[] = [
     minAge: 18,
     cooldown: 6,
     // only a player who owns a car (street-cars.ts); base.car_wont_start covers most breakdowns now
-    when: (c) => hasCar(c),
+    when: (c) => hasCar(c) && hasLicence(c),
     setup: (c) => {
       c.vars.amt = wage(c, c.rng.int(400, 2500));
     },
@@ -447,15 +447,16 @@ export const moreEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           const amt = Number(c.vars.amt);
+          // half the time all of it goes; the average is about −1% of the stake (was +30%: always worth taking)
           const roll = c.rng.next();
-          if (roll < 0.35) {
+          if (roll < 0.5) {
             c.h.money(-amt);
             return c.t(
               'The company exploded. Not in the good way. You lost everything you put in.',
               'Şirket uçtu. Ama uçuruma. Yatırdığın her kuruş gitti.',
             );
           }
-          if (roll < 0.85) {
+          if (roll < 0.89) {
             c.h.money(Math.round(amt * 0.4));
             return c.t('The stock went up a little. You made a modest profit.', 'Hisse biraz yükseldi. Mütevazı bir kâr ettin.');
           }
