@@ -48,7 +48,7 @@ export const parentingEvents: EventDef[] = [
         c.h.stat('health', -2);
         c.h.closeness(kidId(c), 4);
         return say(c, 'ad_newborn.shifts', NEWBORN_SHIFTS);
-      }),
+      }, { hidden: (c) => !partnered(c) }),
       ch('expert', 'Pay a sleep consultant', 'Bir uyku danışmanı tut', (c) => {
         c.h.money(-wage(c, 600));
         if (c.rng.chance(0.6)) {
