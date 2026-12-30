@@ -6,7 +6,7 @@ import { crimeActivities } from './activities';
 import { afterEvents } from './events-after';
 import { justiceEvents } from './events-justice';
 import { prisonEvents } from './events-prison';
-import { heistDue, streetEvents } from './events-street';
+import { closeOldBooks, heistDue, streetEvents } from './events-street';
 import { crimeLaterActivities, crimeLaterEvents, crimeLaterGoals } from './later';
 import { convictFor, crimeState, isPetty, localMoney, peekCrime, yearsServed } from './state';
 import { crimeMoreAEvents } from './events-more-a';
@@ -55,6 +55,7 @@ export const crimePack: ContentPack = {
 
   // heat cooling and noticing a release run in the free game (base/street.ts streetOnYear) on the same state
   onYear: (c) => {
+    closeOldBooks(c);
     // a big charge that waited three years for crime.trial (the year's slot kept going to life-stage moments) is
     // tried anyway: the plea deal, half the sentence asked for
     const ch = peekCrime(c.p)?.charge;
@@ -93,10 +94,10 @@ export const crimePack: ContentPack = {
   ],
 
   ribbons: [
-    { id: 'crime_ghost', name: 'Ghost', desc: 'Pulled off a heist and never spent a day inside.', nameTr: 'Hayalet', descTr: 'Büyük bir soygunu başardı ve bir gün bile içeri girmedi.', test: (_r, p) => p.achievements.includes('heist') && p.criminalRecord === 0 },
+    { id: 'crime_ghost', name: 'Ghost', desc: 'Pulled off a heist and never spent a day inside.', nameTr: 'Hayalet', descTr: 'Büyük bir soygunu başardı ve bir gün bile içeri girmedi.', test: (_r, p) => p.achievements.includes('heist') && p.criminalRecord === 0 && !peekCrime(p)?.sentenced },
     { id: 'crime_second_chance', name: 'Second Chance', desc: 'Went to prison, turned it all around and never looked back.', nameTr: 'İkinci Şans', descTr: 'Hapse girdi, sonra hayatını baştan kurdu ve bir daha geri dönmedi.', test: (_r, p) => {
       const st = peekCrime(p);
-      return p.achievements.includes('reformed') && p.criminalRecord > 0 && !!st?.reformedYear && st.lastCrimeYear < st.reformedYear;
+      return p.achievements.includes('reformed') && (p.criminalRecord > 0 || !!st?.sentenced) && !!st?.reformedYear && st.lastCrimeYear < st.reformedYear;
     } },
     { id: 'crime_lifer', name: 'Jailbird', desc: 'Spent fifteen or more years behind bars.', nameTr: 'Kader Mahkûmu', descTr: 'On beş yıl ya da daha fazlasını parmaklıklar ardında geçirdi.', test: (_r, p) => yearsServed(p) >= 15 },
   ],

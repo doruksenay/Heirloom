@@ -11,9 +11,9 @@ import { streetCrimeEvents } from '../base/street-crime';
 // Prison years come in runs, so the repeatable outcomes draw from pools (one rng call each, see base/lines.ts).
 const FIGHT_WON: Pair[] = [
   ['You stood your ground. Nobody touches your dessert now.', 'Geri adım atmadın. Artık kimse tatlına dokunamıyor.'],
-  ['You said no, loudly, in front of everyone. He laughed, then left you alone for good.', 'Herkesin önünde, yüksek sesle hayır dedin. Güldü, sonra seni bir daha rahatsız etmedi.'],
+  ['You said no, loudly, in front of everyone. That got a laugh, and nobody bothered you again.', 'Herkesin önünde, yüksek sesle hayır dedin. Güldü, sonra seni bir daha rahatsız etmedi.'],
   ['One shove each, then a guard walked past and you both pretended to be discussing the weather. The dessert stayed yours.', 'Birer itiş, sonra bir gardiyan geçti ve ikiniz de hava durumunu konuşuyormuş gibi yaptınız. Tatlı sende kaldı.'],
-  ['You ate the dessert in one bite while staring at him. The block talked about it for a week.', 'Ona bakarak tatlıyı tek lokmada yedin. Koğuş bir hafta bundan bahsetti.'],
+  ['You ate the dessert in one bite without breaking eye contact. The block talked about it for a week.', 'Ona bakarak tatlıyı tek lokmada yedin. Koğuş bir hafta bundan bahsetti.'],
 ];
 const FIGHT_LOST: Pair[] = [
   ['The fight went badly and the guards added a year to your sentence.', 'Kavga kötü bitti, gardiyanlar cezana bir yıl ekletti.'],
@@ -24,7 +24,7 @@ const FIGHT_LOST: Pair[] = [
 const FIGHT_GIVE: Pair[] = [
   ['You handed it over. You have not tasted pudding in months.', 'Tatlıyı verdin. Aylardır ağzına tatlı koymadın.'],
   ['You slid the tray across without a word. Peace has a price, and it is semolina.', 'Tepsiyi tek kelime etmeden uzattın. Huzurun bir bedeli var; o da irmik tatlısı.'],
-  ['You gave him the dessert. A week later he gave you half an orange. Prison diplomacy.', 'Tatlıyı ona verdin. Bir hafta sonra o sana yarım portakal verdi. Cezaevi diplomasisi.'],
+  ['You gave up the dessert. A week later you were given half an orange. Prison diplomacy.', 'Tatlıyı ona verdin. Bir hafta sonra o sana yarım portakal verdi. Cezaevi diplomasisi.'],
   ['You gave it up and told yourself you were on a diet anyway.', 'Tatlıdan vazgeçtin ve kendine zaten diyette olduğunu söyledin.'],
 ];
 

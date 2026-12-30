@@ -120,6 +120,32 @@ const HEIST_FORGET: Pair[] = [
 /** Cooking the books needs an employer's books: an office job with an expense account (base officeJob: no owners, no uniforms). */
 export const deskJob = (c: Ctx) => officeJob(c);
 
+/** The current job as one stint: the same work for a new employer is another one. */
+const employer = (c: Ctx): string => `${c.p.jobId}:${(c.p.ext as { hiredYear?: number } | undefined)?.hiredYear ?? ''}`;
+/** Money is missing from the books of the employer the player still works for (older saves: from any desk job). */
+const booksShort = (c: Ctx): boolean => {
+  const st = peekCrime(c.p);
+  if (!c.p.jobId || !st || st.embezzled <= 0) return false;
+  return st.embezzledAt === undefined ? deskJob(c) : st.embezzledAt === employer(c);
+};
+/** Yearly (round 8, #90): whoever left that employer has left their auditors too. */
+export function closeOldBooks(c: Ctx): void {
+  const st = peekCrime(c.p);
+  if (!st || st.embezzled <= 0) return;
+  if (booksShort(c)) st.embezzledAt = employer(c);
+  else {
+    st.embezzled = 0;
+    delete st.embezzledAt;
+  }
+}
+/** Adds to what is missing at this employer. */
+function skim(c: Ctx, take: number): void {
+  closeOldBooks(c);
+  const st = crimeState(c.p);
+  st.embezzled += take;
+  st.embezzledAt = employer(c);
+}
+
 function heistChoice(i: number, label: [string, string], badge?: string): ChoiceDef {
   return {
     id: ['jewels', 'casino', 'gala'][i],
@@ -194,7 +220,7 @@ export const streetEvents: EventDef[] = [
       {
         id: 'join',
         label: (c) => c.t('Take the work', 'İşi kabul et'),
-        badge: 'No way back',
+        badge: 'Risky', // several later cards let you out
         resolve: (c) => {
           c.h.flag('gang');
           c.h.money(earn(c, 5000));
@@ -435,9 +461,8 @@ export const streetEvents: EventDef[] = [
         badge: 'Illegal',
         resolve: (c) => {
           const take = wage(c, c.rng.int(2000, 6000));
-          const st = crimeState(c.p);
           c.h.money(take);
-          st.embezzled += take;
+          skim(c, take);
           gotAway(c, 'embezzlement', take, 8);
           return sayWith(c, 'crime.embezzle.small', SKIM_SMALL, c.h.fmt(take));
         },
@@ -448,9 +473,8 @@ export const streetEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           const take = wage(c, c.rng.int(10000, 30000));
-          const st = crimeState(c.p);
           c.h.money(take);
-          st.embezzled += take;
+          skim(c, take);
           gotAway(c, 'embezzlement', take, 25);
           c.h.stat('happiness', -3);
           return sayWith(c, 'crime.embezzle.big', SKIM_BIG, c.h.fmt(take));
@@ -474,7 +498,7 @@ export const streetEvents: EventDef[] = [
     minAge: 18,
     weight: 40,
     cooldown: 2,
-    when: (c) => free(c) && !!c.p.jobId && (peekCrime(c.p)?.embezzled ?? 0) > 0,
+    when: (c) => free(c) && booksShort(c),
     setup: (c) => {
       c.vars.owed = crimeState(c.p).embezzled;
     },
