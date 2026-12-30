@@ -198,6 +198,16 @@ export interface InheritCash {
   saleCost: number;
 }
 
+/** Something a pack holds that can be sold to pay a debt (ContentPack.forSale). Game money. */
+export interface ForSale {
+  /** What it is, in the object case: "You sold {the land}", "{Arsayı} sattın". */
+  what: [string, string];
+  /** What reaches the account if it is sold now, after the selling costs and any loan on it (can be negative). */
+  value: number;
+  /** Sells it and returns the money that reached the account. */
+  sell: (c: Ctx) => number;
+}
+
 export interface ContentPack {
   id: string;
   title: string;
@@ -254,6 +264,11 @@ export interface ContentPack {
    * tax), given the cash the heir gets from the estate, so the heir picker shows the cash the Bank will. No writes, no RNG.
    */
   inheritCash?: (s: GameState, cash: number) => InheritCash | undefined;
+  /**
+   * What the player could sell to pay a debt (base debt-cascade.ts: the sell card and bankruptcy), in the order it would
+   * go, and the most that selling in that order brings (a loan is counted once). No writes, no RNG.
+   */
+  forSale?: (c: Ctx) => { list: ForSale[]; total: number };
   /** Called when the next generation takes over; move anything that should be inherited. */
   onInherit?: (prev: Player, next: Player, s: GameState) => string | void;
   /**

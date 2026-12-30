@@ -5,6 +5,8 @@ import { makeCtx } from '../src/engine/context';
 import { activitiesFor } from '../src/content/registry';
 import { homesteadPack } from '../src/content/homestead';
 import { propertyPack, rentFactor } from '../src/content/property';
+import { propOf } from '../src/content/property/holdings';
+import { newMortgage } from '../src/engine/economy';
 import { createRng } from '../src/engine/rng';
 import type { GameState, Lang, Profile } from '../src/engine/types';
 
@@ -93,6 +95,8 @@ describe('Property leads somewhere', () => {
     s.player.home.owned = false;
     expect(propertyPack.events.find((e) => e.id === 'prop.refinance')!.when!(makeCtx(s))).toBe(false);
     s.player.flags.prop_flat = 2029;
+    expect(propertyPack.events.find((e) => e.id === 'prop.refinance')!.when!(makeCtx(s))).toBe(false); // paid in full
+    propOf(s.player).loan = newMortgage(5000, 40, 'us');
     expect(propertyPack.events.find((e) => e.id === 'prop.refinance')!.when!(makeCtx(s))).toBe(true);
   });
   it('browsing listings brings a flat to buy, once there is money for it', () => {

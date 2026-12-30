@@ -795,7 +795,9 @@ export const bossExtraEvents: EventDef[] = [
       },
       {
         id: 'second',
-        label: (c) => c.t('Get a second opinion', 'İkinci bir görüş al'),
+        label: (c) => c.t(`Get a second opinion (${c.h.fmt(wage(c, 800))})`, `İkinci bir görüş al (${c.h.fmt(wage(c, 800))})`),
+        requires: (c) => c.p.money >= wage(c, 800),
+        requiresLabel: 'Not enough money',
         resolve: (c) => {
           c.h.money(-wage(c, 800));
           if (c.rng.chance(0.5)) {

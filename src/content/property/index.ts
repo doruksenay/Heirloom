@@ -3,7 +3,7 @@ import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
 import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
-import { holdingCount, holdingsOnYear, inKindOf, inheritCashOf, owns, payPropertyTax, propertyTaxOf, propertyWorth, takeTrust, type PropState } from './holdings';
+import { forSaleOf, hasRent, holdingCount, holdingsOnYear, inKindOf, inheritCashOf, owns, payPropertyTax, propertyTaxOf, propertyWorth, takeTrust, type PropState } from './holdings';
 import { fmtMoneyShort as fmtShort } from '../../engine/context';
 import { propertyEvents } from './events';
 
@@ -156,8 +156,8 @@ function onInherit(prev: Player, next: Player, s: GameState): string | void {
   }
   const worth = propertyWorth(next);
   return tr
-    ? `Aileden kalan mülk de sana geçti (${n} kalem, değeri ${fmt(worth)}): kira her yıl gelmeye devam edecek.${taxLine}${trustLine}`
-    : `The family's property comes to you too (${n} ${n === 1 ? 'holding' : 'holdings'}, worth ${fmt(worth)}). The rent keeps arriving.${taxLine}${trustLine}`;
+    ? `Aileden kalan mülk de sana geçti (${n} kalem, değeri ${fmt(worth)})${hasRent(next) ? ': kira her yıl gelmeye devam edecek' : ''}.${taxLine}${trustLine}`
+    : `The family's property comes to you too (${n} ${n === 1 ? 'holding' : 'holdings'}, worth ${fmt(worth)}).${hasRent(next) ? ' The rent keeps arriving.' : ''}${taxLine}${trustLine}`;
 }
 
 export const propertyPack: ContentPack = {
@@ -174,6 +174,7 @@ export const propertyPack: ContentPack = {
   inKind: inKindOf,
   inheritTax: (s) => propertyTaxOf(s.player),
   inheritCash: inheritCashOf,
+  forSale: forSaleOf,
   ribbons,
   goals,
   lifeTiles: (s) => {
