@@ -24,6 +24,7 @@ import { hasCareerPath } from '../../engine/career-paths';
 import { getCountry } from '../../engine/world';
 import { say } from './lines';
 import type { Pair } from './lines';
+import { stakeOnLayoff } from './software';
 
 /** Saved on p.ext.careerShop while the player owns the shop of a trade (optional; older saves have none). */
 export interface CareerShop {
@@ -92,6 +93,9 @@ const INJURY: Pair[] = [
   ['You were hurt on duty. Weeks of treatment; the duty compensation paid {m}.', 'Görev sırasında yaralandın. Haftalarca tedavi gördün; görev tazminatı olarak {m} ödendi.'],
   ['An operation went wrong and you came out of it injured. Compensation: {m}.', 'Bir operasyon ters gitti ve yaralı çıktın. Tazminat: {m}.'],
 ];
+
+/** The firm was bought (it pays the shares out, software.ts stakeOnLayoff); the other line is a cut in funding. */
+const BUST_BOUGHT = BUST[1];
 
 /** One line of the pool (lines.ts say: one rng call, no recent repeats) with its {placeholders} filled. */
 const pick = (c: Ctx, key: string, pool: Pair[], vars: Record<string, string | number>) => {
@@ -208,7 +212,9 @@ function sectorYear(c: Ctx, j: JobDef): void {
     // a new employer: the seniority raise starts again, the rung (experience) is kept
     c.p.jobYears = 0;
     c.h.stat('happiness', -6);
-    c.h.log(pick(c, 'cv2.sector_bust', BUST, { n: months, s: c.h.fmt(sev), m: c.h.fmt(lost) }), 'bad');
+    const line = pick(c, 'cv2.sector_bust', BUST, {});
+    const text = Object.entries({ n: months, s: c.h.fmt(sev), m: c.h.fmt(lost) }).reduce((t, [k, v]) => t.split(`{${k}}`).join(String(v)), line);
+    c.h.log(text + stakeOnLayoff(c, BUST_BOUGHT.includes(line)), 'bad');
   }
 }
 
