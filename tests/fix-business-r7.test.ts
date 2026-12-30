@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ageUp, choose, doActivity, newGame, openEvent } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
 import { findEvent, packNetWorth } from '../src/content/registry';
-import { HEIR, STARTUP, softwareOnInherit, softwareOnYear, softwarePanel, startupPanel } from '../src/content/base/software';
+import { HEIR, STARTUP, softwareLate, softwareOnInherit, softwareOnYear, softwarePanel, startupPanel } from '../src/content/base/software';
 import { peekSw, startupValue, swOf, type SwStartup } from '../src/content/base/software-state';
 import { SECTOR_BUST, careerProfileYear } from '../src/content/base/career-profiles';
 import { SHOP_SIM, SIDE_KINDS, bizCard, sideOnYear, yearPnlOf, type SideExt } from '../src/content/base/side-business';
@@ -55,7 +55,8 @@ describe('53: the heir sells the software business', () => {
       openEvent(s, findEvent(HEIR)!.def);
       const price = Number(s.pending!.vars!.sale);
       const owed = Number(s.pending!.vars!.owed);
-      expect(price).toBe(Math.round(startupValue(peekSw(s.player)!.startup, getCountry('tr').wageFactor) * 0.7));
+      // round 8 (T1-02): the discount is on the business, the cash in its account changes hands in full
+      expect(price).toBe(Math.round((startupValue(peekSw(s.player)!.startup, getCountry('tr').wageFactor) - 1800) * 0.7 + 1800));
       const before = s.player.money;
       choose(s, 'sell_biz');
       expect(s.player.money - before).toBe(price - owed);
@@ -75,7 +76,7 @@ describe('53: the heir sells the software business', () => {
 });
 
 describe('57: a child heir’s software business sleeps', () => {
-  it('takes and pays nothing until 18, keeps its value, and the card at 16 shows it', () => {
+  it('takes and pays nothing until 18, keeps its value, and the card at 18 shows it', () => {
     const parent = life(45);
     startup(parent, { customers: 0, cash: 1800, last: 900 });
     const s = life(9);
@@ -91,11 +92,14 @@ describe('57: a child heir’s software business sleeps', () => {
     expect(s.player.money).toBe(money);
     expect([b.cash, b.customers, b.last]).toEqual([1800, 0, 0]);
     expect(startupPanel(s)!.rows.some((r) => /askıda/.test(r.value))).toBe(true);
-    openEvent(s, findEvent(HEIR)!.def);
-    expect(s.pending!.vars!.sale).toBe(1260);
-    expect(s.pending!.body).toContain(makeCtx(s).h.fmt(1800));
-    // awake again at 18
+    // awake again at 18, and only then asked about (round 8, T1-01)
+    expect(softwareLate(makeCtx(s))).toBeNull();
     s.year += 2;
+    expect(softwareLate(makeCtx(s))).toBe(HEIR);
+    openEvent(s, findEvent(HEIR)!.def);
+    expect(s.pending!.vars!.sale).toBe(1800);
+    expect(s.pending!.body).toContain(makeCtx(s).h.fmt(1800));
+    expect(s.pending!.choices.find((x) => x.id === 'run')!.disabled).toBeFalsy();
     softwareOnYear(makeCtx(s));
     expect(b.last).toBeLessThan(0);
   });

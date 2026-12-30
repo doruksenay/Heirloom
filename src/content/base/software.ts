@@ -41,6 +41,7 @@ import {
   loanPayoff,
   peekSw,
   stakeValue,
+  startupPrice,
   startupValue,
   swLegacyOf,
   swNetWorth,
@@ -586,7 +587,7 @@ function fewCustomers(c: Ctx, st: SwStartup): string {
 const revenueOf = (c: Ctx, st: SwStartup) => st.customers * wage(c, FEE_USD);
 const costOf = (c: Ctx, st: SwStartup) => startupCosts(st, wf(c.p));
 /** What a buyer offers this year (seeded by the uid and year, the same in both languages). */
-const offerFor = (c: Ctx, st: SwStartup) => Math.round(startupValue(st, wf(c.p)) * (0.85 + ((c.s.year * 7 + st.founded) % 6) / 10));
+const offerFor = (c: Ctx, st: SwStartup) => startupPrice(st, wf(c.p), 0.85 + ((c.s.year * 7 + st.founded) % 6) / 10);
 
 function closeStartup(c: Ctx, st: SwStartup, end: 'sold' | 'closed'): void {
   const sw = swOf(c.p);
@@ -981,7 +982,7 @@ export function softwareLate(c: Ctx): string | null {
   if (c.s.daily || c.s.dead || c.p.jailYears > 0) return null;
   const sw = peekSw(c.p);
   if (!sw) return null;
-  if (heirDue(c.p) && c.age >= HEIR_AGE) return HEIR;
+  if (heirDue(c.p, c.age)) return HEIR;
   const b = sw.startup;
   const projectDue = isEngineer(c) && c.p.jobYears >= 1 && (sw.next ?? Infinity) <= c.s.year;
   // a business in trouble asks at once; otherwise on its own rhythm
@@ -1003,14 +1004,16 @@ export function softwareSchedule(c: Ctx, current: string | null): string | null 
 export const HEIR = 'base.sw_heir';
 export const STORY = 'base.sw_family_story';
 
-const heirDue = (p: Player) => {
+/** The heir's question is due: shares and an old loan from HEIR_AGE, the business once it is awake (SW_AWAKE_AGE). */
+const bizAsk = (sw: SwExt, age: number) => age >= SW_AWAKE_AGE && !!sw.startup?.family?.length && !sw.startup.heirAsked;
+const heirDue = (p: Player, age: number) => {
   const sw = peekSw(p);
-  return !!sw && ((!!sw.stake?.inherited && !sw.stake.heirAsked) || (!!sw.startup?.family?.length && !sw.startup.heirAsked) || (!!sw.loan && sw.loan.balance > 0 && sw.heirLoanAsked === false));
+  return !!sw && age >= HEIR_AGE && ((!!sw.stake?.inherited && !sw.stake.heirAsked) || bizAsk(sw, age) || (!!sw.loan && sw.loan.balance > 0 && sw.heirLoanAsked === false));
 };
 
 /** Base afterInherit: the heir's question opens straight after the hand-over. No RNG. */
-export const softwareAfterInherit = (s: GameState): string | null => (heirDue(s.player) && s.year - s.player.birthYear >= HEIR_AGE ? HEIR : null);
-/** A younger heir's business is on hold (SW_AWAKE_AGE); the question comes at this age (softwareLate). */
+export const softwareAfterInherit = (s: GameState): string | null => (heirDue(s.player, s.year - s.player.birthYear) ? HEIR : null);
+/** The question about shares or a loan waits until this age; the one about the business until SW_AWAKE_AGE (softwareLate). */
 export const HEIR_AGE = 16;
 
 function storyTeller(p: Player): SwLegacy | undefined {
@@ -1086,15 +1089,15 @@ const heirEvent: EventDef = {
   category: 'money',
   scheduled: true, // afterInherit, or softwareLate when another matter took the hand-over
   noRewind: true,
-  when: (c) => heirDue(c.p),
+  when: (c) => heirDue(c.p, c.age),
   setup: (c) => {
     const sw = swOf(c.p);
-    const b = sw.startup && !sw.startup.heirAsked ? sw.startup : undefined;
+    const b = bizAsk(sw, c.age) ? sw.startup : undefined;
     const st = sw.stake && !sw.stake.heirAsked ? sw.stake : undefined;
     c.vars.kind = b ? 'startup' : st ? 'stake' : 'loan';
     c.vars.uid = b?.uid ?? '';
     c.vars.value = b ? startupValue(b, wf(c.p)) : stakeValue(st, c.s.year);
-    c.vars.sale = b ? Math.round(startupValue(b, wf(c.p)) * 0.7) : Math.round(stakeValue(st, c.s.year) * 0.85);
+    c.vars.sale = b ? startupPrice(b, wf(c.p), 0.7) : Math.round(stakeValue(st, c.s.year) * 0.85);
     c.vars.owed = loanPayoff(b ? b.loan : sw.loan);
   },
   title: (c) => c.t(`What ${heirFrom(c)} left you`, `${heirFrom(c)} sana ne bıraktı`),
