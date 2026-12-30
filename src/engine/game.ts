@@ -8,7 +8,7 @@ import { ownsJobBusiness } from './income-groups';
 import { BASE_JOBS, EDUCATION_RANK, hireableIn, majorForJob, promotionOdds, salaryFor, stepRaisePct, titleFor } from './careers';
 import { abl, acc, dat, gen, gen as gen_, loc } from '../i18n/tr-grammar';
 import { playerHousingYear } from './housing';
-import { COMFORT_COSY, comfortOf, currentTier, furniture, hasGarden, homeTier, type FurnitureDef } from './home';
+import { COMFORT_COSY, comfortOf, currentTier, furniture, hasGarden, homeTier, houseState, type FurnitureDef } from './home';
 import { keepSkin, skinTone } from './skin';
 import { keepPortrait, keepPortraits } from './portraits';
 import { ribbonFor } from './ribbons';
@@ -42,6 +42,7 @@ import { claimClosedByDeath } from '../content/base/sibling-business';
 import { householdsYear } from '../content/base/households';
 import { capThings } from '../content/base/leisure';
 import { partnershipsYear } from '../content/base/partnership';
+import { homeTitle } from '../content/base/activities-home';
 import { allJobs, enabledPacks, findActivity, findEvent, eventsFor, packNetWorth, resolveEnabledPacks } from '../content/registry';
 import { localizeEn } from '../i18n/dialect';
 import { logTap } from './context'; // round 7 continuity: event ids for the log tap (scripts/continuity-scan.ts)
@@ -465,11 +466,12 @@ const CAUSES_BY_AGE: { max: number; causes: [string, number][] }[] = [
 const FRAIL_CAUSES: [string, number][] = [['a long illness', 40], ['heart failure', 25], ['pneumonia', 20], ['cancer', 15]];
 
 /** One weighted pick (one rng call whatever the age or language). Stored in English; see CAUSE_TR and deathLine. */
-export function deathCauseFor(age: number, health: number, rng: Rng): string {
-  const list = health < 20 && age >= 40 ? FRAIL_CAUSES : CAUSES_BY_AGE.find((b) => age <= b.max)!.causes;
+export function deathCauseFor(age: number, health: number, rng: Rng, jailed = false): string {
+  const all = health < 20 && age >= 40 ? FRAIL_CAUSES : CAUSES_BY_AGE.find((b) => age <= b.max)!.causes;
+  const list = jailed ? all.filter(([cause]) => cause !== 'a car accident') : all; // nobody drives in prison (S4-16)
   return rng.weighted(list, (x) => x[1])?.[0] ?? 'old age';
 }
-const deathCause = (c: Ctx) => deathCauseFor(c.age, c.p.stats.health, c.rng);
+const deathCause = (c: Ctx) => deathCauseFor(c.age, c.p.stats.health, c.rng, c.p.jailYears > 0);
 
 /** The last mortgage payment (round 6: one line in a quarter of all lives). */
 const MORTGAGE_DONE: Pair[] = [
@@ -481,6 +483,8 @@ const MORTGAGE_DONE: Pair[] = [
   ['No more mortgage. The first month without the payment felt like a pay rise nobody gave you.', 'Kredi bitti. Taksitsiz geçen ilk ay, kimsenin vermediği bir zam gibi geldi.'],
 ];
 
+/** Only for someone with no family left (playtest round 7, S4-10). */
+const RELEASE_ALONE: Pair = ['Release day. Nobody was waiting outside, so you took the bus and watched every stop.', 'Tahliye günü. Kapıda bekleyen yoktu; otobüse binip her durağı tek tek izledin.'];
 /** Leaving prison (playtest 2: one line, 106 times in 202 lives). */
 const RELEASE_LINES: Pair[] = [
   ['You were released from prison. The air outside smells different.', 'Cezaevinden çıktın. Dışarının havası bambaşka kokuyor.'],
@@ -488,7 +492,6 @@ const RELEASE_LINES: Pair[] = [
   ['You walked out with a plastic bag of belongings and a phone that no longer turns on.', 'Elinde bir naylon poşet eşya ve artık açılmayan bir telefonla dışarı çıktın.'],
   ['Free at last. The first thing you did was order something you could choose yourself.', 'Sonunda özgürsün. İlk iş, kendi seçtiğin bir yemeği sipariş ettin.'],
   ['You walked out on the last day of your sentence. The guards seemed almost sorry to see you go.', 'Cezanın son günü kapıdan çıktın. Gardiyanlar gidişine neredeyse üzüldü.'],
-  ['Release day. Nobody was waiting outside, so you took the bus and watched every stop.', 'Tahliye günü. Kapıda bekleyen yoktu; otobüse binip her durağı tek tek izledin.'],
   ['You stepped outside and squinted. The sky is much bigger than the yard.', 'Dışarı adım atıp gözlerini kıstın. Gökyüzü havalandırmadan çok daha büyükmüş.'],
   ['Your sentence is over. Prices have gone up and your shoes are out of fashion.', 'Cezan bitti. Fiyatlar artmış, ayakkabıların da modası geçmiş.'],
 ];
@@ -530,6 +533,25 @@ function graduationLine(c: Ctx): string {
   return say(c, 'engine.grad.alone', GRAD_ALONE);
 }
 
+/**
+ * A student in prison keeps the place and nothing moves (flag `uni_frozen` while it lasts): one line when it is frozen,
+ * one when it opens again (a one-year sentence hears both in one). No RNG.
+ */
+function freezeUniversity(c: Ctx): void {
+  const { p, h } = c;
+  const first = !h.has('uni_frozen');
+  if (p.jailYears > 0) h.flag('uni_frozen');
+  else h.unflag('uni_frozen');
+  if (p.jailYears === 0)
+    h.log(
+      first
+        ? c.t('The university froze your place while you were inside: no classes, no exams, no fees. You go on where you left off.', 'İçerideyken üniversite kaydın donduruldu: ders, sınav ve ücret işlemedi. Kaldığın yerden devam ediyorsun.')
+        : c.t('The university opened your place again. You go on where you left off.', 'Üniversite kaydın yeniden açıldı. Kaldığın yerden devam ediyorsun.'),
+      'good',
+    );
+  else if (first) h.log(c.t('The university froze your place until you are out: no classes, no exams, no fees.', 'Üniversite kaydını tahliyene kadar dondurdu: ders, sınav ve ücret işlemiyor.'));
+}
+
 function yearlyTick(c: Ctx): string | null {
   const { p, h, rng, s, age } = c;
   const country = getCountry(p.countryId);
@@ -547,10 +569,14 @@ function yearlyTick(c: Ctx): string | null {
   if (h.hasHeirloom('trophy')) h.stat('happiness', 1);
 
   // --- jail
-  if (p.jailYears > 0) {
+  const servedYear = p.jailYears > 0; // the year that just ended was spent inside
+  if (servedYear) {
     p.jailYears--;
     h.stat('happiness', -6);
-    if (p.jailYears === 0) h.log(say(c, 'engine.release', RELEASE_LINES), 'big');
+    if (p.jailYears === 0) {
+      const family = h.relatives(['spouse', 'partner', 'mother', 'father', 'child', 'sibling']).length > 0;
+      h.log(say(c, 'engine.release', family ? RELEASE_LINES : [...RELEASE_LINES, RELEASE_ALONE]), 'big');
+    }
   }
 
   // friend playtest (2026-12-10): the founding heirloom "waits" for the first heir, so say when it is handed over
@@ -589,7 +615,10 @@ function yearlyTick(c: Ctx): string | null {
       h.log(c.t('You failed your final exams and left high school without a diploma.', 'Bitirme sınavlarında çaktın ve liseyi diplomasız bıraktın.'), 'bad');
       h.stat('happiness', -8);
     }
+  } else if (p.school === 'university' && servedYear) {
+    freezeUniversity(c); // playtest round 7 (#56): no classes, no fee and no graduation from inside
   } else if (p.school === 'university') {
+    if (h.has('uni_frozen')) freezeUniversity(c); // out early (parole): the place opens again
     p.schoolYears++;
     const fee = tuitionFor(p.countryId);
     if (!h.has('scholarship') && fee > 0) h.money(-fee, 'education'); // tuition: none at a Turkish state university
@@ -647,11 +676,13 @@ function yearlyTick(c: Ctx): string | null {
     if (age > 18) h.log(rotateWith(c, 'parents_cover', PARENTS_COVER, { a: h.fmt(-p.money) }));
     h.money(-p.money, 'family');
   }
+  familyHomeLease(c); // before the budget: an older save, or an heir whose parents are gone
   if (age >= 18) {
     const kids = h.relatives('child').filter((k) => h.ageOf(k.person) < 18).length + raisedGrandkids(s).filter((g) => ageOf(s, g) < 18).length;
     // a payment break on the home loan ends with the first wage (household income V2, debt-cascade.ts)
     if (salary && p.home.loan?.breakLeft) delete p.home.loan.breakLeft;
     const b = yearBudget(p, age, salary, !!h.partner(), kids, { year: s.year });
+    if (b.parentsHome && !h.relatives(['mother', 'father']).length) delete b.parentsHome; // nobody left to contribute to (#59)
     const net = safetyNet(p, age, b);
     // household income V2: the means test waits for the year-end true-up (settleSupport) on this year's real income
     if (b.means) econOf(p).mt = b.means;
@@ -800,6 +831,7 @@ function yearlyTick(c: Ctx): string | null {
       }
     }
   }
+  familyHomeLease(c);
   syncGrandkids(c);
   growUpHeirs(c);
   tickNpcPlans(s);
@@ -951,6 +983,26 @@ function parentsHomeNote(c: Ctx): boolean {
     ),
   );
   return true;
+}
+/**
+ * Playtest round 7 (#59): with both parents gone, the home still read "your parents' home" and the Bank a "contribution"
+ * to nobody, for decades. The family home was rented: the lease passes to the player and it is a rented flat from then
+ * on. The costs do not change (both are the baseline rent from PARENTS_HOME_AGE on; a younger orphan waits until then).
+ * No RNG.
+ */
+function familyHomeLease(c: Ctx): void {
+  const { p, h, age } = c;
+  if (age < PARENTS_HOME_AGE || p.home.owned || p.jailYears > 0 || currentTier(p) !== 'parents' || h.relatives(['mother', 'father']).length) return;
+  houseState(p).tier = 'flat';
+  p.home.name = homeTitle('flat', p.city, c.lang);
+  const b = lastYearMoney(p);
+  const rent = b?.parentsHome && b.lines?.rent ? h.fmt(b.lines.rent) : '';
+  h.log(
+    c.t(
+      `The home you grew up in was always a rented one. With your parents gone, the lease is in your name now. ${rent ? `What you gave as your contribution, ${rent} a year, is the rent from here on.` : 'Your costs stay the same.'}`,
+      `Büyüdüğün ev hep kiralıktı. Annenle baban artık olmadığı için sözleşme senin adına geçti. ${rent ? `Eve katkı payı olarak verdiğin yılda ${rent}, bundan sonra evin kirası.` : 'Giderlerin aynı kalıyor.'}`,
+    ),
+  );
 }
 /** Yearly happiness cost of a frugal life and gain of a lavish one. */
 export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };
@@ -2737,7 +2789,12 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
   } else if (owed > 0) {
     const pron = prev.gender === 'female' ? 'her' : 'him';
     c2.h.log(
-      st.writtenOff > 0
+      st.writtenOff >= owed
+        ? c2.t(
+            `${prev.firstName} died owing ${fmt(owed)}. There was nothing in the estate to pay it with, so the debt died with ${pron}. You owe nothing.`,
+            `${prev.firstName} ${fmt(owed)} borçla öldü. Mirasta bunu ödeyecek bir şey yoktu; borç onunla birlikte kapandı. Sana bir borç kalmadı.`,
+          )
+        : st.writtenOff > 0
         ? c2.t(
             `${prev.firstName} died owing ${fmt(owed)}. The estate covers ${fmt(owed - st.writtenOff)} of it, and that is now yours to pay; the rest died with ${pron}.`,
             `${prev.firstName} ${fmt(owed)} borçla öldü. Bunun ${fmt(owed - st.writtenOff)} kadarını miras karşılıyor ve onu artık sen ödeyeceksin; gerisi onunla birlikte gitti.`,

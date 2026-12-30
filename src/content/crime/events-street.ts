@@ -1,6 +1,7 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
 import { acc, cap, gen, nm, officeJob, wage, earn } from '../base/util';
 import { companyOf } from '../shared/boss-state';
+import { inMourning } from '../../engine/context';
 import { say, sayWith, type Pair } from '../base/lines';
 import { inTr } from '../base/events-flavour';
 import { arrest, convict, convictFor, crimeState, free, gotAway, heatOf, peekCrime, petty, sentenceFor } from './state';
@@ -137,6 +138,12 @@ function heistChoice(i: number, label: [string, string], badge?: string): Choice
     },
     tone: 'big',
   };
+}
+
+/** The night of a planned heist: from the year after the plan, once no sentence, trial or fresh loss is in the way. */
+export function heistDue(c: Ctx): boolean {
+  const st = peekCrime(c.p);
+  return free(c) && !!st?.heist && !st.charge && st.heist.year < c.s.year && !inMourning(c.s);
 }
 
 export const streetEvents: EventDef[] = [
@@ -365,12 +372,8 @@ export const streetEvents: EventDef[] = [
     id: 'crime.heist_night',
     category: 'crime',
     minAge: 18,
-    weight: 300,
-    cooldown: 1,
-    when: (c) => {
-      const h = peekCrime(c.p)?.heist;
-      return free(c) && !!h && h.year < c.s.year;
-    },
+    scheduled: true, // crimePack.schedule
+    when: heistDue,
     setup: (c) => {
       const h = crimeState(c.p).heist!;
       c.vars.a = h.crew[0];

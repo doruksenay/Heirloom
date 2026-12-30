@@ -42,7 +42,7 @@ const REWINDABLE = new Set<string>([
   'base.gx_archive_find', 'base.home_renovate', 'base.shop_choice', 'base.sb_manage', 'base.sb_old_shop', 'fame.choose_path', 'fame.band_name',
   'fame.award', 'fame.tour', 'fame.lifetime_award', 'boss.found', 'boss.investors', 'boss.sell', 'boss.successor', 'campus.internship',
   'campus.abroad', 'campus.join_club', 'campus.career_fair', 'campus.honorary', 'tr.sunnet', 'tr.lgs', 'tr.yks', 'tr.askerlik', 'tr.muhtar_announce',
-  'tr.muhtar_campaign', 'tr.muhtar_election', 'crime.burglary', 'crime.knockoffs', 'crime.car_theft', 'crime.heist_plan', 'crime.embezzle',
+  'tr.muhtar_campaign', 'tr.muhtar_election', 'crime.burglary', 'crime.knockoffs', 'crime.car_theft', 'crime.heist_plan', 'crime.heist_night', 'crime.embezzle',
   'crime.memoir', 'hl.wakeup', 'hl.treat', 'hl.diet',
 ]);
 

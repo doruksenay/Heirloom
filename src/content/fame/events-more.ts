@@ -4,6 +4,7 @@ import { acc, cap, dat, gen, kin, wage, wth } from '../base/util';
 import { fameState, gainFans, isPath, loseFans, peekFame, songTitle, type FameState } from './state';
 import { compact, fameOf, free, hasPath, motherAlive } from './util';
 import { aliveKin } from '../base/kin';
+import { mortgagePayoff } from '../../engine/economy';
 import { houseState } from '../../engine/home';
 
 // Fame v0.7: 31 more events. Music, social media, acting, and the life around fame (dynasty included).
@@ -1291,7 +1292,8 @@ export const moreFameEvents: EventDef[] = [
           const price = Number(c.vars.price);
           const old = c.p.home.owned ? c.p.home.value : 0;
           // the old home's mortgage is paid off from the sale
-          c.h.money(old - (c.p.home.loan?.balance ?? 0) - price);
+          const owed = c.p.home.owned ? mortgagePayoff(c.p.home.loan) : 0; // what clears it today, as in every other sale
+          c.h.money(old - owed - price);
           c.p.home = { name: c.t('Your mansion', 'Malikânen'), value: price, owned: true, furniture: c.p.home.furniture };
           houseState(c.p).tier = 'villa'; // housing V2: valued, kept and taxed as a villa (it was a 'flat' before)
           delete houseState(c.p).renovatedYear; // the wait between renovations belonged to the old home
@@ -1299,8 +1301,8 @@ export const moreFameEvents: EventDef[] = [
           c.h.achieve('homeowner');
           return old
             ? c.t(
-                `You sold your old place for ${c.h.fmt(old)} and moved into the mansion. On the first night you got lost looking for the kitchen.`,
-                `Eski evini ${c.h.fmt(old)} karşılığında satıp malikâneye taşındın. İlk gece mutfağı ararken kayboldun.`,
+                `You sold your old place for ${c.h.fmt(old)}${owed ? `, paid off the ${c.h.fmt(owed)} left on its loan` : ''} and moved into the mansion. On the first night you got lost looking for the kitchen.`,
+                `Eski evini ${c.h.fmt(old)} karşılığında satıp ${owed ? `kalan ${c.h.fmt(owed)} krediyi kapattın ve ` : ''}malikâneye taşındın. İlk gece mutfağı ararken kayboldun.`,
               )
             : c.t('You bought the mansion. On the first night you got lost looking for the kitchen.', 'Malikâneyi aldın. İlk gece mutfağı ararken kayboldun.');
         },

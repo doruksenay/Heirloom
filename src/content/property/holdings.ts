@@ -141,20 +141,27 @@ export function buy(c: Ctx, id: HoldingId, withLoan = false, price = priceOf(c.p
   st.v[id] = (st.v[id] ?? 0) + priceOf(c.p, id);
   c.h.flag(FLAG[id]);
 }
+/**
+ * What a sale brings, for the card that asks (playtest round 7) and for sell(): the value less SALE_COST, and the loan
+ * that goes with the last let property. `factor`: a price above today's value (a rezoned plot).
+ */
+export function saleQuote(p: Player, id: HoldingId, share = 1, factor = 1): { got: number; loan: number } {
+  const st = propOf(p);
+  const gross = Math.round(Math.round((st.v[id] ?? 0) * factor) * share * (id === 'stocks' ? 0.99 : 1 - SALE_COST));
+  const loan = share >= 1 && st.loan && !LET.some((k) => k !== id && (st.v[k] ?? 0) > 0) ? mortgagePayoff(st.loan) : 0;
+  return { got: gross - loan, loan };
+}
 /** Sells the holding at its value less SALE_COST; a loan on let property is paid off from the sale. Returns the cash. */
 export function sell(c: Ctx, id: HoldingId, share = 1): number {
   const st = propOf(c.p);
   const value = st.v[id] ?? 0;
   if (value <= 0) return 0;
-  let got = Math.round(value * share * (id === 'stocks' ? 0.99 : 1 - SALE_COST));
+  const { got } = saleQuote(c.p, id, share);
   if (share >= 1) {
     delete st.v[id];
     if (SOLD[id]) c.h.flag(SOLD[id]!);
     // the loan goes with the last let property
-    if (st.loan && !(['flat', 'flat2', 'auction', 'shop', 'parking'] as HoldingId[]).some((k) => (st.v[k] ?? 0) > 0)) {
-      got -= mortgagePayoff(st.loan);
-      delete st.loan;
-    }
+    if (!LET.some((k) => (st.v[k] ?? 0) > 0)) delete st.loan;
   } else st.v[id] = Math.round(value * (1 - share));
   c.h.money(got, 'assetSale');
   return got;

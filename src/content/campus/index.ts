@@ -1440,9 +1440,8 @@ function onYear(c: Ctx) {
   // --- undergrad: GPA drifts toward what your smarts can sustain
   if (p.school === 'university') {
     const st = ensureEnrolled(c);
-    if (p.jailYears > 0) {
-      st.gpa = Math.max(0, Math.round((st.gpa - 0.3) * 100) / 100);
-    } else {
+    // the place is frozen while inside (engine freezeUniversity, playtest round 7 #56): the grades wait too
+    if (p.jailYears === 0) {
       const drift = (gpaTarget(p, st) - st.gpa) * 0.25 + (c.rng.next() - 0.5) * 0.2;
       bumpGpa(c, drift);
     }

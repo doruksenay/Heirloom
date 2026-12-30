@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { continueAsChild, estateSettlement, finishLife, heirCards, newGame, passTorch } from '../src/engine/game';
 import { makeCtx } from '../src/engine/context';
