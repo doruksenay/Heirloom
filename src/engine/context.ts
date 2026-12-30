@@ -3,7 +3,7 @@ import type { Gender, GameState, Lang, LogEntry, Person, RelationKind, Tone } fr
 import { createRng } from './rng';
 import { changeStat } from './stats';
 import { changeCash, type CashCategory } from './cash-ledger';
-import { careerTitle, hasCareerPath, translatedCareerTitle } from './career-paths';
+import { careerTitle, hasCareerPath, earnedTitleJob, translatedCareerTitle } from './career-paths';
 import { varyInt, varyStat } from './vary';
 import { familyNamePool, getCountry } from './world';
 import { allJobs } from '../content/registry';
@@ -333,6 +333,16 @@ export const lastJobOf = (p: GameState['player']) => (p.ext as PeopleExt | undef
 export const leftWorkAge = (p: GameState['player']) => (p.ext as PeopleExt | undefined)?.leftAge;
 
 const PREFIX = /^(Retired |Former |Emekli |Eski )/;
+
+/** The job behind a stored title in either language, with or without its Retired/Former prefix; `hintId` breaks ties. */
+export function jobBehindTitle(s: GameState, title: string | undefined, hintId?: string | null) {
+  if (!title) return undefined;
+  const bare = title.replace(PREFIX, '');
+  const jobs = allJobs(s.enabledPacks);
+  const hint = hintId ? jobs.find((j) => j.id === hintId) : undefined;
+  const has = (j: (typeof jobs)[number]) => j.titles.includes(bare) || !!j.titlesTr?.includes(bare);
+  return hint && has(hint) ? hint : jobs.find(has) ?? jobs.find((j) => j.id === earnedTitleJob(bare));
+}
 
 /**
  * A stored job title in the current story language: titles are kept as strings on the player, relatives and

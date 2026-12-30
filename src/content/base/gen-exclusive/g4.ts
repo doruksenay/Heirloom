@@ -122,8 +122,8 @@ const museumOffer = gx({
     const w = hw(item);
     const from = founderOf(item);
     return c.t(
-      `${item.generations + 1} generations have kept the ${w.en}${from ? `, from ${from} to you` : ''}. The city museum is planning a room on family life and would like it for a year, in a glass case with the family's name underneath. They know it is not for sale; they ask what they may have.`,
-      `${cap(w.nom)} ${item.generations + 1} kuşaktır${from ? `, ${abl(from)} sana kadar,` : ''} ailede. Şehir müzesi aile hayatı üzerine bir salon hazırlıyor ve onu bir yıllığına, altında aile adının yazdığı bir camlı dolapta sergilemek istiyor. Satılık olmadığını biliyorlar; neyi verebileceğini soruyorlar.`,
+      `${item.generations} generations have kept the ${w.en}${from ? `, from ${from} to you` : ''}. The city museum is planning a room on family life and would like it for a year, in a glass case with the family's name underneath. They know it is not for sale; they ask what they may have.`,
+      `${cap(w.nom)} ${item.generations} kuşaktır${from ? `, ${abl(from)} sana kadar,` : ''} ailede. Şehir müzesi aile hayatı üzerine bir salon hazırlıyor ve onu bir yıllığına, altında aile adının yazdığı bir camlı dolapta sergilemek istiyor. Satılık olmadığını biliyorlar; neyi verebileceğini soruyorlar.`,
     );
   },
   choices: [

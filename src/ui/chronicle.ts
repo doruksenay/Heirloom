@@ -1,4 +1,4 @@
-import { T, Tn, fmtInt } from '../i18n/ui';
+import { T, Tn, fmtInt, inDialect } from '../i18n/ui';
 import type { GameState, LifeRecord } from '../engine/types';
 import { cityName } from '../engine/places';
 import { getRibbon, ribbonDesc, ribbonName } from '../engine/ribbons';
@@ -69,7 +69,7 @@ export function lifeCardData(s: GameState, r: LifeRecord, lang: 'en' | 'tr'): Sh
     years: handed ? T('Born {year} · lives in {city}', { year: r.birthYear, city: cityName(r.city, lang) }) : `${r.birthYear} – ${r.deathYear} · ${cityName(r.city, lang)}`,
     big: { value: String(r.age), caption: handed ? T('Handed over at {n}', { n: r.age }) : T('years lived') },
     quote: r.finalWords || undefined,
-    ribbon: ribbon ? { name: ribbonName(ribbon, lang), desc: ribbonDesc(ribbon, lang) } : undefined,
+    ribbon: ribbon ? { name: inDialect(ribbonName(ribbon, lang)), desc: inDialect(ribbonDesc(ribbon, lang)) } : undefined,
     facts: [r.career, family, ...(r.heirloomNote ? [r.heirloomNote] : [])],
     generations: generationDots(s, r.generation),
     legacy: T('legacy +{n}', { n: fmtInt(r.legacy) }),

@@ -553,7 +553,25 @@ html[data-contrast='high'] { --accent-ink: #0C0B26 !important; }
 html[data-contrast='high'] .btn.primary { text-shadow: none; }
 html[data-contrast='high'] .chip-tab.on { color: var(--accent-ink); }
 html[data-contrast='high'] .chip-tab .num { opacity: 1; }
-html[data-text='xlarge'] .tile .v, html[data-text='xlarge'] .ledger-item .v { white-space: normal; overflow-wrap: anywhere; }
+html[data-text='xlarge'] .tile .v { white-space: normal; overflow-wrap: anywhere; }
+/* round 8 (T1-06): an amount stays on one line ("₺535 bin"); a tile that no longer fits goes to the next row */
+html[data-text='xlarge'] .ledger-item .v { white-space: nowrap; }
+/* the narrowest rows (a 320 px phone, the column of a phone on its side) give up a little size so "+1" keeps its place */
+@media (max-width: 359px) {
+  html[data-text='xlarge'] .life .ledger[data-n='3'] .ledger-item:not(.ledger-more) { padding-left: 5px; padding-right: 5px; }
+  html[data-text='xlarge'] .life .ledger-item .v { font-size: calc(11.5px * var(--fs, 1)); }
+  html[data-text='xlarge'] .life .ledger-item .k { font-size: calc(9px * var(--fs, 1)); }
+}
+@media (max-height: 500px) and (min-width: 560px) {
+  html[data-text='xlarge'] .life .ledger-item .v { font-size: calc(13px * var(--fs, 1)); }
+  html[data-text='xlarge'] .life .ledger-item .k { font-size: calc(10px * var(--fs, 1)); }
+}
+html[data-text='xlarge'] .life-family .fam { white-space: pre-wrap; }
+/* round 8 (T5-14): the power of an heirloom sits beside its story; with very large text it takes a row of its own */
+.heirloom-power { white-space: normal; text-align: right; max-width: 96px; }
+html[data-text='xlarge'] .heirloom-row { flex-wrap: wrap; }
+html[data-text='xlarge'] .heirloom-row > .grow { flex-basis: 0; }
+html[data-text='xlarge'] .heirloom-power { max-width: none; flex: 1 0 100%; text-align: left; }
 /* playtest round 6 (#49): a name and a job wrap instead of ending in "…" with big text or on a 320 px phone */
 html[data-text='xlarge'] .life-name, html[data-text='xlarge'] .life-meta { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 339px) { .life-name, .life-meta { white-space: normal; overflow-wrap: anywhere; } }

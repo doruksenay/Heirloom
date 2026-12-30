@@ -342,7 +342,7 @@ export function Life({ app }: { app: AppApi }) {
 /** Last year's household budget, opened from the Bank tile: where the salary went. */
 const STYLE_NAME: Record<Lifestyle, string> = { frugal: 'Frugal', normal: 'Normal', lavish: 'Lavish' };
 const STYLE_HINT: Record<Lifestyle, string> = {
-  frugal: 'Frugal: you spend under half of what is left and save the rest. Counting every coin costs up to 2 happiness a year; in time you settle about ten points less happy than on Normal. In a year with little left to spend it costs nothing.',
+  frugal: 'Frugal: you spend under half of what is left and save the rest. Counting every coin costs up to 2 happiness a year; in time you settle some 10 to 20 points less happy than on Normal. In a year with little left to spend it costs nothing.',
   normal: 'Normal: until a year of living costs is saved you spend a little over half of what is left, after that most of it.',
   lavish: 'Lavish: you spend nearly everything that comes in, plus a fifth of your basic living costs and a share of your savings, even when it is more than you earn. Each year: more happiness, friends and partner closer, better luck on dates, now and then better looks, and more fans if you are famous.',
 };
@@ -483,7 +483,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
             <div class="eyebrow">{T('Most recent detailed budget · {year}', { year: b.year })}</div>
             <div class="item-sub">{T('At age {n}', { n: b.age })}</div>
           </div>
-          <dl class="money-rows">
+          {rows.length === 0 ? <div class="muted small">{T('No income and no spending that year.')}</div> : <dl class="money-rows">
             {rows.map((r) =>
               r.head ? (
                 <div key={r.k} class="money-head">
@@ -503,7 +503,7 @@ function MoneySheet({ app, onClose }: { app: AppApi; onClose: () => void }) {
               <dt>{total < 0 ? T('Shortfall this year') : T('Left for savings')}</dt>
               <dd class={`num ${total < 0 ? 'bad' : 'good'}`}>{total < 0 ? '−' : '+'}{f(total)}</dd>
             </div>
-          </dl>
+          </dl>}
         </>
       ) : (
         <div class="card tight muted">{T('No detailed annual budget is available yet.')}</div>

@@ -370,9 +370,9 @@ const heirloomCrack = gx({
   repeat: 'once_per_generation',
   category: 'heirloom',
   needs: ['child'],
-  gate: (c) => c.s.dynasty.heirlooms.some((x) => x.generations >= 1) && kidsAged(c, 3, 14).length > 0,
+  gate: (c) => c.s.dynasty.heirlooms.some((x) => x.generations >= 2) && kidsAged(c, 3, 14).length > 0,
   prep: (c) => {
-    const item = c.rng.pick(c.s.dynasty.heirlooms.filter((x) => x.generations >= 1));
+    const item = c.rng.pick(c.s.dynasty.heirlooms.filter((x) => x.generations >= 2));
     c.vars.uid = item.uid;
     c.vars.kid = c.rng.pick(kidsAged(c, 3, 14)).person.id;
     c.vars.amt = wage(c, c.rng.int(300, 700));
@@ -385,7 +385,7 @@ const heirloomCrack = gx({
     const item = itemAt(c)!;
     const w = hw(item);
     const k = pname(c, 'kid');
-    const n = item.generations + 1;
+    const n = item.generations; // the first keeper counts as one
     const from = founderOf(item);
     return c.t(
       `${k} was playing near the ${w.en}${from ? ` ${from} first kept` : ''}, in the family for ${n} generations. Now there is a crack, and ${k} is under the table.`,

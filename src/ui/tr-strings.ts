@@ -121,6 +121,7 @@ export const TR_UI4: Record<string, string> = {
   'No recorded cash movements this year.': 'Bu yıl henüz kaydedilmiş nakit hareketi yok.',
   'Detailed balance history is not available for this older save.': 'Bu eski kayıtta ayrıntılı bakiye geçmişi yok.',
   'Current balance today': 'Bugünkü bakiye',
+  'No income and no spending that year.': 'O yıl gelir de gider de olmadı.',
   'Most recent detailed budget · {year}': 'En son ayrıntılı bütçe · {year}',
   'No detailed annual budget is available yet.': 'Henüz ayrıntılı yıllık bütçe kaydı yok.',
   'Your lifestyle this year': 'Bu yılki yaşam tarzın',

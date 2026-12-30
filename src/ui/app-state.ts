@@ -9,7 +9,7 @@ import { applyA11y } from './a11y';
 import { AdMobProvider, type AdPlacement } from '../platform/ads';
 import { expandEntitlements } from '../platform/purchases';
 import { isNative, syncStatusBar } from '../platform/native';
-import { setUiLang } from '../i18n/ui';
+import { setUiCountry, setUiLang } from '../i18n/ui';
 import { configureAnalytics, setAnalyticsContext, track } from '../platform/analytics';
 import { playContext } from './playlog';
 import { resendPending } from '../platform/survey';
@@ -140,6 +140,7 @@ export function useApp(): AppApi {
 
   const lang: Lang = profile.settings.language ?? deviceLang();
   setUiLang(lang); // before any screen renders this frame
+  setUiCountry(game?.player.countryId);
   useEffect(() => configureAnalytics({ consent: profile.settings.analytics, lang }), [profile.settings.analytics, lang]);
   // survey answers and wishes that could not be sent last time (offline, blocked): one more try per launch
   useEffect(() => {

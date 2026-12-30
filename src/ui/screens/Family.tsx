@@ -8,7 +8,7 @@ import { Icon } from '../icons';
 import { RibbonIcon } from '../art/RibbonIcon';
 import { allRibbons, ribbonDesc, ribbonName } from '../../engine/ribbons';
 import { allJobs, ribbonPack } from '../../content/registry';
-import { T, Tn, fmtInt } from '../../i18n/ui';
+import { T, Tn, fmtInt, inDialect } from '../../i18n/ui';
 import { Modal } from '../Modal';
 import { Tip } from '../Tip';
 import { ageOf, fmtMoney } from '../../engine/context';
@@ -279,14 +279,14 @@ export function Family({ app }: { app: AppApi }) {
               <button
                 type="button"
                 key={rb.id}
-                title={ribbonDesc(rb, app.lang)}
-                aria-label={got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : ribbonDesc(rb, app.lang)}
-                onClick={() => app.toast(got ? `${ribbonName(rb, app.lang)}: ${ribbonDesc(rb, app.lang)}` : locked ? `${ribbonDesc(rb, app.lang)} (${T('{pack} pack', { pack: packTitle(pack!, app.lang) })})` : ribbonDesc(rb, app.lang))}
+                title={inDialect(ribbonDesc(rb, app.lang))}
+                aria-label={got ? `${inDialect(ribbonName(rb, app.lang))}: ${inDialect(ribbonDesc(rb, app.lang))}` : inDialect(ribbonDesc(rb, app.lang))}
+                onClick={() => app.toast(got ? `${inDialect(ribbonName(rb, app.lang))}: ${inDialect(ribbonDesc(rb, app.lang))}` : locked ? `${inDialect(ribbonDesc(rb, app.lang))} (${T('{pack} pack', { pack: packTitle(pack!, app.lang) })})` : inDialect(ribbonDesc(rb, app.lang)))}
                 style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '8px 4px 6px', borderRadius: '12px', background: 'var(--surface)', border: 0, color: 'inherit', font: 'inherit', cursor: 'pointer', opacity: got ? 1 : locked ? 0.45 : 0.7, textAlign: 'center', minWidth: 0, minHeight: '44px' }}
               >
                 <RibbonIcon id={rb.id} size={44} locked={!got} />
                 <span class="muted" style={{ fontSize: 'calc(11px * var(--fs, 1))', fontWeight: 700, lineHeight: 1.2, color: got ? 'var(--text-soft)' : undefined, overflowWrap: 'anywhere' }}>
-                  {got ? ribbonName(rb, app.lang) : locked ? T('Pack') : '???'}
+                  {got ? inDialect(ribbonName(rb, app.lang)) : locked ? T('Pack') : '???'}
                 </span>
               </button>
             );

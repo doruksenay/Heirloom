@@ -15,7 +15,7 @@ import { Icon } from '../icons';
 import { FurnitureArt } from '../FurnitureArt';
 import { House, ROOM_SLOTS, type RoomTab } from '../scene/House';
 import { itemPicture } from '../art/itemRaster';
-import { T, Tn } from '../../i18n/ui';
+import { T, Tn, inDialect } from '../../i18n/ui';
 import { capsName } from '../caps';
 import { cityName } from '../../engine/places';
 
@@ -192,14 +192,14 @@ function FurnitureRow({ app, f, garden, showSet, previewing, onTry }: { app: App
           </span>
         )}
       </div>
-      <div class="furn-name">{app.lang === 'tr' ? f.nameTr : f.name}</div>
+      <div class="furn-name">{app.lang === 'tr' ? f.nameTr : inDialect(f.name)}</div>
       <div class="furn-sub">
         {T('+{n} Happiness', { n: f.happiness })}
         {furnitureEffect(f, app.lang) && ` · ${furnitureEffect(f, app.lang)}`}
-        {set && showSet && ` · ${app.lang === 'tr' ? set.nameTr : set.name}`}
+        {set && showSet && ` · ${app.lang === 'tr' ? set.nameTr : inDialect(set.name)}`}
       </div>
       {/* friend playtest (2026-12-11): the piece it replaces goes into storage, not away */}
-      {!placed && replaces && <div class="furn-sub muted">{T('{name} goes into storage', { name: app.lang === 'tr' ? replaces.nameTr : replaces.name })}</div>}
+      {!placed && replaces && <div class="furn-sub muted">{T('{name} goes into storage', { name: app.lang === 'tr' ? replaces.nameTr : inDialect(replaces.name) })}</div>}
       {stored && <div class="furn-sub">{T('In storage · yours')}</div>}
       {/* playtest round 7 (S4-12): grey prices with money in the bank, and no word why */}
       {busy && !placed && <div class="furn-sub">{inPrison(app.lang)}</div>}
@@ -278,7 +278,7 @@ export function Home({ app }: { app: AppApi }) {
   const tierId = currentTier(p);
   const tier = homeTier(tierId);
   const garden = !!tier?.garden;
-  const title = p.ext?.house ? homeTitle(tierId, p.city, app.lang) : T(p.home.name);
+  const title = p.ext?.house ? homeTitle(tierId, p.city, app.lang, p.countryId) : T(p.home.name);
   const pets = alivePets(p);
   const remembered = petsOf(p).filter((x) => !x.alive && !x.gone);
 
@@ -288,11 +288,11 @@ export function Home({ app }: { app: AppApi }) {
         // furniture comes first; the other rooms follow in their usual order.
         [...SLOTS]
           .sort((a, b) => Number(ROOM_SLOTS[room].includes(b.id)) - Number(ROOM_SLOTS[room].includes(a.id)))
-          .map((sl) => ({ key: sl.id, label: app.lang === 'tr' ? sl.nameTr : sl.name, items: FURNITURE.filter((f) => f.slot === sl.id), note: '' }))
+          .map((sl) => ({ key: sl.id, label: app.lang === 'tr' ? sl.nameTr : inDialect(sl.name), items: FURNITURE.filter((f) => f.slot === sl.id), note: '' }))
       : [
           ...STYLE_SETS.map((st) => {
             const prog = setProgress(p.home.furniture, st.id, garden);
-            return { key: st.id, label: app.lang === 'tr' ? st.nameTr : st.name, items: FURNITURE.filter((f) => f.set === st.id), note: `${prog.have}/${prog.total}` };
+            return { key: st.id, label: app.lang === 'tr' ? st.nameTr : inDialect(st.name), items: FURNITURE.filter((f) => f.set === st.id), note: `${prog.have}/${prog.total}` };
           }),
           { key: 'basics', label: T('Basics'), items: FURNITURE.filter((f) => !f.set), note: '' },
         ];
@@ -324,7 +324,7 @@ export function Home({ app }: { app: AppApi }) {
       <div class="house-preview">
         {tried && (
           <div class="banner try-banner" role="status">
-            <span class="grow">{T('Trying: {name}. Nothing is spent until you buy it.', { name: app.lang === 'tr' ? tried.nameTr : tried.name })}{p.jailYears > 0 ? ` ${inPrison(app.lang)}.` : ''}</span>
+            <span class="grow">{T('Trying: {name}. Nothing is spent until you buy it.', { name: app.lang === 'tr' ? tried.nameTr : inDialect(tried.name) })}{p.jailYears > 0 ? ` ${inPrison(app.lang)}.` : ''}</span>
             <button type="button" class="btn small" disabled={p.money < furniturePrice(s, tried.id) || p.jailYears > 0} onClick={() => { setTrying(null); app.act((g) => void buyFurniture(g, tried.id)); }}>
               {T('Buy {m}', { m: fmtMoney(furniturePrice(s, tried.id), p.countryId, app.lang) })}
             </button>
@@ -368,7 +368,7 @@ export function Home({ app }: { app: AppApi }) {
           {s.dynasty.heirlooms.map((h) => {
             const def = heirloomDef(h.defId);
             return (
-              <div class="item" key={h.uid}>
+              <div class="item heirloom-row" key={h.uid}>
                 <HeirloomArt id={h.defId} size={56} />
                 <div class="grow">
                   <div class="item-title">{h.name}</div>
@@ -379,8 +379,8 @@ export function Home({ app }: { app: AppApi }) {
                     {h.story[h.story.length - 1]}
                   </div>
                 </div>
-                <span class="chip accent" style={{ whiteSpace: 'normal', textAlign: 'right', maxWidth: '96px' }}>
-                  {app.lang === 'tr' ? def.effectTr : def.effect}
+                <span class="chip accent heirloom-power">
+                  {app.lang === 'tr' ? def.effectTr : inDialect(def.effect)}
                 </span>
               </div>
             );

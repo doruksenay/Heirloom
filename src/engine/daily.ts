@@ -5,7 +5,7 @@ import { newGame, playerAge, salaryOf } from './game';
 import { COUNTRIES, firstNames, getCountry } from './world';
 import { createRng } from './rng';
 import { petsOf } from './pets';
-import { packNetWorth } from '../content/registry';
+import { getPack, packNetWorth } from '../content/registry';
 import { homeEquity } from './economy';
 
 export type Medal = 0 | 1 | 2 | 3;
@@ -189,8 +189,12 @@ export const setDailyRegion = (r: DailyRegion) => {
 /** On the 'tr' plan, the days whose life is in Türkiye. */
 export const trDailyDay = (date: string) => ((dayIndex(date) % 2) + 2) % 2 === 0;
 
-/** Who you are today and what you are scored on. Same for everyone on the same date and in the same region. */
-export function dailyPlan(date: string, region: DailyRegion = dailyRegion): DailyPlan {
+/**
+ * Who you are today and what you are scored on. Same for everyone on the same date and in the same region. A build that
+ * does not ship the featured pack (the public web build) plays the same person without it: the pack's category cannot
+ * be won there, so a free one takes its place (T5-02).
+ */
+export function dailyPlan(date: string, region: DailyRegion = dailyRegion, ships: (packId: string) => boolean = (id) => !!getPack(id)): DailyPlan {
   const seed = dailySeed(date);
   const rng = createRng(seed ^ 0x5bd1e995);
   const drawn = COUNTRIES[rng.int(0, COUNTRIES.length - 1)];
@@ -205,6 +209,12 @@ export function dailyPlan(date: string, region: DailyRegion = dailyRegion): Dail
     const c = base[rng.int(0, base.length - 1)];
     if (!picked.includes(c.id)) picked.push(c.id);
   }
+  const shipped = !featuredPack || ships(featuredPack);
+  if (!shipped) {
+    // from its own stream, so the city and the name below stay the ones the app build draws
+    const free = base.filter((c) => !picked.includes(c.id));
+    picked[0] = free[createRng(seed ^ 0x2f6e2b1).int(0, free.length - 1)].id;
+  }
   return {
     date,
     seed,
@@ -213,7 +223,7 @@ export function dailyPlan(date: string, region: DailyRegion = dailyRegion): Dail
     gender,
     firstName: rng.pick(firstNames(country.id, gender)),
     lastName: rng.pick(country.names.last),
-    featuredPack,
+    featuredPack: shipped ? featuredPack : undefined,
     categories: picked,
   };
 }

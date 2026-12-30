@@ -9,6 +9,7 @@ import { da, dat, gen, loc, wth } from '../../i18n/tr-grammar';
 import { cityName } from '../../engine/places';
 import { localizeEn } from '../../i18n/dialect';
 import { trHome } from './events-flavour';
+import { startStory } from '../../engine/home-story';
 import { lendForShop, markShopAsked, shopInstalment } from './sibling-business';
 
 /**
@@ -18,7 +19,7 @@ import { lendForShop, markShopAsked, shopInstalment } from './sibling-business';
  * An optional start next to the normal one: the player is 63, owns a flat with seven years of mortgage left, and a
  * younger brother or sister asks for money to open a repair shop. The loan is the shop loan of the living-NPC work
  * (sibling-business.ts: SiblingBusiness on the borrower, yearly repayments booked as familyLoanIn in the cash ledger).
- * From 65 the player can pass the torch through the normal Family screen. At the hand-over (or a death) an open claim
+ * From 65 the player can pass the torch through the Album. At the hand-over (or a death) an open claim
  * passes to the heir with everything else (familyLoanOnInherit), the borrower stays in the heir's family as an aunt or
  * uncle, and one summary (base.fl_heir) says what the heir inherited, which decision it came from and what they can
  * do now: keep the terms or extend them when the loan is open, help out or keep away when it was refused.
@@ -32,6 +33,8 @@ export const FAMILY_LOAN_START_AGE = 63;
 const HEIR_AGE = 35;
 const BORROWER_AGE = 56;
 const MORTGAGE_YEARS_LEFT = 7;
+/** The age at which the flat was bought, with a mortgage over twenty years. */
+const BOUGHT_AT = 50;
 /** Savings at the start and the gift an heir can give, in years of the country's cost of living. */
 const SAVINGS_COL = 2.2;
 const HELP_COL = 0.4;
@@ -112,10 +115,11 @@ export function setupFamilyLoan(s: GameState): void {
   const value = Math.round(120000 * (country.costOfLiving / 17000));
   p.home = { name: c.t('Flat', 'Daire'), value, owned: true, furniture: [] };
   (p.ext as Record<string, unknown>).house = { tier: 'flat' };
-  const loan = newMortgage(Math.round(value * 0.6), 50, p.countryId);
+  const loan = newMortgage(Math.round(value * 0.6), BOUGHT_AT, p.countryId);
   loan.yearsLeft = MORTGAGE_YEARS_LEFT;
   loan.balance = loan.payment * MORTGAGE_YEARS_LEFT;
   p.home.loan = loan;
+  startStory(p, p.birthYear + BOUGHT_AT);
   p.money = Math.round(country.costOfLiving * SAVINGS_COL);
   (p.ext as Record<string, unknown>).familyLoanPilot = { borrowerId: sib.id, heirId: heir.id };
   // the story so far replaces the birth lines
@@ -136,8 +140,8 @@ export function setupFamilyLoan(s: GameState): void {
   );
   h.log(
     c.t(
-      `From 65 you can pass the torch to ${heir.firstName} on the Family screen and carry on as your ${kid[0]}.`,
-      `65 yaşından itibaren Aile ekranından bayrağı ${dat(heir.firstName)} devredip ${kid[1]} olarak devam edebilirsin.`,
+      `From 65 you can pass the torch to ${heir.firstName} in the Album and carry on as your ${kid[0]}.`,
+      `65 yaşından itibaren Albüm sekmesinden bayrağı ${dat(heir.firstName)} devredip ${kid[1]} olarak devam edebilirsin.`,
     ),
   );
 }
@@ -388,6 +392,12 @@ function optionsLine(c: Ctx, q: Person): string {
   if (st === 'open' && b) {
     const now = shopInstalment(b);
     const ext = Math.ceil(b.principal / 8);
+    // the shop has closed: what comes back now is a little put aside from a wage, if any (T5-11)
+    if (b.state === 'failed')
+      return c.t(
+        `Your call: keep the terms (the shop is closed, so only what ${q.firstName} can put aside comes back, some years nothing, and ${q.firstName} feels pressed) or extend them (${c.h.fmt(ext)} every year from ${q.firstName}'s wages, slower but sure, and goodwill in the family).`,
+        `Karar senin: şartları koru (dükkân kapandığı için yalnız ${gen(q.firstName)} kenara koyabildiği gelir, bazı yıl hiç gelmez, ${da(q.firstName)} sıkışır) ya da vadeyi uzat (her yıl ${gen(q.firstName)} maaşından ${c.h.fmt(ext)}; yavaş ama düzenli, aile içinde de gönül kazanırsın).`,
+      );
     return c.t(
       `Your call: keep the terms (up to ${c.h.fmt(now)} a year when the shop can pay, nothing in a bad year, and ${q.firstName} feels pressed) or extend them (${c.h.fmt(ext)} every year from ${q.firstName}'s wages, slower but sure, and goodwill in the family).`,
       `Karar senin: şartları koru (dükkân kazandıkça yılda en çok ${c.h.fmt(now)}, kötü yılda hiç gelmez, ${da(q.firstName)} sıkışır) ya da vadeyi uzat (her yıl ${gen(q.firstName)} maaşından ${c.h.fmt(ext)}; yavaş ama düzenli, aile içinde de gönül kazanırsın).`,
@@ -452,6 +462,11 @@ export const familyLoanHeir: EventDef = {
         const b = q?.siblingBusiness;
         if (!q || !b || b.remaining <= 0 || q.familyLoan?.heirChoice) return '';
         applyHeir(c, q, 'collect');
+        if (b.state === 'failed')
+          return c.t(
+            `You told ${q.firstName} the terms stay as they were: ${c.h.fmt(b.remaining)} is still owed, shop or no shop. ${q.firstName} nodded, without a smile.`,
+            `${dat(q.firstName)} şartların aynı kaldığını söyledin: dükkân kapansa da ${c.h.fmt(b.remaining)} borç duruyor. ${q.firstName} başını salladı, gülümsemedi.`,
+          );
         return c.t(
           `You told ${q.firstName} the terms stay as they were: up to ${c.h.fmt(shopInstalment(b))} a year until the ${c.h.fmt(b.remaining)} is paid. ${q.firstName} nodded, without a smile.`,
           `${dat(q.firstName)} şartların aynı kaldığını söyledin: ${c.h.fmt(b.remaining)} bitene kadar yılda en çok ${c.h.fmt(shopInstalment(b))}. ${q.firstName} başını salladı, gülümsemedi.`,

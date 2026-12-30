@@ -27,6 +27,12 @@ export function translatedCareerTitle(title: string, lang: Lang): string | undef
   return ALTERNATE_TITLES.find((pair) => pair.includes(title))?.[lang === 'tr' ? 1 : 0];
 }
 
+/** The job an earned title belongs to: such titles stand in no job's own ladder. */
+export function earnedTitleJob(title: string): PracticeJob | undefined {
+  if ([...TECHNICAL, ...MANAGEMENT].some((pair) => pair.includes(title))) return 'engineer';
+  return (Object.keys(CRAFT_TITLES) as Exclude<PracticeJob, 'engineer'>[]).find((id) => CRAFT_TITLES[id].some((pair) => pair.includes(title)));
+}
+
 export type CareerRouteId = 'advance' | 'architect' | 'lead' | 'principal' | 'cto';
 export interface Route {
   id: CareerRouteId;
