@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ageUp, choose, continueAsChild, heirJobTitle, newGame, passTorch, torchHeirs } from '../src/engine/game';
+import { DAILY_CATEGORIES, dailyPlan } from '../src/engine/daily';
 import { makeCtx } from '../src/engine/context';
 import { liveStory, syncStory } from '../src/engine/home-story';
 import { findEvent } from '../src/content/registry';
@@ -183,5 +184,37 @@ describe('110 (T5-09, T5-10, T5-11): small texts', () => {
       expect(at('failed')).not.toMatch(open);
       expect(at('failed')).toMatch(lang === 'en' ? /the shop is closed, so only what/ : /dükkân kapandığı için yalnız/);
     }
+  });
+});
+
+describe('82 (T5-02): the daily challenge in a build without the featured pack', () => {
+  const days = Array.from({ length: 365 }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+  const packOf = (id: string) => DAILY_CATEGORIES.find((c) => c.id === id)!.pack;
+
+  it('never features a pack that is not there, and every category can be won', () => {
+    for (const d of days) {
+      const web = dailyPlan(d, 'global', () => false);
+      expect(web.featuredPack).toBeUndefined();
+      expect(new Set(web.categories).size).toBe(3);
+      expect(web.categories.some(packOf)).toBe(false);
+    }
+  });
+
+  it('is the same person as in the app, and an ordinary day is the same day', () => {
+    for (const d of days) {
+      const { categories: a, featuredPack, ...app } = dailyPlan(d, 'global');
+      const { categories: w, featuredPack: none, ...web } = dailyPlan(d, 'global', () => false);
+      expect(none).toBeUndefined();
+      expect(web).toEqual(app);
+      expect(w.slice(featuredPack ? 1 : 0)).toEqual(a.slice(featuredPack ? 1 : 0));
+    }
+  });
+
+  it('builds with the packs keep their plan', () => {
+    // pinned before the fix
+    expect(dailyPlan('2026-12-30', 'global')).toEqual({
+      date: '2026-12-30', seed: 1084199501, countryId: 'de', city: 'Kiel', gender: 'female', firstName: 'Mila', lastName: 'Weber',
+      featuredPack: 'boss', categories: ['company', 'wealth', 'loved'],
+    });
   });
 });
