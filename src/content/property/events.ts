@@ -3,7 +3,9 @@ import { startStory } from '../../engine/home-story';
 import type { EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { wage } from '../base/util';
-import { buy, canBuy, owns, priceOf, propOf, revalue, sell, type HoldingId } from './holdings';
+import { DEPOSIT, buy, canBuy, owns, priceOf, propOf, revalue, saleQuote, sell, type HoldingId } from './holdings';
+import { carOf } from '../base/street-cars';
+import type { Pair } from '../base/lines';
 import { furniture, homeTier } from '../../engine/home';
 import { getCountry } from '../../engine/world';
 import type { Ctx } from '../types';
@@ -19,12 +21,26 @@ const col = (c: Ctx) => getCountry(c.p.countryId).costOfLiving;
 /** Cash and loan options for a holding to let (the loan only when the bank lends). */
 const buyCash = (id: HoldingId) => ({ requires: (c: Ctx) => canBuy(c, id), apply: (c: Ctx) => buy(c, id) });
 const buyLoan = (id: HoldingId) => ({ requires: (c: Ctx) => canBuy(c, id, true), requiresLabel: 'The bank will not lend', apply: (c: Ctx) => buy(c, id, true) });
-const LOAN_LABEL: [string, string] = ['Buy it with a bank loan (30% down)', 'Banka kredisiyle al (%30 peşinat)'];
+/** Playtest round 7: a listing says what it costs before the choice. */
+const priced = ([en, tr]: Pair, id: HoldingId) => (c: Ctx): Pair => {
+  const x = c.h.fmt(priceOf(c.p, id));
+  return [`${en} (${x})`, `${tr} (${x})`];
+};
+const loanLabel = (id: HoldingId) => (c: Ctx): Pair => {
+  const [price, down] = [priceOf(c.p, id), priceOf(c.p, id) * DEPOSIT].map((n) => c.h.fmt(Math.round(n)));
+  return [`Buy it with a bank loan (${price}, ${down} down)`, `Banka kredisiyle al (${price}, peşinat ${down})`];
+};
+/** A sale says what reaches the account: the selling costs and any loan come off first. */
+const saleLabel = ([en, tr]: Pair, id: HoldingId, factor = 1) => (c: Ctx): Pair => {
+  const q = saleQuote(c.p, id, 1, factor);
+  const x = c.h.fmt(q.got);
+  return q.loan ? [`${en} (${x} after 5% costs and the loan)`, `${tr} (%5 masraf ve kredi düşünce ${x})`] : [`${en} (${x} after 5% costs)`, `${tr} (%5 masraf düşünce ${x})`];
+};
 const LOAN_RESULT: [string, string] = ['The bank took a week, three copies of everything and the deposit. The rent will pay part of the instalment; the rest is on you.', 'Banka bir hafta, her şeyin üç kopyasını ve peşinatı aldı. Kira taksitin bir kısmını ödeyecek; gerisi sende.'];
 /** Value the renovation is about: the let flat, else the home. */
 const renoBase = (c: Ctx) => (landlord(c) ? Math.max(propOf(c.p).v.flat ?? 0, propOf(c.p).v.flat2 ?? 0, propOf(c.p).v.auction ?? 0) : c.p.home.value);
 const BIG_HOME = new Set(['house', 'villa', 'farm']);
-const bigHome = (c: Ctx) => c.p.home.owned && !c.p.home.loan && BIG_HOME.has(String((c.p.ext?.house as { tier?: string } | undefined)?.tier));
+const bigHome = (c: Ctx) => c.p.home.owned && !c.p.home.loan && c.p.home.value > flatPrice(c) && BIG_HOME.has(String((c.p.ext?.house as { tier?: string } | undefined)?.tier));
 /** Has the money to do it comfortably (same scaling as an option's cost). */
 const rich = (c: Parameters<NonNullable<QuickEvent['when']>>[0], usd: number) => c.p.money >= wage(c, usd);
 const browsedLately = (c: Parameters<NonNullable<QuickEvent['when']>>[0]) => since(c, 'prop_browsed') >= 0 && since(c, 'prop_browsed') <= 2;
@@ -45,12 +61,13 @@ function renovate(c: Ctx): void {
  * go into storage (the flat has no garden), as at a hand-over. Money P0: before, the option paid $6,000 and the
  * family stayed in the big house.
  */
+const flatPrice = (c: Ctx) => Math.round((homeTier('flat')!.price ?? 0) * (col(c) / 17000));
+const downsizeGain = (c: Ctx) => Math.round((c.p.home.value - flatPrice(c)) * 0.95);
 function downsize(c: Ctx): void {
-  const flat = homeTier('flat')!;
-  const price = Math.round((flat.price ?? 0) * (col(c) / 17000));
+  const price = flatPrice(c);
   const home = c.p.home;
   if (!home.owned || home.value <= price) return;
-  c.h.money(Math.round((home.value - price) * 0.95), 'assetSale');
+  c.h.money(downsizeGain(c), 'assetSale');
   home.value = price;
   forgetBuilding(home); // housing V2: another home, its building is derived again
   home.name = c.t('Flat', 'Daire');
@@ -63,6 +80,11 @@ function downsize(c: Ctx): void {
   }
 }
 
+const auctionBid = (c: Ctx) => Math.round(priceOf(c.p, 'auction') * 0.75);
+
+/** Bricks or land, not only a fund: the family's own home counts too. */
+const ownsProperty = (c: Ctx) => c.p.home.owned || (Object.entries(propOf(c.p).v) as [HoldingId, number][]).some(([id, v]) => id !== 'stocks' && v > 0);
+
 const PROPERTY: QuickEvent[] = [
 
   // ---------------------------------------------------------------- listings that lead somewhere
@@ -72,8 +94,8 @@ const PROPERTY: QuickEvent[] = [
     title: ['The listing you kept looking at is still there.', 'Bakıp durduğun ilan hâlâ yerinde.'],
     text: ['A small flat, a fair price, and a photograph taken with a very wide lens. You have the deposit, if you decide to be brave.', 'Küçük bir daire, adil bir fiyat ve çok geniş açılı bir lensle çekilmiş bir fotoğraf. Cesaret edersen kaparon elinde.'],
     options: [
-      { id: 'loan', label: LOAN_LABEL, ...buyLoan('flat'), stats: { happiness: 3, smarts: 1 }, tone: 'big', result: LOAN_RESULT },
-      { id: 'buy', label: ['Buy it to rent out', 'Kiraya vermek için al'], ...buyCash('flat'), stats: { happiness: 4, smarts: 1 }, tone: 'big', result: ['You signed in a small office that smelled of printer toner. On the way home you looked up at the building the way a person looks at their own handwriting.', 'Toner kokan küçük bir ofiste imza attın. Eve dönerken binaya, insanın kendi el yazısına baktığı gibi baktın.'] },
+      { id: 'loan', label: loanLabel('flat'), ...buyLoan('flat'), stats: { happiness: 3, smarts: 1 }, tone: 'big', result: LOAN_RESULT },
+      { id: 'buy', label: priced(['Buy it to rent out', 'Kiraya vermek için al'], 'flat'), ...buyCash('flat'), stats: { happiness: 4, smarts: 1 }, tone: 'big', result: ['You signed in a small office that smelled of printer toner. On the way home you looked up at the building the way a person looks at their own handwriting.', 'Toner kokan küçük bir ofiste imza attın. Eve dönerken binaya, insanın kendi el yazısına baktığı gibi baktın.'] },
       { id: 'wait', label: ['Keep saving and keep looking', 'Biriktirmeye ve bakmaya devam et'], stats: { smarts: 1 }, result: ['You closed the page. The flat sold in a week, and the next listing was already open in another tab.', 'Sayfayı kapattın. Daire bir haftada satıldı; bir sonraki ilan çoktan başka bir sekmede açıktı.'] },
     ],
   },
@@ -83,8 +105,8 @@ const PROPERTY: QuickEvent[] = [
     title: ['A second flat in the same street comes up.', 'Aynı sokakta ikinci bir daire satılığa çıkıyor.'],
     text: ['Your tenant’s neighbour is leaving, and the agent already knows what you own. “Same building manager,” he says. “Half the paperwork.”', 'Kiracının komşusu taşınıyor ve emlakçı sahip olduklarını çoktan biliyor. “Aynı bina yöneticisi,” diyor. “Evrakın yarısı.”'],
     options: [
-      { id: 'loan', label: LOAN_LABEL, ...buyLoan('flat2'), legacy: 15, stats: { happiness: 2 }, tone: 'big', result: LOAN_RESULT },
-      { id: 'buy', label: ['Buy it as well', 'Onu da al'], ...buyCash('flat2'), legacy: 15, stats: { happiness: 3 }, tone: 'big', result: ['Two sets of keys now, and a calendar with two rent days. The word “portfolio” sat in your mouth for a week before you dared use it.', 'Artık iki anahtar takımın ve iki kira günü olan bir takvimin var. “Portföy” kelimesi ağzında bir hafta durdu, sonra kullanmaya cesaret ettin.'] },
+      { id: 'loan', label: loanLabel('flat2'), ...buyLoan('flat2'), legacy: 15, stats: { happiness: 2 }, tone: 'big', result: LOAN_RESULT },
+      { id: 'buy', label: priced(['Buy it as well', 'Onu da al'], 'flat2'), ...buyCash('flat2'), legacy: 15, stats: { happiness: 3 }, tone: 'big', result: ['Two sets of keys now, and a calendar with two rent days. The word “portfolio” sat in your mouth for a week before you dared use it.', 'Artık iki anahtar takımın ve iki kira günü olan bir takvimin var. “Portföy” kelimesi ağzında bir hafta durdu, sonra kullanmaya cesaret ettin.'] },
       { id: 'one', label: ['One flat is plenty', 'Bir daire yeter'], stats: { happiness: 2 }, result: ['You said no and felt wise, then slightly boring, then wise again. By the evening it was a balance.', 'Hayır dedin ve bilge hissettin, sonra biraz sıkıcı, sonra yine bilge. Akşama kadar bir denge kuruldu.'] },
     ],
   },
@@ -95,7 +117,9 @@ const PROPERTY: QuickEvent[] = [
     title: ['The place has been tired for years. You can afford to fix it.', 'Mekân yıllardır yorgun. Onu onarmaya gücün yetiyor.'],
     text: ['A builder walks through with a clipboard and the cheerful face of someone who has found a great deal of work.', 'Bir müteahhit, elinde bir dosya ve çok iş bulmuş birinin neşeli yüzüyle geziyor.'],
     options: [
-      { id: 'do', label: ['Renovate it properly', 'Düzgünce yenile'], requires: (c) => c.p.money >= renoBase(c) * 0.08, apply: renovate, stats: { happiness: 4 }, legacy: 10, tone: 'good', result: ['Six weeks of dust and a kitchen where the drawers close by themselves. The rent went up, and the tenant said it was worth it.', 'Altı hafta toz ve çekmeceleri kendiliğinden kapanan bir mutfak. Kira arttı ve kiracı buna değdiğini söyledi.'] },
+      { id: 'do', label: ['Renovate it properly', 'Düzgünce yenile'], requires: (c) => c.p.money >= renoBase(c) * 0.08, apply: renovate, stats: { happiness: 4 }, legacy: 10, tone: 'good', result: (c) => (landlord(c)
+        ? ['Six weeks of dust and a kitchen where the drawers close by themselves. The rent went up, and the tenant said it was worth it.', 'Altı hafta toz ve çekmeceleri kendiliğinden kapanan bir mutfak. Kira arttı ve kiracı buna değdiğini söyledi.']
+        : ['Six weeks of dust and a kitchen where the drawers close by themselves. You keep opening them to watch.', 'Altı hafta toz ve çekmeceleri kendiliğinden kapanan bir mutfak. Sırf izlemek için açıp duruyorsun.']) },
       { id: 'paint', label: ['Just repaint and mend what leaks', 'Sadece boya ve sızanı onar'], requires: (c) => c.p.money >= renoBase(c) * 0.01, apply: (c) => {
         c.h.money(-Math.round(renoBase(c) * 0.01), 'upkeep');
         if (!landlord(c)) playerImprove(c.p, c.s.year, { condition: 5 });
@@ -135,8 +159,8 @@ const PROPERTY: QuickEvent[] = [
     title: ['A small flat near the station comes up for sale.', 'İstasyonun yakınında küçük bir daire satılığa çıkıyor.'],
     text: ['It is a one-bedroom with a view of another building. An agent calls it “full of potential”, which is code for a boiler.', 'Başka bir binaya bakan tek yatak odalı bir daire. Emlakçı buna “potansiyel dolu” diyor; bu, kazan demek.'],
     options: [
-      { id: 'loan', label: LOAN_LABEL, ...buyLoan('flat'), stats: { happiness: 3, smarts: 1 }, tone: 'big', result: LOAN_RESULT },
-      { id: 'buy', label: ['Buy it to rent out', 'Kiraya vermek için al'], ...buyCash('flat'), stats: { happiness: 4, smarts: 1 }, tone: 'big', result: ['You signed on a Thursday. By Friday you had a spreadsheet, a ladder and a new understanding of the word “landlord”.', 'Perşembe günü imzaladın. Cumaya bir tablon, bir merdivenin ve “ev sahibi” kelimesine yeni bir bakışın vardı.'] },
+      { id: 'loan', label: loanLabel('flat'), ...buyLoan('flat'), stats: { happiness: 3, smarts: 1 }, tone: 'big', result: LOAN_RESULT },
+      { id: 'buy', label: priced(['Buy it to rent out', 'Kiraya vermek için al'], 'flat'), ...buyCash('flat'), stats: { happiness: 4, smarts: 1 }, tone: 'big', result: ['You signed on a Thursday. By Friday you had a spreadsheet, a ladder and a new understanding of the word “landlord”.', 'Perşembe günü imzaladın. Cumaya bir tablon, bir merdivenin ve “ev sahibi” kelimesine yeni bir bakışın vardı.'] },
       { id: 'look', label: ['Look round and keep your savings', 'Gez ve birikimini koru'], stats: { smarts: 1 }, result: ['You inspected every room, asked about the boiler and went home with a brochure. The flat sold the same week. You are still thinking about it.', 'Her odayı gezdin, kazanı sordun ve broşürle eve döndün. Daire aynı hafta satıldı. Hâlâ düşünüyorsun.'] },
     ],
   },
@@ -154,7 +178,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['The rent is two weeks late.', 'Kira iki hafta gecikti.'],
     text: ['The tenant has lost a job and writes a long, embarrassed message with a lot of apologies in it.', 'Kiracı işini kaybetmiş ve çok özür içeren uzun, mahcup bir mesaj yazmış.'],
     options: [
-      { id: 'patient', label: ['Give them time', 'Zaman tanı'], usd: -150, stats: { happiness: 2 }, tone: 'good', result: ['They paid everything back in three months, with a cake for the inconvenience. You are now friends in a slightly awkward, financial way.', 'Üç ayda her şeyi geri ödedi, sıkıntı için bir pastayla. Artık biraz tuhaf, mali bir şekilde dostsunuz.'] },
+      { id: 'patient', label: ['Give them time', 'Zaman tanı'], usd: -150, stats: { happiness: 2 }, tone: 'good', result: ['They paid most of it back in three months, with a cake for the inconvenience, and you let the rest go. You are now friends in a slightly awkward, financial way.', 'Üç ayda çoğunu ödedi, sıkıntı için bir de pasta getirdi; kalanını sen sildin. Artık biraz tuhaf, mali bir şekilde dostsunuz.'] },
       { id: 'firm', label: ['Send a firm reminder', 'Kararlı bir hatırlatma gönder'], stats: { happiness: -2 }, result: ['They paid within the week and left at the end of the lease. The flat stayed empty for two months afterwards.', 'Bir hafta içinde ödediler ve sözleşme bitince ayrıldılar. Daire sonrasında iki ay boş kaldı.'] },
     ],
   },
@@ -179,7 +203,7 @@ const PROPERTY: QuickEvent[] = [
   {
     ...M, id: 'prop.rent_raise', ages: [26, 90], cooldown: 10, when: landlord,
     title: ['The market has moved, and your rent is well below it.', 'Piyasa ilerledi ve kiran piyasanın çok altında kaldı.'],
-    text: ['A letter from an agent says you could charge 30% more. Your tenant has just had a baby.', 'Bir emlakçıdan gelen mektup %30 daha fazla isteyebileceğini söylüyor. Kiracının tam bir bebeği oldu.'],
+    text: ['A letter from an agent says you could charge 30% more. Your tenant has just had a baby.', 'Bir emlakçıdan gelen mektup %30 daha fazla isteyebileceğini söylüyor. Kiracının bebeği yeni oldu.'],
     options: [
       { id: 'raise', label: ['Raise it to the market rate', 'Piyasa seviyesine çıkar'], usd: 700, stats: { happiness: -2 }, result: ['The tenant paid it without complaint and without a Christmas card. You noticed.', 'Kiracı şikâyet etmeden, yılbaşı kartı da olmadan ödedi. Fark ettin.'] },
       { id: 'small', label: ['Raise it a little, and explain why', 'Biraz artır ve nedenini açıkla'], usd: 200, stats: { happiness: 2, smarts: 1 }, tone: 'good', result: ['A short, kind letter did most of the work. The tenant brought a pot of soup. Everyone left the arrangement feeling decent.', 'Kısa ve nazik bir mektup işin çoğunu yaptı. Kiracı bir tencere çorba getirdi. Herkes anlaşmadan iyi hisle ayrıldı.'] },
@@ -199,7 +223,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['An agent offers a good price for the flat.', 'Bir emlakçı daire için iyi bir fiyat öneriyor.'],
     text: ['The price has risen since you bought. The tenant is nice and the repairs are endless. You could do something else with the money.', 'Fiyat aldığından beri yükselmiş. Kiracı hoş, onarımlar bitmiyor. Parayla başka bir şey yapabilirsin.'],
     options: [
-      { id: 'sell', label: ['Sell and take the profit', 'Sat ve kârı al'], apply: (c) => void sell(c, 'flat'), stats: { happiness: 3 }, tone: 'good', result: ['The sale took two months and one very long signature. You pocketed the profit and bought yourself a nice dinner. The tenant sent a thank-you card.', 'Satış iki ay ve çok uzun bir imza sürdü. Kârı cebine koydun ve kendine güzel bir akşam yemeği aldın. Kiracı teşekkür kartı gönderdi.'] },
+      { id: 'sell', label: saleLabel(['Sell it', 'Sat'], 'flat'), apply: (c) => void sell(c, 'flat'), stats: { happiness: 3 }, tone: 'good', result: ['The sale took two months and one very long signature. You bought yourself a nice dinner. The tenant sent a thank-you card.', 'Satış iki ay ve çok uzun bir imza sürdü. Kendine güzel bir akşam yemeği aldın. Kiracı teşekkür kartı gönderdi.'] },
       { id: 'keep', label: ['Keep it; it is your retirement', 'Tut; emeklilik güvencen'], stats: { smarts: 1 }, result: ['The agent left the card on the table. You kept it, as one keeps a ticket to a trip that may never happen.', 'Emlakçı kartını masada bıraktı. Gerçekleşmeyebilecek bir yolculuğun bileti gibi sakladın.'] },
     ],
   },
@@ -235,7 +259,9 @@ const PROPERTY: QuickEvent[] = [
     title: ['A parking space in your building is for sale.', 'Binanda bir otopark yeri satılık.'],
     text: ['It is the size of a wardrobe. Your neighbour says it will double in value. Your neighbour says that about everything.', 'Bir gardırop büyüklüğünde. Komşun iki katına çıkacağını söylüyor. Komşun her şey için bunu söylüyor.'],
     options: [
-      { id: 'buy', label: ['Buy it', 'Satın al'], ...buyCash('parking'), stats: { happiness: 2 }, result: ['You do not own a car, so you rent it to someone who does. Strangely, this has become the most reliable income you have.', 'Arabanın yok, sen de arabası olan birine kiralıyorsun. Şaşırtıcı biçimde en güvenilir gelirin bu oldu.'] },
+      { id: 'buy', label: priced(['Buy it', 'Satın al'], 'parking'), ...buyCash('parking'), stats: { happiness: 2 }, result: (c) => (carOf(c.p)
+        ? ['Your own car stays on the street as before, and you rent the space to a neighbour. Strangely, this has become the most reliable income you have.', 'Kendi araban eskisi gibi sokakta duruyor, yeri de bir komşuya kiralıyorsun. Şaşırtıcı biçimde en güvenilir gelirin bu oldu.']
+        : ['You do not own a car, so you rent it to someone who does. Strangely, this has become the most reliable income you have.', 'Araban yok, sen de yeri arabası olan birine kiralıyorsun. Şaşırtıcı biçimde en güvenilir gelirin bu oldu.']) },
       { id: 'pass', label: ['Pass', 'Geç'], stats: { smarts: 1 }, result: ['You walked past the space for months, wondering. It sold to a man with a very small car.', 'Aylarca yerin önünden geçip merak ettin. Çok küçük arabası olan bir adama satıldı.'] },
     ],
   },
@@ -244,8 +270,8 @@ const PROPERTY: QuickEvent[] = [
     title: ['A small shop on the high street is for rent or sale.', 'Ana caddedeki küçük bir dükkân kiralık ya da satılık.'],
     text: ['It has a tiled floor, a broken sign and a smell of cardamom from a previous life.', 'Fayanslı bir zemini, kırık bir tabelası ve önceki hayatından kalma kakule kokusu var.'],
     options: [
-      { id: 'loan', label: LOAN_LABEL, ...buyLoan('shop'), stats: { happiness: 1, smarts: 1 }, result: LOAN_RESULT },
-      { id: 'buy', label: ['Buy it and let it out', 'Al ve kiraya ver'], ...buyCash('shop'), stats: { happiness: 2, smarts: 1 }, result: ['A baker moved in within the month. The street now smells of bread and your account now smells of rent.', 'Bir fırıncı ay içinde taşındı. Sokak artık ekmek, hesabın ise kira kokuyor.'] },
+      { id: 'loan', label: loanLabel('shop'), ...buyLoan('shop'), stats: { happiness: 1, smarts: 1 }, result: LOAN_RESULT },
+      { id: 'buy', label: priced(['Buy it and let it out', 'Al ve kiraya ver'], 'shop'), ...buyCash('shop'), stats: { happiness: 2, smarts: 1 }, result: ['A baker moved in within the month. The street now smells of bread and your account now smells of rent.', 'Bir fırıncı ay içinde taşındı. Sokak artık ekmek, hesabın ise kira kokuyor.'] },
       { id: 'walk', label: ['Admire it and keep walking', 'Beğen ve yürümeye devam et'], stats: { happiness: 1 }, result: ['You looked into the window for a while. Someone else turned it into a phone repair shop.', 'Bir süre vitrine baktın. Başka biri onu telefon tamirhanesine çevirdi.'] },
     ],
   },
@@ -255,7 +281,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['A colleague explains how to buy shares in a broad fund.', 'Bir iş arkadaşı geniş bir fona nasıl hisse alınacağını anlatıyor.'],
     text: ['“It is boring,” he says, “and boring is the point.” He draws a graph on a napkin that goes up and right.', '“Sıkıcı,” diyor, “ve sıkıcı olması asıl mesele.” Peçeteye yukarı ve sağa giden bir grafik çiziyor.'],
     options: [
-      { id: 'buy', label: ['Put in a small, regular amount', 'Küçük ve düzenli bir tutar yatır'], ...buyCash('stocks'), stats: { smarts: 2 }, tone: 'good', result: ['You set up an automatic transfer and forgot about it, which was the clever part. The napkin lives in your wallet.', 'Otomatik bir havale kurup unuttun; akıllıca olan buydu. Peçete cüzdanında yaşıyor.'] },
+      { id: 'buy', label: priced(['Put in a small, regular amount', 'Küçük ve düzenli bir tutar yatır'], 'stocks'), ...buyCash('stocks'), stats: { smarts: 2 }, tone: 'good', result: ['You set up an automatic transfer and forgot about it, which was the clever part. The napkin lives in your wallet.', 'Otomatik bir havale kurup unuttun; akıllıca olan buydu. Peçete cüzdanında yaşıyor.'] },
       { id: 'wait', label: ['Say you will think about it', 'Düşüneceğini söyle'], stats: { smarts: 1 }, result: ['You thought about it for a year. The napkin was right. You kept the napkin.', 'Bir yıl düşündün. Peçete haklıydı. Peçeteyi sakladın.'] },
     ],
   },
@@ -303,7 +329,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['A cousin wants you to invest in a coin he invented.', 'Bir kuzen kendi icat ettiği bir paraya yatırım yapmanı istiyor.'],
     text: ['It is called SOUPCOIN. The logo is a bowl. The plan is “community”.', 'Adı ÇORBACOİN. Logosu bir kase. Plan “topluluk”.'],
     options: [
-      { id: 'pass', label: ['Decline, with a hug', 'Sarılarak reddet'], stats: { happiness: 1, smarts: 1 }, result: ['He said “You will regret this.” You will not, but you do admire his optimism.', 'Sen “bunun pişmanlığını yaşayacaksın” dedi. Yaşamayacaksın ama iyimserliğine hayran kalıyorsun.'] },
+      { id: 'pass', label: ['Decline, with a hug', 'Sarılarak reddet'], stats: { happiness: 1, smarts: 1 }, result: ['He said “You will regret this.” You will not, but you do admire his optimism.', '“Buna pişman olacaksın” dedi. Olmayacaksın ama iyimserliğine hayran kalıyorsun.'] },
       { id: 'tiny', label: ['Put in a token amount, and wish him well', 'Sembolik bir tutar yatır ve ona iyi şanslar dile'], usd: -50, stats: { happiness: 2 }, result: ['You lost fifty dollars and kept a mug with a bowl on it. The cousin has already launched a second coin.', 'Elli dolar kaybettin ve üstünde kase olan bir kupa edindin. Kuzen ikinci parasını çoktan çıkardı.'] },
     ],
   },
@@ -358,7 +384,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['A plot of land outside town is offered at a good price.', 'Kasaba dışında bir arsa iyi bir fiyata sunuluyor.'],
     text: ['It has a view, an old well and a goat that comes with the deal. There is no building permit and no map, only hope.', 'Manzarası, eski bir kuyusu ve anlaşmayla birlikte gelen bir keçisi var. İmar izni ve harita yok; sadece umut var.'],
     options: [
-      { id: 'buy', label: ['Buy it', 'Satın al'], ...buyCash('land'), stats: { happiness: 4 }, tone: 'big', result: ['You stood in the field and felt at home. The goat looked at you with a calm that you will never match.', 'Tarlada durup kendini evinde hissettin. Keçi sana, asla yakalayamayacağın bir sakinlikle baktı.'] },
+      { id: 'buy', label: priced(['Buy it', 'Satın al'], 'land'), ...buyCash('land'), stats: { happiness: 4 }, tone: 'big', result: ['You stood in the field and felt at home. The goat looked at you with a calm that you will never match.', 'Tarlada durup kendini evinde hissettin. Keçi sana, asla yakalayamayacağın bir sakinlikle baktı.'] },
       { id: 'visit', label: ['Visit it on weekends instead', 'Onun yerine hafta sonları ziyaret et'], stats: { happiness: 2 }, result: ['You walked the boundary twice and had a picnic. Someone else bought it, and you think about the goat.', 'Sınırı iki kez yürüdün ve piknik yaptın. Başkası satın aldı, sen de keçiyi düşünüyorsun.'] },
     ],
   },
@@ -367,7 +393,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['The council has rezoned the area around your land.', 'Belediye arsanın çevresindeki bölgeyi yeniden imara açtı.'],
     text: ['Two developers have come to look at it, and one of them has brought a hard hat and a colleague with a drone.', 'İki müteahhit bakmaya geldi; biri baret ve dron getiren bir meslektaşla gelmiş.'],
     options: [
-      { id: 'sell', label: ['Sell at the new price', 'Yeni fiyattan sat'], apply: (c) => {
+      { id: 'sell', label: saleLabel(['Sell at the new price', 'Yeni fiyattan sat'], 'land', 3), apply: (c) => {
         revalue(c, 'land', 3);
         sell(c, 'land');
       }, stats: { happiness: 4 }, tone: 'good', result: ['It sold for more than you paid and more than you had dared to dream. The goat went to a nearby farm and is, by all accounts, happy.', 'Ödediğinden de, hayal etmeye cesaret ettiğinden de fazlaya satıldı. Keçi yakındaki bir çiftliğe gitti ve herkese göre mutlu.'] },
@@ -377,7 +403,7 @@ const PROPERTY: QuickEvent[] = [
   {
     ...M, id: 'prop.boundary', ages: [32, 90], once: true, when: (c) => owns(c.p, 'land') && since(c, 'prop_land') >= 1,
     title: ['A neighbour says your fence is two metres onto his land.', 'Bir komşu çitinin iki metre kendi arazisine girdiğini söylüyor.'],
-    text: ['He has a map. You have a feeling. The old man who built the fence died in 1987.', 'Onun bir haritası var. Senin bir önsezin. Çiti yapan yaşlı adam 1987’de ölmüş.'],
+    text: ['He has a map. You have a feeling. The old man who built the fence died long ago.', 'Onun bir haritası var. Senin bir önsezin. Çiti yapan yaşlı adam çoktan ölmüş.'],
     options: [
       { id: 'surveyor', label: ['Hire a surveyor to settle it', 'Kesinleştirmek için harita mühendisi tut'], usd: -250, stats: { smarts: 2 }, result: ['The surveyor measured for two hours and said, “You are both slightly wrong.” You split the difference and the cost, and drank tea on the fence.', 'Mühendis iki saat ölçtü ve “İkiniz de biraz yanlışsınız” dedi. Farkı ve masrafı bölüştünüz ve çitin üstünde çay içtiniz.'] },
       { id: 'move', label: ['Move the fence and be done', 'Çiti kaydır ve bitir'], stats: { happiness: 2 }, result: ['It took one Saturday and a friend with a van. The neighbour sent a bag of walnuts. You still suspect the map was wrong.', 'Bir cumartesi ve minibüslü bir arkadaş sürdü. Komşu bir torba ceviz gönderdi. Hâlâ haritanın yanlış olduğundan şüphelisin.'] },
@@ -397,7 +423,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['A small house by the sea comes on the market.', 'Denizin kenarında küçük bir ev satışa çıkıyor.'],
     text: ['It has a porch, a leak and a view of boats. The owner moves slowly and answers questions with “well, you know”.', 'Bir sundurması, bir sızıntısı ve tekne manzarası var. Sahibi yavaş hareket ediyor ve sorulara “eh, bilirsin” diye cevap veriyor.'],
     options: [
-      { id: 'buy', label: ['Buy it for summers', 'Yazlık olarak al'], ...buyCash('summer'), stats: { happiness: 7, health: 1 }, tone: 'big', result: ['The first evening on the porch was so quiet that you checked whether the world was still there. The leak is charming, so far.', 'Sundurmadaki ilk akşam o kadar sessizdi ki dünyanın hâlâ orada olup olmadığına baktın. Sızıntı şimdilik çekici.'] },
+      { id: 'buy', label: priced(['Buy it for summers', 'Yazlık olarak al'], 'summer'), ...buyCash('summer'), stats: { happiness: 7, health: 1 }, tone: 'big', result: ['The first evening on the porch was so quiet that you checked whether the world was still there. The leak is charming, so far.', 'Sundurmadaki ilk akşam o kadar sessizdi ki dünyanın hâlâ orada olup olmadığına baktın. Sızıntı şimdilik çekici.'] },
       { id: 'dream', label: ['Keep the dream in a drawer and save up', 'Hayali çekmeceye koy ve biriktir'], stats: { happiness: 2, smarts: 1 }, result: ['You put the brochure with the boats on it in the drawer with the other brochures. Every few months you take it out, like a very small holiday.', 'Tekneli broşürü öbür broşürlerin yanına çekmeceye koydun. Birkaç ayda bir çıkarıp bakıyorsun; çok küçük bir tatil gibi.'] },
     ],
   },
@@ -434,17 +460,18 @@ const PROPERTY: QuickEvent[] = [
     text: ['The auctioneer is quick, the crowd is nervous and the house has a tree growing through the kitchen floor.', 'Müzayedeci hızlı, kalabalık gergin ve evin mutfak zemininden bir ağaç çıkıyor.'],
     options: [
       { id: 'watch', label: ['Go along and watch', 'Git ve izle'], stats: { smarts: 2, happiness: 1 }, result: ['It sold for three times the reserve. The tree was not mentioned. You left with a new respect for people who raise their hand.', 'Açılış fiyatının üç katına satıldı. Ağaçtan söz edilmedi. Elini kaldıranlara yeni bir saygıyla ayrıldın.'] },
-      { id: 'bid', label: ['Bid, with a hard limit', 'Katı bir sınırla teklif ver'], requires: (c) => c.p.money >= priceOf(c.p, 'auction') * 0.75, apply: (c) => buy(c, 'auction', false, Math.round(priceOf(c.p, 'auction') * 0.75)), stats: { smarts: 1, happiness: 2 }, result: ['You stopped exactly at your limit and won, to your own astonishment. The tree is the first thing you will have removed.', 'Tam sınırında durdun ve kendi şaşkınlığına rağmen kazandın. Ağaç, kaldırtacağın ilk şey olacak.'] },
+      { id: 'bid', label: (c) => [`Bid, up to ${c.h.fmt(auctionBid(c))}`, `En çok ${c.h.fmt(auctionBid(c))} teklif ver`], requires: (c) => c.p.money >= auctionBid(c), apply: (c) => buy(c, 'auction', false, auctionBid(c)), stats: { smarts: 1, happiness: 2 }, result: ['You stopped exactly at your limit and won, to your own astonishment. The tree is the first thing you will have removed.', 'Tam sınırında durdun ve kendi şaşkınlığına rağmen kazandın. Ağaç, kaldırtacağın ilk şey olacak.'] },
     ],
   },
   {
     ...M, id: 'prop.estate_gift', ages: [58, 90], once: true,
-    when: (c) => c.h.relatives('child').length > 0,
-    title: ['You consider giving a property to your children while you are alive.', 'Hayattayken çocuklarına bir mülk devretmeyi düşünüyorsun.'],
-    text: ['A lawyer says it could save tax and arguments. She says the arguments are the bigger saving.', 'Bir avukat bunun vergiden ve tartışmadan tasarruf sağlayabileceğini söylüyor. Tartışmaların daha büyük tasarruf olduğunu söylüyor.'],
+    // playtest round 7 (S4-05): only for an owner, and it says what it does: a letter; the property stays theirs
+    when: (c) => c.h.relatives('child').length > 0 && ownsProperty(c),
+    title: ['You think about what happens to your property one day.', 'Mülkünün bir gün ne olacağını düşünüyorsun.'],
+    text: ['A lawyer suggests writing your wishes down for the children now. Nothing changes hands; it only saves an argument later.', 'Bir avukat, çocukların için isteklerini şimdiden yazıya dökmeni öneriyor. Hiçbir şey el değiştirmiyor; yalnızca ilerideki bir tartışmayı önlüyor.'],
     options: [
-      { id: 'gift', label: ['Transfer it now, with a clear letter', 'Şimdi, net bir mektupla devret'], usd: -400, stats: { happiness: 4, smarts: 1 }, closeness: { kinds: ['child'], delta: 6 }, tone: 'good', result: ['The children read the letter twice. One of them said, “You are not going anywhere, are you?” You said, “Not yet.” It was a good evening.', 'Çocuklar mektubu iki kez okudu. Biri “Bir yere gitmiyorsun, değil mi?” dedi. “Henüz değil” dedin. İyi bir akşamdı.'] },
-      { id: 'hold', label: ['Keep it in your name for now', 'Şimdilik senin adında kalsın'], stats: { happiness: 1 }, result: ['The lawyer made a note. You made a note. Neither note mentioned the word “soon”.', 'Avukat bir not aldı. Sen bir not aldın. İki notta da “yakında” kelimesi geçmiyordu.'] },
+      { id: 'gift', label: ['Write your wishes down with the lawyer', 'İsteklerini avukatla yazıya dök'], usd: -400, stats: { happiness: 4, smarts: 1 }, closeness: { kinds: ['child'], delta: 6 }, tone: 'good', result: ['The children read the letter twice. One of them said, “You are not going anywhere, are you?” You said, “Not yet.” Everything is still in your name. It was a good evening.', 'Çocuklar mektubu iki kez okudu. Biri “Bir yere gitmiyorsun, değil mi?” dedi. “Henüz değil” dedin. Her şey hâlâ senin adına. İyi bir akşamdı.'] },
+      { id: 'hold', label: ['Leave it for another year', 'Başka bir yıla bırak'], stats: { happiness: 1 }, result: ['The lawyer made a note. You made a note. Neither note mentioned the word “soon”.', 'Avukat bir not aldı. Sen bir not aldın. İki notta da “yakında” kelimesi geçmiyordu.'] },
     ],
   },
   {
@@ -452,17 +479,18 @@ const PROPERTY: QuickEvent[] = [
     title: ['The house feels too big, and the stairs too steep.', 'Ev fazla büyük, merdivenler fazla dik geliyor.'],
     text: ['You walk through rooms nobody uses. Each has a memory, a lampshade and some dust.', 'Kimsenin kullanmadığı odalarda dolaşıyorsun. Her birinin bir anısı, bir abajuru ve biraz tozu var.'],
     options: [
-      { id: 'move', label: ['Sell and move somewhere smaller', 'Sat ve daha küçük bir yere taşın'], apply: downsize, stats: { happiness: 3, health: 2 }, tone: 'good', result: ['It took six months and forty-one boxes. The new place has no stairs and a kitchen window onto the street. You discovered you liked watching people go by.', 'Altı ay ve kırk bir koli sürdü. Yeni yerde merdiven yok ve mutfak penceresi sokağa bakıyor. İnsanların geçişini izlemeyi sevdiğini keşfettin.'] },
+      { id: 'move', label: (c) => [`Sell and move to a flat (${c.h.fmt(downsizeGain(c))} left after 5% costs)`, `Sat ve bir daireye taşın (%5 masraf düşünce ${c.h.fmt(downsizeGain(c))} kalır)`], apply: downsize, stats: { happiness: 3, health: 2 }, tone: 'good', result: ['It took six months and forty-one boxes. The new place has no stairs and a kitchen window onto the street. You discovered you liked watching people go by.', 'Altı ay ve kırk bir koli sürdü. Yeni yerde merdiven yok ve mutfak penceresi sokağa bakıyor. İnsanların geçişini izlemeyi sevdiğini keşfettin.'] },
       { id: 'stay', label: ['Stay, and close off the top floor', 'Kal ve üst katı kapat'], stats: { happiness: 1, health: -1 }, result: ['The top floor is now a museum of your own life. You visit it on Sundays, like a polite stranger.', 'Üst kat artık kendi hayatının müzesi. Pazarları kibar bir yabancı gibi ziyaret ediyorsun.'] },
     ],
   },
   {
     ...M, id: 'prop.coowned', ages: [35, 85], once: true,
-    when: (c) => c.h.relatives('sibling').length > 0,
+    // playtest round 7 (S4-06): only once both parents are gone, and not for an heir whose family estate was settled
+    when: (c) => c.h.relatives('sibling').length > 0 && c.h.relatives(['mother', 'father']).length === 0 && !c.p.inheritance,
     title: ['You and your siblings still own your parents’ flat together.', 'Sen ve kardeşlerin hâlâ ailenin dairesinin ortak sahipleri.'],
     text: ['It sits empty. Nobody pays the bills on time. Everybody has an opinion and nobody has a key.', 'Boş duruyor. Faturaları kimse zamanında ödemiyor. Herkesin fikri var, kimsenin anahtarı yok.'],
     options: [
-      { id: 'sort', label: ['Call a meeting and decide properly', 'Toplantı yap ve düzgünce karar ver'], usd: -150, stats: { smarts: 2, happiness: 2 }, closeness: { kinds: ['sibling'], delta: 4 }, tone: 'good', result: ['Four hours, one spreadsheet and a lot of tea. In the end the flat was let and the rent split equally. Nobody cried, which was a record.', 'Dört saat, bir tablo ve bol çay. Sonunda daire kiraya verildi ve kira eşit bölündü. Kimse ağlamadı; bir rekordu.'] },
+      { id: 'sort', label: ['Call a meeting and decide properly', 'Toplantı yap ve düzgünce karar ver'], usd: -150, stats: { smarts: 2, happiness: 2 }, closeness: { kinds: ['sibling'], delta: 4 }, tone: 'good', result: ['Four hours, one spreadsheet and a lot of tea. In the end the flat was let; the rent just covers its bills and repairs, and you paid your part of the old ones. Nobody cried, which was a record.', 'Dört saat, bir tablo ve bol çay. Sonunda daire kiraya verildi; kira ancak dairenin faturalarına ve onarımına yetiyor, birikmiş borçtan payını da ödedin. Kimse ağlamadı; bu bir rekordu.'] },
       { id: 'drift', label: ['Let it drift another year', 'Bir yıl daha kendi hâline bırak'], stats: { happiness: -1 }, closeness: { kinds: ['sibling'], delta: -2 }, result: ['The flat grew a faint smell of neglect. Nobody was happy, and everyone was careful not to say so.', 'Daire hafif bir ihmal kokusu edindi. Kimse mutlu değildi ve herkes bunu söylememeye dikkat etti.'] },
     ],
   },

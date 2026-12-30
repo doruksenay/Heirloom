@@ -164,8 +164,8 @@ describe('#36 one money symbol', () => {
 describe('#51 challenge points', () => {
   it('names the 300 points after the money they are for', () => {
     const src = readFileSync('src/ui/screens/Summary.tsx', 'utf8');
-    expect(src).toContain("x.climb ? T('wealth threshold {n}'");
+    expect(src).toContain("x.climb ? T('over the wealth threshold {n}'");
     setUiLang('tr');
-    expect(T('wealth threshold {n}', { n: 300 })).toBe('servet eşiği 300 puan');
+    expect(T('over the wealth threshold {n}', { n: 300 })).toBe('servet eşiğini aşma 300 puan');
   });
 });

@@ -343,7 +343,7 @@ const events: EventDef[] = [
     choices: [
       {
         id: 'attend',
-        label: (c) => c.t('Attend and hope', 'Git ve umut et'),
+        label: (c) => c.t(`Attend and hope (outfit and travel: ${c.h.fmt(wage(c, 3000))})`, `Git ve umut et (kıyafet ve yol: ${c.h.fmt(wage(c, 3000))})`),
         resolve: (c) => {
           const f = fameState(c.p);
           c.h.money(-wage(c, 3000));

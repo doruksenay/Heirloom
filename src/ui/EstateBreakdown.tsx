@@ -67,7 +67,11 @@ export function breakdownRows(st: EstateSettlement, owedNote = ''): BreakdownRow
   add('net', T("The new character's net worth"), st.netWorth, true, { total: true });
   // what went elsewhere
   add('business', T('Business and partnership debt (already counted above)'), -st.businessDebt, false);
-  add('tax', handover ? T('Gift tax') : T('Inheritance tax'), -(st.tax + st.packTax), false);
+  add('tax', handover ? T('Gift tax') : T('Inheritance tax'), -(st.tax + st.packTax - (st.propTax ?? 0)), false);
+  // the tax on let property and what was sold for it, apart from the tax on the cash (the cash above is after both)
+  add('propTax', T('Tax paid on the property'), -(st.propTax ?? 0), false);
+  add('propSold', T('Property sold to pay it'), st.propSold ?? 0, false, { sub: true });
+  add('propSaleCost', T('Costs of that sale'), -(st.propSaleCost ?? 0), false, { sub: true });
   if (st.homeTo === 'sold') add('sold', T('Family home sold, after its loan'), st.homeEquity, false);
   add('writtenOff', T('Debt that died with {name}', { name: st.fromName }), -st.writtenOff, false);
   for (const sib of st.siblings) add(`sib:${sib.id}`, T("{name}'s part", { name: sib.name }), sib.amount, false, { sub: false });

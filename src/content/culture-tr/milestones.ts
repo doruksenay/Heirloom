@@ -10,6 +10,7 @@ import { grades } from '../base/young-kit';
 import { classYearsFor, hasPrepProgramme, yearsWord } from '../../engine/degree';
 import { closeAll, coastal, hasDad, hasMom, inTR, line, peekTr, trState, WEDDING_MAX_AGE, type Lise } from './common';
 import { muhtarOnYear } from './muhtar';
+import { peekCrime } from '../base/street-law';
 
 /*
  * Türkiye life milestones (review 5 §3.1): guaranteed, not left to the random draw.
@@ -145,9 +146,11 @@ export function trOnYear(c: Ctx) {
   // a year at the prep course (dershane) before sitting YKS again
   if (st.retake !== undefined && c.s.year === st.retake + 1 && c.p.school === null) c.h.stat('smarts', 3);
   // vakıf fees: the parents pay while one of them is alive
-  if (st.vakif && c.p.school === 'university' && !hasMom(c) && !hasDad(c)) c.h.money(-vakifFee(c));
+  // the year was spent inside (the engine froze the place): no fee, no class year
+  const frozen = c.p.jailYears > 0 || peekCrime(c.p)?.releasedYear === c.s.year;
+  if (st.vakif && !frozen && c.p.school === 'university' && !hasMom(c) && !hasDad(c)) c.h.money(-vakifFee(c));
   // the English prep year (hazırlık) is over: on to the first class year
-  if (c.p.school === 'university' && c.p.prepYear && c.p.schoolYears === 1) {
+  if (c.p.school === 'university' && c.p.prepYear && !frozen && c.p.schoolYears === 1) {
     c.h.stat('smarts', 3);
     c.h.log(c.t('You passed the English prep year. You now dream in two languages, and both have grammar exercises.', 'İngilizce hazırlığı geçtin. Artık rüyaların iki dilde, ikisinde de dilbilgisi alıştırması var.'), 'good');
   }

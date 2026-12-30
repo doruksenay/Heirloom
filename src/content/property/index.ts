@@ -3,7 +3,7 @@ import type { RibbonDef } from '../../engine/ribbons';
 import type { GoalDef } from '../../engine/goals';
 import type { GameState, Player } from '../../engine/types';
 import { say, type Pair } from '../base/lines';
-import { holdingCount, holdingsOnYear, inKindOf, owns, payPropertyTax, propertyTaxOf, propertyWorth, takeTrust, type PropState } from './holdings';
+import { holdingCount, holdingsOnYear, inKindOf, inheritCashOf, owns, payPropertyTax, propertyTaxOf, propertyWorth, takeTrust, type PropState } from './holdings';
 import { fmtMoneyShort as fmtShort } from '../../engine/context';
 import { propertyEvents } from './events';
 
@@ -173,6 +173,7 @@ export const propertyPack: ContentPack = {
   netWorth: (s) => propertyWorth(s.player),
   inKind: inKindOf,
   inheritTax: (s) => propertyTaxOf(s.player),
+  inheritCash: inheritCashOf,
   ribbons,
   goals,
   lifeTiles: (s) => {

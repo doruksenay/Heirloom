@@ -1026,7 +1026,7 @@ export const crimeMoreAEvents: EventDef[] = [
           if (c.rng.chance(0.2 + c.p.stats.smarts / 300)) {
             c.p.criminalRecord = Math.max(0, c.p.criminalRecord - 1);
             c.h.stat('happiness', 8);
-            return c.t('Eleven forms, four stamps and one angry queue later, the record was sealed. You framed the receipt.', 'On bir form, dört kaşe ve öfkeli bir kuyruktan sonra kayıt kapandı. Makbuzu çerçeveletdin.');
+            return c.t('Eleven forms, four stamps and one angry queue later, the record was sealed. You framed the receipt.', 'On bir form, dört kaşe ve öfkeli bir kuyruktan sonra kayıt kapandı. Makbuzu çerçevelettin.');
           }
           c.h.stat('happiness', -2);
           return c.t('You missed one stamp. The clerk said "come back next year" in a voice with no next year in it.', 'Bir kaşeyi atlamışsın. Memur "seneye gel" dedi; sesinde seneye dair hiçbir şey yoktu.');

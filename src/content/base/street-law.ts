@@ -205,7 +205,6 @@ export function convict(c: Ctx, years: number, crime: string, crimeTr: string): 
   c.p.criminalRecord++;
   st.lastCrimeYear = c.s.year;
   st.heat = 0;
-  st.heist = null;
   st.fugitive = false;
   st.wanted = undefined;
   st.owed = 0;
@@ -246,7 +245,6 @@ export function arrest(c: Ctx, k: CrimeKey, extraYears = 0): string {
   if (st.charge || st.fugitive || c.p.jailYears > 0) return convictFor(c, k, years);
   st.charge = { crime: k, years, year: c.s.year };
   st.heat = 0;
-  st.heist = null;
   st.lastCrimeYear = c.s.year;
   c.h.stat('happiness', -8);
   const bail = Math.round(1500 * years * getCountry(c.p.countryId).wageFactor);

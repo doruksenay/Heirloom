@@ -6,7 +6,7 @@ import { crimeActivities } from './activities';
 import { afterEvents } from './events-after';
 import { justiceEvents } from './events-justice';
 import { prisonEvents } from './events-prison';
-import { streetEvents } from './events-street';
+import { heistDue, streetEvents } from './events-street';
 import { crimeLaterActivities, crimeLaterEvents, crimeLaterGoals } from './later';
 import { convictFor, crimeState, isPetty, localMoney, peekCrime, yearsServed } from './state';
 import { crimeMoreAEvents } from './events-more-a';
@@ -47,6 +47,11 @@ export const crimePack: ContentPack = {
   entitlement: CRIME_ENTITLEMENT,
   events: [...streetEvents, ...justiceEvents, ...prisonEvents, ...afterEvents, ...crimeLaterEvents, ...crimeMoreAEvents, ...crimeMoreBEvents, ...fixedWeight(crimeMoreEvents, 15)],
   activities: [...crimeActivities, ...crimeLaterActivities],
+
+  // playtest round 7 (#55): the planned night was one card in a pool of thousands, so most plans never happened and the
+  // activity stayed locked. It takes the first free slot from the year after the plan; a trial, prison or a death in the
+  // family only pushes it back, because the plan itself stays on the record (old saves too).
+  schedule: (c, current) => current ?? (heistDue(c) ? 'crime.heist_night' : null),
 
   // heat cooling and noticing a release run in the free game (base/street.ts streetOnYear) on the same state
   onYear: (c) => {
