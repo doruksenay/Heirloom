@@ -4,10 +4,11 @@ import type { RibbonDef } from '../../engine/ribbons';
 import { promoteAnyway } from '../../engine/context';
 import { cityName } from '../../engine/places';
 import { acc, atAcademy, cap, dat, gen, kin, loc, wage } from './util';
-import { didBefore, markDone, rotate, say, type Pair } from './lines';
+import { didBefore, markDone, rotate, rotateWith, say, type Pair } from './lines';
 import { demote, inCareer } from './activities-careers';
 import { compact } from './fame-state';
-import { healthOf } from '../health/state';
+import { acuteIllness, condName, healthOf } from '../health/state';
+import { illReason, wellEnough } from './fitness';
 import { conditioning, conditionWord, fightCondition, fightTraining } from './fight-condition';
 import { tiredForHard } from './fitness-state';
 import {
@@ -69,8 +70,13 @@ export const canCompete = (c: Ctx) =>
   c.p.school !== 'university' &&
   !atAcademy(c) &&
   !c.p.retired &&
-  peekFight(c.p)?.retired === undefined &&
-  !c.h.has('fx_banned');
+  !doneFighting(c);
+
+/** Retired, banned, or a professional who has left the sport: the amateur circuit is closed (playtest round 7, #62). */
+function doneFighting(c: Ctx): boolean {
+  const st = peekFight(c.p);
+  return c.h.has('fx_banned') || (!!st && (st.retired !== undefined || (!isFighter(c) && (st.peak >= PRO || st.w + st.l + st.d > 0))));
+}
 
 // ------------------------------------------------------------------ names
 
@@ -143,24 +149,36 @@ const GAS_COST: Record<Tactic, number> = { press: 22, allin: 28, box: 14, guard:
  * Why a round went the way it did. The sign says whether it helps you (+1) or them (-1); the explanation after the
  * fight picks the reasons that match the result.
  */
-export const REASON: { sign: 1 | -1; t: Pair }[] = [
-  /* 0 */ { sign: 1, t: ['You kept your distance from the fast one, and your jab banked the points.', 'Hızlı rakibe karşı mesafeyi korudun; cebin puanları topladı.'] },
+export const REASON: { sign: 1 | -1; t: Pair; alt?: Partial<Record<Disc, Pair>> }[] = [
+  /* 0 */ { sign: 1, t: ['You kept your distance from the fast one, and your jab banked the points.', 'Hızlı rakibe karşı mesafeyi korudun; cebin puanları topladı.'], alt: {
+    kickboxing: ['You kept your distance from the fast one, and your kicks banked the points.', 'Hızlı rakibe karşı mesafeyi korudun; tekmelerin puanları topladı.'],
+    mma: ['You kept your distance from the fast one, and your strikes banked the points.', 'Hızlı rakibe karşı mesafeyi korudun; vuruşların puanları topladı.'],
+  } },
   /* 1 */ { sign: -1, t: ['You chased the fast one; they made you miss and countered.', 'Hızlı rakibi kovaladın; seni boşa attırıp kontra vurdu.'] },
   /* 2 */ { sign: -1, t: ['You covered up and waited; the fast one stacked up points.', 'Kapanıp bekledin; hızlı rakip puanları üst üste koydu.'] },
   /* 3 */ { sign: 1, t: ['You put the slow, durable one under pressure; there was nowhere for them to go.', 'Yavaş ama dayanıklı rakibe baskı kurdun; kaçacak yeri yoktu.'] },
-  /* 4 */ { sign: -1, t: ['Your jabs landed, but the durable one just walked through them.', 'Ceplerin yerini buldu ama dayanıklı rakip hiç umursamadan yürüdü.'] },
+  /* 4 */ { sign: -1, t: ['Your jabs landed, but the durable one just walked through them.', 'Ceplerin yerini buldu ama dayanıklı rakip hiç umursamadan yürüdü.'], alt: {
+    kickboxing: ['Your kicks landed, but the durable one just walked through them.', 'Tekmelerin yerini buldu ama dayanıklı rakip hiç umursamadan yürüdü.'],
+    mma: ['Your strikes landed, but the durable one just walked through them.', 'Vuruşların yerini buldu ama dayanıklı rakip hiç umursamadan yürüdü.'],
+  } },
   /* 5 */ { sign: -1, t: ['You gave the slow one time and space, and they used it.', 'Yavaş rakibe zaman ve alan verdin; o da bunu kullandı.'] },
   /* 6 */ { sign: 1, t: ['You stayed tight against the puncher and caught them coming in.', 'Sert vurana karşı kapalı durdun ve gelirken yakaladın.'] },
   /* 7 */ { sign: -1, t: ['You walked into the puncher\'s range too early and ate a heavy shot.', 'Sert vuranın menziline erken girdin ve ağır bir yumruk yedin.'] },
   /* 8 */ { sign: 1, t: ['The puncher was out of gas late, and you walked them down.', 'Sert vuranın nefesi sonlara doğru bitti; üstüne yürüdün.'] },
   /* 9 */ { sign: -1, t: ['The puncher was tired, and you let them rest.', 'Sert vuran yorgundu ama sen onu dinlendirdin.'] },
-  /* 10 */ { sign: 1, t: ['You boxed the puncher at range and kept out of trouble.', 'Sert vuranla mesafeden boks yaptın, beladan uzak durdun.'] },
+  /* 10 */ { sign: 1, t: ['You boxed the puncher at range and kept out of trouble.', 'Sert vuranla mesafeden boks yaptın, beladan uzak durdun.'], alt: {
+    kickboxing: ['You kicked the puncher from range and kept out of trouble.', 'Sert vuranı mesafeden tekmeledin, beladan uzak durdun.'],
+    mma: ['You hit the puncher, moved off and kept out of trouble.', 'Sert vurana vurup çıktın, beladan uzak durdun.'],
+  } },
   /* 11 */ { sign: -1, t: ['You ran out of gas; your hands felt like bricks.', 'Nefesin kesildi; ellerin tuğla gibi ağırlaştı.'] },
   /* 12 */ { sign: 1, t: ['Your conditioning carried you: in the last round you were the fresher one.', 'Kondisyonun seni taşıdı: son rauntta daha taze olan sendin.'] },
   /* 13 */ { sign: -1, t: ['In the last round they were fresher than you.', 'Son rauntta onlar senden daha tazeydi.'] },
   /* 14 */ { sign: 1, t: ['On craft alone you were the better fighter.', 'Teknik olarak ondan iyiydin.'] },
   /* 15 */ { sign: -1, t: ['On craft alone they were a level above you.', 'Teknik olarak senden bir seviye yukarıdaydı.'] },
 ];
+
+/** A reason in the words of the fighter's own sport. */
+const reason = (c: Ctx, i: number) => T(c, REASON[i].alt?.[disc(c)] ?? REASON[i].t);
 
 interface Matchup {
   /** Change to the round's win chance. */
@@ -231,13 +249,16 @@ function payPurse(c: Ctx, usd: number): number {
   return net;
 }
 
-/** A condition from a fight, when the health system is on and has room (it is told by its own events). */
-function injure(c: Ctx, id: 'concussion' | 'broken_arm' | 'sprained_ankle'): void {
-  if (!healthOn(c)) return;
+/** A condition from a fight, when the health system is on and has room. Returns its name, '' when nothing new happened. */
+function injure(c: Ctx, id: 'concussion' | 'broken_arm' | 'sprained_ankle'): string {
+  if (!healthOn(c)) return '';
   const h = healthOf(c.p);
-  if (h.conds.length >= 3 || h.conds.some((x) => x.id === id)) return;
+  if (h.conds.length >= 3 || h.conds.some((x) => x.id === id)) return '';
   h.conds.push({ id, level: 1, since: c.s.year });
+  return condName(c, id);
 }
+/** The sentence that names a new injury after a fight ('' without one). */
+const hurtLine = (c: Ctx, name: string) => (name ? c.t(` You came out of it injured: ${name}.`, ` Maçtan sakatlıkla çıktın: ${name}.`) : '');
 
 /** Marks the family: the heir keeps these flags (engine/dynasty.ts FAMILY_FLAG). */
 function markFamily(c: Ctx, d: Disc): void {
@@ -305,6 +326,14 @@ function retire(c: Ctx, why: Why): string {
       return c.t(`You hung up your gloves after a career as ${title}. Record: ${rec}. You kept the hand wraps.`, `${title} olarak geçen kariyerinin ardından eldivenlerini astın. Rekorun: ${rec}. Bandajları sakladın.`);
   }
 }
+
+/** A fighter's own choice to stop: from "Hang up the gloves", or a professional's "Quit your job" (activities.ts). */
+export function hangUpGloves(c: Ctx): string {
+  c.h.stat('happiness', -2);
+  return retire(c, c.p.jobLevel >= CHAMP ? 'top' : 'choice');
+}
+/** Leaving the job means leaving a professional fighting career. */
+export const isProFighter = (c: Ctx) => isFighter(c) && (c.p.jobLevel >= PRO || (peekFight(c.p)?.peak ?? 0) >= PRO);
 
 // ------------------------------------------------------------------ opponents and the fight card
 
@@ -429,7 +458,7 @@ export function roundOdds(c: Ctx, st: FightExt, b: Bout, t: Tactic): number {
 type Outcome = 'koW' | 'decW' | 'draw' | 'decL' | 'koL';
 
 /** Applies a finished main fight and returns the log line. */
-function finish(c: Ctx, out: Outcome): string {
+function finish(c: Ctx, out: Outcome, tuneup = false): string {
   const st = f(c);
   const b = st.bout!;
   const d = disc(c);
@@ -458,8 +487,9 @@ function finish(c: Ctx, out: Outcome): string {
   const hurtHp = c.rng.int(1, 4) + (out === 'koL' ? 5 : 0) + (b.hurt >= 4 ? 2 : 0);
   c.h.stat('health', -hurtHp);
   st.head += out === 'koL' ? 2 : lost && b.hurt >= 4 ? 1 : 0;
-  if (out === 'koL' && c.rng.chance(0.4)) injure(c, 'concussion');
-  else if (c.rng.chance(0.06)) injure(c, d === 'kickboxing' ? 'sprained_ankle' : 'broken_arm');
+  let hurtName = '';
+  if (out === 'koL' && c.rng.chance(0.4)) hurtName = injure(c, 'concussion');
+  else if (c.rng.chance(0.06)) hurtName = injure(c, d === 'kickboxing' ? 'sprained_ankle' : 'broken_arm');
 
   // skill: a fight teaches more than a month in the gym
   grow(c, st, lost ? 1 : c.rng.chance(0.5) ? 1 : 0);
@@ -506,11 +536,12 @@ function finish(c: Ctx, out: Outcome): string {
         delete st.rival;
       } else if (lost) st.rival.beat++;
     }
-    if (l === PRO && won && st.w >= 10 && st.w >= (st.w + st.l) * 0.75) {
+    // a tune-up wins nothing in the rankings (a loss still costs)
+    if (l === PRO && won && !tuneup && st.w >= 10 && st.w >= (st.w + st.l) * 0.75) {
       promoteAnyway(c);
       st.rank = c.rng.int(11, RANK_MAX);
       step = c.t(` You broke into the world rankings at number ${st.rank}. New title: ${c.h.jobTitle()}.`, ` Dünya sıralamasına ${st.rank}. sıradan girdin. Yeni unvanın: ${c.h.jobTitle()}.`);
-    } else if (l === RANKED) {
+    } else if (l === RANKED && !(tuneup && won)) {
       if (won) st.rank = Math.max(1, st.rank - c.rng.int(1, 3));
       else if (lost) st.rank += c.rng.int(3, 5);
       if (st.rank > RANK_MAX) {
@@ -529,7 +560,7 @@ function finish(c: Ctx, out: Outcome): string {
   const rec = am ? `${st.amW}-${st.amL}` : recordOf(st);
   const res = resultLine(c, out, o, d, am, rec);
   rememberNight(st, b, out, c.s.year);
-  return `${res}${step}${explain(c, b, out)}${cash}${fanLine}`;
+  return `${res}${hurtLine(c, hurtName)}${step}${explain(c, b, out)}${cash}${fanLine}`;
 }
 
 /**
@@ -742,11 +773,7 @@ const card: EventDef = {
         b.kind = 'pro';
         b.opp = { ...b.opp, skill: Math.max(25, b.opp.skill - 18), w: c.rng.int(3, 12), l: c.rng.int(3, 9) };
         const out = quickBout(c, st, b.opp.skill);
-        const keepRank = st.rank;
-        const line = finish(c, out);
-        // a tune-up wins nothing in the rankings (a loss still costs)
-        if ((out === 'koW' || out === 'decW') && c.p.jobLevel === RANKED && keepRank > 0) st.rank = keepRank;
-        return c.t(`A tune-up fight. `, `Isınma maçı. `) + line;
+        return c.t(`A tune-up fight. `, `Isınma maçı. `) + finish(c, out, true);
       },
     },
     {
@@ -862,7 +889,7 @@ function explain(c: Ctx, b: Bout, out: Outcome): string {
   const sign = out === 'koW' || out === 'decW' ? 1 : -1;
   const count = new Map<number, number>();
   for (const i of b.why) if (REASON[i].sign === sign) count.set(i, (count.get(i) ?? 0) + 1);
-  const top = [...count.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 2).map(([i]) => T(c, REASON[i].t));
+  const top = [...count.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 2).map(([i]) => reason(c, i));
   if (!top.length) return '';
   return ' ' + (sign > 0 ? c.t('Why you won: ', 'Neden kazandın: ') : c.t('Why you lost: ', 'Neden kaybettin: ')) + top.join(' ');
 }
@@ -881,7 +908,7 @@ const round: EventDef = {
     const b = f(c).bout!;
     const d = disc(c);
     const o = oppName(c, b.opp);
-    const why = b.note >= 0 && b.lastWhy !== undefined ? `${T(c, REASON[b.lastWhy].t)} ` : '';
+    const why = b.note >= 0 && b.lastWhy !== undefined ? `${reason(c, b.lastWhy)} ` : '';
     const before = b.note >= 0 ? `${T(c, ROUND_NOTE[b.note])} ${why}` : c.t(`The bell. ${cap(o)} ${T(c, STYLE[d][b.opp.style])}. `, `Gong çaldı. ${cap(o)} ${T(c, STYLE[d][b.opp.style])}. `);
     const gas = b.gas ?? 60;
     const tank = gas < 25 ? c.t('Your legs are heavy. ', 'Bacakların ağırlaştı. ') : '';
@@ -919,7 +946,7 @@ const after: EventDef = {
     },
     {
       id: 'gym',
-      label: (c) => c.t('Open your own gym', 'Kendi salonunu aç'),
+      label: (c) => c.t(`Open your own gym (${c.h.fmt(wage(c, 30000))})`, `Kendi salonunu aç (${c.h.fmt(wage(c, 30000))})`),
       badge: 'Costs more',
       requires: (c) => c.p.money >= wage(c, 30000),
       requiresLabel: 'Not enough money',
@@ -1397,7 +1424,7 @@ const careerEvents: EventDef[] = [
     cooldown: 4,
     maxPerLife: 2,
     weight: W(260),
-    when: fighterAt(RANKED),
+    when: (c) => fighterAt(RANKED)(c) && wellEnough(c),
     title: (c) => c.t('An elite camp abroad has a spot for you.', 'Yurt dışındaki seçkin bir kampta sana yer var.'),
     text: (c) => c.t('Eight weeks in the mountains with world-class sparring partners. Your old coach says nothing, loudly.', 'Dağlarda, dünya çapında sparing partnerleriyle sekiz hafta. Eski hocan hiçbir şey söylemiyor, hem de çok yüksek sesle.'),
     choices: [
@@ -1856,7 +1883,7 @@ const lifeEvents: EventDef[] = [
     maxAge: 55,
     once: true,
     weight: () => 150,
-    when: (c) => free(c) && c.h.has('fx_retired') && !c.h.has('fx_banned') && !isFighter(c) && (peekFight(c.p)?.peak ?? 0) >= RANKED && c.p.stats.health >= 45,
+    when: (c) => free(c) && c.h.has('fx_retired') && !c.h.has('fx_banned') && !isFighter(c) && (peekFight(c.p)?.peak ?? 0) >= RANKED && c.p.stats.health >= 45 && wellEnough(c),
     title: (c) => c.t('An exhibition fight offer, for old times\' sake.', 'Eski günlerin hatırına bir gösteri maçı teklifi.'),
     text: (c) => c.t('Eight rounds against another retired name. Big arena, bigger money, and your body has opinions.', 'Emekli bir başka isme karşı sekiz raunt. Büyük salon, daha büyük para; vücudunun da bu konuda fikirleri var.'),
     choices: [
@@ -1870,9 +1897,9 @@ const lifeEvents: EventDef[] = [
           c.h.money(pay);
           c.h.stat('health', -6);
           st.head += 1;
-          if (c.rng.chance(0.2)) injure(c, 'concussion');
+          const hurt = c.rng.chance(0.2) ? injure(c, 'concussion') : '';
           gainFans(st, 20000);
-          return c.t(`You went the distance, slower and smarter. ${c.h.fmt(pay)}, and a week of walking like a robot.`, `Daha yavaş ama daha akıllıca, maçı sonuna kadar götürdün. ${c.h.fmt(pay)} ve bir hafta robot gibi yürümek.`);
+          return c.t(`You went the distance, slower and smarter. ${c.h.fmt(pay)}, and a week of walking like a robot.`, `Daha yavaş ama daha akıllıca, maçı sonuna kadar götürdün. ${c.h.fmt(pay)} ve bir hafta robot gibi yürümek.`) + hurtLine(c, hurt);
         },
       },
       {
@@ -1939,6 +1966,13 @@ const CAMP_LINES: Pair[] = [
   ['Your coach changed your whole game plan two weeks out. You argued, then you drilled it until it felt like yours.', 'Hocan maça iki hafta kala bütün oyun planını değiştirdi. Tartıştın; sonra seninmiş gibi gelene kadar çalıştın.'],
 ];
 
+/** Whether amateur tournaments are for this player at all (a serious illness only puts one off). */
+const tournamentOpen = (c: Ctx) => free(c) && !isFighter(c) && (peekFight(c.p)?.skill ?? 0) >= 20 && !!peekFight(c.p)?.disc && c.p.stats.health >= 40 && !doneFighting(c);
+/** A fighter's one camp of the year is still to come. */
+const campOpen = (c: Ctx) => isFighter(c) && f(c).camp !== c.s.year;
+/** Practice adds up to a cap, and never takes away what a fighter already has. */
+const practise = (c: Ctx, st: FightExt, cap: number, gain: number) => Math.max(st.skill, Math.min(cap, talentOf(c, st), st.skill + gain));
+
 const activities: ActivityDef[] = [
   {
     id: 'fx_gym',
@@ -1953,7 +1987,7 @@ const activities: ActivityDef[] = [
       if (!st.disc) return { event: 'base.fx_pick' };
       if (c.age >= 18) c.h.money(-wage(c, 300));
       const gain = c.age < 25 ? c.rng.int(3, 6) : c.age < 40 ? c.rng.int(2, 4) : 1;
-      st.skill = Math.min(c.age < 16 ? 40 : 60, talentOf(c, st), st.skill + gain);
+      st.skill = practise(c, st, c.age < 16 ? 40 : 60, gain);
       st.gym = c.s.year;
       c.h.stat('health', 2);
       c.h.stat('happiness', 2);
@@ -1974,8 +2008,9 @@ const activities: ActivityDef[] = [
     group: 'Mind & Body',
     minAge: 12,
     maxAge: 35,
-    hideWhenUnavailable: true,
-    available: (c) => free(c) && !isFighter(c) && (peekFight(c.p)?.skill ?? 0) >= 20 && !!peekFight(c.p)?.disc && c.p.stats.health >= 40 && peekFight(c.p)?.retired === undefined,
+    available: (c) => tournamentOpen(c) && wellEnough(c),
+    onlyWhere: tournamentOpen,
+    lockReason: illReason,
     run: (c) => {
       const st = f(c);
       const opp = c.rng.int(15, 45);
@@ -1983,7 +2018,7 @@ const activities: ActivityDef[] = [
       st.gym = c.s.year;
       if (c.rng.chance(p)) {
         st.amW++;
-        st.skill = Math.min(70, talentOf(c, st), st.skill + 2);
+        st.skill = practise(c, st, 70, 2);
         c.h.stat('happiness', 6);
         if (canCompete(c) && (st.invite === undefined || st.invite <= c.s.year - 3)) return { event: 'base.fx_go_am' };
         const city = c.p.city;
@@ -1995,7 +2030,7 @@ const activities: ActivityDef[] = [
         ]);
       }
       st.amL++;
-      st.skill = Math.min(70, talentOf(c, st), st.skill + 1);
+      st.skill = practise(c, st, 70, 1);
       c.h.stat('happiness', -3);
       c.h.stat('health', -2);
       return say(c, 'fx_tour_loss', [
@@ -2016,8 +2051,9 @@ const activities: ActivityDef[] = [
     },
     group: 'Career',
     minAge: 16,
-    hideWhenUnavailable: true,
-    available: (c) => isFighter(c) && f(c).camp !== c.s.year,
+    available: (c) => campOpen(c) && wellEnough(c),
+    onlyWhere: campOpen,
+    lockReason: illReason,
     run: (c) => {
       const st = f(c);
       st.camp = c.s.year;
@@ -2026,8 +2062,8 @@ const activities: ActivityDef[] = [
       if (r.injured) {
         c.h.stat('health', -6);
         st.edge = (st.edge ?? 0) - 2;
-        if (r.injured === 'tear') injure(c, disc(c) === 'kickboxing' ? 'sprained_ankle' : 'broken_arm');
-        return rotate(c, 'fx_camp.hurt', CAMP_HURT);
+        const hurt = r.injured === 'tear' ? injure(c, disc(c) === 'kickboxing' ? 'sprained_ankle' : 'broken_arm') : '';
+        return rotate(c, 'fx_camp.hurt', CAMP_HURT) + (hurt ? c.t(` The injury: ${hurt}.`, ` Sakatlığın: ${hurt}.`) : '');
       }
       grow(c, st, c.age < 33 ? c.rng.int(1, 2) : 1);
       c.h.stat('health', 1);
@@ -2081,10 +2117,7 @@ const activities: ActivityDef[] = [
     minAge: 16,
     hideWhenUnavailable: true,
     available: (c) => isFighter(c) && !f(c).bout,
-    run: (c) => {
-      c.h.stat('happiness', -2);
-      return retire(c, c.p.jobLevel >= CHAMP ? 'top' : 'choice');
-    },
+    run: hangUpGloves,
   },
   {
     id: 'fx_class',
@@ -2108,6 +2141,15 @@ const activities: ActivityDef[] = [
 ];
 
 // ------------------------------------------------------------------ yearly tick, schedule, tiles, panel
+
+const PUT_OFF: ((n: string) => Pair)[] = [
+  (n) => [`Your big fight was put off to next year: ${n}. Get well first.`, `Büyük maçın gelecek yıla ertelendi: ${n}. Önce iyileşmen gerek.`],
+  (n) => [`The doctor would not sign for this year's big fight: ${n}. New date next year.`, `Doktor bu yılki büyük maçına onay vermedi: ${n}. Yeni tarih gelecek yıl.`],
+];
+const CALLED_OFF: ((n: string) => Pair)[] = [
+  (n) => [`You did not fight this year: ${n}. Get well first.`, `Bu yıl maça çıkmadın: ${n}. Önce iyileşmen gerek.`],
+  (n) => [`The doctor kept you off every card this year: ${n}.`, `Doktor bu yıl hiçbir maça çıkmana izin vermedi: ${n}.`],
+];
 
 /** Once a year: the fighter's body and craft, the smaller fights on the undercard, forced retirement. */
 export function fightOnYear(c: Ctx): void {
@@ -2139,7 +2181,15 @@ export function fightOnYear(c: Ctx): void {
   fightTraining(c, 'gym');
   fightTraining(c, 'gym');
   // the smaller fights of the year (no mini-game): amateurs fight often, contenders rarely
-  const n = c.p.jobLevel === AM ? 2 : c.p.jobLevel === PRO ? 2 : c.p.jobLevel === RANKED ? 1 : 0;
+  let n = c.p.jobLevel === AM ? 2 : c.p.jobLevel === PRO ? 2 : c.p.jobLevel === RANKED ? 1 : 0;
+  // no bout with a serious illness or injury: the big one is put off, the smaller ones are called off
+  const sick = acuteIllness(c.p);
+  if (sick) {
+    const due = (st.next ?? 0) <= c.s.year;
+    if (due) st.next = c.s.year + 1;
+    if (due || n > 0) c.h.log(rotateWith(c, due ? 'fx.put_off' : 'fx.called_off', due ? PUT_OFF : CALLED_OFF, condName(c, sick.id)), 'bad');
+    n = 0;
+  }
   if (n > 0) {
     let w = 0;
     let l = 0;
@@ -2190,10 +2240,10 @@ export function fightSchedule(c: Ctx, current: string | null): string | null {
   if (!st) return current;
   if (isFighter(c) && c.p.jobLevel === AM && !st.bout) {
     // the amateur's big moments come first: the world championships, then a promoter at the door
-    if (st.national && !c.h.has('fx_worlds') && st.amW >= 3) return 'base.job_fx_worlds';
+    if (st.national && !c.h.has('fx_worlds') && st.amW >= 3 && wellEnough(c)) return 'base.job_fx_worlds';
     if ((st.amW >= 4 || (c.age >= 20 && st.amW >= 2)) && (st.proAsk ?? -99) <= c.s.year - 2) return 'base.job_fx_turn_pro';
   }
-  if (isFighter(c) && !st.bout && (st.next ?? 0) <= c.s.year && c.p.stats.health >= 20) return 'base.job_fx_card';
+  if (isFighter(c) && !st.bout && (st.next ?? 0) <= c.s.year && c.p.stats.health >= 20 && wellEnough(c)) return 'base.job_fx_card';
   if (!isFighter(c) && st.after !== undefined && st.after <= c.s.year) return 'base.fx_after';
   return current;
 }

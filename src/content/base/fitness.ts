@@ -35,8 +35,8 @@ const PHYSIO_USD = 200;
 
 const free = (c: Ctx) => c.p.jailYears === 0;
 /** Playtest round 5 (#12): no hard session and no race while seriously ill (acute, level 2 or 3). Resting stays open. */
-const wellEnough = (c: Ctx) => !acuteIllness(c.p);
-const illReason = (c: Ctx) => {
+export const wellEnough = (c: Ctx) => !acuteIllness(c.p);
+export const illReason = (c: Ctx) => {
   const name = condTitle(c, acuteIllness(c.p)!.id);
   return c.t(`${name}: get better first`, `${name}: önce iyileşmen gerekir`);
 };
