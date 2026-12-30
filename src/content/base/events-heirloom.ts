@@ -1226,10 +1226,11 @@ export const heirloomEvents: EventDef[] = [
           `${Subj(c)} için bu ilk korku değil: ${htr}.${more[1]} Bu sefer de geri gelecek.`,
         );
       }
-      if (established(c, it))
+      const hands = it.generations - 1; // `generations` counts the first keeper too
+      if (established(c, it) && hands > 0)
         return c.t(
-          `${cap(subj(c, it))}, in the family since ${it.sinceYear}. It has changed hands ${it.generations > 1 ? `${it.generations} times` : 'before'} and nobody has ever lost it. It is not going to be you.`,
-          `${Subj(c)}, ${it.sinceYear} yılından beri ailede. Bunca el değiştirdi, kimse kaybetmedi. İlk kaybeden sen olmayacaksın.`,
+          `${cap(subj(c, it))}, in the family since ${it.sinceYear}. It has changed hands ${hands === 1 ? 'once' : hands === 2 ? 'twice' : `${hands} times`} and nobody has ever lost it. It is not going to be you.`,
+          `${Subj(c)}, ${it.sinceYear} yılından beri ailede. ${hands === 1 ? 'Bir kez' : `${hands} kez`} el değiştirdi, kimse kaybetmedi. İlk kaybeden sen olmayacaksın.`,
         );
       return c.t(
         `${cap(subj(c, it))}, in the family since ${it.sinceYear}. Nobody has ever lost it. It is not going to be you.`,

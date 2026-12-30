@@ -278,7 +278,7 @@ export function Home({ app }: { app: AppApi }) {
   const tierId = currentTier(p);
   const tier = homeTier(tierId);
   const garden = !!tier?.garden;
-  const title = p.ext?.house ? homeTitle(tierId, p.city, app.lang) : T(p.home.name);
+  const title = p.ext?.house ? homeTitle(tierId, p.city, app.lang, p.countryId) : T(p.home.name);
   const pets = alivePets(p);
   const remembered = petsOf(p).filter((x) => !x.alive && !x.gone);
 
