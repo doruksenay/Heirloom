@@ -32,7 +32,7 @@ import { CLAWBACK_YEARS, settleEstate, type EstateMode, type EstateSettlement, t
 import { newMortgage, mortgagePayment, mortgagePayoff } from './economy';
 import { ensureGrandkids, type Grandkid } from '../content/base/events-elder';
 import { say, sayWith, type Pair } from '../content/base/lines';
-import { goalsReached, noteChallengeLife, ragsFounder, scoreLife } from './challenge';
+import { goalsReached, lifeStartWorth, noteChallengeLife, ragsFounder, scoreLife } from './challenge';
 import { courtPending, isPetty, peekCrime } from '../content/base/street-law';
 import { MORE_LAST_WORDS } from '../content/base/heirloom-more';
 import { KID_WED_FLAG, kidReadyForBaby } from '../content/base/kid-milestones';
@@ -2184,7 +2184,7 @@ export function challengeLiveScore(s: GameState): number {
   const kids = p.relations.filter((r) => r.kind === 'child');
   const grandchildren = kids.reduce((n, r) => n + (s.people[r.personId]?.kids ?? 0), 0);
   const netWorth = p.money + homeEquity(p.home) + packNetWorth(s);
-  return scoreLife({ age: s.year - p.birthYear, netWorth, children: kids.length, grandchildren }, getCountry(p.countryId).wageFactor, goalsReached(s), s.dynasty.heirlooms.length);
+  return scoreLife({ age: s.year - p.birthYear, netWorth, children: kids.length, grandchildren }, getCountry(p.countryId).wageFactor, goalsReached(s), s.dynasty.heirlooms.length, lifeStartWorth(s));
 }
 
 /** Ends the player's life (death or hand-over) and records it in the family history. */

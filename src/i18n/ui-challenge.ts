@@ -2,8 +2,8 @@
 export const TR_CHALLENGE: Record<string, string> = {
   'Dynasty Challenge': 'Hanedan Mücadelesi',
   'Ten generations, starting with nothing. Every life scores points.': 'Sıfırdan başlayan on kuşak. Her hayat puan kazandırır.',
-  'Points: 10 a year lived, 1 for each {per} left (up to 2,000), 80 a child, 40 a grandchild, 150 a life goal, 50 an heirloom, and 300 for a life that ends worth over {climb}. The founder gets no help from home after 18. Only a full run of ten lives sets a best.':
-    'Puanlar: yaşanan her yıl 10, bırakılan her {per} için 1 (en fazla 2.000), çocuk başına 80, torun başına 40, hayat hedefi başına 150, yadigâr başına 50 ve hayatın sonunda servetin {climb} üstündeyse 300. Kurucu 18 yaşından sonra aileden yardım almaz. Rekoru yalnızca on hayatı tamamlanan bir koşu kırar.',
+  'Points: 10 a year lived, 1 for each {per} left (up to 2,000), 80 a child, 40 a grandchild, 150 a life goal, 50 an heirloom, and 300 for a life that starts under {climb} and ends over it. The founder gets no help from home after 18. Only a full run of ten lives sets a best.':
+    'Puanlar: yaşanan her yıl 10, bırakılan her {per} için 1 (en fazla 2.000), çocuk başına 80, torun başına 40, hayat hedefi başına 150, yadigâr başına 50 ve {climb} altında bir servetle başlayan hayat bu eşiğin üstünde biterse 300. Kurucu 18 yaşından sonra aileden yardım almaz. Rekoru yalnızca on hayatı tamamlanan bir koşu kırar.',
   'Start the challenge': 'Mücadeleye başla',
   'Best: {n} points': 'En iyi: {n} puan',
   'Challenge': 'Mücadele',
@@ -22,6 +22,6 @@ export const TR_CHALLENGE: Record<string, string> = {
   'grandchildren {n}': 'torunlar {n} puan',
   'goals {n}': 'hedefler {n} puan',
   'heirlooms {n}': 'yadigârlar {n} puan',
-  // playtest round 6 (#51): the 300 points are for the money a life ends with, so an heir born rich gets them too
-  'wealth threshold {n}': 'servet eşiği {n} puan',
+  // playtest round 6 (#51): the 300 points are for the money a life ends with, round 7: only a life that starts under it
+  'over the wealth threshold {n}': 'servet eşiğini aşma {n} puan',
 };
