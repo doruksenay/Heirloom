@@ -187,6 +187,17 @@ export interface PackPanel {
   note?: string;
 }
 
+/** See ContentPack.inheritCash. Game money. */
+export interface InheritCash {
+  /** Change of the heir's cash (negative when the tax takes more than a sale or a trust brings). */
+  cash: number;
+  /** Tax on the holdings paid by onInherit. */
+  tax: number;
+  /** Value of the holdings sold for it, and what selling them cost. */
+  sold: number;
+  saleCost: number;
+}
+
 export interface ContentPack {
   id: string;
   title: string;
@@ -238,6 +249,11 @@ export interface ContentPack {
    * netWorth): shown as a line of the settlement. No RNG.
    */
   inheritDebts?: (s: GameState) => number;
+  /**
+   * What this pack's onInherit will do to the heir's cash (tax paid from it, a trust paid into it, holdings sold for the
+   * tax), given the cash the heir gets from the estate, so the heir picker shows the cash the Bank will. No writes, no RNG.
+   */
+  inheritCash?: (s: GameState, cash: number) => InheritCash | undefined;
   /** Called when the next generation takes over; move anything that should be inherited. */
   onInherit?: (prev: Player, next: Player, s: GameState) => string | void;
   /**

@@ -1300,7 +1300,7 @@ export interface HeirCard extends HeirOption {
   settlement: EstateSettlement;
 }
 
-/** The cash an heir starts with after a settlement (before the packs' own hooks add or take anything). */
+/** The cash an heir starts with after a settlement (with what the packs' hooks add or take: EstateSettlement.packCash). */
 export const startCash = (st: EstateSettlement): number => st.cashShare + st.own - st.clawback - st.buyoutOwn - st.familyDebt;
 
 /**
@@ -2424,7 +2424,7 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
   delete np.estate;
   delete np.estateWays;
   delete np.inherited;
-  np.money = st.cashShare;
+  np.money = st.cashShare - (st.packCash ?? 0); // the packs' hooks below move that part themselves
   // a flat the family bought the heir becomes the family's home when the parents rented (engine/family-invest.ts)
   const ownFlat = st.ownFlat;
   // the heir's own savings come on top (computed before the job below, from the record the heir card read)
@@ -2603,6 +2603,9 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
   const sibTr = one ? `${oneTr} ${one.firstName}` : 'kardeşlerin';
   const fmt = (n: number) => c2.h.fmt(n);
   const hl = s.dynasty.heirlooms.length > 0;
+  // the cash named below is what is left once the tax on the property is paid from it (#54); the property line says how much
+  const taxed = (st.packCash ?? 0) < 0;
+  const [afterEn, afterTr] = taxed ? [' once the tax on the property was paid', ' (mülk vergisi ödendikten sonra)'] : ['', ''];
   if (handedOver) {
     c2.h.log(
       c2.t(
@@ -2614,8 +2617,8 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
     if (st.cashShare > 0)
       c2.h.log(
         splitWays > 1
-          ? c2.t(`${pn} shared out half of the family savings between the heirs. Your part in cash: ${fmt(st.cashShare)}.`, `${pn} aile birikiminin yarısını mirasçılar arasında paylaştırdı. Sana nakit olarak düşen: ${fmt(st.cashShare)}.`)
-          : c2.t(`${prev.firstName} gave you half of the family savings: ${fmt(st.cashShare)}.`, `${prev.firstName} aile birikiminin yarısını sana verdi: ${fmt(st.cashShare)}.`),
+          ? c2.t(`${pn} shared out half of the family savings between the heirs. Your part in cash: ${fmt(st.cashShare)}${afterEn}.`, `${pn} aile birikiminin yarısını mirasçılar arasında paylaştırdı. Sana nakit olarak düşen: ${fmt(st.cashShare)}${afterTr}.`)
+          : c2.t(`${prev.firstName} gave you half of the family savings: ${fmt(st.cashShare)}${afterEn}.`, `${prev.firstName} aile birikiminin yarısını sana verdi: ${fmt(st.cashShare)}${afterTr}.`),
       );
     if (tax > 0) c2.h.log(c2.t(`The tax office took its cut of the gift: ${fmt(tax)}.`, `Vergi dairesi bu bağıştan payını aldı: ${fmt(tax)} intikal vergisi.`));
     if (st.kept > 0)
@@ -2661,8 +2664,8 @@ export function continueAsChild(s: GameState, heirId: string, homeChoice?: HomeC
     if (st.cashShare > 0)
       c2.h.log(
         c2.t(
-          `You inherited ${fmt(st.cashShare)}${home ? (hl ? ', the family home and the heirlooms' : ' and the family home') : hl ? ' and the family heirlooms' : ''}.`,
-          `Sana ${fmt(st.cashShare)}${home ? (hl ? ', aile evi ve yadigârlar' : ' ve aile evi') : hl ? ' ve aile yadigârları' : ''} miras kaldı.`,
+          `You inherited ${fmt(st.cashShare)}${taxed ? ' in cash after the tax on the property' : ''}${home ? (hl ? ', the family home and the heirlooms' : ' and the family home') : hl ? ' and the family heirlooms' : ''}.`,
+          `Sana ${taxed ? 'mülk vergisinden sonra ' : ''}${fmt(st.cashShare)}${home ? (hl ? ', aile evi ve yadigârlar' : ' ve aile evi') : hl ? ' ve aile yadigârları' : ''} miras kaldı.`,
         ),
       );
     else if (home)

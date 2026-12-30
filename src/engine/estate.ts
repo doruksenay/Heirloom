@@ -1,7 +1,7 @@
 import type { GameState, Person, Player } from './types';
 import { getCountry } from './world';
 import { HANDOVER_GIFT, canBorrow, homeEquity, inheritanceTax, mortgagePayoff, newMortgage, usableOutside } from './economy';
-import { allJobs, enabledPacks, packInheritDebts, packInheritTax, packNetWorth } from '../content/registry';
+import { allJobs, enabledPacks, packInheritCash, packInheritDebts, packInheritTax, packNetWorth } from '../content/registry';
 import { ageOf, heirOwnSavings } from './context';
 import { heirOwnFlat } from './family-invest';
 import { salaryFor } from './careers';
@@ -57,8 +57,8 @@ export interface SiblingShare {
  *
  * Identities that always hold (tests/econ-v2-estate.test.ts):
  * - parentNetWorth = cash + homeEquity + holdings
- * - death:    parentNetWorth + writtenOff + clawback = tax + packTax + Σ siblings.amount + heirPart  (all shared out)
- * - handover: parentNetWorth = tax + packTax + kept + Σ siblings.amount + heirPart                    (kept = still the parent's)
+ * - death:    parentNetWorth + writtenOff + clawback = tax + packTax + propSaleCost + Σ siblings.amount + heirPart  (all shared out)
+ * - handover: parentNetWorth = tax + packTax + propSaleCost + kept + Σ siblings.amount + heirPart    (kept = still the parent's)
  * - netWorth = own − clawback + heirPart − loanRounding (+ the heir's own flat when the parents rented); `actual` is
  *   what was measured after the packs' hooks ran
  */
@@ -105,10 +105,17 @@ export interface EstateSettlement {
   homeTo: 'heir' | 'sold' | 'none';
   /** Equity of the home the heir takes, before any buy-out loan (0 when sold or none). */
   home: number;
-  /** Holdings taken in kind, after the packs' tax. */
+  /** Holdings taken in kind, after the packs' tax and what was sold to pay it. */
   inKind: number;
-  /** Cash from the estate (after paying brothers and sisters from it); negative = unsecured debt carried. */
+  /** Cash from the estate, after paying brothers and sisters and the tax on let property from it, with a family trust
+   * (packCash); negative = unsecured debt carried. */
   cashShare: number;
+  /** The part of cashShare the packs' hand-over adds or takes (tax on the property, a family trust); missing = 0. */
+  packCash?: number;
+  /** Tax on the property holdings (part of packTax), and the holdings sold to pay it with their selling costs. */
+  propTax?: number;
+  propSold?: number;
+  propSaleCost?: number;
   /** Unsecured debt of the parent that came to the heir (included in cashShare). */
   debt: number;
   /** Brothers and sisters paid from the heir's own savings. */
@@ -273,11 +280,15 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
       left = 0;
     }
   }
-  const cashShare = round(pot);
+  // what the packs' hand-over does to that cash (playtest round 7, #54: the tax on the property leaves it, so the heir
+  // card and the log named money the Bank never had). It only moves between the cash and the in-kind side.
+  const pack = packInheritCash(s, round(pot));
+  const cashShare = round(pot + pack.cash);
+  const inKind = inKindAll - round(pack.cash) - round(pack.saleCost);
   // the loan is one new mortgage with what was owed before (continueAsChild): its instalments round up, so what it
   // takes to clear it can be a few units more than the sum borrowed; that is part of the heir's cost
   const refi = buyoutLoan > 0 ? round(mortgagePayoff(newMortgage(mortgage + buyoutLoan, age, prev.countryId))) - mortgage - buyoutLoan : 0;
-  const heirPart = round(homeTaken + inKindAll + cashShare - buyoutOwn - buyoutLoan - familyDebt);
+  const heirPart = round(homeTaken + inKind + cashShare - buyoutOwn - buyoutLoan - familyDebt);
   const siblings: SiblingShare[] = shared > 0 ? others.map((k) => ({ id: k.id, name: k.firstName, amount: round(fairShare), owed: 0 })) : others.map((k) => ({ id: k.id, name: k.firstName, amount: 0, owed: 0 }));
   // with a grandchild heir the old player's children are all "others"; the family debt is owed to them in turn
   let owe = familyDebt;
@@ -313,8 +324,11 @@ export function settleEstate(s: GameState, heir: EstateHeir, kids: Person[], mod
     siblings,
     homeTo,
     home: homeTaken,
-    inKind: inKindAll,
+    inKind,
     cashShare,
+    ...(pack.cash ? { packCash: round(pack.cash) } : {}),
+    ...(pack.tax ? { propTax: round(pack.tax) } : {}),
+    ...(pack.sold ? { propSold: round(pack.sold), propSaleCost: round(pack.saleCost) } : {}),
     debt: round(debt - writtenOff - clawback),
     buyoutOwn,
     buyoutLoan,

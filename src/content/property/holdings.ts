@@ -1,4 +1,4 @@
-import type { Ctx } from '../types';
+import type { Ctx, InheritCash } from '../types';
 import type { GameState, Mortgage, Player } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { HOME_GROWTH, HOME_UPKEEP, canBorrow, creditIncome, mortgagePayoff, newMortgage } from '../../engine/economy';
@@ -367,4 +367,24 @@ export function payPropertyTax(next: Player, tax: number, year: number): { tax: 
   // what the holdings could not cover (a crash left less than the loan) is written off with the estate
   if (need < 0) next.money += -need;
   return { tax: tax - Math.max(0, need), fromCash, sold };
+}
+
+/**
+ * What onInherit (index.ts) will do to an heir who gets this much cash from the estate: the trust paid in, the tax paid
+ * from the cash, holdings sold for the rest. Runs payPropertyTax on a copy, so the heir card and the hand-over agree.
+ */
+export function inheritCashOf(s: GameState, cash: number): InheritCash | undefined {
+  const due = propertyTaxOf(s.player);
+  const st = raw(s.player);
+  if (!st) return undefined;
+  const trust = st.trust ?? 0;
+  if (!due && !trust) return undefined;
+  const { trust: _paid, ...held } = structuredClone(st);
+  const next = { countryId: s.player.countryId, money: cash + trust, flags: {}, ext: { prop: held } } as unknown as Player;
+  const sum = () => Object.values((next.ext!.prop as PropState).v).reduce<number>((a, b) => a + (b ?? 0), 0);
+  const gross = sum();
+  const worth = propertyWorth(next);
+  payPropertyTax(next, due, s.year);
+  const moved = next.money - cash;
+  return { cash: moved, tax: due, sold: gross - sum(), saleCost: worth + trust - due - moved - propertyWorth(next) };
 }
