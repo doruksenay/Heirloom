@@ -144,7 +144,7 @@ describe('item 3: the shop fork after the player’s own shop ended', () => {
     choose(s, 'stay');
     const after = s.player.log.slice(n).map((x) => x.text).join(' ');
     expect(after).not.toContain('ya açsaydım');
-    expect(after).toContain('eski dükkânın');
+    expect(after).toContain('eski işinin defterleri');
   });
   it('a foreman who never had a shop still gets the first fork and the old "what if" line', () => {
     const s = baker(32);

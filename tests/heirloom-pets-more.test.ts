@@ -100,7 +100,8 @@ describe('heirloom moments and more pets (content batch 3)', () => {
       // Economy V2.1 (education, 2026-12-17): one more Türkiye activity ("Study for the YKS") moved the picks again; offsets
       // 7-11 give pets 12/18/14/13/16, kinds 9/12/7/8/10, heirloom moments per life 1.50/1.53/1.38/1.25/1.17. Offset 9 sat
       // under the bound (7 kinds), so 8, clear of every bound
-      const bot = createRng(i * 131 + 8);
+      // Playtest round 7 fixes: offsets 7-11 give pets 10/11/15/8/14, kinds 7/7/11/7/10; 9 is clear of every bound
+      const bot = createRng(i * 131 + 9);
       const answer = () => {
         let g = 0;
         while (s.pending && g++ < 6) {

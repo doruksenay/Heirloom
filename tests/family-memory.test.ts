@@ -20,14 +20,14 @@ import { playHouseholds } from '../scripts/households-demo';
 const MEET = 'base.hh_memory';
 // Economy V2 integration: on seed 10 the founder has no money to lend in 2072 any more (lend and gift are closed), so
 // the stories below use seed 6, the first that reaches the meeting with the same household after refuse, lend and gift
-// alike (scan 1–40; 1 is odd, so the founder would be a mother). The refusal tests passed on 10 and pass on 6 unchanged.
-const STORY = 6;
+// alike (scan 1–40; playtest round 7 moved the lives again: seed 24 is now the first even one that passes every story; 1 is odd, so the founder would be a mother). The refusal tests passed on 10 and pass on 6 unchanged.
+const STORY = 24;
 const MIX = { ...MEETING_MIX };
 const BUSINESS_ONLY = { none: 0, business: 100, reminder: 0, social: 0, career: 0, romance: 0, feud: 0 };
 const hash = (s: GameState) => createHash('sha256').update(JSON.stringify(s)).digest('hex');
 const ledgerSum = (s: GameState, key: string) => cashStatements(s).flatMap((st) => st.rows).filter((r) => r.key === key).reduce((a, r) => a + r.amount, 0);
 
-/** Seed STORY (6, TR): the founder Nur is asked by a neighbour family in 2079; the heir meets their child in 2097. */
+/** Seed STORY (24, TR): the founder Nur is asked by a neighbour family; the heir meets their child a generation later. */
 function atMeeting(first: 'refuse' | 'lend' | 'gift', lang: 'tr' | 'en' = 'tr', seed = STORY) {
   const r = playMemory(seed, first, 'refuse', 'talk', lang, { stopAt: MEET });
   expect(r.s.pending?.eventId).toBe(MEET);
