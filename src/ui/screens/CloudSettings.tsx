@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { T } from '../../i18n/ui';
+import { useArmed } from '../arming';
 import { PRODUCTS } from '../../platform/purchases';
 import {
   cloudConfigured,
@@ -52,6 +53,9 @@ export function CloudSettings({ app }: { app: AppApi }) {
   const [gift, setGift] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmRestore, setConfirmRestore] = useState(false);
+  // these questions replace the button that asked them: a double tap must not answer (arming.ts)
+  const restoreArmed = useArmed(confirmRestore ? 'restore' : '');
+  const deleteArmed = useArmed(confirmDelete ? 'delete' : '');
   const [nick, setNick] = useState(app.profile.cloud?.nickname ?? '');
   if (!cloudConfigured()) return null;
   const c = app.profile.cloud ?? {};
@@ -187,10 +191,10 @@ export function CloudSettings({ app }: { app: AppApi }) {
             </div>
             {confirmRestore ? (
               <div class="row">
-                <button type="button" class="btn small" style={{ color: 'var(--text-bad)' }} disabled={busy} onClick={doRestore}>
+                <button type="button" class="btn small" style={{ color: 'var(--text-bad)' }} disabled={busy} onClick={() => restoreArmed && doRestore()}>
                   {T('Bring my family')}
                 </button>
-                <button type="button" class="btn small ghost" onClick={() => setConfirmRestore(false)}>
+                <button type="button" class="btn small ghost" onClick={() => restoreArmed && setConfirmRestore(false)}>
                   {T('Cancel')}
                 </button>
               </div>
@@ -213,14 +217,14 @@ export function CloudSettings({ app }: { app: AppApi }) {
           <div class="item-sub">{T('Deletes the family code, the online save and your leaderboard entries from our server. The game on this phone stays.')}</div>
           {confirmDelete ? (
             <div class="row">
-              <button type="button" class="btn small" style={{ color: 'var(--text-bad)' }} disabled={busy} onClick={() => run(async () => {
+              <button type="button" class="btn small" style={{ color: 'var(--text-bad)' }} disabled={busy} onClick={() => deleteArmed && run(async () => {
                   const r = await deleteCloudData();
                   setConfirmDelete(false);
                   app.toast(r.ok ? T('Cloud data deleted.') : cloudErrorText(r.error));
                 })}>
                 {T('Yes, delete')}
               </button>
-              <button type="button" class="btn small ghost" onClick={() => setConfirmDelete(false)}>
+              <button type="button" class="btn small ghost" onClick={() => deleteArmed && setConfirmDelete(false)}>
                 {T('Cancel')}
               </button>
             </div>
