@@ -85,7 +85,10 @@ describe('#41 lines that read wrong', () => {
     PARTNERSHIPS.offers = false;
     MEMORY_RETURN.gate = false;
     try {
-      const { s } = playMemory(54, 'refuse', 'refuse', 'talk', lang, { stopAt: 'base.hh_meet' });
+      // the first seed whose life reaches the meeting: any change to the event pool moves which one that is
+      let seed = 54;
+      let s = playMemory(seed, 'refuse', 'refuse', 'talk', lang, { stopAt: 'base.hh_meet' }).s;
+      while (!s.pending && seed < 74) s = playMemory(++seed, 'refuse', 'refuse', 'talk', lang, { stopAt: 'base.hh_meet' }).s;
       const hh = s.households!.list.find((h) => h.id === s.pending!.vars.hh)!;
       choose(s, choice);
       return { s, line: albumMemoryLine(s, hh, lang)! };
