@@ -9,6 +9,8 @@ import { peekFame } from '../base/fame-state';
 
 const F = { category: 'fame', weight: 7 } as const;
 const fans = (c: Ctx) => peekFame(c.p)?.fans ?? 0;
+/** The year the player was `age`: these stories look back on a life that began in 2026 or later (S4-11). */
+const lived = (c: Ctx, age: number) => c.p.birthYear + age;
 const known = (n: number) => (c: Ctx) => fans(c) >= n && c.p.jailYears === 0;
 /** The grown child who asks for the stage name: the closest one 16 or older (no rng, so seeds stay put). */
 const heirToName = (c: Ctx) =>
@@ -89,10 +91,10 @@ const LATE: QuickEvent[] = [
   {
     ...F, id: 'fame.late_documentary', ages: [45, 92], once: true, when: known(100000),
     title: ['A film crew wants to make a documentary about you.', 'Bir film ekibi hakkında belgesel çekmek istiyor.'],
-    text: ['They have lights, a very young director and an alarming number of questions about 1994.', 'Işıkları, çok genç bir yönetmenleri ve 1994 hakkında endişe verici sayıda sorusu var.'],
+    text: (c) => [`They have lights, a very young director and an alarming number of questions about ${lived(c, 25)}.`, `Işıkları, çok genç bir yönetmenleri ve ${lived(c, 25)} yılı hakkında endişe verici sayıda sorusu var.`],
     options: [
       { id: 'yes', label: ['Say yes and open the archives', 'Evet de, arşivi aç'], stats: { happiness: 4, smarts: 1 }, legacy: 5, usd: 300, tone: 'good', result: ['They filmed you making toast for six hours. It became the best scene. It won a small prize at a festival in the rain.', 'Altı saat boyunca senin tost yapmanı çektiler. En iyi sahne o oldu. Yağmurlu bir festivalde küçük bir ödül aldı.'] },
-      { id: 'limited', label: ['Agree, with conditions', 'Şartlarla kabul et'], stats: { happiness: 2 }, legacy: 2, result: ['They honoured eleven of your fourteen conditions. The film is shorter than you hoped and somehow truer.', 'Ondört şartından on birini kabul ettiler. Film umduğundan kısa ve nedense daha doğru.'] },
+      { id: 'limited', label: ['Agree, with conditions', 'Şartlarla kabul et'], stats: { happiness: 2 }, legacy: 2, result: ['They honoured eleven of your fourteen conditions. The film is shorter than you hoped and somehow truer.', 'On dört şartından on birini kabul ettiler. Film umduğundan kısa ve nedense daha doğru.'] },
       { id: 'no', label: ['Say no', 'Hayır de'], result: ['They made it without you, using archive footage and a man who once met you at a petrol station.', 'Sensiz çektiler; arşiv görüntüleri ve seninle bir benzinlikte tanışmış bir adamla.'] },
     ],
   },
@@ -102,7 +104,7 @@ const LATE: QuickEvent[] = [
     text: ['For years you each read the other’s reviews first. The news comes by phone, in a voice made careful.', 'Yıllarca ikiniz de önce diğerinin eleştirilerini okudunuz. Haber telefonla, dikkatli bir sesle geliyor.'],
     options: [
       { id: 'speak', label: ['Go and say a few words', 'Git ve birkaç söz söyle'], stats: { happiness: -1 }, legacy: 3, tone: 'good', result: ['You said you had never won anything without them in the room. It was true and cost you nothing to say.', 'Odada onlar olmadan hiçbir şey kazanmadığını söyledin. Doğruydu ve söylemek sana hiçbir şeye mal olmadı.'] },
-      { id: 'quiet', label: ['Attend quietly at the back', 'Arka sırada sessizce katıl'], stats: { happiness: -1 }, result: ['Others spoke. You stood outside afterwards for a while with your hat in your hands, thinking of 1988.', 'Başkaları konuştu. Sonrasında elinde şapkanla bir süre dışarıda durup 1988’i düşündün.'] },
+      { id: 'quiet', label: ['Attend quietly at the back', 'Arka sırada sessizce katıl'], stats: { happiness: -1 }, result: (c) => [`Others spoke. You stood outside afterwards for a while with your hat in your hands, thinking of ${lived(c, 27)}.`, `Başkaları konuştu. Sonrasında elinde şapkanla bir süre dışarıda durup ${lived(c, 27)} yılını düşündün.`] },
       { id: 'send', label: ['Send flowers and a short note', 'Çiçek ve kısa bir not gönder'], stats: { happiness: -2 }, result: ['The note took you an hour to write and was seven words long. They were the right seven.', 'Notu yazman bir saat sürdü ve yedi kelimeydi. Doğru yedi kelimeydi.'] },
     ],
   },
@@ -166,7 +168,7 @@ const LATE: QuickEvent[] = [
     title: ['A stranger on the bus knows who you are.', 'Otobüste bir yabancı kim olduğunu biliyor.'],
     text: ['They are very old and very sure. “You,” they say, pointing a stick. “You were on the wireless.”', 'Çok yaşlı ve çok emin. "Sen," diyor, bir bastonla işaret ederek. "Sen radyodaydın."'],
     options: [
-      { id: 'chat', label: ['Sit down and talk', 'Otur ve konuş'], stats: { happiness: 3 }, tone: 'good', result: ['They told you the whole of 1971 and where they had been when they first heard you. You missed your stop and did not mind.', 'Sana bütün 1971’i ve seni ilk duyduklarında nerede olduklarını anlattılar. Durağını kaçırdın ve umursamadın.'] },
+      { id: 'chat', label: ['Sit down and talk', 'Otur ve konuş'], stats: { happiness: 3 }, tone: 'good', result: (c) => [`They told you the whole of ${lived(c, 25)} and where they had been when they first heard you. You missed your stop and did not mind.`, `Sana bütün ${lived(c, 25)} yılını ve seni ilk duyduklarında nerede olduklarını anlattılar. Durağını kaçırdın ve umursamadın.`] },
       { id: 'smile', label: ['Smile and nod', 'Gülümse ve başını salla'], stats: { happiness: 1 }, result: ['You nodded the nod of a person caught in a good memory. They nodded back. The bus did the rest.', 'İyi bir anıya yakalanmış birinin başını sallayışıyla salladın. Onlar da karşılık verdi. Gerisini otobüs halletti.'] },
     ],
   },
@@ -205,7 +207,7 @@ const LATE: QuickEvent[] = [
     title: ['A neighbour asks you to play at a garden party.', 'Bir komşu bahçe partisinde sahne almanı rica ediyor.'],
     text: ['Eight guests, a trestle table and a speaker held up with a book. It is the smallest show of your career.', 'Sekiz konuk, bir katlanır masa ve bir kitapla ayakta tutulan bir hoparlör. Kariyerinin en küçük gösterisi.'],
     options: [
-      { id: 'play', label: ['Play your heart out', 'Canla başla çal'], stats: { happiness: 5 }, tone: 'good', result: ['A child danced on a deckchair. It was the best audience you have had since the nineties.', 'Bir çocuk şezlongun üzerinde dans etti. Doksanlardan beri en iyi izleyiciydi.'] },
+      { id: 'play', label: ['Play your heart out', 'Canla başla çal'], stats: { happiness: 5 }, tone: 'good', result: ['A child danced on a deckchair. It was the best audience you have had in decades.', 'Bir çocuk şezlongun üzerinde dans etti. On yıllardır karşına çıkan en iyi izleyiciydi.'] },
       { id: 'drop', label: ['Come for the food only', 'Sadece yemek için gel'], stats: { happiness: 2 }, result: ['They asked three times. You said “I am retired” and had a second helping of the pastry.', 'Üç kez sordular. "Emekliyim" dedin ve börekten ikinci kez aldın.'] },
     ],
   },
