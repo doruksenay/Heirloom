@@ -2,7 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
 import { cap, kin, wage, earn } from '../base/util';
 import { fameState, gainFans, isPath, loseFans, peekFame, type FameState } from './state';
-import { compact, fameOf, free, hasPath } from './util';
+import { byPath, compact, fameOf, free, hasPath } from './util';
 
 // Fame pack, second set: 15 events for the gaps. The first break, life as a public person, the people around the
 // star and the long game. Randomness: one pick in setup where text varies, chances in resolve, never language-bound.
@@ -14,11 +14,6 @@ const peak = (c: Ctx) => peekFame(c.p)?.peakFame ?? 0;
 const kidsAged = (c: Ctx, min: number, max: number) => c.h.relatives('child').filter((k) => c.h.ageOf(k.person) >= min && c.h.ageOf(k.person) <= max);
 const pp = (c: Ctx): Person => c.h.person(String(c.vars.pid));
 const pn = (c: Ctx) => pp(c)?.firstName ?? '';
-/** Same text in both languages, path-dependent: [music, social, acting]. */
-const byPath = (c: Ctx, en: [string, string, string], tr: [string, string, string]) => {
-  const i = { music: 0, social: 1, acting: 2 }[peekFame(c.p)?.path ?? 'music'];
-  return c.t(en[i], tr[i]);
-};
 const scandal = (c: Ctx, share: number) => {
   const f = fs(c);
   f.scandals++;
@@ -138,7 +133,11 @@ export const fameExtraEvents: EventDef[] = [
       c.vars.pay = wage(c, c.rng.int(2000, 6000));
     },
     title: (c) => byPath(c, ['Your gig was cancelled.', 'Your livestream was cancelled.', 'Your dizi was cancelled.'], ['Konserin iptal edildi.', 'Canlı yayının iptal edildi.', 'Dizin yayından kalktı.']),
-    text: (c) => c.t('The organizer sent an email with six exclamation marks and no explanation. The venue found a wedding to host instead.', 'Organizatör altı ünlemli ve açıklamasız bir e-posta gönderdi. Mekân yerine bir düğün buldu.'),
+    text: (c) => byPath(
+        c,
+        ['The organizer sent an email with six exclamation marks and no explanation. The venue found a wedding to host instead.', 'The sponsor sent an email with six exclamation marks and no explanation. The slot went to a man who reviews kettles.', 'The channel sent an email with six exclamation marks and no explanation. Your slot went to a cooking contest.'],
+        ['Organizatör altı ünlemli ve açıklamasız bir e-posta gönderdi. Mekân yerine bir düğün buldu.', 'Sponsor altı ünlemli ve açıklamasız bir e-posta gönderdi. Yerini su ısıtıcısı inceleyen birine verdiler.', 'Kanal altı ünlemli ve açıklamasız bir e-posta gönderdi. Yayın saatini bir yemek yarışmasına verdiler.'],
+      ),
     choices: [
       {
         id: 'sue',
@@ -151,16 +150,21 @@ export const fameExtraEvents: EventDef[] = [
           }
           c.h.money(-Math.round(Number(c.vars.pay) / 4));
           c.h.stat('happiness', -3);
-          return c.t('The organizer disappeared and the lawyer did not. You paid the lawyer.', 'Organizatör ortadan kayboldu, avukat kaybolmadı. Avukatın parasını sen ödedin.');
+          return c.t('They stopped answering and the lawyer did not. You paid the lawyer.', 'Karşı taraf ortadan kayboldu, avukat kaybolmadı. Avukatın parasını sen ödedin.');
         },
       },
       {
         id: 'free',
-        label: (c) => c.t('Play for free on the pavement', 'Kaldırımda bedavaya çal'),
+        label: (c) => byPath(c, ['Play for free on the pavement', 'Go live anyway, for free', 'Read the last episode to the fans, for free'], ['Kaldırımda bedavaya çal', 'Yine de bedavaya yayına gir', 'Son bölümü hayranlara bedavaya oku']),
         resolve: (c) => {
           const g = gainFans(c, fs(c), fs(c).fans * 0.08 + 300);
           c.h.stat('happiness', 4);
-          return c.t(`You made a show out of nothing, on the pavement outside the venue. ${compact(c, g)} new fans and one noise complaint.`, `Mekânın önündeki kaldırımda yoktan bir gösteri çıkardın. ${compact(c, g)} yeni hayran ve bir gürültü şikâyeti.`);
+          const n = compact(c, g);
+          return byPath(
+            c,
+            [`You made a show out of nothing, on the pavement outside the venue. ${n} new fans and one noise complaint.`, `You went live from your kitchen with a phone against the sugar jar. ${n} new fans and one burnt dinner.`, `You played every part yourself on a park bench, moustache included. ${n} new fans and one confused park keeper.`],
+            [`Mekânın önündeki kaldırımda yoktan bir gösteri çıkardın. ${n} yeni hayran ve bir gürültü şikâyeti.`, `Telefonu şekerliğe dayayıp mutfaktan yayına girdin. ${n} yeni hayran ve yanmış bir akşam yemeği.`, `Bir park bankında bütün rolleri tek başına oynadın, bıyıklı olanı da. ${n} yeni hayran ve kafası karışmış bir park bekçisi.`],
+          );
         },
         tone: 'good',
       },
@@ -461,7 +465,7 @@ export const fameExtraEvents: EventDef[] = [
           c.h.money(-wage(c, 3000));
           const f = fs(c);
           f.skill = Math.min(100, f.skill + 3);
-          return c.t('You changed your look and your sound. The copycat spent a year catching up, and you were already bored of the new thing.', 'Görünümünü ve sesini değiştirdin. Taklitçi bir yıl yetişmeye çalıştı, sen yeniden sıkılmıştın bile.');
+          return c.t(`You changed your look and your ${byPath(c, ['sound', 'format', 'roles'], ['', '', ''])}. The copycat spent a year catching up, and you were already bored of the new thing.`, `Görünümünü ve ${byPath(c, ['', '', ''], ['sound\'unu', 'formatını', 'rollerini'])} değiştirdin. Taklitçi bir yıl yetişmeye çalıştı, sen yeniden sıkılmıştın bile.`);
         },
       },
     ],
@@ -476,16 +480,32 @@ export const fameExtraEvents: EventDef[] = [
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ age: Math.max(16, c.age + c.rng.int(-8, 8)) }).id;
     },
-    title: (c) => c.t(`${pn(c)} has come to every show.`, `${cap(pn(c))} her konserine geliyor.`),
-    text: (c) => c.t(`${pn(c)} has stood in the same spot at the front for two years and knows the setlist better than you do. After the show, ${pn(c)} hands you a flask of tea.`, `${cap(pn(c))} iki yıldır hep aynı yerde, en önde duruyor ve setlisti senden iyi biliyor. Gösteriden sonra sana bir termos sıcak kahve uzatıyor.`),
+    title: (c) => byPath(
+        c,
+        [`${pn(c)} has come to every show.`, `${pn(c)} comments under every video.`, `${pn(c)} has come to every premiere.`],
+        [`${cap(pn(c))} her konserine geliyor.`, `${cap(pn(c))} her videonun altına yazıyor.`, `${cap(pn(c))} her galana geliyor.`],
+      ),
+    text: (c) => byPath(
+        c,
+        [
+          `${pn(c)} has stood in the same spot at the front for two years and knows the setlist better than you do. After the show, ${pn(c)} hands you a flask of tea.`,
+          `${pn(c)} has been first in the comments for two years and knows your old videos better than you do. At a meet-up, ${pn(c)} hands you a flask of tea.`,
+          `${pn(c)} has stood at the same barrier for two years and knows your lines better than you do. After the premiere, ${pn(c)} hands you a flask of tea.`,
+        ],
+        [
+          `${cap(pn(c))} iki yıldır hep aynı yerde, en önde duruyor ve setlisti senden iyi biliyor. Gösteriden sonra sana bir termos sıcak kahve uzatıyor.`,
+          `${cap(pn(c))} iki yıldır ilk yorumu yazıyor ve eski videolarını senden iyi biliyor. Bir buluşmada sana bir termos sıcak kahve uzatıyor.`,
+          `${cap(pn(c))} iki yıldır aynı bariyerin önünde duruyor ve repliklerini senden iyi biliyor. Galadan sonra sana bir termos sıcak kahve uzatıyor.`,
+        ],
+      ),
     choices: [
       {
         id: 'befriend',
-        label: (c) => c.t('Invite them backstage', 'Kulise davet et'),
+        label: (c) => byPath(c, ['Invite them backstage', 'Invite them to a shoot', 'Invite them to the set'], ['Kulise davet et', 'Çekime davet et', 'Sete davet et']),
         resolve: (c) => {
           c.h.addRelation(pp(c), 'friend', 40);
           c.h.stat('happiness', 5);
-          return c.t(`${pn(c)} became a real friend, the one who tells you when the show was bad.`, `${cap(pn(c))} gerçek bir arkadaşın oldu: gösteri kötüyse ilk söyleyen kişi.`);
+          return c.t(`${pn(c)} became a real friend, the one who tells you when it was bad.`, `${cap(pn(c))} gerçek bir arkadaşın oldu: kötü bir iş çıkarırsan ilk söyleyen kişi.`);
         },
         tone: 'good',
       },
@@ -494,7 +514,7 @@ export const fameExtraEvents: EventDef[] = [
         label: (c) => c.t('Take a photo and move on', 'Fotoğraf çektir, devam et'),
         resolve: (c) => {
           gainFans(c, fs(c), 50);
-          return c.t('A kind photo, a signed ticket, a smile. It will hang on a wall somewhere.', 'Güzel bir fotoğraf, imzalı bir bilet, bir gülümseme. Bir yerde duvarda asılı kalacak.');
+          return c.t('A kind photo, an autograph, a smile. It will hang on a wall somewhere.', 'Güzel bir fotoğraf, bir imza, bir gülümseme. Bir yerde duvarda asılı kalacak.');
         },
       },
       {
@@ -521,17 +541,30 @@ export const fameExtraEvents: EventDef[] = [
     setup: (c) => {
       c.vars.pid = c.rng.pick(kidsAged(c, 5, 17)).person.id;
     },
-    title: (c) => c.t(`${pn(c)} wants to be on stage with you.`, `${cap(pn(c))} seninle sahneye çıkmak istiyor.`),
-    text: (c) => c.t(`Your ${kin(c, pp(c), 'child')} has learned your encore by heart and announced it at dinner, standing on a chair.`, `${cap(kin(c, pp(c), 'child'))} bis parçanı ezberlemiş ve akşam yemeğinde sandalyenin üstüne çıkıp ilan etmiş.`),
+    title: (c) => byPath(
+        c,
+        [`${pn(c)} wants to be on stage with you.`, `${pn(c)} wants to be in your videos.`, `${pn(c)} wants to act with you.`],
+        [`${cap(pn(c))} seninle sahneye çıkmak istiyor.`, `${cap(pn(c))} videolarında oynamak istiyor.`, `${cap(pn(c))} seninle oynamak istiyor.`],
+      ),
+    text: (c) => {
+      const k = kin(c, pp(c), 'child');
+      return c.t(
+        `Your ${k} has learned your ${byPath(c, ['encore', 'opening line', 'best scene'], ['', '', ''])} by heart and announced it at dinner, standing on a chair.`,
+        `${cap(k)} ${byPath(c, ['', '', ''], ['bis parçanı', 'açılış cümleni', 'en iyi sahneni'])} ezberlemiş ve akşam yemeğinde sandalyenin üstüne çıkıp ilan etmiş.`,
+      );
+    },
     choices: [
       {
         id: 'once',
-        label: (c) => c.t('One song, one time', 'Bir şarkı, bir kez'),
+        label: (c) => byPath(c, ['One song, one time', 'One video, one time', 'One scene, one time'], ['Bir şarkı, bir kez', 'Bir video, bir kez', 'Bir sahne, bir kez']),
         resolve: (c) => {
           c.h.closeness(String(c.vars.pid), 8);
           const g = gainFans(c, fs(c), fs(c).fans * 0.05 + 300);
           c.h.stat('happiness', 4);
-          return c.t(`${pn(c)} bowed three times and forgot the second verse. ${compact(c, g)} new fans cried anyway.`, `${cap(pn(c))} üç kez eğilip selam verdi, ikinci kıtayı unuttu. ${compact(c, g)} yeni hayran yine de ağladı.`);
+          return c.t(
+            `${pn(c)} bowed three times and forgot the ${byPath(c, ['second verse', 'whole script', 'only line'], ['', '', ''])}. ${compact(c, g)} new fans cried anyway.`,
+            `${cap(pn(c))} üç kez eğilip selam verdi, ${byPath(c, ['', '', ''], ['ikinci kıtayı', 'bütün metni', 'tek repliğini'])} unuttu. ${compact(c, g)} yeni hayran yine de ağladı.`,
+          );
         },
         tone: 'good',
       },
@@ -546,17 +579,17 @@ export const fameExtraEvents: EventDef[] = [
       },
       {
         id: 'tour',
-        label: (c) => c.t('Make them a regular on tour', 'Turnenin sabit konuğu yap'),
+        label: (c) => byPath(c, ['Make them a regular on tour', 'Make them a regular on the channel', 'Get them a regular part'], ['Turnenin sabit konuğu yap', 'Kanalın sabit konuğu yap', 'Dizide sabit rol ayarla']),
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.5)) {
             c.h.closeness(String(c.vars.pid), 10);
             const g = gainFans(c, fs(c), fs(c).fans * 0.1 + 500);
-            return c.t(`The audience adored the little duo. ${compact(c, g)} new fans, and a calendar full of school notes.`, `Seyirci küçük düeti çok sevdi. ${compact(c, g)} yeni hayran ve okul mazeret yazılarıyla dolu bir takvim.`);
+            return c.t(`The audience adored the little duo. ${compact(c, g)} new fans, and a calendar full of school notes.`, `Seyirci küçük ikiliyi çok sevdi. ${compact(c, g)} yeni hayran ve okul mazeret yazılarıyla dolu bir takvim.`);
           }
           c.h.closeness(String(c.vars.pid), -6);
           scandal(c, 0.02);
-          return c.t(`A teacher called it a missed week of school, and the press called it a stage parent. ${cap(pn(c))} was tired.`, `Bir öğretmen buna okuldan kaçırılmış hafta dedi, basın "sahne velisi" yazdı. ${cap(pn(c))} yorgundu.`);
+          return c.t(`A teacher called it a missed week of school, and the press called you a pushy parent. ${cap(pn(c))} was tired.`, `Bir öğretmen buna okuldan kaçırılmış hafta dedi, basın "hırslı veli" yazdı. ${cap(pn(c))} yorgundu.`);
         },
       },
     ],
@@ -626,7 +659,7 @@ export const fameExtraEvents: EventDef[] = [
     weight: W,
     once: true,
     when: (c) => free(c) && peak(c) >= 50 && hasPath(c),
-    title: (c) => c.t('Time for a farewell show?', 'Veda gösterisinin zamanı geldi mi?'),
+    title: (c) => byPath(c, ['Time for a farewell show?', 'Time for a farewell broadcast?', 'Time for a farewell play?'], ['Veda gösterisinin zamanı geldi mi?', 'Veda yayınının zamanı geldi mi?', 'Veda oyununun zamanı geldi mi?']),
     text: (c) => c.t('Your menajer found the biggest hall in town. Everyone you ever worked with has already said yes, even the ones who stopped speaking to you.', 'Menajerin şehrin en büyük salonunu buldu. Birlikte çalıştığın herkes evet dedi, seninle konuşmayanlar bile.'),
     choices: [
       {
@@ -637,7 +670,10 @@ export const fameExtraEvents: EventDef[] = [
           c.h.money(-wage(c, 10000));
           const g = gainFans(c, fs(c), fs(c).fans * 0.1 + 2000);
           c.h.stat('happiness', 8);
-          return c.t(`Three hours, four encores and one old rival crying in row six. ${compact(c, g)} fans will tell this story forever.`, `Üç saat, dört bis ve altıncı sırada ağlayan eski bir rakip. ${compact(c, g)} hayran bu geceyi hep anlatacak.`);
+          return c.t(
+            `Three hours, ${byPath(c, ['four encores', 'four surprise guests', 'four curtain calls'], ['', '', ''])} and one old rival crying in row six. ${compact(c, g)} fans will tell this story forever.`,
+            `Üç saat, ${byPath(c, ['', '', ''], ['dört bis', 'dört sürpriz konuk', 'dört kez açılan perde'])} ve altıncı sırada ağlayan eski bir rakip. ${compact(c, g)} hayran bu geceyi hep anlatacak.`,
+          );
         },
         tone: 'big',
       },
@@ -650,7 +686,11 @@ export const fameExtraEvents: EventDef[] = [
           c.h.closeness(k.id, 12);
           const g = gainFans(c, fs(c), fs(c).fans * 0.06 + 1000);
           c.h.stat('happiness', 8);
-          return c.t(`${cap(kin(c, k, 'child'))} played the first song and you played the last. A new name, an old stage. ${compact(c, g)} fans stood up.`, `İlk şarkıyı ${kin(c, k, 'child')}, sonuncuyu sen çaldın. Yeni bir isim, eski bir sahne. ${compact(c, g)} hayran ayağa kalktı.`);
+          return byPath(
+            c,
+            [`${cap(kin(c, k, 'child'))} played the first song and you played the last. A new name, an old stage. ${compact(c, g)} fans stood up.`, `${cap(kin(c, k, 'child'))} said the first hello and you said the last goodbye. A new name, an old channel. ${compact(c, g)} fans stood up.`, `${cap(kin(c, k, 'child'))} had the first line and you had the last. A new name, an old stage. ${compact(c, g)} fans stood up.`],
+            [`İlk şarkıyı ${kin(c, k, 'child')}, sonuncuyu sen çaldın. Yeni bir isim, eski bir sahne. ${compact(c, g)} hayran ayağa kalktı.`, `İlk merhabayı ${kin(c, k, 'child')}, son hoşça kalı sen dedin. Yeni bir isim, eski bir kanal. ${compact(c, g)} hayran ayağa kalktı.`, `İlk repliği ${kin(c, k, 'child')}, sonuncuyu sen söyledin. Yeni bir isim, eski bir sahne. ${compact(c, g)} hayran ayağa kalktı.`],
+          );
         },
         tone: 'good',
       },
@@ -672,7 +712,10 @@ export const fameExtraEvents: EventDef[] = [
     once: true,
     when: (c) => free(c) && peak(c) >= 50,
     title: (c) => c.t('A film crew wants to make a documentary.', 'Bir ekip senin belgeselini çekmek istiyor.'),
-    text: (c) => c.t('Their director has already interviewed your old neighbour, your first teacher and the man who sold you your first guitar.', 'Yönetmenleri çoktan eski komşunla, ilk öğretmeninle ve sana ilk aletini satan adamla konuşmuş.'),
+    text: (c) => c.t(
+        `Their director has already interviewed your old neighbour, your first teacher and the man who ${byPath(c, ['sold you your first guitar', 'sold you your first camera', 'gave you your first part'], ['', '', ''])}.`,
+        `Yönetmenleri çoktan eski komşunla, ilk öğretmeninle ve sana ilk ${byPath(c, ['', '', ''], ['gitarını satan', 'kameranı satan', 'rolünü veren'])} adamla konuşmuş.`,
+      ),
     choices: [
       {
         id: 'open',
@@ -686,7 +729,7 @@ export const fameExtraEvents: EventDef[] = [
           }
           const lost = scandal(c, 0.04);
           c.h.stat('happiness', -4);
-          return c.t(`Your old bandmate told his side too. ${compact(c, lost)} fans left, and one old friendship, again.`, `Eski grup arkadaşın kendi tarafını da anlattı. ${compact(c, lost)} hayran gitti, bir eski dostluk da bir kez daha.`);
+          return c.t(`${byPath(c, ['Your old bandmate', 'Your old channel partner', 'Your old co-star'], ['', '', ''])} told his side too. ${compact(c, lost)} fans left, and one old friendship, again.`, `${byPath(c, ['', '', ''], ['Eski grup arkadaşın', 'Eski kanal ortağın', 'Eski rol arkadaşın'])} kendi tarafını da anlattı. ${compact(c, lost)} hayran gitti, bir eski dostluk da bir kez daha.`);
         },
       },
       {
@@ -721,11 +764,11 @@ export const fameExtraEvents: EventDef[] = [
     choices: [
       {
         id: 'pose',
-        label: (c) => c.t('Mid-performance, mouth open', 'Sahnede, ağzı açık'),
+        label: (c) => byPath(c, ['Mid-performance, mouth open', 'Mid-selfie, arm out', 'Mid-scene, mouth open'], ['Sahnede, ağzı açık', 'Özçekim yaparken, kolu havada', 'Rolünün ortasında, ağzı açık']),
         resolve: (c) => {
           const g = gainFans(c, fs(c), fs(c).fans * 0.03 + 2000);
           c.h.stat('happiness', 7);
-          return c.t(`Bronze you sings to the pigeons every day. ${compact(c, g)} visitors took photos with it this year.`, `Bronz sen güvercinlere her gün şarkı söylüyor. Bu yıl ${compact(c, g)} ziyaretçi onunla fotoğraf çektirdi.`);
+          return c.t(`Bronze you ${byPath(c, ['sings to', 'poses with', 'acts for'], ['', '', ''])} the pigeons every day. ${compact(c, g)} visitors took photos with it this year.`, `Bronz sen her gün ${byPath(c, ['', '', ''], ['güvercinlere şarkı söylüyor', 'güvercinlerle poz veriyor', 'güvercinlere rol yapıyor'])}. Bu yıl ${compact(c, g)} ziyaretçi onunla fotoğraf çektirdi.`);
         },
         tone: 'big',
       },
