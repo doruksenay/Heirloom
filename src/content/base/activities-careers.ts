@@ -2,7 +2,7 @@ import type { ActivityDef, Ctx } from '../types';
 import { rankPromote } from '../../engine/context';
 import { PART_TIME_JOBS, atAcademy, careersExt, inYears, kpssStatus, trRules, wage, workKind, wth, canHaveJob } from './util';
 import { RANK_RULES, majorOf } from '../../engine/careers';
-import { say, sayWith } from './lines';
+import { rotate, say, sayWith, type Pair } from './lines';
 import { addPerformance, promoteAnyway, yearsAtLevel } from '../../engine/context';
 import { isCoastal, seaName } from '../../engine/places';
 import { careerProfileYear } from './career-profiles';
@@ -301,6 +301,26 @@ function retireAthlete(c: Ctx, why: 'age' | 'injury'): void {
   );
 }
 
+/** A season's injury and a bad season, turned per family without a further draw (playtest round 7, #73). */
+export const athleteLines: Record<'hurt' | 'bad', Pair[]> = {
+  hurt: [
+    ['You tore a ligament and spent half the season watching from the stands.', 'Bağların koptu; sezonun yarısını tribünden izledin.'],
+    ['A tackle from behind left you on crutches for two months.', 'Arkadan gelen bir müdahale seni iki ay koltuk değneğine mahkûm etti.'],
+    ['Your groin injury has its own nickname in the sports pages now.', 'Kasık sakatlığının artık spor sayfalarında kendi lakabı var.'],
+    ['A hamstring went in the first sprint of the season. You learned the physio\'s whole playlist.', 'Sezonun ilk deparında arka adalen çekti. Fizyoterapistin bütün çalma listesini ezberledin.'],
+    ['You landed badly after a header. Six weeks of ice, tape and other people\'s matches.', 'Kafa topundan sonra kötü düştün. Altı hafta buz, bandaj ve başkalarının maçları.'],
+    ['A broken toe, of all things. It kept you out for a month and nobody took it seriously.', 'Bula bula ayak parmağın kırıldı. Bir ay oynayamadın ve kimse ciddiye almadı.'],
+  ],
+  bad: [
+    ['A terrible season. The fans whistled every time you touched the ball.', 'Berbat bir sezon. Topa her dokunuşunda tribünler ıslıkladı.'],
+    ['Nothing went in this season. You hit the post so often that it felt personal.', 'Bu sezon hiçbir şut girmedi. O kadar çok direğe nişanladın ki iş kişisel bir meseleye döndü.'],
+    ['You spent most of the season on the bench and know every crack in it.', 'Sezonun çoğunu yedek kulübesinde geçirdin; oradaki her çatlağı tanıyorsun.'],
+    ['A season to forget: three coaches, no rhythm and a very quiet dressing room.', 'Unutulacak bir sezon: üç teknik direktör, tutmayan bir ritim ve çok sessiz bir soyunma odası.'],
+    ['The papers gave you four out of ten so often that you stopped reading them.', 'Gazeteler sana o kadar sık on üzerinden dört verdi ki okumayı bıraktın.'],
+    ['Your form left in autumn and did not send a postcard.', 'Formun sonbaharda çekip gitti, bir haber bile yollamadı.'],
+  ],
+};
+
 function athleteYear(c: Ctx): void {
   const { p } = c;
   if (c.age >= 36 || p.stats.health < 45) return retireAthlete(c, c.age >= 36 ? 'age' : 'injury');
@@ -315,12 +335,7 @@ function athleteYear(c: Ctx): void {
     c.h.stat('health', -hurt);
     if (hurt >= 13 && c.rng.chance(0.3)) return retireAthlete(c, 'injury');
     const i = c.rng.int(0, 2);
-    const lines: [string, string][] = [
-      ['You tore a ligament and spent half the season watching from the stands.', 'Bağların koptu; sezonun yarısını tribünden izledin.'],
-      ['A tackle from behind left you on crutches for two months.', 'Arkadan gelen bir müdahale seni iki ay koltuk değneğine mahkûm etti.'],
-      ['Your groin injury has its own nickname in the sports pages now.', 'Kasık sakatlığının artık spor sayfalarında kendi lakabı var.'],
-    ];
-    c.h.log(c.t(lines[i][0], lines[i][1]), 'bad');
+    c.h.log(rotate(c, 'athlete.hurt', athleteLines.hurt, i), 'bad');
   }
 
   // the season: high variance
@@ -351,10 +366,7 @@ function athleteYear(c: Ctx): void {
             `A terrible season. You were dropped back to ${c.h.jobTitle()}.`,
             `Berbat bir sezon. Kadrodaki yerin geriledi, yeniden ${c.h.jobTitle()} oldun.`,
           )
-        : c.t(
-            'A terrible season. The fans whistled every time you touched the ball.',
-            'Berbat bir sezon. Topa her dokunuşunda tribünler ıslıkladı.',
-          ),
+        : rotate(c, 'athlete.bad', athleteLines.bad),
       'bad',
     );
   }

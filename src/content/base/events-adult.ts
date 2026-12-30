@@ -9,6 +9,10 @@ import { divorceTerms, divorcedLine, yearsWith } from './relationships';
 import { hlCaseTr, isOwnHeirloom, nameOrOwn } from './heirloom-words';
 import { rotateWith } from './lines';
 import { ANNIVERSARY } from './repeat-lines';
+import { markCare, placed } from '../shared/care-parent';
+
+/** A parent of 70 or more who still lives in their own home (the Care pack may have settled one already). */
+const frailParents = (c: Ctx) => c.h.relatives(['mother', 'father']).filter((r) => c.h.ageOf(r.person) >= 70 && !placed(c, r.person.id));
 
 // A sibling who still owes the player a shop loan does not ask for another personal loan.
 const personalLoanSiblings = (c: Ctx) => c.h.relatives('sibling').filter(({ person }) =>
@@ -254,9 +258,9 @@ export const adultEvents: EventDef[] = [
     category: 'family',
     minAge: 30,
     once: true,
-    when: (c) => c.h.relatives(['mother', 'father']).some((r) => c.h.ageOf(r.person) >= 70),
+    when: (c) => frailParents(c).length > 0,
     setup: (c) => {
-      c.vars.pid = c.h.relatives(['mother', 'father']).find((r) => c.h.ageOf(r.person) >= 70)!.person.id;
+      c.vars.pid = frailParents(c)[0].person.id;
     },
     title: (c) => {
       const k = kin(c, who(c), who(c).gender === 'female' ? 'mother' : 'father');
@@ -266,11 +270,13 @@ export const adultEvents: EventDef[] = [
     choices: [
       {
         id: 'move_in',
-        label: (c) => c.t(`Move ${him(who(c))} in with you`, 'Yanına taşınsın'),
+        label: (c) => c.t(`Move ${him(who(c))} in with you (${c.h.fmt(wage(c, 4000))})`, `Yanına taşınsın (${c.h.fmt(wage(c, 4000))})`),
         resolve: (c) => {
           c.h.closeness(String(c.vars.pid), 15);
           c.h.money(-wage(c, 4000));
           c.h.stat('happiness', -2);
+          markCare(c, 'care_parent', String(c.vars.pid));
+          markCare(c, 'care_moved', String(c.vars.pid));
           return c.t(
             `${nm(c)} moved in. The house is louder, the food is better.`,
             `${nm(c)} yanına taşındı. Ev daha gürültülü, yemekler daha lezzetli.`,
@@ -279,10 +285,11 @@ export const adultEvents: EventDef[] = [
       },
       {
         id: 'care_home',
-        label: (c) => c.t('Pay for a care home', 'Bakımevi parasını öde'),
+        label: (c) => c.t(`Pay for a care home (${c.h.fmt(wage(c, 18000))})`, `Bakımevi parasını öde (${c.h.fmt(wage(c, 18000))})`),
         resolve: (c) => {
           c.h.money(-wage(c, 18000));
           c.h.closeness(String(c.vars.pid), -4);
+          markCare(c, 'care_home', String(c.vars.pid));
           return c.t(
             `You found ${nm(c)} a good care home. It is expensive.`,
             `${nm(c)} için iyi bir bakımevi buldun. Pahalı ama.`,
@@ -295,6 +302,7 @@ export const adultEvents: EventDef[] = [
         resolve: (c) => {
           c.h.closeness(String(c.vars.pid), 5);
           c.h.stat('health', -2);
+          markCare(c, 'care_noticed', String(c.vars.pid));
           return c.t(
             `You started driving to see ${nm(c)} every weekend.`,
             `Her hafta sonu ${acc(nm(c))} görmeye gitmeye başladın.`,

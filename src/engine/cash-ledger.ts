@@ -31,6 +31,7 @@ const LABELS = {
   companyDistribution: ['Company dividends and withdrawals', 'Şirketten alınan temettü ve nakit'],
   creative: ['Creative work and publishing', 'Sanat ve yayıncılık işlemleri'],
   work: ['Work-related payments', 'İşle ilgili ödemeler'], health: ['Healthcare', 'Sağlık harcamaları'],
+  addiction: ['Cost of an addiction', 'Bağımlılık gideri'],
   allowance: ['Pocket money', 'Harçlık'], lemonade: ['Lemonade stand', 'Limonata tezgâhı'], event: ['Life events', 'Hayat olayları'],
   activity: ['Activities', 'Etkinlikler'], business: ['Business transactions', 'İşletme işlemleri'], other: ['Other cash movements', 'Diğer nakit hareketleri'],
 } as const;

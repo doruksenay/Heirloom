@@ -162,7 +162,7 @@ function treatmentChoices(): ChoiceDef[] {
       id: 'meds',
       hidden: (c) => !isMind(c),
       label: (c) => c.t('Talk to your doctor about medication', 'Doktorunla ilaç seçeneğini konuş'),
-      ...priced(GP),
+      ...priced(GP, true),
       resolve: (c) => {
         payFor(c, wage(c, GP(c)));
         const d = condOf(c)!;
