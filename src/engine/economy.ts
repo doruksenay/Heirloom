@@ -735,10 +735,16 @@ export function trueUpSupport(p: Player, year: number): number {
   const e = econOf(p);
   const mt = e.mt;
   if (!mt || mt.y !== year) return 0;
-  const income = realizedHouseholdIncome(p, year).total;
-  e.mi = { y: year, v: Math.round(income) };
+  const d = pendingTrueUp(p, year);
+  e.mi = { y: year, v: Math.round(realizedHouseholdIncome(p, year).total) };
   delete e.mt;
-  const now = supportAt(mt, income);
+  return d;
+}
+/** What trueUpSupport would pay or claw back if the year closed now (the hand-over preview). No writes, no RNG. */
+export function pendingTrueUp(p: Player, year: number): number {
+  const mt = (p.ext?.econ as EconExt | undefined)?.mt;
+  if (!mt || mt.y !== year) return 0;
+  const now = supportAt(mt, realizedHouseholdIncome(p, year).total);
   return Math.round(now.support + now.net - mt.paid);
 }
 

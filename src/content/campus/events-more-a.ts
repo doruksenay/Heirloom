@@ -1,4 +1,5 @@
 import type { ChoiceDef, Ctx, EventDef } from '../types';
+import { tuitionFor } from '../../engine/economy';
 import { nm, wage, earn } from '../base/util';
 import { atUni, bumpGpa, campusState, free, inDorm, inGrad, peekCampus } from './state';
 
@@ -680,7 +681,9 @@ export const campusMoreAEvents: EventDef[] = [
           pay(c, 500);
           bumpGpa(c, 0.05);
           c.h.stat('happiness', 1);
-          return c.t('It is quiet. It is also two dolmuş rides from the library. You read a lot on the way.', 'Sessiz. Ama kütüphaneye iki dolmuş uzaklıkta. Yolda çok okudun.');
+          return c.p.countryId === 'tr'
+            ? c.t('It is quiet. It is also two dolmuş rides from the library. You read a lot on the way.', 'Sessiz. Ama kütüphaneye iki dolmuş uzaklıkta. Yolda çok okudun.')
+            : c.t('It is quiet. It is also two bus rides from the library. You read a lot on the way.', 'Sessiz. Ama kütüphaneye iki otobüs uzaklıkta. Yolda çok okudun.');
         },
       },
       {
@@ -813,7 +816,9 @@ export const campusMoreAEvents: EventDef[] = [
           }
           c.h.unflag('scholarship');
           c.h.stat('happiness', -6);
-          return c.t('Not renewed. Tuition has returned, like a relative who stays too long.', 'Yenilenmedi. Harç, fazla kalan bir misafir gibi geri döndü.');
+          return tuitionFor(c.p.countryId) > 0
+            ? c.t('Not renewed. Tuition has returned, like a relative who stays too long.', 'Yenilenmedi. Harç, fazla kalan bir misafir gibi geri döndü.')
+            : c.t('Not renewed. There is no tuition to pay, but the pocket money is gone and the canteen knows it.', 'Yenilenmedi. Harç derdin yok ama burs parası da artık yok; bunu ilk yemekhane kartın fark etti.');
         },
       },
       {

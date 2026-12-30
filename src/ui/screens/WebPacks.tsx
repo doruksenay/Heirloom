@@ -3,7 +3,7 @@ import { PRODUCTS, type Product } from '../../platform/purchases';
 import { THEMES } from '../../themes/registry';
 import { Icon } from '../icons';
 import { Cover, ThemeSwatch } from '../brand/covers';
-import { T } from '../../i18n/ui';
+import { inDialect, T } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
 
 /**
@@ -13,8 +13,8 @@ import { track } from '../../platform/analytics';
  */
 export function WebPacks({ app }: { app: AppApi }) {
   const tr = app.lang === 'tr';
-  const title = (p: Product) => (tr && p.titleTr ? p.titleTr : p.title);
-  const desc = (p: Product) => (tr && p.descriptionTr ? p.descriptionTr : p.description);
+  const title = (p: Product) => (tr && p.titleTr ? p.titleTr : inDialect(p.title));
+  const desc = (p: Product) => (tr && p.descriptionTr ? p.descriptionTr : inDialect(p.description));
   const noted = app.profile.webInterest ?? [];
   const note = (key: string, event: 'premium_pack_interest' | 'mobile_launch_interest') => {
     if (noted.includes(key)) return;
@@ -69,7 +69,7 @@ export function WebPacks({ app }: { app: AppApi }) {
                     {bullets.map((b) => (
                       <li key={b}>
                         <Icon name="check" size={15} />
-                        <span>{b}</span>
+                        <span>{tr ? b : inDialect(b)}</span>
                       </li>
                     ))}
                   </ul>

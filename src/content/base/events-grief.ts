@@ -1,6 +1,7 @@
 import type { Ctx, EventDef } from '../types';
 import type { Person } from '../../engine/types';
 import { acc, dat, gen, wth } from '../../i18n/tr-grammar';
+import { spouseOfParent } from '../../engine/households';
 import { wage } from './util';
 
 // Grief for a child or a partner (playtest 3 §2.4: "Kızın Mira, 27 yaşında hayata gözlerini yumdu" was followed by
@@ -98,7 +99,9 @@ export const griefEvents: EventDef[] = [
     text: (c) => {
       const k = lost(c);
       const a = ageAtDeath(k);
-      const other = c.h.relatives(['mother', 'father']).find((r) => !r.rel.step)?.person;
+      // the one they were with to the end: a divorced parent is not the widow or widower, a step-parent is
+      const mate = c.s.people[spouseOfParent(c.s, k.id) ?? ''];
+      const other = mate && mate.deathYear === undefined ? mate : undefined;
       const base =
         a < 65
           ? c.t(`${a} is no age. Everyone at the funeral said so, as if saying it would change something.`, `${a} yaş, gidilecek yaş değil. Cenazede herkes bunu söyledi; söyleyince bir şey değişecekmiş gibi.`)

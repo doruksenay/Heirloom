@@ -4,7 +4,7 @@ import { PRODUCTS, PACK_IDS, expandEntitlements, fallbackPrice, formatPrice, pur
 import { THEMES } from '../../themes/registry';
 import { Icon } from '../icons';
 import { Cover, ThemeSwatch } from '../brand/covers';
-import { T, Tn } from '../../i18n/ui';
+import { inDialect, T, Tn } from '../../i18n/ui';
 import { track } from '../../platform/analytics';
 import { PurchaseCodeBox } from './Backup';
 import { WebPacks } from './WebPacks';
@@ -44,8 +44,8 @@ function StoreScreen({ app }: { app: AppApi }) {
   const priceOf = (p: Product): ShownPrice | null => storePrices[p.id] ?? fallbackPrice(p, app.lang);
   const owned = (id: string) => app.profile.entitlements.includes(id);
   const tr = app.lang === 'tr';
-  const title = (p: Product) => (tr && p.titleTr ? p.titleTr : p.title);
-  const desc = (p: Product) => (tr && p.descriptionTr ? p.descriptionTr : p.description);
+  const title = (p: Product) => (tr && p.titleTr ? p.titleTr : inDialect(p.title));
+  const desc = (p: Product) => (tr && p.descriptionTr ? p.descriptionTr : inDialect(p.description));
   // the bundle counts as owned once every pack is, however they were bought
   const ownsAllPacks = PACK_IDS.every((id) => owned(id));
   const isOwned = (p: Product) => (p.kind === 'bundle' ? ownsAllPacks : owned(p.id));
@@ -148,7 +148,7 @@ function StoreScreen({ app }: { app: AppApi }) {
                     {bullets.map((b) => (
                       <li key={b}>
                         <Icon name="check" size={15} />
-                        <span>{b}</span>
+                        <span>{tr ? b : inDialect(b)}</span>
                       </li>
                     ))}
                   </ul>

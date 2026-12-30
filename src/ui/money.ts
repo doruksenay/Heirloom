@@ -44,12 +44,21 @@ const inThousands = (n: number, countryId: string) => {
   const v = Math.abs(n * getCountry(countryId).currency.rate);
   return Math.round(v / 1e3) >= 1000 && v < 1e9;
 };
+/**
+ * Playtest round 9 (129): in Turkish the steps of "bin" suit lira; €16.005 shown as "€16 bin" left the budget's total
+ * €176 off the year's cash. Foreign money is shown to the unit (below a billion), so the rows add up and are exact.
+ */
+const toTheUnit = (n: number, countryId: string, lang: Lang) => {
+  const { code, rate } = getCountry(countryId).currency;
+  return lang === 'tr' && code !== 'TRY' && Math.abs(n * rate) < 1e9;
+};
 export const budgetMoney = (n: number, countryId = 'us', lang: Lang = 'en'): number => {
   const rate = getCountry(countryId).currency.rate;
+  if (toTheUnit(n, countryId, lang)) return Math.round(n * rate) / rate;
   return inThousands(n, countryId) ? (Math.round((n * rate) / 1e3) * 1e3) / rate : shownMoney(n, countryId, lang);
 };
 export const fmtBudget = (n: number, countryId = 'us', lang: Lang = 'en'): string =>
-  inThousands(n, countryId) ? `${fmtMoney(n / 1e3, countryId, lang)}${lang === 'tr' ? ' bin' : 'K'}` : fmtShort(n, countryId, lang);
+  toTheUnit(n, countryId, lang) ? fmtMoney(n, countryId, lang) : inThousands(n, countryId) ? `${fmtMoney(n / 1e3, countryId, lang)}${lang === 'tr' ? ' bin' : 'K'}` : fmtShort(n, countryId, lang);
 
 /**
  * V2.1 (P2): an amount in a sentence never breaks over two lines on a small phone ("sonuç −" at the end of one line and

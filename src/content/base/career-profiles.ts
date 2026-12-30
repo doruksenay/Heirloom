@@ -15,7 +15,7 @@
 // - owner   (trades whose top rung is a shop): from the rung below the player may open the shop with a year of the
 //           owner's pay as capital (activity career_own_shop); then profit moves with good and bad years, the shop
 //           gains or loses value, a crisis while in debt closes it, and it is sold when the owner retires or leaves.
-import type { ActivityDef, Ctx } from '../types';
+import type { ActivityDef, Ctx, ForSale } from '../types';
 import type { GameState, Player } from '../../engine/types';
 import { TIP_RATES, careerProfile, salaryFor, type JobDef } from '../../engine/careers';
 import { ownsJobBusiness } from '../../engine/income-groups';
@@ -295,6 +295,20 @@ function sellShop(c: Ctx, shop: CareerShop): void {
 
 /** What the shop adds to net worth (and hands to the heir in kind). */
 export const careerShopWorth = (s: GameState): number => shopOf(s.player)?.value ?? 0;
+
+/** The frozen shop above, sold to pay the owner's debts (debt-cascade.ts). No RNG. */
+export function careerShopForSale(c: Ctx): ForSale | undefined {
+  const shop = shopOf(c.p);
+  if (!shop || shop.value <= 0) return undefined;
+  return {
+    what: ['the business you built up', 'büyüttüğün işletmeyi'],
+    value: shop.value,
+    sell: (x) => {
+      sellShop(x, shop);
+      return shop.value;
+    },
+  };
+}
 
 // ------------------------------------------------------------------ activities
 

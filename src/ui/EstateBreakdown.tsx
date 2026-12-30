@@ -50,6 +50,7 @@ export function breakdownRows(st: EstateSettlement, owedNote = ''): BreakdownRow
   if (st.homeTo === 'none' && st.ownFlat > 0) add('flat', T('Your own flat (a family gift)'), st.ownFlat, true);
   add('inKind', T('Business, things and holdings'), st.inKind, true);
   add('cash', handover ? T('Cash given to you now') : T('Cash share of the estate'), st.cashShare + st.debt, true);
+  add('trust', T('Of it, the family trust (yours alone)'), st.extra ?? 0, false, { sub: true });
   const loan = st.buyoutLoan + (st.loanRounding ?? 0);
   const debt = st.debt + mortgageCarried + loan;
   add('debt', T('Inherited debt'), -debt, true);
@@ -85,7 +86,7 @@ export function breakdownRows(st: EstateSettlement, owedNote = ''): BreakdownRow
 /** The settlement table in the death and hand-over screens (existing row style: label left, amount right). */
 export function EstateBreakdown({ st, loan, countryId, lang }: { st: EstateSettlement; loan?: Mortgage; countryId: string; lang: 'en' | 'tr' }) {
   const rows = breakdownRows(st, mortgageNote(st, loan, countryId, lang));
-  const main = rows.filter((r) => r.sum || r.head || r.subtotal || r.key === 'parent' || r.sub && ['debtUnsecured', 'debtMortgage', 'debtBuyout'].includes(r.key));
+  const main = rows.filter((r) => r.sum || r.head || r.subtotal || r.key === 'parent' || r.sub && ['trust', 'debtUnsecured', 'debtMortgage', 'debtBuyout'].includes(r.key));
   const others = rows.filter((r) => !main.includes(r));
   const line = (r: BreakdownRow, i: number) =>
     r.head ? (

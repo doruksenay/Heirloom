@@ -2,7 +2,7 @@ import { juryCountry } from '../base/street-legal';
 import type { Ctx, EventDef } from '../types';
 import { cap, dat, gen, nm, wage, who, eligibleJobs, earn } from '../base/util';
 import { inTr, trHome } from '../base/events-flavour';
-import { CRIMES, addJail, arrest, convictFor, crimeState, free, gotAway, inCrew, isCrimeKey, peekCrime, petty, release, sealAsked, type CrimeKey } from './state';
+import { CRIMES, addJail, arrest, convictFor, crimeState, free, gotAway, inCrew, isCrimeKey, leaveCrew, peekCrime, petty, release, sealAsked, type CrimeKey } from './state';
 
 // Crime pack, second set A: the street and the crew (a recruit, a rival crew, a debt, a loyalty test, a rumour,
 // a clean job) and the court side (a plea deal, a public defender, a character witness, jury day, an appeal).
@@ -247,7 +247,6 @@ export const crimeMoreAEvents: EventDef[] = [
         id: 'leave',
         label: (c) => c.t('Give them the corner', 'Köşeyi onlara bırak'),
         resolve: (c) => {
-          c.h.unflag('gang');
           const st = crimeState(c.p);
           st.heat = Math.max(0, st.heat - 10);
           c.h.stat('happiness', 2);
@@ -318,16 +317,15 @@ export const crimeMoreAEvents: EventDef[] = [
       },
       {
         id: 'run',
-        label: (c) => c.t('Leave town for a while', 'Bir süreliğine şehirden ayrıl'),
+        label: (c) => c.t('Leave the crew and the town', 'Çeteyi de şehri de bırak'),
         resolve: (c) => {
-          c.h.unflag('gang');
           c.h.money(-wage(c, 1000));
           c.h.stat('health', -6);
           c.h.stat('happiness', -4);
           return c.t(
             'You moved to your aunt\'s sofa in another city. Before you left, someone "reminded" you that the notebook is patient.',
             'Başka bir şehirde teyzenin kanepesine taşındın. Yola çıkmadan biri sana defterin sabırlı olduğunu "hatırlattı".',
-          );
+          ) + leaveCrew(c);
         },
       },
     ],
@@ -385,28 +383,27 @@ export const crimeMoreAEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           const st = crimeState(c.p);
-          c.h.unflag('gang');
+          const out = leaveCrew(c);
           st.heat = 0;
           if (c.rng.chance(0.35)) {
             c.h.stat('health', -8);
             c.h.money(-wage(c, 400));
-            return c.t('Your tyres were flat the next morning and your window was cracked. The envelope turned out to be empty. Somebody was making a point.', 'Ertesi sabah lastiklerin inikti ve camın çatlaktı. Zarf boş çıktı. Biri bir şey anlatmaya çalışıyordu.');
+            return c.t('Your tyres were flat the next morning and your window was cracked. The envelope turned out to be empty. Somebody was making a point.', 'Ertesi sabah lastiklerin inikti ve camın çatlaktı. Zarf boş çıktı. Biri bir şey anlatmaya çalışıyordu.') + out;
           }
           c.h.stat('happiness', 3);
-          return c.t('The officer took the envelope, thanked you and never called back. Neither did the boss. It is quiet, in a way.', 'Polis zarfı aldı, teşekkür etti ve bir daha aramadı. Patron da aramadı. Bir bakıma sessiz.');
+          return c.t('The officer took the envelope, thanked you and never called back. Neither did the boss. It is quiet, in a way.', 'Polis zarfı aldı, teşekkür etti ve bir daha aramadı. Patron da aramadı. Bir bakıma sessiz.') + out;
         },
       },
       {
         id: 'out',
         label: (c) => c.t('Hand it back and say you are out', 'Zarfı geri ver ve ayrıldığını söyle'),
         resolve: (c) => {
-          c.h.unflag('gang');
           c.h.money(-wage(c, 500));
           c.h.stat('happiness', 3);
           return c.t(
             'The room went silent. The boss said "Leave your jacket." You left the jacket and ten minutes later felt lighter than you had in years.',
             'Oda sustu. Patron "Montunu bırak" dedi. Montunu bıraktın; on dakika sonra yıllardır olmadığın kadar hafiflemiştin.',
-          );
+          ) + leaveCrew(c);
         },
         tone: 'good',
       },
@@ -478,15 +475,15 @@ export const crimeMoreAEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           const st = crimeState(c.p);
-          c.h.unflag('gang');
+          const out = leaveCrew(c);
           c.h.flag('informer');
           st.heat = Math.max(0, st.heat - 35);
           c.h.stat('happiness', -4);
           if (c.rng.chance(0.4)) {
             c.h.money(-wage(c, 400));
-            return c.t('The rumour finally became the truth, and the street noticed. Your bike was gone by the weekend.', 'Dedikodu sonunda doğru oldu ve sokak bunu fark etti. Hafta sonuna kadar bisikletin kayıptı.');
+            return c.t('The rumour finally became the truth, and the street noticed. Your bike was gone by the weekend.', 'Dedikodu sonunda doğru oldu ve sokak bunu fark etti. Hafta sonuna kadar bisikletin kayıptı.') + out;
           }
-          return c.t('The rumour became true and nobody noticed. The detective now calls you "my friend", which is worse.', 'Dedikodu doğru oldu ve kimse fark etmedi. Komiser artık sana "dostum" diyor; bu daha da kötü.');
+          return c.t('The rumour became true and nobody noticed. The detective now calls you "my friend", which is worse.', 'Dedikodu doğru oldu ve kimse fark etmedi. Komiser artık sana "dostum" diyor; bu daha da kötü.') + out;
         },
         tone: 'bad',
       },
@@ -637,14 +634,13 @@ export const crimeMoreAEvents: EventDef[] = [
         badge: 'Safe',
         resolve: (c) => {
           c.h.setJob(String(c.vars.job));
-          c.h.unflag('gang');
           const st = crimeState(c.p);
           st.heat = Math.max(0, st.heat - 20);
           c.h.stat('happiness', 6);
           return c.t(
             `You started on Monday. The first payslip came with a stamp on it, and you looked at it far too long. ${nm(c)} pretended not to see.`,
             `Pazartesi başladın. İlk maaş bordrosunda bir kaşe vardı ve ona fazla uzun baktın. ${nm(c)} görmemiş gibi yaptı.`,
-          );
+          ) + leaveCrew(c);
         },
         tone: 'good',
       },
@@ -737,14 +733,14 @@ export const crimeMoreAEvents: EventDef[] = [
         resolve: (c) => {
           const st = crimeState(c.p);
           c.h.flag('informer');
-          c.h.unflag('gang');
+          const out = leaveCrew(c);
           if (c.rng.chance(0.6)) {
             st.coldCase = null;
             st.heat = 0;
             c.h.stat('happiness', 2);
-            return c.t('Your information was "very valuable". The case against you quietly closed itself. You avoid the old café now.', 'Verdiğin bilgiler "çok değerli" bulundu. Hakkındaki dosya sessizce kendiliğinden kapandı. Artık eski kahveye uğramıyorsun.');
+            return c.t('Your information was "very valuable". The case against you quietly closed itself. You avoid the old café now.', 'Verdiğin bilgiler "çok değerli" bulundu. Hakkındaki dosya sessizce kendiliğinden kapandı. Artık eski kahveye uğramıyorsun.') + out;
           }
-          return c.t('The names were good, but not good enough. ', 'İsimler iyiydi ama yeterince iyi değildi. ') + convictFor(c, chargeKind(c), Number(c.vars.deal));
+          return c.t('The names were good, but not good enough.', 'İsimler iyiydi ama yeterince iyi değildi.') + out + ' ' + convictFor(c, chargeKind(c), Number(c.vars.deal));
         },
         tone: 'bad',
       },
@@ -1213,7 +1209,6 @@ export const crimeMoreAEvents: EventDef[] = [
         id: 'distance',
         label: (c) => c.t('Tell the crew to stop visiting', 'Ekibe ziyaret etmemelerini söyle'),
         resolve: (c) => {
-          c.h.unflag('gang');
           c.h.stat('happiness', 2);
           if (c.rng.chance(0.3)) {
             c.h.stat('health', -6);
@@ -1228,16 +1223,16 @@ export const crimeMoreAEvents: EventDef[] = [
         label: (c) => c.t('Give the parole board something', 'Şartlı tahliye kuruluna bilgi ver'),
         badge: 'Risky',
         resolve: (c) => {
-          c.h.unflag('gang');
+          const out = leaveCrew(c);
           c.h.flag('informer');
           if (c.rng.chance(0.5)) {
             const cut = cutTime(c, 1);
             c.h.stat('happiness', 4);
-            return c.t(`You gave the board a short list. ${cut} year came off your sentence, and the oranges stopped coming.`, `Kurula kısa bir liste verdin. Cezandan ${cut} yıl düştü, portakallar da kesildi.`);
+            return c.t(`You gave the board a short list. ${cut} year came off your sentence, and the oranges stopped coming.`, `Kurula kısa bir liste verdin. Cezandan ${cut} yıl düştü, portakallar da kesildi.`) + out;
           }
           c.h.stat('health', -8);
           c.h.stat('happiness', -5);
-          return c.t('The board was not impressed, but the wing was informed. Your name started being passed along the corridor.', 'Kurul etkilenmedi ama koğuşa haber verildi. Adın koridorda elden ele dolaşmaya başladı.');
+          return c.t('The board was not impressed, but the wing was informed. Your name started being passed along the corridor.', 'Kurul etkilenmedi ama koğuşa haber verildi. Adın koridorda elden ele dolaşmaya başladı.') + out;
         },
         tone: 'bad',
       },

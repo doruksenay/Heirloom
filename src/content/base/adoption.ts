@@ -73,7 +73,10 @@ export function adoptChild(c: Ctx, older: boolean): string {
   const n = kid.firstName;
   const f = kid.gender === 'female';
   const he = f ? 'She' : 'He';
-  return older ? rotateWith(c, 'adopt.older', ADOPT_OLDER, { n, age, he }, c.s.year) : rotateWith(c, 'adopt.baby', ADOPT_BABY, { n }, c.s.year);
+  if (older) return rotateWith(c, 'adopt.older', ADOPT_OLDER, { n, age, he }, c.s.year);
+  // the last line has the family at the door: only for a player who has one (no rng call either way)
+  const family = c.h.relatives(['mother', 'father', 'sibling', 'spouse', 'partner', 'grandparent', 'aunt', 'child']).some((r) => r.person.id !== kid.id);
+  return rotateWith(c, 'adopt.baby', family ? ADOPT_BABY : ADOPT_BABY.slice(0, -1), { n }, c.s.year);
 }
 
 /** An older child comes home (rotated per family, no RNG call). */
@@ -85,7 +88,7 @@ const ADOPT_OLDER: ((a: { n: string; age: number; he: string }) => Pair)[] = [
   ({ n, age }) => [`${n} (${age}) called you by your first name for a month. Then one morning, half asleep, the word changed. Neither of you mentioned it.`, `${n} (${age}) bir ay boyunca sana adınla seslendi. Sonra bir sabah, yarı uykulu, kelime değişti. İkiniz de bundan söz etmediniz.`],
 ];
 
-/** A baby comes home. */
+/** A baby comes home. The last line needs a family (adoptChild). */
 const ADOPT_BABY: ((a: { n: string }) => Pair)[] = [
   ({ n }) => [`After eight months of paperwork, the phone finally rang. ${n} came home wrapped in a yellow blanket, and the family grew by one.`, `Sekiz ay süren evrak işinin ardından telefon sonunda çaldı. ${n} sarı bir battaniyeye sarılı hâlde eve geldi; aile bir kişi büyüdü.`],
   ({ n }) => [`The call came on an ordinary Tuesday. By Friday ${n} was asleep in the cot you had built twice, and the house was a different house.`, `Telefon sıradan bir salı günü geldi. Cuma günü ${n}, iki kez kurduğun beşikte uyuyordu ve ev artık başka bir evdi.`],

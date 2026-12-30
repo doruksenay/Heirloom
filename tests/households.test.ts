@@ -58,7 +58,7 @@ import { helperHousehold } from '../src/content/base/shop-owner';
 // the wake-up call's repeat titles, and the family's memory of which variant it read last (dynasty.lineMemory: the
 // wake-up call, the parents' cover); with those undone the old 16 hashes come back, and the events are the same.
 // Checked against a scratch run with householdsYear(c) removed: identical hashes
-const PRE_HOUSEHOLD_HASHES = ['d3a86864c1fa0f08', '065204872ce4e4d1', '7ccad04be76d9c50', 'c0fac9f2eca47c65', 'b0380819e5f12023', '8285334ee1119281', '511cd031282edb97', 'c36339497ad8ae80', '6eda6a2952ef705c', '2a3e2647d90a8a28', '8b1b79ed9466253e', '8c183cb1ec1bf66e', '968a8db374a4cd38', '2ab3d37b578481a7', '8b699b3621d970e2', '2e563b8687fc0c73'];
+const PRE_HOUSEHOLD_HASHES = ['d3a86864c1fa0f08', '065204872ce4e4d1', '7ccad04be76d9c50', 'c0fac9f2eca47c65', 'b0380819e5f12023', '8285334ee1119281', '511cd031282edb97', 'c36339497ad8ae80', '6eda6a2952ef705c', '2a3e2647d90a8a28', '893ee3091906c8de', '8c183cb1ec1bf66e', '968a8db374a4cd38', '2ab3d37b578481a7', '8b699b3621d970e2', '2e563b8687fc0c73'];
 
 const profile = (lang: Lang) => ({ entitlements: [], settings: { themeId: 'evening', adultContent: false, sound: true, language: lang } });
 const start = (seed: number, lang: Lang = 'tr'): GameState =>

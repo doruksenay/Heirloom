@@ -1,4 +1,4 @@
-import type { ActivityDef, Ctx, EventDef, ChoiceDef } from '../types';
+import type { ActivityDef, Ctx, EventDef, ChoiceDef, ForSale } from '../types';
 import type { Player, StatKey } from '../../engine/types';
 import { inYears, wage, earnOrPay } from './util';
 import { getCountry } from '../../engine/world';
@@ -569,6 +569,24 @@ function paySale(c: Ctx, b: SideExt, price: number): number {
   backToWage(c, wasOwner);
   markSold(c);
   return mine;
+}
+/**
+ * What the business brings if it goes to pay the owner's debts (debt-cascade.ts), by the player's own ways out of it: a
+ * sale at saleValue, or a close-out when nobody buys it (hasGoodwill). Undefined when nothing is left of it. No RNG.
+ */
+export function bizForSale(c: Ctx): ForSale | undefined {
+  const b = peek(c.p);
+  if (!b) return undefined;
+  const price = saleValue(c, b);
+  const whole = price + tillOf(b) - bizDebts(b);
+  const sale = hasGoodwill(b);
+  const value = sale ? (whole > 0 ? Math.round(whole * (b.share ?? 1)) : whole) : closeOut(c, b).net;
+  if (value <= 0) return undefined;
+  return {
+    what: [`your business (${bizNameOf('en', b).replace(/^your /, '')})`, `işletmeni (${bizNameOf('tr', b)})`],
+    value,
+    sell: (x) => (sale ? paySale(x, peek(x.p)!, price) : payCloseOut(x, peek(x.p)!).net),
+  };
 }
 /** Marks a sale: no new business for RESTART_YEARS. */
 const markSold = (c: Ctx) => {

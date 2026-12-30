@@ -1,4 +1,4 @@
-import type { ChoiceDef, Ctx, EventDef } from '../types';
+import type { ChoiceDef, Ctx, EventDef, ForSale } from '../types';
 import type { Person, Relation } from '../../engine/types';
 import { HOME_LTV, MORTGAGE_BREAK_YEARS, SAVINGS_CUSHION, debtInterest, lifestyleOf, homeEquity, lastSurplus, mortgageBreakPayment, onFloor, unsecuredDebt, usableIncome, usableOutside, type DebtInterest } from '../../engine/economy';
 import { CREDIT_BLOCK_YEARS, INSOLVENT_INCOME_YEARS, econOf, isInsolvent, reachStage, stageYear, type FamilyHelp } from '../../engine/econ-status';
@@ -12,6 +12,10 @@ import { wage } from './util';
 import { HOUSEHOLDS } from '../../engine/households';
 import { packForSale } from '../registry';
 import { peekSw, stakeValue, vested } from './software-state';
+import { startupForSale } from './software';
+import { partnershipForSale } from './partnership';
+import { careerShopForSale } from './career-profiles';
+import { bizForSale } from './side-business';
 
 /**
  * Economy V2, P0: the debt cascade (Doruk, 2026-12-15). When a debt grows, the bank and the family answer step by step,
@@ -112,14 +116,23 @@ export function sellables(c: Ctx): Sellable[] {
   return out;
 }
 const sellableTotal = (c: Ctx) => sellables(c).reduce((a, x) => a + x.value, 0);
-/** What the packs hold that brings money today: let property, land, a fund, a company (playtest round 8). */
-const packSellables = (c: Ctx) => packForSale(c).list.filter((x) => x.value > 0);
+/**
+ * What could be sold besides the car and the things: what the packs hold (let property, land, a fund, a company:
+ * playtest round 8), then the player's own small businesses (round 9: they stayed with a bankrupt owner, till and all).
+ */
+function holdingsForSale(c: Ctx): { list: ForSale[]; total: number } {
+  const packs = packForSale(c);
+  const own = [startupForSale(c), partnershipForSale(c), careerShopForSale(c), bizForSale(c)].filter((x): x is ForSale => !!x);
+  return { list: [...packs.list, ...own], total: packs.total + own.reduce((a, x) => a + x.value, 0) };
+}
+/** The ones that bring money today. */
+const packSellables = (c: Ctx) => holdingsForSale(c).list.filter((x) => x.value > 0);
 const storedValue = (c: Ctx) => {
   const wf = wage(c, 1000) / 1000;
   return Math.round((c.p.home.stored ?? []).reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
 };
-/** Everything a bankruptcy would sell (fileBankruptcy): the packs' holdings too, not the furniture in use. */
-export const bankruptcySale = (c: Ctx) => packForSale(c).total + storedValue(c) + sellables(c).reduce((a, x) => a + (x.id === 'furniture' ? 0 : x.value), 0);
+/** Everything a bankruptcy would sell (fileBankruptcy): the holdings and businesses too, not the furniture in use. */
+export const bankruptcySale = (c: Ctx) => holdingsForSale(c).total + storedValue(c) + sellables(c).reduce((a, x) => a + (x.id === 'furniture' ? 0 : x.value), 0);
 
 function sellOne(c: Ctx, id: Sellable['id']): number {
   if (id === 'car') {
@@ -593,7 +606,7 @@ const soldLine = (c: Ctx, what: string, got: number) => {
   const left = c.p.money < 0 ? c.t(` You still owe ${owes(c)}.`, ` Hâlâ ${owes(c)} borcun var.`) : c.t(' The account is back above zero.', ' Hesabın yeniden artıda.');
   return c.t(`You sold ${what} for ${c.h.fmt(got)}.${left}`, `${cap1(what)} ${c.h.fmt(got)} karşılığında sattın.${left}`);
 };
-/** The i-th thing the packs hold that could be sold (a let flat, land, a fund, a company). */
+/** The i-th holding that could be sold (a let flat, land, a fund, a company, a small business). */
 const packSellChoice = (i: number): ChoiceDef => ({
   id: `hold${i}`,
   hidden: (c) => !packSellables(c)[i],
@@ -689,15 +702,15 @@ const HOME: EventDef = {
 
 /**
  * Bankruptcy: what is left is sold, the unsecured debt is written off, and no bank lends for CREDIT_BLOCK_YEARS years
- * (no mortgage, no car loan, no property loan). Money owed to family is not a bank debt and stays. The things that
- * keep a household going (the furniture in use, a small business that earns) stay too. Playtest round 8: what the packs
- * hold (let property, land, a fund, a company) is sold as well. Should the sales pay the whole debt, there is no
+ * (no mortgage, no car loan, no property loan). Money owed to family is not a bank debt and stays. The furniture
+ * in use stays too. Playtest rounds 8 and 9: what the packs hold (let property, land, a fund, a company) and the small
+ * businesses (holdingsForSale) are sold as well. Should the sales pay the whole debt, there is no
  * bankruptcy: nothing more is sold, nothing is written off and credit stays open (`written` is 0).
  */
 export function fileBankruptcy(c: Ctx): { sold: number; written: number } {
   let sold = 0;
   for (let i = 0; i < 20 && c.p.money < 0; i++) {
-    const next = packForSale(c).list[0];
+    const next = holdingsForSale(c).list[0];
     if (!next) break;
     sold += next.sell(c);
   }
@@ -735,10 +748,10 @@ export function bankruptWhy(c: Ctx): [string, string] {
   const income = yearIncome(c);
   const d = debtOf(c);
   const debt = Math.max(d.unsecured, 0);
-  // playtest round 8 (T3-08): never "nothing left" to the owner of a flat, land, a fund or a company
+  // playtest round 8 (T3-08): never "nothing left" to the owner of a flat, land, a fund, a company or a shop
   const sale = bankruptcySale(c);
   const [en, tr] =
-    packForSale(c).list.length > 0 && sale > 0
+    holdingsForSale(c).list.length > 0 && sale > 0
       ? [`what you could still sell (about ${c.h.fmt(sale)}) would not cover it`, `satabileceklerin (yaklaşık ${c.h.fmt(sale)}) borcu kapatmaya yetmiyor`]
       : ['there is nothing left to sell', 'satacak bir şey kalmadı'];
   if (income < 0.1 * col(c)) return [`${en}, and there is no income to pay it from`, `${tr} ve borcu ödeyecek bir gelirin yok`];

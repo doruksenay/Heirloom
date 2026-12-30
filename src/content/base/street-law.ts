@@ -2,6 +2,7 @@ import type { Ctx } from '../types';
 import type { Player } from '../../engine/types';
 import { getCountry } from '../../engine/world';
 import { aOrAn, cap, kin, kinWord } from './util';
+import { divorceTerms } from './relationships';
 
 // Crime state and justice helpers, shared by the free street life (base/street-crime.ts) and the paid
 // Crime World pack (content/crime/state.ts re-exports this file). Everything lives in p.ext.crime, so a
@@ -238,11 +239,11 @@ export function convict(c: Ctx, years: number, crime: string, crimeTr: string): 
   let extra = '';
   if (partner && c.rng.chance(0.4)) {
     const married = partner.rel.kind === 'spouse';
-    c.h.setKind(partner.person.id, 'ex');
+    const terms = divorceTerms(c, partner.person.id); // the same split as any other divorce; no rng call
     // always say who they are: a bare "Ben seni terk etti." reads as "I left you" in Turkish
     const n = partner.person.firstName;
     extra = married
-      ? c.t(` Your ${kinWord(partner.person, 'spouse')} ${n} filed for divorce.`, ` ${cap(kin(c, partner.person, 'spouse'))} ${n} boşanma davası açtı.`)
+      ? `${c.t(` Your ${kinWord(partner.person, 'spouse')} ${n} filed for divorce.`, ` ${cap(kin(c, partner.person, 'spouse'))} ${n} boşanma davası açtı.`)} ${terms}`.trimEnd()
       : c.t(` Your ${kinWord(partner.person, 'partner')} ${n} left you.`, ` Sevgilin ${n} seni terk etti.`);
   }
   return tidy(c.t(

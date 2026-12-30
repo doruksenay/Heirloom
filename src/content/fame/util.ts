@@ -1,10 +1,18 @@
 import type { Ctx } from '../types';
 import type { GameState } from '../../engine/types';
-import { compact as compactN, fameLevel, pathOrLast, peekFame, type FamePath } from './state';
+import { compact as compactN, fameLevel, pathOrLast, peekFame, type FamePath, type FameState } from './state';
 import { type Lock, when } from '../locks';
 
 export const fameOf = (c: Ctx) => fameLevel(peekFame(c.p)?.fans ?? 0);
 export const hasPath = (c: Ctx) => !!peekFame(c.p)?.path;
+/** On a road to fame now, or retired from one (older saves: only the flag says so). */
+export const hadPath = (c: Ctx) => hasPath(c) || !!peekFame(c.p)?.lastPath || (!!peekFame(c.p) && 'fame_quit' in c.p.flags);
+/** A comeback is a real one: the old road opens again. */
+export const reopenPath = (c: Ctx, f: FameState) => {
+  f.path = pathOrLast(f);
+  f.lastActiveYear = c.s.year;
+  c.h.unflag('fame_quit');
+};
 export const free = (c: Ctx) => c.p.jailYears === 0;
 // why a fame activity is locked (content/locks.ts)
 const onPath = (c: Ctx, path: string) => peekFame(c.p)?.path === path;

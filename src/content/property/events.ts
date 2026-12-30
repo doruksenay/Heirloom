@@ -5,6 +5,7 @@ import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { wage } from '../base/util';
 import { DEPOSIT, STOCKS_RETURN, buy, canBuy, owns, priceOf, propOf, revalue, saleQuote, sell, type HoldingId } from './holdings';
 import { carOf } from '../base/street-cars';
+import { MAX_ASSETS, assets, capThings, type Asset } from '../base/leisure';
 import type { Pair } from '../base/lines';
 import { furniture, homeTier } from '../../engine/home';
 import { getCountry } from '../../engine/world';
@@ -45,6 +46,20 @@ const fundLabel = ([en, tr]: Pair, share = 1, factor = 1) => (c: Ctx): Pair => {
 };
 /** A crash takes this much of the fund's value before a panic sale. */
 const CRASH_FACTOR = 0.7;
+/** "Your fund has risen by half": rare (about once in 250 fund years in bot lives), so the average return hardly moves. */
+const BOOM_FACTOR = 1.5;
+/** A year's interest on a fixed deposit, and what has to be locked away for the card's sum. */
+const FIXED_RATE = 0.04;
+const FIXED_USD = 400;
+const fixedSum = (c: Ctx) => wage(c, FIXED_USD / FIXED_RATE);
+const GOLD_USD = 400;
+/** Gold bought from the card: a thing of the player's own, valued like the gold in the shop and sold the same way. */
+function buyGold(c: Ctx): void {
+  const price = wage(c, GOLD_USD);
+  c.h.money(-price, 'assetPurchase');
+  (((c.p.ext ??= {}).assets ??= []) as Asset[]).push({ kind: 'gold', price, year: c.s.year, seed: (c.s.year % 9999) + 1, name: ['a bag of small gold coins', 'bir torba küçük altın'], acc: 'küçük altınlarını' });
+  capThings(c.p, c.s.year);
+}
 /** This year's dividend, as holdingsOnYear has just paid it into the account. */
 const dividendOf = (c: Ctx) => Math.round((propOf(c.p).v.stocks ?? 0) * STOCKS_RETURN);
 const LOAN_RESULT: [string, string] = ['The bank took a week, three copies of everything and the deposit. The rent will pay part of the instalment; the rest is on you.', 'Banka bir hafta, her şeyin üç kopyasını ve peşinatı aldı. Kira taksitin bir kısmını ödeyecek; gerisi sende.'];
@@ -252,8 +267,8 @@ const PROPERTY: QuickEvent[] = [
     title: ['An elderly tenant asks to stay in the flat for the rest of her life.', 'Yaşlı bir kiracı hayatının kalanını dairede geçirmek istiyor.'],
     text: ['She has been there since the building was new. She has also told you what your grandmother’s curtains looked like.', 'Bina yeniyken oradan beri duruyor. Üstelik sana büyükannenin perdelerinin neye benzediğini de anlattı.'],
     options: [
-      { id: 'yes', label: ['Agree, at the old rent', 'Kabul et, eski kirayla'], usd: -200, stats: { happiness: 5 }, tone: 'good', result: ['She cried a little, then brought a plate of dolma. You have never had a better tenant or a worse return on investment.', 'Biraz ağladı, sonra bir tabak dolma getirdi. Hiç bu kadar iyi bir kiracın ve bu kadar kötü bir yatırım getirin olmamıştı.'] },
-      { id: 'fair', label: ['Agree, with a fair modern rent', 'Kabul et, adil güncel kirayla'], stats: { happiness: 1 }, result: ['She grumbled once, stayed and paid. The dolma stopped, but not the curtain stories.', 'Bir kez homurdandı, kaldı ve ödedi. Dolma kesildi ama perde hikâyeleri kesilmedi.'] },
+      { id: 'yes', label: ['Agree, at the old rent', 'Kabul et, eski kirayla'], usd: -200, stats: { happiness: 5 }, tone: 'good', result: ['She cried a little, then brought a plate of stuffed peppers. You have never had a better tenant or a worse return on investment.', 'Biraz ağladı, sonra bir tabak dolma getirdi. Hiç bu kadar iyi bir kiracın ve bu kadar kötü bir yatırım getirin olmamıştı.'] },
+      { id: 'fair', label: ['Agree, with a fair modern rent', 'Kabul et, adil güncel kirayla'], stats: { happiness: 1 }, result: ['She grumbled once, stayed and paid. The peppers stopped, but not the curtain stories.', 'Bir kez homurdandı, kaldı ve ödedi. Dolma kesildi ama perde hikâyeleri kesilmedi.'] },
     ],
   },
   {
@@ -313,8 +328,11 @@ const PROPERTY: QuickEvent[] = [
     title: ['Your fund has risen by half, and everyone is talking about it.', 'Fonun yarı oranında yükseldi ve herkes bundan söz ediyor.'],
     text: ['At the barbecue, a stranger explains what you should do with your money. He is not a financial expert; he is selling sausages.', 'Mangalda bir yabancı parayla ne yapman gerektiğini anlatıyor. Finans uzmanı değil; sosis satıyor.'],
     options: [
-      { id: 'trim', label: fundLabel(['Take a little off the table', 'Biraz bozdur'], 0.15), apply: (c) => void sell(c, 'stocks', 0.15), stats: { happiness: 3 }, tone: 'good', result: ['You sold a modest slice and kept the rest. You bought something sensible, which felt luxurious.', 'Küçük bir dilimi sattın, gerisini tuttun. Mantıklı bir şey aldın ve bu lüks hissettirdi.'] },
-      { id: 'stay', label: ['Do nothing', 'Hiçbir şey yapma'], stats: { smarts: 1 }, result: ['The sausage man was disappointed. Your fund went on being boring, which is the whole point.', 'Sosisçi hayal kırıklığına uğradı. Fonun sıkıcı olmaya devam etti; mesele zaten bu.'] },
+      { id: 'trim', label: fundLabel(['Take a little off the table', 'Biraz bozdur'], 0.15, BOOM_FACTOR), apply: (c) => {
+        revalue(c, 'stocks', BOOM_FACTOR);
+        sell(c, 'stocks', 0.15);
+      }, stats: { happiness: 3 }, tone: 'good', result: ['You sold a modest slice and kept the rest. You bought something sensible, which felt luxurious.', 'Küçük bir dilimi sattın, gerisini tuttun. Mantıklı bir şey aldın ve bu lüks hissettirdi.'] },
+      { id: 'stay', label: ['Do nothing', 'Hiçbir şey yapma'], apply: (c) => revalue(c, 'stocks', BOOM_FACTOR), stats: { smarts: 1 }, result: ['The sausage man was disappointed. Your fund went on being boring, which is the whole point.', 'Sosisçi hayal kırıklığına uğradı. Fonun sıkıcı olmaya devam etti; mesele zaten bu.'] },
     ],
   },
   {
@@ -350,11 +368,11 @@ const PROPERTY: QuickEvent[] = [
     ],
   },
   {
-    ...M, id: 'prop.deposit', ages: [24, 90], once: true,
+    ...M, id: 'prop.deposit', ages: [24, 90], once: true, when: (c) => c.p.money >= fixedSum(c),
     title: ['A bank offers a good rate on a fixed deposit.', 'Bir banka vadeli mevduata iyi bir faiz öneriyor.'],
     text: ['The clerk smiles in a practised way. The only catch is that you cannot touch the money for a year.', 'Memur alışkın bir şekilde gülümsüyor. Tek tuzak, bir yıl paraya dokunamamak.'],
     options: [
-      { id: 'lock', label: ['Lock some away', 'Bir kısmını kilitle'], usd: 400, stats: { smarts: 1, happiness: 2 }, result: ['A year later, the interest arrived like a polite stranger. It was small, and it was entirely yours.', 'Bir yıl sonra faiz kibar bir yabancı gibi geldi. Küçüktü ve tamamen seninkiydi.'] },
+      { id: 'lock', label: (c) => [`Lock ${c.h.fmt(fixedSum(c))} away for a year (${c.h.fmt(wage(c, FIXED_USD))} interest)`, `${c.h.fmt(fixedSum(c))} parayı bir yıl kilitle (${c.h.fmt(wage(c, FIXED_USD))} faiz)`], requires: (c) => c.p.money >= fixedSum(c), apply: (c) => c.h.money(wage(c, FIXED_USD)), stats: { smarts: 1, happiness: 2 }, result: ['A year later the money came back, and the interest arrived with it like a polite stranger. It was small, and it was entirely yours.', 'Bir yıl sonra paran geri döndü, faizi de kibar bir yabancı gibi yanında geldi. Küçüktü ve tamamen seninkiydi.'] },
       { id: 'cash', label: ['Keep it accessible', 'Ulaşılabilir tut'], stats: { happiness: 1 }, result: ['You kept the money in the account and the account in your mind. It did not grow, but you did not lose any sleep.', 'Parayı hesapta, hesabı da aklında tuttun. Büyümedi ama uykundan da olmadın.'] },
     ],
   },
@@ -363,7 +381,7 @@ const PROPERTY: QuickEvent[] = [
     title: ['A letter shows your pension projection.', 'Bir mektup emeklilik tahminini gösteriyor.'],
     text: ['It is smaller than you thought. It also contains a line saying that, if you add a little each month, it could be a lot larger.', 'Düşündüğünden küçük. Ayrıca her ay biraz eklersen çok daha büyük olabileceğini söyleyen bir satır var.'],
     options: [
-      { id: 'add', label: ['Start a monthly contribution', 'Aylık katkı başlat'], usd: -600, stats: { smarts: 2, happiness: -1 }, tone: 'good', result: ['It stung for the first month and then disappeared into the background. Thirty years from now, you will be glad.', 'İlk ay can yaktı, sonra arka planda kayboldu. Otuz yıl sonra memnun olacaksın.'] },
+      { id: 'add', ...costs(['Try a monthly contribution', 'Aylık katkıyı dene'], 600), stats: { smarts: 2, happiness: -1 }, result: ['It stung every month for a year. Then the fees arrived, the projection had moved by the price of a coffee, and you stopped. Money spent, and a lesson learned about small print.', 'Bir yıl boyunca her ay can yaktı. Sonra kesintiler geldi, tahmin bir kahve parası kadar oynamıştı, sen de bıraktın. Para gitti; küçük yazıları okumayı öğrendin.'] },
       { id: 'later', label: ['File it under “later”', '“Sonra” dosyasına koy'], stats: { happiness: 1 }, result: ['The “later” folder is already very thick. It sits beside the folder labelled “I should”.', '“Sonra” klasörü zaten çok kalın. “Yapmalıyım” etiketli klasörün yanında duruyor.'] },
     ],
   },
@@ -386,11 +404,11 @@ const PROPERTY: QuickEvent[] = [
     ],
   },
   {
-    ...M, id: 'prop.gold', ages: [24, 85], cooldown: 15,
+    ...M, id: 'prop.gold', ages: [24, 85], cooldown: 15, when: (c) => assets(c.p).length < MAX_ASSETS,
     title: ['Relatives keep telling you to buy gold.', 'Akrabalar altın almanı söyleyip duruyor.'],
     text: ['“Gold never lets you down,” says your aunt, wearing three bracelets that say otherwise.', '“Altın hiç yüz üstü bırakmaz” diyor teyzen; takılı üç bilezik başka bir şey söylüyor.'],
     options: [
-      { id: 'buy', label: ['Buy a small amount', 'Küçük bir miktar al'], usd: -400, stats: { smarts: 1, happiness: 2 }, result: ['You bought a few small coins and put them in a cloth bag. It feels like owning a secret.', 'Birkaç küçük para alıp bir bez torbaya koydun. Bir sır sahibi olmak gibi.'] },
+      { id: 'buy', label: (c) => [`Buy a small amount (${c.h.fmt(wage(c, GOLD_USD))})`, `Küçük bir miktar al (${c.h.fmt(wage(c, GOLD_USD))})`], requires: (c) => c.p.money >= wage(c, GOLD_USD), apply: buyGold, stats: { smarts: 1, happiness: 2 }, result: ['You bought a few small coins and put them in a cloth bag. It feels like owning a secret.', 'Birkaç küçük para alıp bir bez torbaya koydun. Bir sır sahibi olmak gibi.'] },
       { id: 'skip', label: ['Smile and change the subject', 'Gülümse ve konuyu değiştir'], stats: { happiness: 1 }, result: ['You asked about her bracelets instead. The next half hour was a history of every wedding in the family.', 'Onun yerine bileziklerini sordun. Sonraki yarım saat ailedeki her düğünün tarihçesiydi.'] },
     ],
   },

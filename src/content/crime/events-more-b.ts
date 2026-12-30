@@ -2,7 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import { titleFor } from '../../engine/careers';
 import { abl, acc, aOrAn, cap, dat, eligibleJobs, employee, gen, kin, nm, wage, earn } from '../base/util';
 import { inTr } from '../base/events-flavour';
-import { addJail, crimeState, free, goneStraight, hadCrew, inside, peekCrime, reform, release, sealAsked } from './state';
+import { addJail, crimeState, free, goneStraight, hadCrew, inCrew, inside, peekCrime, reform, release, sealAsked } from './state';
 
 // Crime pack, second set B: prison life (a letter, the library, the garden, a hearing, a lockdown, the chaplain,
 // a birthday call, a talent night) and life after (a job ban, a landlord, the bakery, an expungement, a kid at
@@ -683,7 +683,7 @@ export const crimeMoreBEvents: EventDef[] = [
     cooldown: 8,
     when: (c) => {
       const st = peekCrime(c.p);
-      return clean(c) && !!st && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear >= 4;
+      return clean(c) && !inCrew(c) && !!st && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear >= 4;
     },
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ gender: 'male', age: Math.max(25, c.age + c.rng.int(-6, 6)) }).id;

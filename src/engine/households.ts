@@ -393,32 +393,88 @@ function openInlaws(s: GameState, b: HouseholdBook, spouse: Person): Household {
 const relPerson = (s: GameState, kinds: string[]) =>
   s.player.relations.filter((r) => kinds.includes(r.kind) && !r.step).map((r) => ({ r, q: s.people[r.personId] })).filter((x) => !!x.q);
 
+/**
+ * The person a parent of the player was with when the old player's story ended (alive or dead), read from what the
+ * save already holds, so older saves know it too: a later partner is the player's step-parent; without one, the life
+ * record names the partner. A founder's parents, who have no life record, are a couple.
+ */
+export function spouseOfParent(s: GameState, id: string): string | undefined {
+  const rels = s.player.relations.filter((r) => (r.kind === 'mother' || r.kind === 'father') && s.people[r.personId]);
+  const other = rels.find((r) => !r.step && r.personId !== id)?.personId;
+  const rec = s.dynasty.lives.find((l) => rels.some((r) => !r.step && r.personId === l.personId));
+  if (!rec) return other;
+  const step = rels.find((r) => r.step)?.personId;
+  const co = rels.find((r) => !r.step && r.personId !== rec.personId);
+  const q = co && s.people[co.personId];
+  // one who died before the hand-over cannot be told from an ex, and it makes no difference: nobody lives apart
+  const apart = !!step || (!!q && (q.deathYear === undefined || q.deathYear >= rec.deathYear) && rec.partnerName !== q.firstName);
+  if (id === rec.personId) return step ?? (apart ? undefined : other);
+  return apart ? undefined : other;
+}
+
+/**
+ * The parents' home, or one each when they divorced; a parent's later partner lives with them. An older save kept
+ * divorced parents under one roof: that home stays with its first head and the other takes half of the till along.
+ */
+function parentHomes(s: GameState, b: HouseholdBook): Household[] {
+  const p = s.player;
+  const parents = relPerson(s, ['mother', 'father']).map((x) => x.q);
+  const all = parents.map((q) => q.id);
+  const split = all.length === 2 && spouseOfParent(s, all[0]) !== all[1];
+  const old = b.list.filter((h) => h.kind === 'parents');
+  const joint = split ? old.find((h) => all.every((id) => h.memberIds.includes(id))) : undefined;
+  const lives = (id?: string) => !!id && s.people[id]?.deathYear === undefined;
+  const out: Household[] = [];
+  for (const group of split ? parents.map((q) => [q]) : parents.length ? [parents] : []) {
+    const ids = group.map((q) => q.id);
+    const partner = ids.length === 1 ? spouseOfParent(s, ids[0]) : undefined;
+    let hh = old.find((h) => ids.includes(h.anchorId)) ?? (split ? undefined : old.find((h) => ids.some((id) => h.memberIds.includes(id))));
+    if (!hh && split && !lives(ids[0])) continue;
+    const anchor = group.find((q) => q.deathYear === undefined) ?? group[0];
+    if (!hh && joint && !lives(joint.anchorId) && !lives(spouseOfParent(s, joint.anchorId))) {
+      hh = joint;
+      hh.anchorId = anchor.id;
+    }
+    if (!hh) {
+      hh = openHousehold(s, b, 'parents', anchor, split ? anchor.lastName : p.lastName, ids);
+      if (ids.length === 2) {
+        hh.spouses[ids[0]] = ids[1];
+        hh.spouses[ids[1]] = ids[0];
+      }
+      if (joint) {
+        hh.cash = Math.round(joint.cash / 2);
+        joint.cash -= hh.cash;
+        for (const h of [hh, joint]) h.band = bandOf(h.cash, getCountry(p.countryId).costOfLiving);
+      } else if (anchor.estate !== undefined) hh.cash = Math.round(anchor.estate);
+    }
+    for (const id of ids) if (!hh.memberIds.includes(id)) hh.memberIds.push(id);
+    if (split)
+      for (const ex of all) {
+        if (ids.includes(ex) || !hh.memberIds.includes(ex)) continue;
+        hh.memberIds = hh.memberIds.filter((id) => id !== ex);
+        if (hh.spouses[ids[0]] === ex) delete hh.spouses[ids[0]];
+        delete hh.spouses[ex];
+        if (hh.headId === ex) hh.headId = ids[0];
+      }
+    if (partner && lives(partner) && !hh.spouses[ids[0]]) {
+      if (!hh.memberIds.includes(partner)) hh.memberIds.push(partner);
+      hh.spouses[ids[0]] = partner;
+      hh.spouses[partner] = ids[0];
+    }
+    if (hh.memberIds.some((id) => aliveIn(s, hh!, id))) out.push(hh);
+  }
+  return out;
+}
+
 /** Rebuilds the circle around the current player: opens what is missing, moves what left it to "far". No RNG. */
 export function syncCircle(s: GameState): void {
   const p = s.player;
   const age = ageOf(s, p);
   if (age < 18 || s.daily) return;
   const b = ensureBook(s);
-  const byAnchor = (id: string) => b.list.find((h) => h.anchorId === id || h.memberIds.includes(id));
   const wanted: Household[] = [];
   // 1. the parents (once the player is grown): the old player's household after a hand-over
-  const parents = relPerson(s, ['mother', 'father']);
-  if (parents.length) {
-    const ids = parents.map((x) => x.q.id);
-    let hh = b.list.find((h) => h.kind === 'parents' && ids.includes(h.anchorId)) ?? ids.map(byAnchor).find((h) => h && h.kind === 'parents');
-    if (!hh) {
-      const anchor = parents.find((x) => x.q.deathYear === undefined)?.q ?? parents[0].q;
-      hh = openHousehold(s, b, 'parents', anchor, p.lastName, ids);
-      if (parents.length === 2) {
-        hh.spouses[ids[0]] = ids[1];
-        hh.spouses[ids[1]] = ids[0];
-      }
-      const est = anchor.estate;
-      if (est !== undefined) hh.cash = Math.round(est);
-    }
-    for (const id of ids) if (!hh.memberIds.includes(id)) hh.memberIds.push(id);
-    if (hh.memberIds.some((id) => aliveIn(s, hh!, id))) wanted.push(hh);
-  }
+  wanted.push(...parentHomes(s, b));
   // 2. the spouse's family
   const sp = relPerson(s, ['spouse'])[0];
   if (sp && sp.q.deathYear === undefined) {

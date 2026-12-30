@@ -93,6 +93,7 @@ function build(): { shared: Table; us: Table; ca: Table; uk: Table } {
     ['queue', 'line'], ['queues', 'lines'], ['torch', 'flashlight'], ['torches', 'flashlights'], ['tyre', 'tire'], ['tyres', 'tires'], ['kerb', 'curb'],
     ['pyjamas', 'pajamas'], ['dreamt', 'dreamed'], ['learnt', 'learned'], ['spelt', 'spelled'], ['leapt', 'leaped'], ['spoilt', 'spoiled'],
     ['whilst', 'while'], ['rota', 'schedule'], ['rotas', 'schedules'], ['programme', 'program'], ['programmes', 'programs'], ['cosy', 'cozy'],
+    ['footballer', 'football player'], ['footballers', 'football players'],
   ];
   for (const [a, b] of both) shared.set(a, b);
   // spellings Canadians keep, so only the American table has them (cheque, grey, moustache, centre, licence, -our, double l)
@@ -130,22 +131,30 @@ const TABLES = build();
 
 type Rule = [RegExp, string | ((m: string, ...g: string[]) => string)];
 
-// a flat is an apartment, but not "fell flat", "a flat tyre" or "ironed flat"
-const NOT_FLAT = '(?![ -](?:tyre|tire|battery|white|screen|rate|fee|note|shoes|surface|line|road|pack|bread|rock|cap|beer|soda|stone|out\\b))';
-const FLAT_ADJ = '(?:the|each|every|another|same|other|whole|entire|your|my|his|her|their|our|new|small|shared|first|own|this|that|old|tiny|rented|little|cheap|bigger|nicer|one-bedroom|two-bedroom|three-bedroom|studio|top-floor|ground-floor)';
+// A flat is an apartment whatever stands before it ("a second flat", "your parents' flat", "flat 4"), except in the
+// other senses: by the word after it ("a flat tyre", "a flat fee"), by the word before it ("fell flat", "lie flat",
+// "was flat", "ten seconds flat") or as a note ("B flat"). No lookbehind: older Safari cannot read it.
+const FLAT_THING =
+  /^(?:[ -](?:tyre|tire|battery|white|screen|rate|fee|price|charge|sum|tax|percentage|note|shoe|sole|surface|line|road|roof|ground|land|field|country|stone|rock|box|thing|bottom|top|edge|side|cap|bread|beer|soda|voice|tone|refusal|no(?! one)|nose|stomach|hand|palm|saturday|sunday)s?\b|[ -](?:pack|foot|feet|out\b|against\b)| [$€£₺¥]| \d[\d.,]*%)/i;
+const FLAT_STATE =
+  /\b(?:fell|falls?|falling|fallen|lies?|lay|lying|laid|lain|iron(?:ed|ing)?|press(?:ed)?|fold(?:ed)?|squashed|knocked|is|are|was|were|be|been|goes|go|went|gone|going|feels?|felt|sound(?:s|ed)|taste[sd]?|landed|bit|little too|very|too|so|quite|completely|seconds|minutes) $/i;
+const FLAT_NOTE = /(?:\b[B-G]|\bin A) $/;
+const homeFlat = (m: string, art: string | undefined, flat: string, offset: number, whole: string): string => {
+  const at = offset + m.length - flat.length;
+  if (whole[at - 1] === '-') return m; // E-flat
+  const before = whole.slice(Math.max(0, at - 20), at);
+  if (FLAT_NOTE.test(before)) return m;
+  if (!/s$/i.test(flat) && (FLAT_THING.test(whole.slice(at + flat.length)) || FLAT_STATE.test(before))) return m;
+  return (art ? `${art}n ` : '') + matchCase(flat, /s$/i.test(flat) ? 'apartments' : 'apartment');
+};
 const SHARED_RULES: Rule[] = [
-  [/^Flat$/, 'Apartment'], // a label of its own (the list of homes)
   [/\bA fortnight\b/g, 'Two weeks'],
   [/\b(?:a )?fortnight\b/g, 'two weeks'],
   [/\bA&E\b/g, 'the ER'],
   [/\b(a|A) block of flats\b/g, (_m, a) => (a === 'A' ? 'An apartment building' : 'an apartment building')],
   [/\bblocks of flats\b/g, 'apartment buildings'],
-  [new RegExp(`\\b(A|a) flat\\b${NOT_FLAT}`, 'g'), (_m, a) => (a === 'A' ? 'An apartment' : 'an apartment')],
-  [new RegExp(`\\b(${FLAT_ADJ}) flat\\b${NOT_FLAT}`, 'gi'), (_m, adj) => `${adj} apartment`],
-  [new RegExp(`\\b(${FLAT_ADJ}) flats\\b`, 'gi'), (_m, adj) => `${adj} apartments`],
-  [/([$€£₺¥]\s?[\d.,]+[kKmM]?) flat\b/g, '$1 apartment'],
-  [/\b(build|building|built|buy|buying|bought|rent|renting|rented|sell|selling|sold|own|owning|owned|owns) flats\b/gi, (_m, v) => `${v} apartments`],
-  [/\bflats and\b/gi, 'apartments and'],
+  [/\bblock of flats\b/g, 'apartment building'],
+  [/\b(?:([Aa]) )?([Ff]lats?|FLATS?)\b/g, homeFlat as never],
   [/\bhead ?teacher\b/gi, 'principal'],
   [/\bprimary school\b/g, 'elementary school'],
   [/\bPrimary school\b/g, 'Elementary school'],

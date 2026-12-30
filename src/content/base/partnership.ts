@@ -1,4 +1,4 @@
-import type { Ctx, EventDef } from '../types';
+import type { Ctx, EventDef, ForSale } from '../types';
 import type { GameState, Lang } from '../../engine/types';
 import { ageOf, fmtMoney } from '../../engine/context';
 import { localizeEn } from '../../i18n/dialect';
@@ -15,6 +15,7 @@ import {
   declineOffer,
   duePartnership,
   earlierDecision,
+  heldPartnership,
   joinCapital,
   nextTrade,
   openPartnership,
@@ -228,6 +229,18 @@ const outPt = dueIs('out');
 function closeMine(pt: Partnership): number {
   const left = Math.max(0, Math.round(pt.fittings * FIRE_SALE) + pt.till);
   return Math.round((left * playerShare(pt)) / 100);
+}
+
+/** The family's share of a shop run with another family, sold the only way that pays at once: the shop closes. No RNG. */
+export function partnershipForSale(c: Ctx): ForSale | undefined {
+  const pt = heldPartnership(c.s);
+  const value = pt ? closeMine(pt) : 0;
+  if (!pt || value <= 0) return undefined;
+  return {
+    what: pt.solo ? ['the shop (it closes)', 'dükkânı (kapanır)'] : ['your share of the shared shop (it closes)', 'ortak dükkândaki payını (dükkân kapanır)'],
+    value,
+    sell: (x) => closeShop(x.s, pt).mine,
+  };
 }
 
 function callText(c: Ctx): string {

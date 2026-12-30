@@ -97,6 +97,15 @@ export function fameTitle(f: FameState, lang: Lang = 'en'): string {
   return (lang === 'tr' ? TITLES_TR : TITLES)[f.path][tier];
 }
 
+/** A title from the fame ladders, in either language (a leftover one is cleared from the job line). */
+export const isFameTitle = (title: string | undefined) => !!title && [TITLES, TITLES_TR].some((t) => Object.values(t).some((l) => l.includes(title)));
+
+/** The best title this life reached on its road to fame, for the family record; undefined for someone never really known. */
+export function peakFameTitle(f: FameState | undefined, lang: Lang = 'en'): string | undefined {
+  if (!f || f.peakFame < 20 || !(f.path ?? f.lastPath)) return undefined;
+  return (lang === 'tr' ? TITLES_TR : TITLES)[pathOrLast(f)][Math.min(4, Math.floor(f.peakFame / 20))];
+}
+
 const compactEn = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const fullTr = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
 const oneDecimalTr = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });

@@ -4,7 +4,7 @@ import type { GoalDef } from '../../engine/goals';
 import { wage } from '../base/util';
 import { pickIndex, type Pair } from '../base/lines';
 import { fameLevel, fameState, gainFans, pathOrLast, peekFame } from './state';
-import { compact, free } from './util';
+import { compact, free, hadPath, reopenPath } from './util';
 import { because, locks, when } from '../locks';
 
 // Round 6 (item 1): Fame goals for the middle and the end of a life, and what it takes to reach them:
@@ -51,10 +51,11 @@ export const fameLaterActivities: ActivityDef[] = [
     minAge: 50,
     available: (c) => {
       const f = peekFame(c.p);
-      return free(c) && !!f && f.peakFame >= 25 && !c.p.achievements.includes('comeback50') && fameLevel(f.fans) <= f.peakFame - 10;
+      return free(c) && !!f && hadPath(c) && f.peakFame >= 25 && !c.p.achievements.includes('comeback50') && fameLevel(f.fans) <= f.peakFame - 10;
     },
     lockReason: locks(
       when((c) => (peekFame(c.p)?.peakFame ?? 0) < 25, 'You were never famous enough', 'Geri dönecek kadar ünlü olmadın'),
+      when((c) => !hadPath(c), 'You have no stage to go back to', 'Dönecek bir şöhret yolun yok'),
       when((c) => c.p.achievements.includes('comeback50'), 'You already made your comeback', 'Zaten geri döndün'),
       because('You are still famous', 'Hâlâ ünlüsün'),
     ),
@@ -74,7 +75,7 @@ export const fameLaterActivities: ActivityDef[] = [
       const list = COMEBACK_HIT[path];
       const [en, tr] = list[pickIndex(c, `fame_comeback.${path}`, list.length)];
       const g = gainFans(c, f, f.fans + 50_000);
-      f.lastActiveYear = c.s.year;
+      reopenPath(c, f);
       const pay = wage(c, 30_000);
       c.h.money(pay);
       c.h.stat('happiness', 12);

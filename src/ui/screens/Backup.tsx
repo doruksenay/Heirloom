@@ -10,7 +10,7 @@ import { track } from '../../platform/analytics';
 import { withExport } from '../../platform/web-alpha';
 import { WEB_PUBLIC } from '../../platform/channel';
 import { keptFamilies, type KeptFamily } from '../../platform/storage';
-import type { GameState } from '../../engine/types';
+import type { GameState, Lang } from '../../engine/types';
 
 /** What a loaded family replaces: a browser is not a phone (T5-12). */
 const takesPlace = () => (WEB_PUBLIC ? T('It takes the place of the family in this browser.') : T('It takes the place of the family on this phone.'));
@@ -236,6 +236,10 @@ function KeptFamilies({ app }: { app: AppApi }) {
   );
 }
 
+/** The day a file was saved. English names the month: 03/12 is March or December depending on the reader. */
+export const fileDate = (at: string, lang: Lang): string =>
+  lang === 'tr' ? new Date(at).toLocaleDateString('tr-TR') : new Date(at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+
 /** Settings > Family file: save the family to a file, or load one. */
 export function FamilyBackup({ app }: { app: AppApi }) {
   const g = app.family;
@@ -249,7 +253,7 @@ export function FamilyBackup({ app }: { app: AppApi }) {
           : T('Save your family to a file (Files, Drive or mail) and load it back on any phone, even after deleting the app.')}
       </div>
       {app.profile.familyExport && (
-        <div class="item-sub">{T('Last saved to a file: {date}', { date: new Date(app.profile.familyExport.at).toLocaleDateString(app.lang === 'tr' ? 'tr-TR' : 'en-GB') })}</div>
+        <div class="item-sub">{T('Last saved to a file: {date}', { date: fileDate(app.profile.familyExport.at, app.lang) })}</div>
       )}
       {g && (
         <button type="button" class="btn small" style={{ alignSelf: 'flex-start' }} onClick={save}>

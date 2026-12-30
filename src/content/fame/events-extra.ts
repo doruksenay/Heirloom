@@ -81,7 +81,7 @@ export const fameExtraEvents: EventDef[] = [
     once: true,
     when: (c) => isPath(c, 'acting') && free(c) && fameOf(c) <= 45,
     title: (c) => c.t('You walked into the wrong audition.', 'Yanlış seçmeye girdin.'),
-    text: (c) => c.t('You were looking for the toilet. The casting director thinks your confused face is exactly what the dizi needs.', 'Tuvaleti arıyordun. Casting yönetmeni şaşkın yüzünün dizinin tam aradığı şey olduğunu düşünüyor.'),
+    text: (c) => c.t('You were looking for the toilet. The casting director thinks your confused face is exactly what the ' + (c.p.countryId === 'tr' ? 'dizi' : 'series') + ' needs.', 'Tuvaleti arıyordun. Casting yönetmeni şaşkın yüzünün dizinin tam aradığı şey olduğunu düşünüyor.'),
     choices: [
       {
         id: 'play',
@@ -132,7 +132,7 @@ export const fameExtraEvents: EventDef[] = [
     setup: (c) => {
       c.vars.pay = wage(c, c.rng.int(2000, 6000));
     },
-    title: (c) => byPath(c, ['Your gig was cancelled.', 'Your livestream was cancelled.', 'Your dizi was cancelled.'], ['Konserin iptal edildi.', 'Canlı yayının iptal edildi.', 'Dizin yayından kalktı.']),
+    title: (c) => byPath(c, ['Your gig was cancelled.', 'Your livestream was cancelled.', c.p.countryId === 'tr' ? 'Your dizi was cancelled.' : 'Your series was cancelled.'], ['Konserin iptal edildi.', 'Canlı yayının iptal edildi.', 'Dizin yayından kalktı.']),
     text: (c) => byPath(
         c,
         ['The organizer sent an email with six exclamation marks and no explanation. The venue found a wedding to host instead.', 'The sponsor sent an email with six exclamation marks and no explanation. The slot went to a man who reviews kettles.', 'The channel sent an email with six exclamation marks and no explanation. Your slot went to a cooking contest.'],
@@ -403,9 +403,10 @@ export const fameExtraEvents: EventDef[] = [
         badge: 'Risky',
         resolve: (c) => {
           if (c.rng.chance(0.55)) {
-            c.h.money(earn(c, 2000));
+            const back = earn(c, 2000);
+            c.h.money(back);
             c.h.stat('happiness', 3);
-            return c.t('You settled for five points more, with a promise of better hotels. A good deal, a cold handshake.', 'Beş puan fazlaya, daha iyi oteller sözüyle anlaştınız. İyi bir anlaşma, soğuk bir tokalaşma.');
+            return c.t(`Their cut stays where it was, and you got back ${c.h.fmt(back)} they had overcharged. A good deal, a cold handshake.`, `Payı eskisi gibi kaldı, üstelik fazladan kestiği ${c.h.fmt(back)} sana geri döndü. İyi bir anlaşma, soğuk bir tokalaşma.`);
           }
           const lost = scandal(c, 0.03);
           return c.t(`They left and told a magazine about it. ${compact(c, lost)} fans left, and you answered your own phone for a month.`, `Gitti ve bunu bir dergiye anlattı. ${compact(c, lost)} hayran gitti, sen de bir ay telefonlara kendin baktın.`);
@@ -760,7 +761,10 @@ export const fameExtraEvents: EventDef[] = [
     once: true,
     when: (c) => free(c) && peak(c) >= 60,
     title: (c) => c.t('Your town wants to put up a statue.', 'Memleketin sana heykel dikmek istiyor.'),
-    text: (c) => c.t('The mayor says it will stand in the main square, between the pigeons and the dolmuş stop. They ask how you want to be remembered.', 'Belediye başkanı heykelin ana meydanda, güvercinlerle dolmuş durağının arasında duracağını söylüyor. Nasıl hatırlanmak istediğini soruyor.'),
+    text: (c) => {
+      const [en, tr] = c.p.countryId === 'tr' ? ['dolmuş', 'dolmuş'] : ['bus', 'otobüs'];
+      return c.t(`The mayor says it will stand in the main square, between the pigeons and the ${en} stop. They ask how you want to be remembered.`, `Belediye başkanı heykelin ana meydanda, güvercinlerle ${tr} durağının arasında duracağını söylüyor. Nasıl hatırlanmak istediğini soruyor.`);
+    },
     choices: [
       {
         id: 'pose',

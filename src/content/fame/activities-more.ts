@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx } from '../types';
 import { wage } from '../base/util';
-import { say } from '../base/lines';
+import { pickIndex, rotate, rotateWith, say, type Pair } from '../base/lines';
 import { fameState, gainFans, isPath, loseFans, peekFame } from './state';
 import { byPath, compact, fameOf, free, grandmaAlive, hasPath, motherAlive } from './util';
 import { aliveKin } from '../base/kin';
@@ -17,6 +17,58 @@ const line = (c: Ctx, lines: [string, string][]) => {
   const i = c.rng.int(0, lines.length - 1);
   return c.t(lines[i][0], lines[i][1]);
 };
+
+interface Video { title: string; fans: string; tr: boolean; aunt: boolean }
+/** Music video results by quality (#125: they were one line each). Picked without rng. */
+const VIDEO: Record<'hit' | 'ok' | 'bad', ((v: Video) => Pair)[]> = {
+  hit: [
+    (v) => [`The video for "${v.title}" is one long take with a dance ${v.tr ? 'in a dolmuş' : 'on a city bus'}. Everyone is copying it. ${v.fans} new fans.`, `"${v.title}" klibini tek planda, ${v.tr ? 'dolmuşta' : 'şehir otobüsünde'} dans ederek çektin. Herkes taklit ediyor. ${v.fans} yeni hayran.`],
+    (v) => [`You filmed "${v.title}" at sunrise on an empty beach, in one try. People use it as their wallpaper now. ${v.fans} new fans.`, `"${v.title}" klibini gün doğarken boş bir sahilde, tek seferde çektin. Millet artık duvar kâğıdı yapıyor. ${v.fans} yeni hayran.`],
+    (v) => [`The video for "${v.title}" tells a whole love story in three minutes. The comments are one long sob. ${v.fans} new fans.`, `"${v.title}" klibi üç dakikada koca bir aşk hikâyesi anlatıyor. Yorumlarda herkes ağlıyor. ${v.fans} yeni hayran.`],
+    (v) => [`Forty extras, one goat, no permit. The video for "${v.title}" was worth the running. ${v.fans} new fans.`, `Kırk figüran, bir keçi, sıfır izin. "${v.title}" klibi kaçmaya değdi. ${v.fans} yeni hayran.`],
+  ],
+  ok: [
+    (v) => [`The video for "${v.title}" is decent. The comments are mostly about your jacket. ${v.fans} new fans.`, `"${v.title}" klibi fena olmadı. Yorumların çoğu ceketinle ilgili. ${v.fans} yeni hayran.`],
+    (v) => [`You walk, you look back, it rains. The video for "${v.title}" does its job. ${v.fans} new fans.`, `Yürüyorsun, dönüp bakıyorsun, yağmur yağıyor. "${v.title}" klibi işini görüyor. ${v.fans} yeni hayran.`],
+    (v) => [`The video for "${v.title}" has a lot of smoke. The director says it is a style. ${v.fans} new fans.`, `"${v.title}" klibinde bol bol duman var. Yönetmen bunun bir tarz olduğunu söylüyor. ${v.fans} yeni hayran.`],
+    (v) => [`A stray dog walked into the video for "${v.title}" and stole it. You left it in. ${v.fans} new fans.`, `"${v.title}" klibine bir sokak köpeği girip rol çaldı. Kesmedin. ${v.fans} yeni hayran.`],
+  ],
+  bad: [
+    (v) =>
+      v.aunt
+        ? [`You shot the video for "${v.title}" in your aunt's living room. It shows. ${v.fans} new fans anyway.`, `"${v.title}" klibini teyzenin oturma odasında çektin. Belli oluyor. Yine de ${v.fans} yeni hayran.`]
+        : [`You shot the video for "${v.title}" in your own kitchen. It shows. ${v.fans} new fans anyway.`, `"${v.title}" klibini kendi mutfağında çektin. Belli oluyor. Yine de ${v.fans} yeni hayran.`],
+    (v) => [`In the video for "${v.title}" your lips and the song disagree. ${v.fans} new fans anyway.`, `"${v.title}" klibinde dudakların başka, şarkı başka söylüyor. Yine de ${v.fans} yeni hayran.`],
+    (v) => [`The cameraman's thumb is in half of the video for "${v.title}". ${v.fans} new fans anyway.`, `"${v.title}" klibinin yarısında kameramanın başparmağı görünüyor. Yine de ${v.fans} yeni hayran.`],
+    (v) => [`The special effects in "${v.title}" were made on a phone, on low battery. ${v.fans} new fans anyway.`, `"${v.title}" klibinin efektleri telefonda, şarj yüzde ikideyken yapıldı. Yine de ${v.fans} yeni hayran.`],
+  ],
+};
+const INFLUENCER_MUSIC: Pair[] = [
+  ['An influencer started a dance challenge to your song. {n} new fans, and your knees hurt.', 'Bir fenomen şarkınla dans akımı başlattı. {n} yeni hayran; dizlerin de ağrıyor.'],
+  ['An influencer lip-synced your song in a moving car. {n} new fans and one traffic fine.', 'Bir fenomen, giden arabada şarkına playback yaptı. {n} yeni hayran ve bir trafik cezası.'],
+  ["You and an influencer covered each other's favourite songs. {n} new fans.", 'Bir fenomenle birbirinizin en sevdiği şarkıları söylediniz. {n} yeni hayran.'],
+  ['You taught an influencer three chords on camera. They now own a guitar. {n} new fans.', 'Bir fenomene kamera karşısında üç akor öğrettin. Ertesi gün gitar aldı. {n} yeni hayran.'],
+  ['An influencer cried to your song in a very good light. {n} new fans.', 'Bir fenomen, çok iyi bir ışıkta şarkına ağladı. {n} yeni hayran.'],
+];
+const INFLUENCER_ACTING: Pair[] = [
+  ['You shot a sketch with an influencer. Your fake slap became a meme. {n} new fans.', 'Bir fenomenle skeç çektin. Sahte tokadın caps oldu. {n} yeni hayran.'],
+  ['You and an influencer re-enacted a famous soap opera scene. {n} new fans.', 'Bir fenomenle ünlü bir dizi sahnesini yeniden canlandırdınız. {n} yeni hayran.'],
+  ['An influencer filmed a "day on set" with you. {n} new fans and a lot of catering footage.', 'Bir fenomen seninle "setteki bir günüm" videosu çekti. {n} yeni hayran ve bolca yemek arası görüntüsü.'],
+  ['You taught an influencer to cry on command. Now they cannot stop. {n} new fans.', 'Bir fenomene istediği an ağlamayı öğrettin. Şimdi susmuyor. {n} yeni hayran.'],
+  ['An influencer read shopping lists and you acted them out. Milk was heartbreaking. {n} new fans.', 'Bir fenomen alışveriş listesi okudu, sen oynadın. Süt sahnesi yürek dağladı. {n} yeni hayran.'],
+];
+const INFLUENCER_MISS_MUSIC: Pair[] = [
+  ['The influencer called you "the music guy" in every take. Nobody watched it.', 'Fenomen her çekimde sana "şu müzisyen" dedi. Kimse izlemedi.'],
+  ['The influencer talked over your chorus to thank a sponsor. Nobody watched it.', 'Fenomen, sponsoruna teşekkür etmek için nakaratının üstüne konuştu. Kimse izlemedi.'],
+  ['The influencer spelled your name wrong in the title. Your fans never found the video.', 'Fenomen başlıkta adını yanlış yazdı. Hayranların videoyu bulamadı.'],
+  ['The sound was off for the whole video. For a song, that is a problem.', 'Video baştan sona sessiz çıktı. Şarkı videosu için ufak bir sorun.'],
+];
+const INFLUENCER_MISS_ACTING: Pair[] = [
+  ['The influencer kept fixing their hair during your lines. Nobody watched it.', 'Fenomen sen replik söylerken durmadan saçını düzeltti. Kimse izlemedi.'],
+  ['The influencer spelled your name wrong in the title. Your fans never found the video.', 'Fenomen başlıkta adını yanlış yazdı. Hayranların videoyu bulamadı.'],
+  ['The influencer cut your big scene and kept the part where you trip. Forty people saw it.', 'Fenomen büyük sahneni kesti, tökezlediğin yeri bıraktı. Kırk kişi izledi.'],
+  ['The sketch was eleven minutes long and the joke came in the twelfth.', 'Skeç on bir dakikaydı, espri on ikinci dakikadaydı.'],
+];
 
 export const moreFameActivities: ActivityDef[] = [
   {
@@ -35,29 +87,9 @@ export const moreFameActivities: ActivityDef[] = [
       const q = Math.max(1, Math.min(100, Math.round(song.quality * 0.6 + c.rng.int(0, 40))));
       const g = gainFans(c, f, f.fans * 0.06 * (q / 60) + q * 60);
       const paid = cost ? c.t(` It cost ${c.h.fmt(cost)}.`, ` Masrafı ${c.h.fmt(cost)} tuttu.`) : '';
-      if (q >= 75)
-        return c.t(
-          c.p.countryId === 'tr'
-            ? `The video for "${song.title}" is one long take with a dance in a dolmuş. Everyone is copying it. ${compact(c, g)} new fans.${paid}`
-            : `The video for "${song.title}" is one long take with a dance on a city bus. Everyone is copying it. ${compact(c, g)} new fans.${paid}`,
-          c.p.countryId === 'tr'
-            ? `"${song.title}" klibini tek planda, dolmuşta dans ederek çektin. Herkes taklit ediyor. ${compact(c, g)} yeni hayran.${paid}`
-            : `"${song.title}" klibini tek planda, şehir otobüsünde dans ederek çektin. Herkes taklit ediyor. ${compact(c, g)} yeni hayran.${paid}`,
-        );
-      if (q >= 45)
-        return c.t(
-          `The video for "${song.title}" is decent. The comments are mostly about your jacket. ${compact(c, g)} new fans.${paid}`,
-          `"${song.title}" klibi fena olmadı. Yorumların çoğu ceketinle ilgili. ${compact(c, g)} yeni hayran.${paid}`,
-        );
-      return aliveKin(c, 'aunt')
-        ? c.t(
-            `You shot the video for "${song.title}" in your aunt's living room. It shows. ${compact(c, g)} new fans anyway.${paid}`,
-            `"${song.title}" klibini teyzenin oturma odasında çektin. Belli oluyor. Yine de ${compact(c, g)} yeni hayran.${paid}`,
-          )
-        : c.t(
-            `You shot the video for "${song.title}" in your own kitchen. It shows. ${compact(c, g)} new fans anyway.${paid}`,
-            `"${song.title}" klibini kendi mutfağında çektin. Belli oluyor. Yine de ${compact(c, g)} yeni hayran.${paid}`,
-          );
+      const tier = q >= 75 ? 'hit' : q >= 45 ? 'ok' : 'bad';
+      const v = { title: song.title, fans: compact(c, g), tr: c.p.countryId === 'tr', aunt: !!aliveKin(c, 'aunt') };
+      return rotateWith(c, `fame_video.${tier}`, VIDEO[tier], v, c.s.year) + paid;
     },
   },
   {
@@ -157,23 +189,14 @@ export const moreFameActivities: ActivityDef[] = [
       const f = fameState(c.p);
       const music = f.path === 'music';
       if (c.rng.chance(0.8)) {
-        const i = c.rng.int(0, 2);
-        const g = gainFans(c, f, f.fans * 0.1 + 1000);
-        const n = compact(c, g);
-        return music
-          ? c.t(
-              [`An influencer started a dance challenge to your song. ${n} new fans, and your knees hurt.`, `An influencer lip-synced your song in a moving car. ${n} new fans and one traffic fine.`, `You and an influencer covered each other's favourite songs. ${n} new fans.`][i],
-              [`Bir fenomen şarkınla dans akımı başlattı. ${n} yeni hayran; dizlerin de ağrıyor.`, `Bir fenomen, giden arabada şarkına playback yaptı. ${n} yeni hayran ve bir trafik cezası.`, `Bir fenomenle birbirinizin en sevdiği şarkıları söylediniz. ${n} yeni hayran.`][i],
-            )
-          : c.t(
-              [`You shot a sketch with an influencer. Your fake slap became a meme. ${n} new fans.`, `You and an influencer re-enacted a famous soap opera scene. ${n} new fans.`, `An influencer filmed a "day on set" with you. ${n} new fans and a lot of catering footage.`][i],
-              [`Bir fenomenle skeç çektin. Sahte tokadın caps oldu. ${n} yeni hayran.`, `Bir fenomenle ünlü bir dizi sahnesini yeniden canlandırdınız. ${n} yeni hayran.`, `Bir fenomen seninle "setteki bir günüm" videosu çekti. ${n} yeni hayran ve bolca yemek arası görüntüsü.`][i],
-            );
+        // one rng call, as before
+        const lines = music ? INFLUENCER_MUSIC : INFLUENCER_ACTING;
+        const [en, tr] = lines[pickIndex(c, `fame_influencer.${music ? 'music' : 'acting'}`, lines.length)];
+        const n = compact(c, gainFans(c, f, f.fans * 0.1 + 1000));
+        return c.t(en.replace('{n}', n), tr.replace('{n}', n));
       }
       c.h.stat('happiness', -2);
-      return music
-        ? c.t('The influencer called you "the music guy" in every take. Nobody watched it.', 'Fenomen her çekimde sana "şu müzisyen" dedi. Kimse izlemedi.')
-        : c.t('The influencer kept fixing their hair during your lines. Nobody watched it.', 'Fenomen sen replik söylerken durmadan saçını düzeltti. Kimse izlemedi.');
+      return rotate(c, `fame_influencer.miss.${music ? 'music' : 'acting'}`, music ? INFLUENCER_MISS_MUSIC : INFLUENCER_MISS_ACTING, c.s.year);
     },
   },
   {
