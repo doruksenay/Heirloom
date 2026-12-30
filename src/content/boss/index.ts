@@ -130,8 +130,8 @@ function industryChoice(id: Industry): ChoiceDef {
           ? `${name} adında bir ${ind.kindTr} kurmak için ${own ? `${c.h.fmt(own)} birikimini koydun, ${c.h.fmt(loan)} da` : c.h.fmt(loan)} banka kredisi çektin; bu borç senin. Hiç baskı yok.`
           : `${c.h.fmt(cost)} yatırıp ${name} adında bir ${ind.kindTr} kurdun. Kurucu da sensin, CEO da, yerleri silen de.`) + line;
       return (loan
-        ? `You ${own ? `put in ${c.h.fmt(own)} of savings and ` : ''}took a ${c.h.fmt(loan)} bank loan in your own name to start ${ind.pitch.toLowerCase()} called ${name}. No pressure.`
-        : `You put ${c.h.fmt(cost)} into ${ind.pitch.toLowerCase()} called ${name}. You are the founder, the CEO and the person who cleans the floor.`) + line;
+        ? `You ${own ? `put in ${c.h.fmt(own)} of savings and ` : ''}took a ${c.h.fmt(loan)} bank loan in your own name to start ${name}, ${ind.kindEn}. No pressure.`
+        : `You put ${c.h.fmt(cost)} into ${name}, ${ind.kindEn}. You are the founder, the CEO and the person who cleans the floor.`) + line;
     },
     tone: 'big',
   };
