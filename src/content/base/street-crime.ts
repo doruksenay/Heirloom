@@ -1,6 +1,6 @@
 import type { ActivityDef, Ctx, EventDef } from '../types';
-import type { RelationKind } from '../../engine/types';
-import { acc, cap, dat, earn, gen, inYears, kin, nm, wage } from './util';
+import type { Person, RelationKind } from '../../engine/types';
+import { acc, cap, dat, earn, gen, inYears, kin, nm, wage, wth } from './util';
 import { didBefore, markDone, rotate, rotateIndex, say, sayWith, type Pair } from './lines';
 import { inTr } from './events-flavour';
 import { CRIMES, convict, convictFor, crimeState, free, inside, isCrimeKey, isPetty, juvenile, peekCrime, petty, streetAct, type CrimeKey } from './street-law';
@@ -418,6 +418,14 @@ const CLASS_SKIP: Pair[] = [
   ['You played cards in the yard. You lost three weeks of dessert.', 'Havalandırmada kâğıt oynadın. Üç haftalık tatlını kaybettin.'],
   ['You sat in the sun with your eyes closed and pretended to be somewhere else.', 'Gözlerin kapalı güneşte oturup başka bir yerdeymiş gibi yaptın.'],
 ];
+/** Under 12 a relative sends a drawing; under 18 somebody grown brings them on visiting day. */
+const DRAWS = 12;
+const BROUGHT = 18;
+/** Who brings a child to visit: the other parent, the player's partner, a parent, a grown brother, sister or child. No rng. */
+const broughtBy = (c: Ctx, p: Person): Person | undefined =>
+  (['ex', 'spouse', 'partner'] as RelationKind[]).flatMap((k) => c.h.relatives(k)).find((r) => r.person.id === p.coParentId)?.person ??
+  c.h.partner()?.person ??
+  c.h.relatives(['mother', 'father', 'sibling', 'child']).find((r) => r.person.id !== p.id && c.h.ageOf(r.person) >= BROUGHT)?.person;
 const LETTER_WRITE: Pair[] = [
   ["You wrote back four pages. You crossed out 'sorry' six times and left it in on the seventh.", "Dört sayfalık bir cevap yazdın. 'Özür dilerim' cümlesini altı kez karaladın, yedincide bıraktın."],
   ['You wrote back the same night, by the light from the corridor. You did not mention the food.', 'Aynı gece koridordan gelen ışıkta cevap yazdın. Yemeklerden hiç bahsetmedin.'],
@@ -863,9 +871,14 @@ export const streetCrimeEvents: EventDef[] = [
     text: (c) => {
       const p = c.h.person(String(c.vars.pid));
       const k = kin(c, p, String(c.vars.kind));
+      if (c.h.ageOf(p) < DRAWS)
+        return c.t(
+          `Your ${k} drew the house with everyone in front of it, you too, and wrote "come home soon" underneath.`,
+          `${cap(k)} evi ve önünde bütün aileyi çizmiş, seni de unutmamış. Altına "çabuk gel" yazmış.`,
+        );
       return c.t(
         `Your ${k} writes about the neighbors, the weather and, at the very end, in smaller letters, that ${c.h.he(p)} misses you.`,
-        `${cap(k)} komşuları, havayı ve en sonda, daha küçük harflerle, seni özlediğini yazmış.`,
+        `${cap(k)} mektubunda komşulardan ve havadan söz etmiş; en sona da, daha küçük harflerle, seni özlediğini yazmış.`,
       );
     },
     choices: [
@@ -907,6 +920,12 @@ export const streetCrimeEvents: EventDef[] = [
     text: (c) => {
       const p = c.h.person(String(c.vars.pid));
       const k = kin(c, p, String(c.vars.kind));
+      if (c.h.ageOf(p) < BROUGHT) {
+        const by = broughtBy(c, p);
+        return by
+          ? c.t(`Your ${k} ${p.firstName} came with ${by.firstName} and has a week of school news saved up for you.`, `${cap(k)} ${p.firstName}, ${wth(by.firstName)} birlikte gelmiş; sana anlatmak için bir haftalık okul haberi biriktirmiş.`)
+          : c.t(`Your ${k} ${p.firstName} came with a grown-up and has a week of school news saved up for you.`, `${cap(k)} ${p.firstName}, bir büyükle birlikte gelmiş; sana anlatmak için bir haftalık okul haberi biriktirmiş.`);
+      }
       return inTr(c)
         ? c.t(`Your ${k} ${p.firstName} sits across the glass with a bag of clean laundry and a box of homemade börek they would not let in.`, `${cap(k)} ${p.firstName} camın öbür tarafında oturuyor; elinde bir torba temiz çamaşır ve içeri sokmalarına izin verilmeyen bir tepsi ev böreği.`)
         : c.t(`Your ${k} ${p.firstName} sits across the table with a bag of clean laundry and a cake the guards would not let in.`, `${cap(k)} ${p.firstName} masanın karşısında oturuyor; elinde bir torba temiz çamaşır ve gardiyanların içeri sokmadığı bir kek.`);

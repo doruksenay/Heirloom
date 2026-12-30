@@ -1,6 +1,6 @@
 import { meetAlbumWords } from './family-meet';
 import type { Ctx, EventDef } from '../types';
-import type { GameState, Lang, Person } from '../../engine/types';
+import type { GameState, Lang, Person, Relation } from '../../engine/types';
 import { ageOf, fmtMoney } from '../../engine/context';
 import { BASE_JOBS, titleFor } from '../../engine/careers';
 import { allJobs } from '../registry';
@@ -10,10 +10,12 @@ import { familyMemory } from '../../engine/family-memory';
 import { heirJobTitle } from '../../engine/game';
 import { localizeEn } from '../../i18n/dialect';
 import { rotateIndex, type Pair } from './lines';
+import { cap } from './util';
 import { abl, da, dat, gen, pctPoss, wth } from '../../i18n/tr-grammar';
 import {
   HOUSEHOLDS,
   INSTALMENT_SHARE,
+  aliveIn,
   askAmount,
   askingHousehold,
   decide,
@@ -23,6 +25,7 @@ import {
   hhPerson,
   livingMembers,
   openClaim,
+  spouseOfParent,
   type Band,
   type DecisionKind,
   type HhDecision,
@@ -43,6 +46,26 @@ const tt = (lang: Lang, countryId: string, en: string, tr: string) => (lang === 
 /** "the Kaya family" / "Kaya ailesi". */
 export const familyWord = (lang: Lang, hh: Household) => (lang === 'tr' ? `${hh.name} ailesi` : `the ${hh.name} family`);
 
+/** Whose home a parents' household is now ("annenin", "your mother's"), by who still lives there; undefined for both parents. */
+function parentOwner(s: GameState, hh: Household): Pair | undefined {
+  const rels = s.player.relations.filter((r) => (r.kind === 'mother' || r.kind === 'father') && hh.memberIds.includes(r.personId));
+  let real = rels.filter((r) => !r.step);
+  // an older save not yet played on still has divorced parents under one roof
+  if (real.length === 2 && spouseOfParent(s, real[0].personId) !== real[1].personId) {
+    const left = real.filter((r) => aliveIn(s, hh, r.personId));
+    real = left.length === 1 ? left : real.filter((r) => r.personId === hh.anchorId);
+  }
+  const alive = real.filter((r) => aliveIn(s, hh, r.personId));
+  const who = alive.length ? alive : [...rels.filter((r) => r.step && aliveIn(s, hh, r.personId)), ...real].slice(0, real.length || 1);
+  return who.length === 1 ? parentGen(who[0]) : undefined;
+}
+
+/** "your mother's" / "annenin"; a step-parent says so. */
+const parentGen = (r: Relation): Pair => [
+  `your ${r.step ? 'step' : ''}${r.kind}'s`,
+  `${r.step ? 'üvey ' : ''}${r.kind === 'mother' ? 'annenin' : 'babanın'}`,
+];
+
 /** How the household stands to the current player, in a few words (the album card's subtitle). */
 export function householdLabel(s: GameState, hh: Household, lang: Lang): string {
   const t = (en: string, tr: string) => tt(lang, s.player.countryId, en, tr);
@@ -52,9 +75,18 @@ export function householdLabel(s: GameState, hh: Household, lang: Lang): string 
     return hh.tie.gen < s.dynasty.generation
       ? t(`Family friends since ${hh.tie.y} (${hh.tie.byName})`, `${hh.tie.y}'den beri ailenin dostları (${hh.tie.byName})`)
       : t('Neighbours', 'Komşu aile');
-  if (hh.kind === 'parents' && rel && (rel.kind === 'mother' || rel.kind === 'father')) return t("Your parents' home", 'Annenlerin evi');
+  const parent = rel?.kind === 'mother' || rel?.kind === 'father';
+  if (hh.kind === 'parents' && parent) {
+    const [en, tr] = parentOwner(s, hh) ?? ["your parents'", 'annenlerin'];
+    return t(`${cap(en)} home`, `${cap(tr)} evi`);
+  }
   if (hh.kind === 'sibling' && rel?.kind === 'sibling' && anchor) return t(`${anchor.firstName}'s family`, `${gen(anchor.firstName)} ailesi`);
   if (hh.kind === 'inlaws' && rel?.kind === 'spouse') return t("Your spouse's family", 'Eşinin ailesi');
+  if (hh.kind === 'inlaws' && rel?.kind === 'ex') return t("Your ex's family", 'Eski eşinin ailesi');
+  if (hh.kind === 'inlaws' && parent) {
+    const [en, tr] = parentGen(rel);
+    return t(`${cap(en)} family`, `${cap(tr)} ailesi`);
+  }
   const by = hh.tie.byName;
   if (hh.kind === 'inlaws' && anchor) return t(`${anchor.firstName}'s parents (relatives since ${by})`, `${gen(anchor.firstName)} ailesi (${by} zamanından akraba)`);
   if (anchor && anchor.id !== s.player.id && !s.dynasty.lives.some((l) => l.personId === anchor.id))
@@ -206,7 +238,10 @@ const HOUSEHOLDS_VISIBLE = () => HOUSEHOLDS.visible;
 function newsFrom(c: Ctx, hh: Household): string {
   const rel = c.p.relations.find((r) => r.personId === hh.anchorId);
   const anchor = hhPerson(c.s, hh.anchorId);
-  if (hh.kind === 'parents' && (rel?.kind === 'mother' || rel?.kind === 'father')) return c.t('News from your parents', 'Annenlerden haber');
+  if (hh.kind === 'parents' && (rel?.kind === 'mother' || rel?.kind === 'father')) {
+    const one = parentOwner(c.s, hh);
+    return one ? c.t(`News from ${one[0]} home`, `${cap(one[1])} evinden haber`) : c.t('News from your parents', 'Annenlerden haber');
+  }
   if (hh.kind === 'sibling' && rel?.kind === 'sibling' && anchor) return c.t(`News from ${anchor.firstName}'s home`, `${gen(anchor.firstName)} evinden haber`);
   if (hh.kind === 'inlaws' && rel?.kind === 'spouse') return c.t("News from your in-laws", 'Eşinin ailesinden haber');
   return c.t(`News from ${familyWord('en', hh)}`, `${hh.name} ailesinden haber`);

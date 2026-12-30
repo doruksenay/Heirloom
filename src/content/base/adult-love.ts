@@ -16,10 +16,13 @@ const P1 = (c: Ctx) => cap(partnerWord(c));
  */
 const exKids = (c: Ctx, lo: number, hi: number) =>
   kidsAged(c, lo, hi).filter((k) => !!k.person.coParentId && exes(c).some((e) => e.person.id === k.person.coParentId));
+/** Full custody won in court (base.ad_custody): that child's other parent has no bills to share. */
+const FULL_CUSTODY = 'custody:';
+const supportKids = (c: Ctx) => exKids(c, 0, 17).filter((k) => !c.h.has(FULL_CUSTODY + k.person.id));
 const exKid = (c: Ctx, lo = 0, hi = 17) => exKids(c, lo, hi).length > 0;
 /** Picks the child (vars.kid) and the other parent (vars.ex); one rng call. */
-function setExKid(c: Ctx, lo = 0, hi = 17) {
-  const kid = c.rng.pick(exKids(c, lo, hi)).person;
+function setExKid(c: Ctx, lo = 0, hi = 17, pool = exKids(c, lo, hi)) {
+  const kid = c.rng.pick(pool).person;
   c.vars.kid = kid.id;
   c.vars.ex = kid.coParentId!;
 }
@@ -462,6 +465,7 @@ export const loveEvents: EventDef[] = [
         c.h.stat('happiness', -3);
         if (c.rng.chance(0.5)) {
           c.h.closeness(String(c.vars.kid), 4);
+          c.h.flag(FULL_CUSTODY + String(c.vars.kid));
           return c.t(`You won. ${kid(c)} lives with you full time now. The cost, in money and in other ways, was high.`, `Kazandın. ${kid(c)} artık tamamen seninle yaşıyor. Bedeli, parayla ve başka şekillerde, yüksekti.`);
         }
         c.h.closeness(String(c.vars.kid), -6);
@@ -581,9 +585,9 @@ export const loveEvents: EventDef[] = [
     maxAge: 62,
     once: true,
     weight: 6,
-    when: (c) => exKid(c, 0, 17),
+    when: (c) => supportKids(c).length > 0,
     setup: (c) => {
-      setExKid(c, 0, 17);
+      setExKid(c, 0, 17, supportKids(c));
       c.vars.amt = wage(c, c.rng.int(1500, 4000));
     },
     title: (c) => c.t(`${ex(c)} asks you to pay more towards ${gen2(c)} school and clothes.`, `${ex(c)}, ${gen(kid(c))} okul ve kıyafet masraflarına daha çok katkı vermeni istiyor.`),
