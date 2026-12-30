@@ -1,18 +1,20 @@
 import { juryCountry } from '../base/street-legal';
 import type { Ctx, EventDef } from '../types';
 import { cap, dat, gen, nm, wage, who, eligibleJobs, earn } from '../base/util';
-import { trHome } from '../base/events-flavour';
-import { CRIMES, addJail, arrest, convictFor, crimeState, free, gotAway, isCrimeKey, peekCrime, petty, release, type CrimeKey } from './state';
+import { inTr, trHome } from '../base/events-flavour';
+import { CRIMES, addJail, arrest, convictFor, crimeState, free, gotAway, inCrew, isCrimeKey, peekCrime, petty, release, sealAsked, type CrimeKey } from './state';
 
 // Crime pack, second set A: the street and the crew (a recruit, a rival crew, a debt, a loyalty test, a rumour,
 // a clean job) and the court side (a plea deal, a public defender, a character witness, jury day, an appeal).
 
-/** Still running with a crew: the flag from the gang offer, or a recent score. */
-const crewLife = (c: Ctx): boolean => {
+/** Known on the street: in the crew, or a recent score of one's own. Cards with a boss or a crew ask for `member` (#91). */
+const streetLife = (c: Ctx): boolean => {
   const st = peekCrime(c.p);
   if (!free(c) || !st) return false;
   return c.h.has('gang') || (st.scores >= 1 && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear <= 12);
 };
+
+const member = (c: Ctx): boolean => free(c) && inCrew(c);
 
 const chargeKind = (c: Ctx): CrimeKey => (isCrimeKey(c.vars.crime) ? c.vars.crime : 'theft');
 
@@ -35,6 +37,9 @@ const flagYear = (c: Ctx, name: string): number | undefined => {
   return typeof v === 'number' ? v : undefined;
 };
 
+/** What the recruit's mother brings: [English, Turkish "with a tray of …"]. */
+const bake = (c: Ctx): [string, string] => (inTr(c) ? ['börek', 'börekle'] : ['cookies', 'kurabiyeyle']);
+
 export const crimeMoreAEvents: EventDef[] = [
   // ------------------------------------------------------------ the street and the crew
   {
@@ -44,7 +49,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxAge: 55,
     weight: 7,
     cooldown: 6,
-    when: crewLife,
+    when: streetLife,
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ age: c.rng.int(16, 19) }).id;
       c.vars.fee = wage(c, 250);
@@ -124,7 +129,7 @@ export const crimeMoreAEvents: EventDef[] = [
       c.vars.pid = c.h.newPerson({ gender: 'female', age: c.rng.int(38, 55) }).id;
       c.vars.fee = wage(c, 400);
     },
-    title: (c) => c.t(`${nm(c)} is at your door with a plate of börek.`, `${nm(c)} elinde bir tepsi böreğle kapında.`),
+    title: (c) => c.t(`${nm(c)} is at your door with a plate of ${bake(c)[0]}.`, `${nm(c)} elinde bir tepsi ${bake(c)[1]} kapında.`),
     text: (c) =>
       c.t(
         `${nm(c)} is the mother of the kid you once took along. "All day it is your name," ${nm(c)} says. "That is what worries me."`,
@@ -137,7 +142,7 @@ export const crimeMoreAEvents: EventDef[] = [
         resolve: (c) => {
           c.h.unflag('recruit_a');
           c.h.stat('happiness', 4);
-          return c.t('You ate three pieces of börek and promised on your own mother. The tray came back to you washed, a month later, with a note.', 'Üç dilim böreği yedin ve kendi anan üzerine söz verdin. Tepsi bir ay sonra yıkanmış ve notlu olarak sana geri geldi.');
+          return c.t(`You ate three ${inTr(c) ? 'pieces of börek' : 'cookies'} and promised on your own mother. The plate came back to you a month later, full again, with a note.`, `Üç ${inTr(c) ? 'dilim börek' : 'kurabiye'} yedin ve kendi anan üzerine söz verdin. Tepsi bir ay sonra dolu ve notlu olarak sana geri geldi.`);
         },
         tone: 'good',
       },
@@ -152,8 +157,8 @@ export const crimeMoreAEvents: EventDef[] = [
           c.h.flag('mends_street');
           c.h.stat('happiness', 7);
           return c.t(
-            `You covered a night course in electrical work. ${nm(c)} cried a little, then asked if you wanted more börek.`,
-            `Elektrik kursunun ücretini sen verdin. ${nm(c)} biraz ağladı, sonra böreğin devamını isteyip istemediğini sordu.`,
+            `You covered a night course in electrical work. ${nm(c)} cried a little, then asked if you wanted more ${bake(c)[0]}.`,
+            `Elektrik kursunun ücretini sen verdin. ${nm(c)} biraz ağladı, sonra biraz daha ${inTr(c) ? 'börek' : 'kurabiye'} isteyip istemediğini sordu.`,
           );
         },
         tone: 'good',
@@ -169,7 +174,7 @@ export const crimeMoreAEvents: EventDef[] = [
             st.heat = Math.min(100, st.heat + 20);
             return c.t(`${nm(c)} put the plate down very slowly and left. By evening a patrol car had slowed down outside your window.`, `${nm(c)} tepsiyi çok yavaşça yere bıraktı ve çıktı. Akşama doğru penceren önünde bir devriye arabası yavaşladı.`);
           }
-          return c.t(`${nm(c)} took the börek back with both hands. You have not been greeted in that street since.`, `${nm(c)} böreği iki eliyle geri aldı. O sokakta o günden beri kimse sana selam vermiyor.`);
+          return c.t(`${nm(c)} took the ${bake(c)[0]} back with both hands. You have not been greeted in that street since.`, `${nm(c)} ${inTr(c) ? 'böreği' : 'kurabiyeleri'} iki eliyle geri aldı. O sokakta o günden beri kimse sana selam vermiyor.`);
         },
         tone: 'bad',
       },
@@ -182,7 +187,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxAge: 60,
     weight: 7,
     cooldown: 5,
-    when: crewLife,
+    when: member,
     setup: (c) => {
       c.vars.fee = wage(c, 1800);
     },
@@ -259,7 +264,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxAge: 60,
     weight: 7,
     cooldown: 6,
-    when: crewLife,
+    when: member,
     setup: (c) => {
       c.vars.debt = wage(c, c.rng.int(2000, 6000));
     },
@@ -334,7 +339,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxAge: 60,
     weight: 6,
     cooldown: 6,
-    when: crewLife,
+    when: member,
     title: (c) => c.t('The boss hands you a sealed envelope.', 'Patron sana ağzı kapalı bir zarf uzatıyor.'),
     text: (c) =>
       c.t(
@@ -362,7 +367,7 @@ export const crimeMoreAEvents: EventDef[] = [
         resolve: (c) => {
           if (c.rng.chance(0.3)) {
             c.h.stat('happiness', 3);
-            return c.t('You steamed it open over a kettle. It held a lokum and a bus ticket. You glued it back and nobody ever knew.', 'Su ısıtıcısının buharında zarfı açtın. İçinde bir lokum ve bir otobüs bileti vardı. Geri yapıştırdın; kimse öğrenmedi.');
+            return c.t(`You steamed it open over a kettle. It held a ${inTr(c) ? 'lokum' : 'peppermint'} and a bus ticket. You glued it back and nobody ever knew.`, `Su ısıtıcısının buharında zarfı açtın. İçinde bir ${inTr(c) ? 'lokum' : 'nane şekeri'} ve bir otobüs bileti vardı. Geri yapıştırdın; kimse öğrenmedi.`);
           }
           c.h.money(-wage(c, 1500));
           c.h.stat('health', -5);
@@ -417,7 +422,7 @@ export const crimeMoreAEvents: EventDef[] = [
     when: (c) => {
       const st = peekCrime(c.p);
       if (!free(c) || !st || st.charge) return false;
-      return crewLife(c) || (c.p.criminalRecord > 0 && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear <= 15);
+      return streetLife(c) || (c.p.criminalRecord > 0 && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear <= 15);
     },
     setup: (c) => {
       c.vars.fee = wage(c, 300);
@@ -494,7 +499,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxAge: 65,
     weight: 6,
     cooldown: 6,
-    when: crewLife,
+    when: streetLife,
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ age: Math.max(20, c.age + c.rng.int(-6, 6)) }).id;
       c.vars.fee = wage(c, 3000);
@@ -518,7 +523,7 @@ export const crimeMoreAEvents: EventDef[] = [
             return c.t(`${nm(c)} walked out, said thanks and left town that same week. So did your money.`, `${nm(c)} dışarı çıktı, teşekkür etti ve aynı hafta şehirden ayrıldı. Paran da öyle.`);
           }
           c.h.stat('happiness', 4);
-          return c.t(`${nm(c)} hugged you outside the station and swore to repay every lira. Somewhere, a debt notebook gained a page.`, `${nm(c)} karakolun önünde sana sarıldı ve kuruşu kuruşuna ödeyeceğine yemin etti. Bir yerlerde bir borç defterine yeni bir sayfa eklendi.`);
+          return c.t(`${nm(c)} hugged you outside the station and swore to repay every ${inTr(c) ? 'lira' : 'penny'}. Somewhere, a debt notebook gained a page.`, `${nm(c)} karakolun önünde sana sarıldı ve kuruşu kuruşuna ödeyeceğine yemin etti. Bir yerlerde bir borç defterine yeni bir sayfa eklendi.`);
         },
         tone: 'good',
       },
@@ -553,7 +558,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxAge: 65,
     weight: 6,
     cooldown: 6,
-    when: (c) => crewLife(c) && (peekCrime(c.p)?.heat ?? 0) >= 10,
+    when: (c) => streetLife(c) && (peekCrime(c.p)?.heat ?? 0) >= 10,
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ gender: 'male', age: c.rng.int(28, 40) }).id;
     },
@@ -900,7 +905,7 @@ export const crimeMoreAEvents: EventDef[] = [
           c.h.money(-Number(c.vars.fee));
           if (c.rng.chance(0.5)) {
             const cut = cutTime(c, 2);
-            return c.t(`A stranger in a good coat swore you were the kindest man in town. The board was moved: ${cut} years came off.`, `İyi bir paltolu yabancı, şehrin en iyi insanı olduğuna yemin etti. Kurul etkilendi: ${cut} yıl düştü.`);
+            return c.t(`A stranger in a good coat swore you were the kindest person in town. The board was moved: ${cut} years came off.`, `İyi bir paltolu yabancı, şehrin en iyi insanı olduğuna yemin etti. Kurul etkilendi: ${cut} yıl düştü.`);
           }
           const extra = addJail(c, 1);
           c.h.stat('happiness', -5);
@@ -989,7 +994,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxPerLife: 2,
     when: (c) => {
       const st = peekCrime(c.p);
-      return free(c) && !!st && !st.charge && !st.fugitive && c.p.criminalRecord > 0 && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear >= 5;
+      return free(c) && !!st && !st.charge && !st.fugitive && c.p.criminalRecord > 0 && st.lastCrimeYear > 0 && c.s.year - st.lastCrimeYear >= 5 && !sealAsked(c, 'crime.a_expunge');
     },
     setup: (c) => {
       c.vars.fee = wage(c, 3500);
@@ -1012,6 +1017,7 @@ export const crimeMoreAEvents: EventDef[] = [
           if (c.rng.chance(0.6)) {
             c.p.criminalRecord = Math.max(0, c.p.criminalRecord - 1);
             c.h.stat('happiness', 10);
+            if (c.p.criminalRecord > 0) return c.t(`The judge sealed one conviction. ${c.p.criminalRecord} more on your file will have to wait their turn.`, `Hâkim bir mahkûmiyetini kapattı. Dosyandaki ${c.p.criminalRecord} kayıt daha sırasını bekleyecek.`);
             return c.t('The judge sealed the record. You ticked the "no" box for the first time in years, and it was true.', 'Hâkim kaydı kapattı. Yıllar sonra ilk kez "hayır" kutusunu işaretledin ve doğruydu.');
           }
           c.h.stat('happiness', -3);
@@ -1026,6 +1032,7 @@ export const crimeMoreAEvents: EventDef[] = [
           if (c.rng.chance(0.2 + c.p.stats.smarts / 300)) {
             c.p.criminalRecord = Math.max(0, c.p.criminalRecord - 1);
             c.h.stat('happiness', 8);
+            if (c.p.criminalRecord > 0) return c.t(`Eleven forms, four stamps and one angry queue later, one conviction was sealed. ${c.p.criminalRecord} more are still on your file.`, `On bir form, dört kaşe ve öfkeli bir kuyruktan sonra bir mahkûmiyetin kapandı. Dosyanda ${c.p.criminalRecord} kayıt daha duruyor.`);
             return c.t('Eleven forms, four stamps and one angry queue later, the record was sealed. You framed the receipt.', 'On bir form, dört kaşe ve öfkeli bir kuyruktan sonra kayıt kapandı. Makbuzu çerçevelettin.');
           }
           c.h.stat('happiness', -2);
@@ -1054,7 +1061,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxPerLife: 2,
     when: (c) => c.p.jailYears >= 2,
     setup: (c) => {
-      c.vars.pid = c.h.newPerson({ gender: 'male', age: c.rng.int(48, 64) }).id;
+      c.vars.pid = c.h.newPerson({ gender: c.p.gender, age: c.rng.int(48, 64) }).id;
       c.vars.fee = wage(c, 300);
     },
     title: (c) => c.t(`${nm(c)} on your wing has read every law book in the library.`, `Koğuştaki ${nm(c)} kütüphanedeki bütün hukuk kitaplarını okumuş.`),
@@ -1082,7 +1089,7 @@ export const crimeMoreAEvents: EventDef[] = [
       },
       {
         id: 'learn',
-        label: (c) => c.t('Learn it from him', 'Ondan öğren'),
+        label: (c) => c.t('Learn it from the Professor', 'Ondan öğren'),
         resolve: (c) => {
           c.h.stat('smarts', 3);
           c.h.stat('happiness', 2);
@@ -1178,7 +1185,7 @@ export const crimeMoreAEvents: EventDef[] = [
     maxPerLife: 2,
     when: (c) => {
       const st = peekCrime(c.p);
-      return !!st && (c.h.has('gang') || st.scores >= 1);
+      return !!st && inCrew(c);
     },
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ age: Math.max(20, c.age + c.rng.int(-6, 6)) }).id;

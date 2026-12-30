@@ -38,12 +38,12 @@ export const homeSide = (c: Ctx): boolean => twoPlaces(c) && homeKin(c);
 /** Far-away family stories: the home side, or a child who emigrated. */
 export const farFamily = (c: Ctx): boolean => homeSide(c) || kidsAway(c);
 
-/** Jobs nobody leaves for two years on a company contract: the forces, elected office, a club. */
-const TIED_JOBS = new Set(['soldier', 'officer', 'muhtar', 'politician', 'athlete']);
+/** Jobs nobody leaves for two years on a company contract: any public post (round 8, #108: police, judges, clerks, imams), a club. */
+const tiedJob = (id: string): boolean => id === 'athlete' || ['public', 'fighter'].includes(incomeGroup(id));
 /** Free to take a contract abroad: no studies to finish, no business to run, no post or club that holds them (S4-08). */
 export const freeToLeave = (c: Ctx): boolean =>
   (!!c.p.jobId || c.age <= 28) && !c.p.retired && !c.p.school && !inGrad(c) && !ownsWork(c) && !sideBiz(c.p) && !fullTimeFounder(c.p)
-  && !TIED_JOBS.has(c.p.jobId ?? '') && incomeGroup(c.p.jobId ?? '') !== 'fighter';
+  && !tiedJob(c.p.jobId ?? '');
 
 const ABROAD: QuickEvent[] = [
   // ---------------------------------------------------------------- family far away
@@ -218,7 +218,7 @@ const ABROAD: QuickEvent[] = [
     title: ['You find a small shop that sells food from home.', 'Memleket yiyeceklerini satan küçük bir dükkân buluyorsun.'],
     text: ['A shelf of jars with familiar labels, a smell of dried herbs, and a man behind the counter who says, in your own dialect, “Welcome, my friend.”', 'Tanıdık etiketli kavanozlarla dolu bir raf, kurutulmuş otların kokusu ve tezgâhın arkasında kendi lehçenle “Hoş geldin, dostum” diyen bir adam.'],
     options: [
-      { id: 'stock', label: ['Buy a bagful and become a regular', 'Bir torba al ve müdavim ol'], usd: -40, stats: { happiness: 5 }, tone: 'good', result: ['You were handed a free pastry, an invitation to a name-day and eleven opinions about politics. Within a month, you knew everyone in the queue by their first names.', 'Sana bedava bir börek, bir isim günü daveti ve politika hakkında on bir görüş verildi. Bir ayda sıradaki herkesi adıyla tanıyordun.'] },
+      { id: 'stock', label: ['Buy a bagful and become a regular', 'Bir torba al ve müdavim ol'], usd: -40, stats: { happiness: 5 }, tone: 'good', result: ['You were handed a free pastry, an invitation to a name-day and eleven opinions about politics. Within a month, you knew everyone in the queue by their first names.', 'Sana bedava bir çörek, bir isim günü daveti ve politika hakkında on bir görüş verildi. Bir ayda sıradaki herkesi adıyla tanıyordun.'] },
       { id: 'look', label: ['Look around, then go home with a single jar', 'Etrafa bak, sonra tek bir kavanozla eve dön'], stats: { happiness: 2 }, result: ['A jar of quince jam, and the memory of the smell. It sat on the shelf for a month before you opened it, unwilling to have it finished.', 'Bir kavanoz ayva reçeli ve kokunun anısı. Bitmesini istemediğin için açmadan önce bir ay rafta durdu.'] },
     ],
   },

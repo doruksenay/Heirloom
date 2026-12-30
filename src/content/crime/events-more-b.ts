@@ -2,7 +2,7 @@ import type { Ctx, EventDef } from '../types';
 import { titleFor } from '../../engine/careers';
 import { abl, acc, aOrAn, cap, dat, eligibleJobs, employee, gen, kin, nm, wage, earn } from '../base/util';
 import { inTr } from '../base/events-flavour';
-import { addJail, crimeState, free, goneStraight, inside, peekCrime, reform, release } from './state';
+import { addJail, crimeState, free, goneStraight, hadCrew, inside, peekCrime, reform, release, sealAsked } from './state';
 
 // Crime pack, second set B: prison life (a letter, the library, the garden, a hearing, a lockdown, the chaplain,
 // a birthday call, a talent night) and life after (a job ban, a landlord, the bakery, an expungement, a kid at
@@ -37,7 +37,7 @@ export const crimeMoreBEvents: EventDef[] = [
     title: (c) => c.t(`A letter from ${nm(c)}, your old cellmate.`, `Eski koğuş arkadaşın ${abl(nm(c))} mektup var.`),
     text: (c) =>
       c.t(
-        `${nm(c)} got out last spring. The envelope is soft from being carried around, and the handwriting leans like a man running for a bus.`,
+        `${nm(c)} got out last spring. The envelope is soft from being carried around, and the handwriting leans like someone running for a bus.`,
         `${nm(c)} geçen bahar çıkmıştı. Zarf, cebinde taşınmaktan yumuşamış; el yazısı otobüse yetişmeye çalışan biri gibi öne eğik.`,
       ),
     choices: [
@@ -148,7 +148,7 @@ export const crimeMoreBEvents: EventDef[] = [
         label: (c) => c.t('Stay in your cell', 'Koğuşunda kal'),
         resolve: (c) => {
           c.h.stat('happiness', -2);
-          return c.t('Someone else got the job. By spring he had read every book twice and made it clear that he knew you had not.', 'İşi başkası aldı. Bahara kadar bütün kitapları iki kere okudu ve senin okumadığını bildiğini hissettirdi.');
+          return c.t('Someone else got the job. By spring they had read every book twice and made it clear that they knew you had not.', 'İşi başkası aldı. Bahara kadar bütün kitapları iki kere okudu ve senin okumadığını bildiğini hissettirdi.');
         },
       },
     ],
@@ -324,7 +324,7 @@ export const crimeMoreBEvents: EventDef[] = [
         resolve: (c) => {
           if (c.rng.chance(0.6)) {
             c.h.stat('happiness', 6);
-            return c.t('Forty-one men played one tournament through the pipes. The winner was a man who had not spoken since March.', 'Kırk bir kişi borulardan tek bir turnuva oynadı. Kazanan, martan beri konuşmayan adam oldu.');
+            return c.t('Forty-one people played one tournament through the pipes. The winner had not spoken since March.', 'Kırk bir kişi borulardan tek bir turnuva oynadı. Kazanan, marttan beri hiç konuşmayan biri oldu.');
           }
           c.h.stat('happiness', -5);
           c.h.stat('health', -2);
@@ -362,7 +362,7 @@ export const crimeMoreBEvents: EventDef[] = [
     title: (c) => (Number(c.vars.faith) ? c.t(`The prison imam, ${nm(c)}, stops at your door.`, `Cezaevi imamı ${nm(c)} kapının önünde duruyor.`) : c.t(`The prison chaplain, ${nm(c)}, stops at your door.`, `Cezaevi din görevlisi ${nm(c)} kapının önünde duruyor.`)),
     text: (c) =>
       c.t(
-        `He has a thermos, a deck of backgammon and no sermon prepared. He says you look like a man who has not spoken in a week.`,
+        `He has a thermos, a deck of backgammon and no sermon prepared. He says you look like someone who has not spoken in a week.`,
         `Elinde bir termos, bir tavla takımı var; hazırlanmış bir vaazı yok. Bir haftadır konuşmamış birine benzediğini söylüyor.`,
       ),
     choices: [
@@ -688,11 +688,11 @@ export const crimeMoreBEvents: EventDef[] = [
     setup: (c) => {
       c.vars.pid = c.h.newPerson({ gender: 'male', age: Math.max(25, c.age + c.rng.int(-6, 6)) }).id;
     },
-    title: (c) => c.t(`${nm(c)} from the old crew works the bakery now.`, `Eski ekipten ${nm(c)} artık fırında çalışıyor.`),
+    title: (c) => hadCrew(c) ? c.t(`${nm(c)} from the old crew works the bakery now.`, `Eski ekipten ${nm(c)} artık fırında çalışıyor.`) : c.t(`${nm(c)} from the old days works the bakery now.`, `Eski günlerden ${nm(c)} artık fırında çalışıyor.`),
     text: (c) =>
       c.t(
-        `Flour to the elbows, a paper hat, a tray of simit. ${nm(c)} pretends not to know you for a full two seconds.`,
-        `Dirseklere kadar un, kâğıt bir şapka, elinde bir tepsi simit. ${nm(c)} seni tam iki saniye tanımazlıktan geliyor.`,
+        `Flour to the elbows, a paper hat, a tray of ${inTr(c) ? 'simit' : 'rolls'}. ${nm(c)} pretends not to know you for a full two seconds.`,
+        `Dirseklere kadar un, kâğıt bir şapka, elinde bir tepsi ${inTr(c) ? 'simit' : 'çörek'}. ${nm(c)} seni tam iki saniye tanımazlıktan geliyor.`,
       ),
     choices: [
       {
@@ -746,7 +746,7 @@ export const crimeMoreBEvents: EventDef[] = [
     minAge: 28,
     weight: 8,
     once: true,
-    when: (c) => clean(c) && goneStraight(c, 5) && !c.h.has('crime_expunged'),
+    when: (c) => clean(c) && goneStraight(c, 5) && !c.h.has('crime_expunged') && !sealAsked(c, 'crime.b_expunge'),
     title: (c) => c.t('A lawyer says your record could be wiped.', 'Bir avukat sabıka kaydının silinebileceğini söylüyor.'),
     text: (c) =>
       c.t(
@@ -1039,8 +1039,8 @@ export const crimeMoreBEvents: EventDef[] = [
           if (c.rng.chance(0.55)) {
             c.h.stat('happiness', 6);
             return c.t(
-              'You said what you did, what it cost, and that you wanted to be left alone with your tea. Mrs. Kaya from the third floor brought börek the next morning.',
-              'Ne yaptığını, bunun neye mal olduğunu ve çayınla yalnız kalmak istediğini söyledin. Üçüncü kattaki Kaya Hanım ertesi sabah börek getirdi.',
+              `You said what you did, what it cost, and that you wanted to be left alone with your tea. ${inTr(c) ? 'Mrs. Kaya from the third floor brought börek' : 'Mrs. Porter from the third floor brought a pie'} the next morning.`,
+              `Ne yaptığını, bunun neye mal olduğunu ve çayınla yalnız kalmak istediğini söyledin. Üçüncü kattaki ${inTr(c) ? 'Kaya Hanım ertesi sabah börek' : 'Bayan Porter ertesi sabah turta'} getirdi.`,
             );
           }
           c.h.stat('happiness', -5);
