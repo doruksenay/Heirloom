@@ -10,6 +10,7 @@ function start(): GameState {
   s.pending = null;
   s.player.birthYear = s.year - 40;
   s.player.jailYears = 0;
+  s.player.flags.license = s.year - 10; // round 8: without a licence a car pays off nothing
   return s;
 }
 
