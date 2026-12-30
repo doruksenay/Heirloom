@@ -223,6 +223,8 @@ h1, h2, h3 { font-family: var(--font-display); margin: 0; text-wrap: balance; }
 
 /* onboarding */
 .tip { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--radius-m); background: var(--surface); border: 1px solid var(--accent); flex-shrink: 0; }
+/* before the short-screen rules below, which take more off (round 9: declared after them, it undid their 6px) */
+.life .tip { padding: 10px 12px; }
 .intro { gap: 22px; padding-bottom: 0; }
 .intro-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 10px; margin: 0 calc(-1 * var(--gutter, 20px)); padding: 12px var(--gutter, 20px) calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(to bottom, transparent, var(--bg) 14px); }
 .intro-art { min-height: 220px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-l, 24px); background: var(--surface); }
@@ -419,6 +421,7 @@ html[data-text='xlarge'] .life-family .dot { display: inline-block; width: 1.1em
   .life-family .fam { padding-right: 1.1em; }
   .life-family .gen { margin-left: -1.1em; }
   .life-family .dot { display: inline-block; width: 1.1em; text-align: center; }
+  .life .tip { padding-top: 4px; padding-bottom: 4px; }
   .life .tip > .grow { flex-direction: row !important; align-items: center; gap: 10px !important; }
   html[data-text] .life .tip > .grow > div:first-child { flex: 1; max-height: 92px; }
   .life .tip .row { flex-direction: column; align-items: stretch; gap: 4px !important; }
@@ -442,7 +445,6 @@ html[data-text='xlarge'] .life-family .dot { display: inline-block; width: 1.1em
 /* the mantel clock: a quiet link, only on choices that matter */
 .rewind { align-self: flex-end; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: calc(13px * var(--fs, 1)); font-weight: 700; }
 .rewind .rewind-n { min-width: 18px; height: 18px; border-radius: 9px; background: var(--accent-soft); color: var(--text-accent); font-size: calc(11px * var(--fs, 1)); display: inline-flex; align-items: center; justify-content: center; }
-.life .tip { padding: 10px 12px; }
 .life .tip .btn.small { min-height: 44px; }
 
 /* ---------------------------------------------------------------- Store, round 4: covers and what you get */

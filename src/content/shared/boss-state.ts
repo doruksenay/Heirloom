@@ -11,6 +11,8 @@ export interface IndustryDef {
   pitchTr: string;
   /** Turkish noun for "... adında bir <kindTr> kurdun". */
   kindTr: string;
+  /** English kind with its article for "into Doorstep, a food delivery business". */
+  kindEn: string;
   startCost: number; // US-baseline dollars
   growth: number; // base yearly growth
   grossMargin: number;
@@ -42,7 +44,7 @@ const same = (...xs: string[]): NamePair[] => xs.map((x) => [x, x] as const);
  */
 export const INDUSTRIES: Record<Industry, IndustryDef> = {
   cafe: {
-    name: 'Café', pitch: 'A cozy neighborhood café', nameTr: 'Kafe', pitchTr: 'Sıcacık bir mahalle kafesi', kindTr: 'mahalle kafesi', startCost: 9000, growth: 0.05, grossMargin: 0.5, volatility: 0.18, multiple: 0.7, staffCost: 18000, revPerHead: 70000, market: 200_000, overhead: 0.1,
+    name: 'Café', pitch: 'A cozy neighborhood café', nameTr: 'Kafe', pitchTr: 'Sıcacık bir mahalle kafesi', kindTr: 'mahalle kafesi', kindEn: 'a neighborhood café', startCost: 9000, growth: 0.05, grossMargin: 0.5, volatility: 0.18, multiple: 0.7, staffCost: 18000, revPerHead: 70000, market: 200_000, overhead: 0.1,
     names: {
       tr: [['Bean There', 'Köşe Kahve'], ['The Daily Grind', 'Demlik Kafe'], ['Kettle House', 'Bi Kahve Daha'], ['Second Cup Corner', 'Mahalle Kahvecisi']],
       other: [['Bean There', 'Bean There'], ['Corner Cup', 'Köşe Fincan'], ['Kettle House', 'Kettle House'], ['Morning Ritual', 'Sabah Ritüeli']],
@@ -51,7 +53,7 @@ export const INDUSTRIES: Record<Industry, IndustryDef> = {
     },
   },
   tea: {
-    name: 'Tea brand', pitch: 'Packaged tea for the whole country', nameTr: 'Çay markası', pitchTr: 'Bütün ülkeye paket çay', kindTr: 'çay markası', startCost: 6000, growth: 0.08, grossMargin: 0.58, volatility: 0.25, multiple: 1.2, staffCost: 22000, revPerHead: 120000, market: 1_200_000, overhead: 0.22,
+    name: 'Tea brand', pitch: 'Packaged tea for the whole country', nameTr: 'Çay markası', pitchTr: 'Bütün ülkeye paket çay', kindTr: 'çay markası', kindEn: 'a tea brand', startCost: 6000, growth: 0.08, grossMargin: 0.58, volatility: 0.25, multiple: 1.2, staffCost: 22000, revPerHead: 120000, market: 1_200_000, overhead: 0.22,
     names: {
       tr: [['Rize Gold', 'Rize Altını'], ['Rabbit Blood Tea', 'Tavşan Kanı Çay'], ['Leaf Republic', 'Yaprak Cumhuriyeti'], ['Tulip Glass Tea', 'İnce Belli Çay']],
       other: [['Steep & Co.', 'Steep & Co.'], ['Leaf Republic', 'Yaprak Cumhuriyeti'], ['Silver Kettle', 'Gümüş Çaydanlık'], ['Cloud Leaf', 'Bulut Yaprak']],
@@ -60,14 +62,14 @@ export const INDUSTRIES: Record<Industry, IndustryDef> = {
     },
   },
   fashion: {
-    name: 'Fashion label', pitch: 'Your own clothing line', nameTr: 'Moda markası', pitchTr: 'Kendi giyim markan', kindTr: 'giyim markası', startCost: 12000, growth: 0.09, grossMargin: 0.55, volatility: 0.3, multiple: 1.1, staffCost: 30000, revPerHead: 130000, market: 3_000_000, overhead: 0.17,
+    name: 'Fashion label', pitch: 'Your own clothing line', nameTr: 'Moda markası', pitchTr: 'Kendi giyim markan', kindTr: 'giyim markası', kindEn: 'a clothing label', startCost: 12000, growth: 0.09, grossMargin: 0.55, volatility: 0.3, multiple: 1.1, staffCost: 30000, revPerHead: 130000, market: 3_000_000, overhead: 0.17,
     names: {
       tr: [['Atelier North', 'Atölye Poyraz'], ['Loom & Thread', 'İğne İplik'], ['Velvet Riot', 'Kadife İsyan'], ['Plain Studio', 'Sade Stüdyo']],
       other: [['Atelier North', 'Atelier North'], ['Loom & Thread', 'İğne İplik'], ['Velvet Riot', 'Kadife İsyan'], ['Plain Studio', 'Sade Stüdyo']],
     },
   },
   food: {
-    name: 'Food delivery', pitch: 'Hot meals to doors in 20 minutes', nameTr: 'Yemek siparişi', pitchTr: '20 dakikada kapıya sıcak yemek', kindTr: 'yemek siparişi girişimi', startCost: 10000, growth: 0.14, grossMargin: 0.32, volatility: 0.35, multiple: 1.2, staffCost: 25000, revPerHead: 100000, market: 6_000_000, overhead: 0.02,
+    name: 'Food delivery', pitch: 'Hot meals to doors in 20 minutes', nameTr: 'Yemek siparişi', pitchTr: '20 dakikada kapıya sıcak yemek', kindTr: 'yemek siparişi girişimi', kindEn: 'a food delivery business', startCost: 10000, growth: 0.14, grossMargin: 0.32, volatility: 0.35, multiple: 1.2, staffCost: 25000, revPerHead: 100000, market: 6_000_000, overhead: 0.02,
     names: {
       tr: [['Doorstep', 'Sıcak Sefer'], ['Hungry Fox', 'Aç Tilki'], ['Lunchbox', 'Sefer Tası'], ['Kapı Kapı', 'Kapı Kapı']],
       other: [['Doorstep', 'Kapıda'], ['Hungry Fox', 'Aç Tilki'], ['Lunchbox', 'Lunchbox'], ['Hot Plate', 'Sıcak Tabak']],
@@ -75,14 +77,14 @@ export const INDUSTRIES: Record<Industry, IndustryDef> = {
     },
   },
   app: {
-    name: 'Tech startup', pitch: 'An app that fixes something annoying', nameTr: 'Teknoloji girişimi', pitchTr: 'Sinir bozucu bir derde çare olan bir uygulama', kindTr: 'teknoloji girişimi', startCost: 5000, growth: 0.19, grossMargin: 0.75, volatility: 0.5, multiple: 2.1, staffCost: 60000, revPerHead: 260000, market: 12_000_000, overhead: 0.45,
+    name: 'Tech startup', pitch: 'An app that fixes something annoying', nameTr: 'Teknoloji girişimi', pitchTr: 'Sinir bozucu bir derde çare olan bir uygulama', kindTr: 'teknoloji girişimi', kindEn: 'a tech startup', startCost: 5000, growth: 0.19, grossMargin: 0.75, volatility: 0.5, multiple: 2.1, staffCost: 60000, revPerHead: 260000, market: 12_000_000, overhead: 0.45,
     names: {
       tr: [['Nudgely', 'Dürtbi'], ['Orbit Labs', 'Yörünge Lab'], ['Pocketwise', 'Cepte'], ['Fixr', 'Hallet']],
       other: [['Nudgely', 'Dürtbi'], ['Orbit Labs', 'Yörünge Lab'], ['Pocketwise', 'Pocketwise'], ['Fixr', 'Fixr']],
     },
   },
   games: {
-    name: 'Mobile game studio', pitch: 'Little games, big downloads', nameTr: 'Mobil oyun stüdyosu', pitchTr: 'Küçük oyunlar, büyük indirmeler', kindTr: 'mobil oyun stüdyosu', startCost: 7000, growth: 0.16, grossMargin: 0.62, volatility: 0.6, multiple: 1.8, staffCost: 55000, revPerHead: 220000, market: 6_000_000, overhead: 0.35,
+    name: 'Mobile game studio', pitch: 'Little games, big downloads', nameTr: 'Mobil oyun stüdyosu', pitchTr: 'Küçük oyunlar, büyük indirmeler', kindTr: 'mobil oyun stüdyosu', kindEn: 'a mobile game studio', startCost: 7000, growth: 0.16, grossMargin: 0.62, volatility: 0.6, multiple: 1.8, staffCost: 55000, revPerHead: 220000, market: 6_000_000, overhead: 0.35,
     names: {
       // "Heirloom" is "yadigâr": no English studio name in a life in Türkiye (playtest 3 §2.15)
       tr: [['Tiny Lantern', 'Minik Fener'], ['Pixel Kiln', 'Piksel Fırın'], ['Golden Goose Games', 'Altın Kaz Oyun'], ['Yadigar Games', 'Yadigâr Oyun']],
