@@ -25,7 +25,7 @@ const next = (s: GameState, cash: number): void => {
   makeCtx(s).h.addRelation(heir, 'child', 80);
   s.player.money = cash;
   s.pending = null;
-  finishLife(s, 'old age');
+  finishLife(s);
   continueAsChild(s, heir.id);
   s.pending = null;
 };

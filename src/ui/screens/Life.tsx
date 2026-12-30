@@ -356,7 +356,7 @@ function useArmed(key: string): boolean {
 /** Last year's household budget, opened from the Bank tile: where the salary went. */
 const STYLE_NAME: Record<Lifestyle, string> = { frugal: 'Frugal', normal: 'Normal', lavish: 'Lavish' };
 const STYLE_HINT: Record<Lifestyle, string> = {
-  frugal: 'Frugal: you spend under half of what is left and save the rest. Counting every coin costs a little happiness each year.',
+  frugal: 'Frugal: you spend under half of what is left and save the rest. Counting every coin costs up to 2 happiness a year; in time you settle about ten points less happy than on Normal. In a year with little left to spend it costs nothing.',
   normal: 'Normal: until a year of living costs is saved you spend a little over half of what is left, after that most of it.',
   lavish: 'Lavish: you spend nearly everything that comes in, plus a fifth of your basic living costs and a share of your savings, even when it is more than you earn. Each year: more happiness, friends and partner closer, better luck on dates, now and then better looks, and more fans if you are famous.',
 };

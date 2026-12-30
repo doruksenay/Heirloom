@@ -701,7 +701,10 @@ function yearlyTick(c: Ctx): string | null {
     engineExt(p).budget = { year: s.year, age, gross: salary, ...(Object.keys(preLines).length && { extra: preLines }), pay: b.pay, support: b.support + net, cost: b.cost, lifestyle: b.lifestyle, level, saved: b.pay + b.support + net - b.cost, lines, owned: p.home.owned, ...(b.parentsHome && { parentsHome: true }), ...(b.surplus !== undefined && { surplus: Math.round(b.surplus) }), ...(loanSplit && { loanSplit: { interest: loanSplit.interest, principal: loanSplit.principal } }) };
     // the chosen lifestyle shows in how the year feels (no rng: the draw stays the same whatever is chosen)
     if (p.jailYears === 0 && p.money >= 0 && (b.lifestyle ?? 0) > 0) {
-      if (level === 'frugal') h.stat('happiness', -LIFESTYLE_MOOD.frugal);
+      if (level === 'frugal') {
+        const cost = frugalMood(b.lifestyle ?? 0, getCountry(p.countryId).costOfLiving);
+        if (cost) h.stat('happiness', -cost);
+      }
       if (level === 'lavish') {
         h.stat('happiness', LIFESTYLE_MOOD.lavish);
         if (age % 3 === 0) h.stat('looks', 1);
@@ -1004,8 +1007,16 @@ function familyHomeLease(c: Ctx): void {
     ),
   );
 }
-/** Yearly happiness cost of a frugal life and gain of a lavish one. */
+/**
+ * Yearly happiness cost of a frugal life and gain of a lavish one. The yearly drift pays back 8% of the distance to 60, so
+ * a small yearly cost adds up: measured on whole lives with events (ages 30-64, playtest round 7), 2 a year settles about
+ * 11 points under Normal with no more depression; 3 is 17 under with more depression, 5 is 31 under.
+ */
 export const LIFESTYLE_MOOD = { frugal: 2, lavish: 3 };
+/** Going without is a choice only with money to go without: the cost starts when the frugal lifestyle spending of the year
+ * is a tenth of the living costs, and is full from a fifth. */
+export const frugalMood = (spent: number, col: number): number =>
+  spent >= col * 0.2 ? LIFESTYLE_MOOD.frugal : spent >= col * 0.1 ? Math.round(LIFESTYLE_MOOD.frugal / 2) : 0;
 /** Sets this life's lifestyle (the Bank breakdown on the Life screen). */
 export function setLifestyle(s: GameState, level: Lifestyle): void {
   engineExt(s.player).lifestyle = level;
