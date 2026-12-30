@@ -1,7 +1,8 @@
-import type { EventDef } from '../types';
+import type { Ctx, EventDef } from '../types';
 import { quickEvent, since, type QuickEvent } from '../base/quick-event';
 import { grandmaAlive } from '../shared/family-on-air';
-import { single } from '../base/util';
+import { single, wage } from '../base/util';
+import type { Pair } from '../base/lines';
 import { grandkids, youngKin } from './kin';
 
 // "Lineage": the family name as something you keep. A crest, a seat, a rule for who comes next, an old feud, a letter
@@ -9,6 +10,9 @@ import { grandkids, youngKin } from './kin';
 // Quick events (base/quick-event.ts): no rng, so they shift nobody's seed.
 
 const L = { category: 'family' } as const;
+
+/** Playtest round 8: a gift says what it costs before the choice. */
+const gift = ([en, tr]: Pair, usd: number) => ({ usd: -usd, label: (c: Ctx): Pair => [`${en} (${c.h.fmt(wage(c, usd))})`, `${tr} (${c.h.fmt(wage(c, usd))})`] });
 
 const LINEAGE: QuickEvent[] = [
   {
@@ -147,8 +151,8 @@ const LINEAGE: QuickEvent[] = [
     title: ['The local school needs a new roof.', 'Yerel okulun yeni bir çatıya ihtiyacı var.'],
     text: ['The headteacher sits in your kitchen with a folder and the dignity of someone who has asked many people already.', 'Müdür, dosyası ve çok kişiye sormuş birinin ağırbaşlılığıyla mutfağında oturuyor.'],
     options: [
-      { id: 'give', label: ['Pay for the roof, in the family’s name', 'Çatıyı ailenin adına öde'], usd: -2500, legacy: 120, stats: { happiness: 5 }, tone: 'big', result: ['A small brass plate now sits by the door with your family name on it. Children rub it for luck on exam days. It is slowly turning gold.', 'Kapının yanında artık ailenin adını taşıyan küçük bir pirinç levha var. Çocuklar sınav günlerinde şans için ona dokunuyor. Yavaşça altın rengine dönüyor.'] },
-      { id: 'anon', label: ['Give anonymously', 'İsimsiz bağışla'], usd: -1200, legacy: 40, stats: { happiness: 6 }, result: ['The money arrived without a name. The headteacher guessed within a day and has never said it out loud. You like it that way.', 'Para isimsiz geldi. Müdür bir gün içinde tahmin etti ve hiç yüksek sesle söylemedi. Böylesini seviyorsun.'] },
+      { id: 'give', ...gift(['Pay for the roof, in the family’s name', 'Çatıyı ailenin adına öde'], 2500), legacy: 120, stats: { happiness: 5 }, tone: 'big', result: ['A small brass plate now sits by the door with your family name on it. Children rub it for luck on exam days. It is slowly turning gold.', 'Kapının yanında artık ailenin adını taşıyan küçük bir pirinç levha var. Çocuklar sınav günlerinde şans için ona dokunuyor. Yavaşça altın rengine dönüyor.'] },
+      { id: 'anon', ...gift(['Give anonymously', 'İsimsiz bağışla'], 1200), legacy: 40, stats: { happiness: 6 }, result: ['The money arrived without a name. The headteacher guessed within a day and has never said it out loud. You like it that way.', 'Para isimsiz geldi. Müdür bir gün içinde tahmin etti ve hiç yüksek sesle söylemedi. Böylesini seviyorsun.'] },
       { id: 'no', label: ['Say that you cannot this year', 'Bu yıl yapamayacağını söyle'], stats: { happiness: -2 }, result: ['The headteacher said she understood and probably did. The roof was paid for by a bake sale and a raffle you bought four tickets for.', 'Müdür anladığını söyledi ve muhtemelen anladı. Çatıyı bir kek satışı ve dört bilet aldığın bir piyango ödedi.'] },
     ],
   },
@@ -234,9 +238,9 @@ const LINEAGE: QuickEvent[] = [
     title: ['A lawyer asks whether you would like to set up a scholarship.', 'Bir avukat bir burs kurmak ister misin diye soruyor.'],
     text: ['It would carry the family name and help one student a year, for as long as the money lasts. A very long time, if invested well.', 'Aile adını taşıyacak ve para yettiği sürece her yıl bir öğrenciye yardım edecek. İyi yatırılırsa çok uzun bir süre.'],
     options: [
-      { id: 'fund', label: ['Set it up', 'Kur'], usd: -5000, legacy: 180, stats: { happiness: 6 }, flags: ['lin_scholarship'], tone: 'big', result: ['The first student wrote you a letter, in pencil, four pages long. You read it twice and put it with the others. There are more now than you can quickly count.', 'İlk öğrenci sana kurşun kalemle dört sayfalık bir mektup yazdı. İki kez okuyup diğerlerinin yanına koydun. Artık çabucak sayamayacağın kadar çok var.'] },
+      { id: 'fund', ...gift(['Set it up', 'Kur'], 5000), legacy: 180, stats: { happiness: 6 }, flags: ['lin_scholarship'], tone: 'big', result: ['The first student wrote you a letter, in pencil, four pages long. You read it twice and put it with the others. There are more now than you can quickly count.', 'İlk öğrenci sana kurşun kalemle dört sayfalık bir mektup yazdı. İki kez okuyup diğerlerinin yanına koydun. Artık çabucak sayamayacağın kadar çok var.'] },
       { id: 'mentor', label: ['Offer your time instead: mentor one student', 'Onun yerine zamanını ver: bir öğrenciye akıl hocalığı yap'], legacy: 30, stats: { happiness: 4, smarts: 1 }, result: ['You met every other Sunday for a year. The student passed the exam and sent you a card saying, "You never once told me what to do, and I knew exactly what to do."', 'Bir yıl boyunca iki haftada bir pazar buluştunuz. Öğrenci sınavı geçti ve şöyle yazan bir kart yolladı: "Bana bir kez bile ne yapmam gerektiğini söylemedin ve ben tam olarak ne yapacağımı bildim."'] },
-      { id: 'small', label: ['Give a smaller sum to the school instead', 'Onun yerine okula daha küçük bir bağış yap'], usd: -800, legacy: 40, stats: { happiness: 3 }, result: ['It bought books. The librarian put a small plate inside each one: “From a friend of the school.”', 'Kitap alındı. Kütüphaneci her birinin içine küçük bir levha koydu: “Okulun bir dostundan.”'] },
+      { id: 'small', ...gift(['Give a smaller sum to the school instead', 'Onun yerine okula daha küçük bir bağış yap'], 800), legacy: 40, stats: { happiness: 3 }, result: ['It bought books. The librarian put a small plate inside each one: “From a friend of the school.”', 'Kitap alındı. Kütüphaneci her birinin içine küçük bir levha koydu: “Okulun bir dostundan.”'] },
     ],
   },
   {

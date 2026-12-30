@@ -1294,7 +1294,9 @@ export const moreFameEvents: EventDef[] = [
           const old = c.p.home.owned ? c.p.home.value : 0;
           // the old home's mortgage is paid off from the sale
           const owed = c.p.home.owned ? mortgagePayoff(c.p.home.loan) : 0; // what clears it today, as in every other sale
-          c.h.money(old - owed - price);
+          // two lines on the statement, as in every other home sale and purchase (not income from fame)
+          if (old) c.h.money(old - owed, 'assetSale');
+          c.h.money(-price, 'assetPurchase');
           c.p.home = { name: c.t('Your mansion', 'Malikânen'), value: price, owned: true, furniture: c.p.home.furniture };
           houseState(c.p).tier = 'villa'; // housing V2: valued, kept and taxed as a villa (it was a 'flat' before)
           delete houseState(c.p).renovatedYear; // the wait between renovations belonged to the old home
