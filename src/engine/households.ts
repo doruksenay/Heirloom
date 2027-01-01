@@ -65,7 +65,7 @@ export type Band = 'comfortable' | 'getting_by' | 'struggling';
 /** One thing that happened in a household. Names are stored, so the line still reads when the person is gone. */
 export interface HhEntry {
   y: number;
-  k: 'grad' | 'uni' | 'job' | 'jobless' | 'retire' | 'marry' | 'birth' | 'death' | 'hard' | 'windfall' | 'recover' | 'repaid' | 'paid' | 'head' | 'lost';
+  k: 'grad' | 'uni' | 'job' | 'jobless' | 'retire' | 'marry' | 'birth' | 'death' | 'hard' | 'windfall' | 'recover' | 'repaid' | 'paid' | 'head' | 'lost' | 'sold';
   /** The person, and their first name. */
   who?: string;
   n?: string;
@@ -121,6 +121,8 @@ export interface HhClaim {
   lastPaidY?: number;
   paidTotal: number;
   state: 'open' | 'closed' | 'forgiven';
+  /** The year the lender, in debt, sold the claim to the bank: closed for the player, the family pays the bank. */
+  soldY?: number;
   /** The player who lent first, when the claim was inherited. */
   inheritedFrom?: string;
 }
@@ -796,6 +798,15 @@ export function decide(s: GameState, hh: Household, d: Omit<HhDecision, 'y' | 'g
 
 export function openClaim(s: GameState, hh: Household, amt: number): void {
   hh.claim = { lenderId: s.player.id, y: s.year, principal: amt, remaining: amt, instalment: Math.ceil(amt * INSTALMENT_SHARE), paidTotal: 0, state: 'open' };
+}
+
+/** The lender sells the claim to the bank: it closes with what is still owed on it, and nothing more comes in. */
+export function sellClaim(s: GameState, hh: Household): void {
+  const cl = hh.claim;
+  if (cl?.state !== 'open') return;
+  cl.state = 'closed';
+  cl.soldY = s.year;
+  note(hh, { y: s.year, k: 'sold', amt: cl.remaining });
 }
 
 /** What the player is owed by households (open claims): counts as wealth, in kind, and passes to the heir. */

@@ -900,6 +900,7 @@ export function stakeOnLayoff(c: Ctx, bought: boolean): string {
   const value = stakeValue(st, c.s.year);
   const name = firm(c, st.firm);
   if (bought || value <= 0) delete sw.stake;
+  if (value <= 0 && st.sold) return c.t(` The part of your ${name} shares that had not vested lapsed.`, ` ${name} payının henüz hak etmediğin kısmı yandı.`);
   if (value <= 0) return c.t(` Your shares in ${name} had not vested yet; they lapsed.`, ` ${name} payından henüz hak ettiğin bir şey yoktu; pay yandı.`);
   if (!bought) return c.t(` You keep the vested part of your ${name} shares (${c.h.fmt(value)}).`, ` ${name} payının hak ettiğin kısmı (${c.h.fmt(value)}) sende kaldı.`);
   const payout = Math.round(value * BUYOUT_PREMIUM);
