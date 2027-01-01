@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>3D salon</title>
+<link rel="icon" href="data:,">
+<style>
+html, body { margin: 0; height: 100%; background: #3b2622; overflow: hidden; touch-action: none; }
+#canvas { display: block; outline: none; }
+#load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 24px; box-sizing: border-box; text-align: center; background: #3b2622; color: #f3e7d3; font: 500 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#load b { font-size: 20px; }
+#bar { width: min(260px, 70vw); height: 8px; border-radius: 4px; background: #5a3a32; overflow: hidden; }
+#bar i { display: block; height: 100%; width: 0; background: #e0a458; }
+#bad { display: none; max-width: 34em; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load" role="status"><b id="t"></b><div id="bar"><i></i></div><div id="n"></div><div id="bad"></div></div>
+<script src="index.js"></script>
+<script>
+const CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":23731716,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const PACKED_WASM = 9550068;       // bytes of index.wasm.gz.bin
+const en = new URLSearchParams(location.search).get('lang') === 'en';
+const S = en ? { t: 'Opening the 1998 living room', mb: (a, b) => `${a} / ${b} MB`, start: 'Almost ready', bad: 'The living room could not open on this device. Please try another browser or phone.' }
+  : { t: '1998 salonu açılıyor', mb: (a, b) => `${a} / ${b} MB`, start: 'Hazırlanıyor', bad: 'Salon bu cihazda açılamadı. Başka bir tarayıcı ya da telefon deneyebilirsin.' };
+const $ = (id) => document.getElementById(id);
+document.documentElement.lang = en ? 'en' : 'tr';
+$('t').textContent = S.t;
+const fail = (e) => { console.error(e); $('bar').style.display = $('n').style.display = 'none'; $('bad').textContent = S.bad; $('bad').style.display = 'block'; };
+
+// GitHub Pages sends the 32 MB engine file as it is, so it travels gzipped and is opened here (old browsers get the plain one).
+const wasmSize = CONFIG.fileSizes['index.wasm'];
+const plainFetch = window.fetch.bind(window);
+const packed = typeof DecompressionStream === 'function';
+if (packed) window.fetch = async (r, o) => {
+  if (!String(r.url || r).split('?')[0].endsWith('index.wasm')) return plainFetch(r, o);
+  const got = await plainFetch('index.wasm.gz.bin', o);
+  if (!got.ok) return plainFetch(r, o);
+  return new Response(got.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'content-type': 'application/wasm' } });
+};
+
+const args = ['--', '--public', '--lang=' + (en ? 'en' : 'tr')];
+const engine = new Engine({ ...CONFIG, args });
+const missing = Engine.getMissingFeatures({ threads: false });
+if (missing.length) fail(missing.join('\n'));
+else {
+  const pck = CONFIG.fileSizes['index.pck'], down = (packed ? PACKED_WASM : wasmSize) + pck;
+  engine.startGame({
+    onProgress(now, all) {
+      if (!(now > 0 && all > 0)) return;
+      const f = Math.min(1, now / all);
+      $('bar').firstElementChild.style.width = f * 100 + '%';
+      $('n').textContent = f < 1 ? S.mb(Math.round(f * down / 1e6), Math.round(down / 1e6)) : S.start;
+    },
+  }).then(() => { $('load').remove(); }, fail);
+}
+</script>
+</body>
+</html>
