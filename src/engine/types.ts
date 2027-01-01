@@ -147,6 +147,8 @@ export interface SiblingBusiness {
    * shop's till holds, and never refuses. Unset: payments come from the shop's cash as before.
    */
   fromWages?: boolean;
+  /** The year the lender, in debt, sold the claim to the bank (lenderId is BANK_ID from then on). */
+  soldY?: number;
   /** When the lender's heir took the claim over at a hand-over or a death: the first lender's id and the year. */
   inheritedFrom?: string;
   inheritedYear?: number;

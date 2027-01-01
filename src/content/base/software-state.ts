@@ -19,6 +19,8 @@ export interface SwStake {
   since: number;
   /** The year the holder left the job: vesting stops there. */
   left?: number;
+  /** Part of the grant already sold while the rest was still vesting, 0..1 (a debt, debt-cascade.ts). */
+  sold?: number;
   /** Came with an inheritance (the heir has not worked there). */
   inherited?: boolean;
   /** Who held it before, oldest first. */
@@ -126,12 +128,14 @@ export const swLegacyOf = (p: Player): SwLegacy[] => ((p.ext as Record<string, u
 /** Holds the software job now (not retired, not inside). */
 export const isEngineer = (c: Ctx) => c.p.jobId === SW_JOB && !c.p.retired && c.p.jailYears === 0;
 
-/** Part of the grant that belongs to the holder (all of it when inherited). */
-export function vested(st: SwStake, year: number): number {
+/** Part of the grant earned so far, whether or not some of it was sold since (all of it when inherited). */
+export function earned(st: SwStake, year: number): number {
   if (st.inherited) return 1;
   const end = st.left ?? year;
   return Math.max(0, Math.min(1, (end - st.since) / VEST_YEARS));
 }
+/** Part of the grant that belongs to the holder: what is earned, less what was sold already. */
+export const vested = (st: SwStake, year: number): number => Math.max(0, earned(st, year) - (st.sold ?? 0));
 /** What the vested shares would fetch today. */
 export const stakeValue = (st: SwStake | undefined, year: number) => (st ? Math.round(st.grant * st.mult * vested(st, year)) : 0);
 

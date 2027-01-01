@@ -309,6 +309,8 @@ function heirTarget(s: GameState): Person | undefined {
   return Object.values(s.people).find(
     (q) =>
       q.deathYear === undefined &&
+      // the bank holds a sold claim: nothing to take over
+      q.siblingBusiness?.soldY === undefined &&
       s.player.relations.some((r) => r.personId === q.id) &&
       ((q.familyLoan?.heirId === me && !q.familyLoan.heirChoice) || (!q.familyLoan && q.siblingBusiness?.lenderId === me && q.siblingBusiness.inheritedYear === s.year && q.siblingBusiness.remaining > 0)),
   );
@@ -551,7 +553,7 @@ export function familyLoanOnYear(c: Ctx): void {
   const me = c.p.id;
   for (const q of Object.values(c.s.people)) {
     const st = q.familyLoan;
-    if (!st || st.heirId !== me || !st.heirChoice || st.heirOutcome || st.heirYear === undefined || c.s.year <= st.heirYear) continue;
+    if (!st || q.siblingBusiness?.soldY !== undefined || st.heirId !== me || !st.heirChoice || st.heirOutcome || st.heirYear === undefined || c.s.year <= st.heirYear) continue;
     const b = q.siblingBusiness;
     const start = st.heirStart?.remaining ?? b?.remaining ?? 0;
     const remaining = b?.remaining ?? 0;
@@ -597,7 +599,7 @@ export interface FamilyStory {
 
 /** The relative whose story this player can tell, once the heir's first year is written. */
 export function familyStoryPerson(s: GameState): Person | undefined {
-  return Object.values(s.people).find((q) => q.familyLoan?.heirId === s.player.id && !!q.familyLoan.heirOutcome);
+  return Object.values(s.people).find((q) => q.familyLoan?.heirId === s.player.id && !!q.familyLoan.heirOutcome && q.siblingBusiness?.soldY === undefined);
 }
 
 /**

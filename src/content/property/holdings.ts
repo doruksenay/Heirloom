@@ -338,7 +338,8 @@ const WHAT: Record<HoldingId, [string, string]> = {
   summer: ['the summer house', 'yazlığı'],
   stocks: ['your fund', 'fonunu'],
 };
-/** The holdings a debt could be paid from (ContentPack.forSale), the most liquid first. The trust is the heir's. No RNG. */
+/** The holdings a debt could be paid from (ContentPack.forSale), the most liquid first. The trust
+ * is set aside for the heir, but it is still the player's money: it goes last, when nothing else covers the debt. No RNG. */
 export function forSaleOf(c: Ctx): { list: ForSale[]; total: number } {
   if (!raw(c.p) && !Object.values(FLAG).some((f) => c.p.flags[f] !== undefined)) return { list: [], total: 0 };
   const held = SELL_ORDER.filter((id) => owns(c.p, id));
@@ -351,7 +352,22 @@ export function forSaleOf(c: Ctx): { list: ForSale[]; total: number } {
     run += q.got + q.loan - (id === lastLet ? loan : 0);
     total = Math.max(total, run);
   }
-  return { list: held.map((id) => ({ what: WHAT[id], value: saleQuote(c.p, id).got, sell: (x) => sell(x, id) })), total };
+  const list: ForSale[] = held.map((id) => ({ what: WHAT[id], value: saleQuote(c.p, id).got, sell: (x) => sell(x, id) }));
+  const trust = raw(c.p)?.trust ?? 0;
+  if (trust > 0)
+    list.push({
+      what: ['the family trust', 'aile vakfını'],
+      value: trust,
+      last: true,
+      closes: true,
+      note: ['The family trust was closed and its money went to the bank.', 'Aile vakfı kapatıldı, içindeki para bankaya gitti.'],
+      sell: (x) => {
+        const t = takeTrust(x.p);
+        x.h.money(t, 'assetSale');
+        return t;
+      },
+    });
+  return { list, total: total + trust };
 }
 
 /** The tax due on this player's holdings if they passed to an heir now, game money. No RNG. */

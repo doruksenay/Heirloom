@@ -206,6 +206,12 @@ export interface ForSale {
   value: number;
   /** Sells it and returns the money that reached the account. */
   sell: (c: Ctx) => number;
+  /** Goes only after everything else (the heir's trust, what relatives owe): a smaller debt never reaches it. */
+  last?: boolean;
+  /** Money set aside that is closed and taken back, not sold (the family trust). */
+  closes?: boolean;
+  /** What the log says when a bankruptcy takes it. */
+  note?: [string, string];
 }
 
 export interface ContentPack {

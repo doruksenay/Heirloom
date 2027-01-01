@@ -11,7 +11,8 @@ import { moveTo } from './activities-home';
 import { wage } from './util';
 import { HOUSEHOLDS } from '../../engine/households';
 import { packForSale } from '../registry';
-import { peekSw, stakeValue, vested } from './software-state';
+import { claimsForSale } from './claim-sale';
+import { earned, peekSw, stakeValue } from './software-state';
 import { startupForSale } from './software';
 import { partnershipForSale } from './partnership';
 import { careerShopForSale } from './career-profiles';
@@ -95,10 +96,12 @@ const furnitureValue = (c: Ctx) => {
   const wf = wage(c, 1000) / 1000;
   return Math.round([...c.p.home.furniture, ...(c.p.home.stored ?? [])].reduce((sum, id) => sum + (furnitureItem(id)?.price ?? 0) * wf * 0.4, 0));
 };
-/** Shares in an employer that can be sold: all vested, inherited, or kept after leaving. The price is base.sw_heir's. */
-const sharesValue = (c: Ctx) => {
+/** Shares in an employer that can be sold: the vested part (the rest is not the player's yet). The price is base.sw_heir's. */
+const sharesValue = (c: Ctx) => Math.round(stakeValue(peekSw(c.p)?.stake, c.s.year) * 0.85);
+/** Still working for the grant: only a part has vested, and the rest keeps vesting after a sale. */
+const stillVesting = (c: Ctx) => {
   const st = peekSw(c.p)?.stake;
-  return st && (st.left !== undefined || vested(st, c.s.year) >= 1) ? Math.round(stakeValue(st, c.s.year) * 0.85) : 0;
+  return !!st && !st.inherited && st.left === undefined && earned(st, c.s.year) < 1;
 };
 export function sellables(c: Ctx): Sellable[] {
   const out: Sellable[] = [];
@@ -116,14 +119,19 @@ export function sellables(c: Ctx): Sellable[] {
   return out;
 }
 const sellableTotal = (c: Ctx) => sellables(c).reduce((a, x) => a + x.value, 0);
+/** The same for the lawyer's gate: shares that vest a little more every year must not put the lawyer off each time. */
+const leftToSell = (c: Ctx) => sellableTotal(c) - (stillVesting(c) ? sharesValue(c) : 0);
 /**
  * What could be sold besides the car and the things: what the packs hold (let property, land, a fund, a company:
- * playtest round 8), then the player's own small businesses (round 9: they stayed with a bankrupt owner, till and all).
+ * playtest round 8), then the player's own small businesses (round 9: they stayed with a bankrupt owner, till and all), then what
+ * others owe the player and, last of all, money set aside for the heir (ForSale.last).
  */
 function holdingsForSale(c: Ctx): { list: ForSale[]; total: number } {
   const packs = packForSale(c);
   const own = [startupForSale(c), partnershipForSale(c), careerShopForSale(c), bizForSale(c)].filter((x): x is ForSale => !!x);
-  return { list: [...packs.list, ...own], total: packs.total + own.reduce((a, x) => a + x.value, 0) };
+  const claims = claimsForSale(c);
+  const list = [...packs.list.filter((x) => !x.last), ...own, ...claims, ...packs.list.filter((x) => x.last)];
+  return { list, total: packs.total + [...own, ...claims].reduce((a, x) => a + x.value, 0) };
 }
 /** The ones that bring money today. */
 const packSellables = (c: Ctx) => holdingsForSale(c).list.filter((x) => x.value > 0);
@@ -151,7 +159,9 @@ function sellOne(c: Ctx, id: Sellable['id']): number {
   }
   if (id === 'shares') {
     const v = sharesValue(c);
-    delete peekSw(c.p)!.stake;
+    const sw = peekSw(c.p)!;
+    if (stillVesting(c)) sw.stake!.sold = earned(sw.stake!, c.s.year);
+    else delete sw.stake;
     c.h.money(v, 'companySale');
     return v;
   }
@@ -372,7 +382,7 @@ export function debtNudge(c: Ctx, letterOk: boolean): string | null {
   // the income cannot carry
   if (
     stage >= 3 && (e.insolvent ?? 0) >= BANKRUPT_INSOLVENT_YEARS && d.unsecured > BANKRUPT_AT * cl && !p.home.owned &&
-    sellableTotal(c) < NOTHING_LEFT * cl && bankruptcySale(c) < debt && (e.bankruptY === undefined || c.s.year - e.bankruptY >= BANKRUPT_GAP) && since(c, 7) >= 2
+    leftToSell(c) < NOTHING_LEFT * cl && bankruptcySale(c) < debt && (e.bankruptY === undefined || c.s.year - e.bankruptY >= BANKRUPT_GAP) && since(c, 7) >= 2
   )
     return 'base.debt_bankrupt';
   // 6: the home: an owner whose loan against the home the household cannot carry, or a renter above a flat in trouble
@@ -602,8 +612,9 @@ const sellChoice = (id: Sellable['id']): ChoiceDef => ({
     return soldLine(c, what, got);
   },
 });
-const soldLine = (c: Ctx, what: string, got: number) => {
+const soldLine = (c: Ctx, what: string, got: number, closes = false) => {
   const left = c.p.money < 0 ? c.t(` You still owe ${owes(c)}.`, ` Hâlâ ${owes(c)} borcun var.`) : c.t(' The account is back above zero.', ' Hesabın yeniden artıda.');
+  if (closes) return c.t(`You closed ${what} and got ${c.h.fmt(got)} back.${left}`, `${cap1(what)} kapattın; ${c.h.fmt(got)} geri geldi.${left}`);
   return c.t(`You sold ${what} for ${c.h.fmt(got)}.${left}`, `${cap1(what)} ${c.h.fmt(got)} karşılığında sattın.${left}`);
 };
 /** The i-th holding that could be sold (a let flat, land, a fund, a company, a small business). */
@@ -612,6 +623,7 @@ const packSellChoice = (i: number): ChoiceDef => ({
   hidden: (c) => !packSellables(c)[i],
   label: (c) => {
     const x = packSellables(c)[i];
+    if (x?.closes) return c.t(`Close ${x.what[0]} and take the money back (${c.h.fmt(x.value)})`, `${cap1(x.what[1])} kapat, parayı geri al (${c.h.fmt(x.value)})`);
     return x ? c.t(`Sell ${x.what[0]} (about ${c.h.fmt(x.value)})`, `${cap1(x.what[1])} sat (yaklaşık ${c.h.fmt(x.value)})`) : '-';
   },
   resolve: (c) => {
@@ -619,7 +631,7 @@ const packSellChoice = (i: number): ChoiceDef => ({
     if (!x) return '';
     const got = x.sell(c);
     c.h.stat('happiness', -3);
-    return soldLine(c, c.t(...x.what), got);
+    return soldLine(c, c.t(...x.what), got, x.closes);
   },
 });
 const cap1 = (s: string) => (s ? s.charAt(0).toLocaleUpperCase('tr') + s.slice(1) : s);
@@ -702,22 +714,29 @@ const HOME: EventDef = {
 
 /**
  * Bankruptcy: what is left is sold, the unsecured debt is written off, and no bank lends for CREDIT_BLOCK_YEARS years
- * (no mortgage, no car loan, no property loan). Money owed to family is not a bank debt and stays. The furniture
+ * (no mortgage, no car loan, no property loan). Money owed to family is not a bank debt and stays; money the
+ * family owes the player is an asset and goes to the bank. So do a family trust and the vested part of an employer's
+ * shares; the unvested part is not the player's yet, so it stays with the job. The furniture
  * in use stays too. Playtest rounds 8 and 9: what the packs hold (let property, land, a fund, a company) and the small
  * businesses (holdingsForSale) are sold as well. Should the sales pay the whole debt, there is no
  * bankruptcy: nothing more is sold, nothing is written off and credit stays open (`written` is 0).
  */
 export function fileBankruptcy(c: Ctx): { sold: number; written: number } {
   let sold = 0;
-  for (let i = 0; i < 20 && c.p.money < 0; i++) {
-    const next = holdingsForSale(c).list[0];
-    if (!next) break;
-    sold += next.sell(c);
-  }
+  const sell = (last: boolean) => {
+    for (let i = 0; i < 20 && c.p.money < 0; i++) {
+      const next = holdingsForSale(c).list[0];
+      if (!next || !!next.last !== last) break;
+      sold += next.sell(c);
+      if (next.note) c.h.log(c.t(...next.note), 'bad');
+    }
+  };
+  sell(false);
+  if (c.p.money < 0 && sharesValue(c) > 0) sold += sellOne(c, 'shares');
+  sell(true);
   if (sold > 0 && c.p.money >= 0) return { sold, written: 0 };
   if (carOf(c.p)) sold += sellOne(c, 'car');
   if (assets(c.p).length) sold += sellOne(c, 'things');
-  if (sharesValue(c) > 0) sold += sellOne(c, 'shares');
   if (c.p.home.stored?.length) {
     const v = storedValue(c);
     delete c.p.home.stored;
@@ -751,7 +770,7 @@ export function bankruptWhy(c: Ctx): [string, string] {
   // playtest round 8 (T3-08): never "nothing left" to the owner of a flat, land, a fund, a company or a shop
   const sale = bankruptcySale(c);
   const [en, tr] =
-    holdingsForSale(c).list.length > 0 && sale > 0
+    (holdingsForSale(c).list.length > 0 || sharesValue(c) > 0) && sale > 0
       ? [`what you could still sell (about ${c.h.fmt(sale)}) would not cover it`, `satabileceklerin (yaklaşık ${c.h.fmt(sale)}) borcu kapatmaya yetmiyor`]
       : ['there is nothing left to sell', 'satacak bir şey kalmadı'];
   if (income < 0.1 * col(c)) return [`${en}, and there is no income to pay it from`, `${tr} ve borcu ödeyecek bir gelirin yok`];

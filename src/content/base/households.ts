@@ -140,6 +140,8 @@ export function entryLine(s: GameState, hh: Household, e: HhEntry, lang: Lang): 
       return t(`The last instalment, ${money(e.amt ?? 0)}, was paid: the loan is closed.`, `Son taksit (${money(e.amt ?? 0)}) ödendi: borç kapandı.`);
     case 'head':
       return t(`${n} now runs the household.`, `Haneyi artık ${n} çekip çeviriyor.`);
+    case 'sold':
+      return t(`The ${money(e.amt ?? 0)} still owed to your family was taken over by the bank.`, `Ailene olan ${money(e.amt ?? 0)} borçlarını banka devraldı.`);
     case 'lost':
       return t(`Nobody is left: the ${money(e.amt ?? 0)} still owed died with them.`, `Hanede kimse kalmadı: kalan ${money(e.amt ?? 0)} borç da onlarla birlikte kapandı.`);
     default:
