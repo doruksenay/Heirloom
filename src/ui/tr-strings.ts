@@ -162,6 +162,11 @@ export const TR_UI4: Record<string, string> = {
   '{what} volume': '{what} ses düzeyi',
   Vibration: 'Titreşim',
   'A light touch for the big moments.': 'Önemli anlarda hafif bir dokunuş.',
+  // friends' test link: the 3D living room trial (ui/SalonTrial.tsx)
+  '3D living room': '3D salon',
+  'Trial': 'Deneme',
+  'Walk around a family home in 1998. It is separate from your game and your save stays as it is. Downloads about 33 MB.': '1998’de bir ailenin salonunda dolaş. Oyunundan ayrıdır, kaydına dokunmaz. Yaklaşık 33 MB indirir.',
+  'Open the 3D living room': '3D salonu aç',
   // two-tab guard (platform/tab-lock.ts)
   'Heirloom is open in another tab': 'Heirloom başka bir sekmede açık',
   'To keep your family safe, only one tab saves at a time. This tab has paused.': 'Aileni korumak için aynı anda yalnızca bir sekme kayıt yapar. Bu sekme durakladı.',
