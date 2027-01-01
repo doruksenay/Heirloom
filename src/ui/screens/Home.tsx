@@ -1,3 +1,4 @@
+import { SalonTrial } from '../SalonTrial';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import { activityUsesLeft, buyFurniture, doActivity, furniturePrice, placeFurniture, sellStoredFurniture, storedSalePrice } from '../../engine/game';
@@ -335,6 +336,8 @@ export function Home({ app }: { app: AppApi }) {
         )}
         <House items={withPreview(p.home.furniture, tried ? tried.id : null)} heirlooms={s.dynasty.heirlooms.map((h) => h.defId)} pets={pets.map((x) => x.kind)} garden={garden} finish={liveStory(p)?.finish} tab={room} onTab={setRoom} />
       </div>
+
+      <SalonTrial app={app} />
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div class="section-head">
