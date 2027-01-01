@@ -1,3 +1,4 @@
+import { SalonTrial } from '../SalonTrial';
 import { useState } from 'preact/hooks';
 import type { AppApi } from '../app-state';
 import type { Gender } from '../../engine/types';
@@ -151,6 +152,8 @@ export function NewLife({ app }: { app: AppApi }) {
               {T('Start the family story')}
             </button>
           </div>
+
+          <SalonTrial app={app} />
         </>
       )}
 
